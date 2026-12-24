@@ -27,15 +27,22 @@ const MAX_ARQUIVOS = 20000, MAX_BYTES = 160e6, MAX_CODIGO = 400 * 1024, MAX_SQL 
 const ESTILO = /\.(?:css|scss|sass|less|styl|pcss)$/i, GERADO = /\.min\.css$/i, MAX_ESTILOS = 4000;
 const estilo = (f) => ESTILO.test(f) && !GERADO.test(f);
 const cabe = (f, bytes) => bytes <= (/\.sql$/i.test(f) ? MAX_SQL : MAX_CODIGO);
+/** A primeira pasta do caminho; vazio para o que está na raiz do projeto. */
+const topo = (c) => (c.includes('/') ? c.slice(0, c.indexOf('/')) : '');
 const COMMIT = /^(?:HEAD|[0-9a-f]{7,40})$/;
 
 /** Os arquivos que contam a história do projeto, sem abrir nenhum. E as folhas de estilo, que só entram na assinatura. */
 async function lista(base, max) {
   const out = [], paginas = [], estilos = [], pilha = [''];
+  let demais = false;
   // O código vem primeiro, e as páginas depois: um manual enorme em .html não tira o código da leitura.
-  // Das páginas, as mais perto da raiz: são as do site, e não as de um manual gerado lá no fundo.
-  const com = (l) => [...l.sort(), ...paginas.sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1)).slice(0, MAX_PAGINAS).sort()];
-  const sobrou = () => paginas.length > MAX_PAGINAS;
+  // Das páginas, as mais perto da raiz: são as do site, e não as de um manual gerado lá no fundo. A ordem fica essa
+  // até o fim: se o peso delas passar do teto, as que sobram são as do fundo, e nunca a página de entrada.
+  // `paginasDeFora`: as pastas (a primeira do caminho) das páginas que não entraram; null quando nem deu para contar.
+  const fim = (cortado) => {
+    paginas.sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1));
+    return { arquivos: [...out.sort(), ...paginas.slice(0, MAX_PAGINAS)], estilos: estilos.sort(), cortado, paginasDeFora: [...new Set(paginas.slice(MAX_PAGINAS).map(topo)), ...(demais ? [null] : [])] };
+  };
   while (pilha.length) {
     const d = pilha.pop();
     let l; try { l = await fsp.readdir(path.join(base, d), { withFileTypes: true }); } catch { continue; }
@@ -43,23 +50,24 @@ async function lista(base, max) {
       const f = d ? `${d}/${e.name}` : e.name;
       if (e.isDirectory()) { if (!PULA.has(e.name) && e.name[0] !== '.') pilha.push(f); }
       else if (e.isFile() && interessa(f)) {
-        if (PAGINA.test(f)) { if (paginas.length < max) paginas.push(f); continue; }
-        if (out.length >= max) return { arquivos: com(out), estilos: estilos.sort(), cortado: true, paginasDeFora: sobrou() };
+        if (PAGINA.test(f)) { if (paginas.length < max) paginas.push(f); else demais = true; continue; }
+        if (out.length >= max) return fim(true);
         out.push(f);
       }
       else if (e.isFile() && estilo(f) && estilos.length < MAX_ESTILOS) estilos.push(f);
     }
   }
-  return { arquivos: com(out), estilos: estilos.sort(), cortado: false, paginasDeFora: sobrou() };
+  return fim(false);
 }
 
 async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, maxBytes = MAX_BYTES, maxBytesPaginas = MAX_BYTES_PAGINAS, avisa, parou }) {
   const { arquivos, estilos, cortado, paginasDeFora } = await lista(base, maxArquivos), textos = new Map(), marca = createHash('sha1');
-  let bytes = 0, daPagina = 0, corta = cortado, semPaginas = paginasDeFora;
+  let bytes = 0, daPagina = 0, corta = cortado;
+  const semPaginas = new Set(paginasDeFora);
   for (let i = 0; i < arquivos.length && !parou?.(); i += 24) {
     // As páginas têm a conta delas: o que pesam não entra na do código, que já foi lido. E as que ficam de fora não
     // querem dizer que faltou código: quem decide se isso importa é a leitura, quando as telas vêm das páginas.
-    if (PAGINA.test(arquivos[i])) { if (daPagina > maxBytesPaginas) { semPaginas = true; break; } }
+    if (PAGINA.test(arquivos[i])) { if (daPagina > maxBytesPaginas) { for (const f of arquivos.slice(i)) if (PAGINA.test(f)) semPaginas.add(topo(f)); break; } }
     else if (bytes > maxBytes) { corta = true; break; }
     const lote = await Promise.all(arquivos.slice(i, i + 24).map(async (f) => { try { const p = path.join(base, f), st = await fsp.stat(p); return cabe(f, st.size) ? await fsp.readFile(p, 'utf8') : undefined; } catch { return undefined; } }));
     lote.forEach((t, k) => { if (t !== undefined) { textos.set(arquivos[i + k], t); bytes += t.length; if (PAGINA.test(arquivos[i + k])) daPagina += t.length; marca.update(`${arquivos[i + k]}\0${t.length}\0`); marca.update(t); } });
@@ -70,7 +78,7 @@ async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, maxBytes = MAX_BYTES
     const lote = await Promise.all(estilos.slice(i, i + 48).map((f) => fsp.stat(path.join(base, f)).then((st) => `${f}\0${st.size}\0${Math.round(st.mtimeMs)}\0`, () => '')));
     for (const x of lote) marca.update(x);
   }
-  return { textos, cortado: corta, semPaginas, assinatura: marca.digest('hex').slice(0, 20) };
+  return { textos, cortado: corta, semPaginas: [...semPaginas], assinatura: marca.digest('hex').slice(0, 20) };
 }
 
 /** Git só para ler, sem rodar nada que a configuração do projeto peça. */
@@ -141,8 +149,12 @@ async function ler(base, { antes, avisa, parou, maxArquivos, maxBytes, maxBytesP
     const velho = igual ? sistema : await analisarAosPoucos(era.antes, { fatia: 40, parou, avisa: (p) => avisa?.({ fase: 'comparando', ...p }) });
     if (velho) { const d = comparar(velho, sistema), saiu = new Set(d.pecas.saiu); mudou = { desde: antes, arquivos: era.arquivos, ...d, antigas: velho.pecas.filter((p) => saiu.has(p.id)) }; }
   }
-  // páginas .html de fora só são "uma parte do projeto" quando as telas dele vêm das páginas
-  const cortado = semCodigo || (semPaginas && !!sistema?.pecas.some((p) => p.tipo === 'tela' && PAGINA.test(p.arquivo ?? '')));
+  // Páginas .html de fora só são "uma parte do projeto" quando as telas dele vêm das páginas, e quando podiam ser
+  // telas: estão numa pasta de onde saiu alguma tela, ou numa pasta de que nenhuma página foi lida. As que sobraram
+  // de um manual gerado, de onde nenhuma página lida virou tela, não fazem falta.
+  const deHtml = (sistema?.pecas ?? []).filter((p) => p.tipo === 'tela' && PAGINA.test(p.arquivo ?? '')).map((p) => topo(p.arquivo));
+  const comTela = new Set(deHtml), lidas = new Set([...textos.keys()].filter((f) => PAGINA.test(f)).map(topo));
+  const cortado = semCodigo || (deHtml.length > 0 && semPaginas.some((d) => d === null || comTela.has(d) || !lidas.has(d)));
   return { sistema, arquivos: textos.size, cortado, ms: Date.now() - t, quando, assinatura, git: await historico, mudou };
 }
 

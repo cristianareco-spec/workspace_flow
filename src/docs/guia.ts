@@ -252,7 +252,7 @@ export const GUIA: Topic[] = [
       'Com o projeto parado, os cartões continuam lá. Os retratos já tirados ficam guardados para a próxima vez.',
       'Mudou o código ou o estilo? O retrato se renova sozinho. Voltar para a aba não fotografa tudo de novo. "Atualizar" tira todos.',
       'Endereço com código, como /pedido/:id, usa um exemplo que o próprio código escreve. Se não houver, o cartão pede um, com um campo para cada pedaço que muda. Ele fica só neste computador e não vai para a IA.',
-      'Projeto servido num caminho, como /loja/? O trama lê isso na configuração do projeto e abre cada tela no endereço certo.',
+      'Projeto servido num caminho, como /loja/? O trama lê isso no código do projeto e abre cada tela no endereço certo. Se o caminho depender de uma variável, ele não adivinha.',
       'Se o endereço de costume estiver ocupado por outro projeto, o trama avisa e não fotografa a tela errada.',
       'Tela que pede login sai com a foto da tela de entrar. Entre no projeto pelo Editor de telas, no modo "Usar", e clique em "Atualizar". Os retratos passam a mostrar as telas de dentro.',
       'A tela de sair fica sem retrato. Abrir essa tela encerraria a sua sessão no projeto.',

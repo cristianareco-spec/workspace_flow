@@ -11,14 +11,14 @@ mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`).
 | Peça | Onde ficou | Situação | Observação |
 |---|---|---|---|
 | As telas do projeto em cartões | Frota → Workspace → **Ver por dentro** → aba **Telas** | ✅ | Um cartão por tela, até 60. A entrada vem primeiro, depois as telas que ela abre. Um fio liga cada tela às que ela abre. O lugar que a pessoa dá aos cartões fica guardado. |
-| Achar as telas no código | `electron/sistema/` e `src/data/telasProjeto.ts` | 🟡 | Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit, pastas de telas e, novo nesta parte, sites de HTML simples (`electron/sistema/paginas.cjs`). O leitor só lê texto: não roda nada e não abre o `.env`. No React Router e no Vue Router, a rota-mãe com tela própria também vira cartão. Em páginas Vue e Svelte ainda não há fios, e Astro e Angular ficaram de fora. |
-| Projeto servido num caminho (`/loja/`) | `electron/sistema/comeco.cjs` e `comecoDe` em `telasProjeto.ts` | 🟡 | O trama lê o começo do endereço na configuração (Vite, Next, SvelteKit, Nuxt, Vue CLI, React Router) e no roteador do projeto. Retratos, editor e IA usam o endereço com ele. Só vale texto fixo: variável e dois apps com começos diferentes ficam sem chute. |
-| Site de HTML simples numa pasta | `electron/sistema/paginas.cjs` | ✅ | O nome da pasta de onde o site sai (`public`, `www`, `static` e parecidas) não entra no endereço. Num projeto Vite, `public/` é servido na raiz. Relatório de testes, manual gerado e vitrine de peças não viram telas. |
+| Achar as telas no código | `electron/sistema/` e `src/data/telasProjeto.ts` | 🟡 | Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit, pastas de telas e, novo nesta parte, sites de HTML simples (`electron/sistema/paginas.cjs`). O leitor só lê texto: não roda nada e não abre o `.env`. No React Router e no Vue Router, a rota-mãe com tela própria também vira cartão. A que só deixa passar (um guarda de login, o lugar das filhas) e a que tem uma filha no mesmo endereço continuam sem cartão. Em páginas Vue e Svelte ainda não há fios, e Astro e Angular ficaram de fora. |
+| Projeto servido num caminho (`/loja/`) | `electron/sistema/comeco.cjs` e `comecoDe` em `telasProjeto.ts` | 🟡 | Quem decide o começo é quem monta o endereço das telas. Com roteador (React Router, Vue Router, TanStack), vale o que ele diz. Nas telas que vêm das pastas (Next, SvelteKit, Nuxt, React Router 7), vale a configuração do framework. A do Vite ou do Vue CLI só conta quando o roteador diz que segue (`import.meta.env.BASE_URL`), ou quando não há roteador. Retratos, editor e IA usam o endereço com o começo. Só vale texto fixo e sem dúvida: com variável, conta, valor que muda ao publicar, ou telas que não dividem o mesmo começo, o trama não chuta. |
+| Site de HTML simples numa pasta | `electron/sistema/paginas.cjs` | ✅ | O nome da pasta pública (`public`, `www` e parecidas) não entra no endereço. Uma pasta comum (`docs`, `src`, `static`) só é a raiz quando o site inteiro está nela. Na dúvida, nada fica de fora: o endereço leva o nome da pasta. Num projeto Vite, `public/` é servido na raiz. Relatório de testes, manual gerado e vitrine de peças não viram telas. |
 | O retrato de cada tela | `electron/retratos.cjs` | ✅ | Uma janela que ninguém vê abre cada tela e fotografa. Só abre endereços deste computador. Não mostra aviso, não abre janela, não baixa arquivo, não toca som e não ganha permissão. As fotos ficam na memória e numa pasta do próprio app. |
 | Página que tenta sair do computador | A mesma janela | ✅ | A ida é barrada. O cartão diz "sai para" e o nome do lugar. Provado com um site de mentira que anota quem bate nele: ninguém bateu. |
 | Endereço com código (`/pedido/:id`) | No cartão | ✅ | Usa o exemplo que o próprio código escreve num link. Sem exemplo, o cartão pede um, com um campo para cada pedaço que muda, e diz o que falta. Um ponto sozinho não serve de exemplo. O que a pessoa digita fica só neste computador. |
 | Tela atrás de login | Editor de telas e retratos na mesma sessão | ✅ | A tela sai com a foto da tela de entrar e o cartão diz "abriu em". A pessoa entra pelo Editor de telas, clica em "Atualizar", e os retratos passam a mostrar as telas de dentro. |
-| Tela de sair | `encerraSessao` em `telasProjeto.ts` e `encerra` em `retratos.cjs` | 🟡 | Fica sem retrato, e o cartão diz por quê. O trama reconhece pelo endereço (`/sair`, `/logout` e parecidos). Uma tela que encerra a sessão com outro endereço ele não tem como saber. |
+| Tela de sair | `encerraSessao` em `telasProjeto.ts` e `encerra` em `retratos.cjs` | 🟡 | Fica sem retrato, e o cartão diz por quê. O trama reconhece pelo endereço (`/sair`, `/logout` e parecidos), sem contar o começo do projeto. Uma tela que encerra a sessão com outro endereço ele não tem como saber. |
 | Retrato sempre em dia | `rodadaDevida` em `telasProjeto.ts`, `TelasDoProjeto.tsx` e `electron/sistema/vigia.cjs` | ✅ | O trama guarda uma assinatura do código. Só fotografa de novo quando o código ou o estilo mudou, mesmo que a mudança tenha sido com o trama fechado. Voltar para a aba não fotografa tudo outra vez. Com a janela escondida, espera. No modo leve, só quando a pessoa pede. "Atualizar" tira todos de novo. |
 | De quem é o endereço | `src/components/telas/useRodar.ts` | 🟡 | Se o endereço de costume do projeto está ocupado por outro, o trama avisa e não fotografa a tela errada. Programa que já estava rodando fica com a nota "já estava rodando". Quem prova de quem é o endereço é o Editor de telas: se era de outro projeto, as fotos erradas são apagadas. |
 | Cópia de um agente | Lente da aba Telas | ✅ | A tela que só existe na cópia não abre no editor nem ganha retrato, e o botão diz por quê. O editor e os retratos são sempre do projeto no ar. |
@@ -106,6 +106,31 @@ antes dele.
   quem usa leitor de tela, o botão do exemplo ganhou nome, a faixa avisa as mudanças, e o aviso das Pastas aparece uma vez.
 - **O que a vista guarda.** As listas por projeto não tinham teto. Agora guardam os 200 projetos mexidos por último.
 
+**Terceira revisão: os consertos das duas primeiras**
+
+Um terceiro revisor leu só o que foi mexido para atender aos dois primeiros. Achou onze pontos, nenhum grave de
+segurança. Todos foram reproduzidos e consertados, cada um com um teste que falhava antes.
+
+- **Começo do endereço chutado.** O trama aceitava como começo um valor que dependia de uma conta, de um "se", de uma
+  variável do `.env.example` ou só da versão publicada. Também pegava o primeiro texto que achava na configuração, mesmo
+  quando ele era de outra coisa (opções de um plugin, um tipo, um valor padrão). E a configuração do Vite valia mesmo com o
+  roteador dizendo que as telas ficam na raiz. A regra foi reescrita: quem decide é quem monta o endereço das telas, só
+  vale texto fixo, e na dúvida não há começo (`electron/sistema/comeco.cjs`).
+- **Leitura que podia travar.** Um arquivo com centenas de rotas uma dentro da outra, ou uma página Vue enorme e torta,
+  prendia a leitura por vários segundos. As duas contas passaram a ser feitas numa passada só (`entradas.cjs`).
+- **Rota-mãe.** A mãe cuja filha só manda para outro endereço virava cartão, e também a mãe que é só o lugar das filhas
+  (`<Outlet />`, `RouterView`), que apontava para o arquivo das rotas. O guarda que mostra "Carregando…" antes de deixar
+  passar também virava. Nenhuma vira mais.
+- **Site de HTML.** A pasta do site era escolhida antes de separar o que é gerado. Um manual gerado em `docs/` escondia a
+  loja que morava em outra pasta, e um modelo em `src/` fazia o mesmo. Agora a escolha é feita só entre as páginas que
+  valem, e na dúvida nada fica de fora (`paginas.cjs`).
+- **Começo esquecido em três lugares.** A IA recebia "abriu em" com o começo e o endereço das telas sem ele. Pedir uma
+  tela pelo endereço inteiro não achava nada. E num projeto servido em `/sair`, toda tela era tratada como tela de sair.
+  Os três agora descontam o começo (`telasParaIA.ts`, `TelasDoProjeto.tsx` e `retratos.cjs`).
+- **Leitor de páginas.** Quando o peso das páginas passava do teto, sobrava a página de entrada, e não as do fundo. E um
+  site de duas páginas ao lado de um manual gerado com centenas dizia que a leitura era "uma parte do projeto". Os dois
+  foram consertados (`leitor.cjs`).
+
 **Fica como limite.** O que os revisores apontaram e não muda nesta versão está na seção 5, com o motivo de cada um.
 
 **Não deu para conferir aqui.** O bloqueio de som e de fala na janela dos retratos (não há como ouvir nesta máquina de
@@ -143,9 +168,15 @@ testes) e o comportamento no macOS (os testes rodam em Linux e em Windows).
 - **Astro e Angular** ainda não têm as telas lidas. A aba diz "Nenhuma tela".
 - **Rotas montadas por código** (endereço calculado, lista que vem de outro arquivo) ficam de fora, sem chute.
 - **A tela de projeto parado mostra `localhost:5173` como exemplo de endereço,** mesmo quando o projeto usa outra porta.
-- **O começo do endereço só vale como texto fixo.** Se o `base` vem de uma variável, ou se a pasta tem dois apps com
-  começos diferentes, o trama não adivinha: os cartões usam o endereço sem começo. Com a lente na cópia de um agente, vale
-  o começo escrito na cópia.
+- **O começo do endereço só vale como texto fixo e sem dúvida.** Se ele vem de uma variável, de uma conta, de um "se",
+  de um valor que só existe na versão publicada, ou de uma configuração montada por partes (`mergeConfig`), o trama não
+  adivinha: os cartões usam o endereço sem começo. O mesmo quando as telas do projeto não dividem todas o mesmo começo
+  (dois apps na pasta, dois roteadores). Do roteador, o trama entende o texto fixo e `import.meta.env.BASE_URL`. Com a
+  lente na cópia de um agente, vale o começo escrito na cópia.
+- **Site numa pasta comum com páginas fora dela.** Se há páginas em `docs/` e em outra pasta, o trama não escolhe uma
+  das duas: o endereço de cada página leva o nome da pasta.
+- **O guarda de login só é reconhecido pelo que devolve.** Um componente que devolve as filhas sozinhas (`<Outlet />`,
+  `children`) é guarda. Se ele põe qualquer coisa em volta ou ao lado delas, o trama trata como tela.
 - **Roteador de `#`** (HashRouter, `createWebHashHistory`) ainda não tem os endereços lidos.
 - **Pedaços paralelos do Next** (`@equipe`) ainda podem virar cartão, com o endereço da pasta de cima.
 - **Pedaço composto no endereço** (`usuarios-[grupo]`) não tem exemplo pedido.
@@ -162,8 +193,9 @@ testes) e o comportamento no macOS (os testes rodam em Linux e em Windows).
 
 - Regras: `src/data/telasProjeto.ts` (telas, ordem, endereço, lugar dos cartões, tela de sair) e `src/data/telasParaIA.ts`
   (o que a IA recebe).
-- Leitor: `electron/sistema/entradas.cjs` (rotas, rota-mãe e o começo escrito no roteador), `electron/sistema/comeco.cjs` (o
-  começo escrito na configuração), `electron/sistema/paginas.cjs` (sites de HTML simples), `electron/sistema/leitor.cjs`
+- Leitor: `electron/sistema/entradas.cjs` (rotas, rota-mãe e o que cada roteador diz do começo),
+  `electron/sistema/comeco.cjs` (a regra do começo: quem decide, e o que vale como texto fixo na configuração),
+  `electron/sistema/paginas.cjs` (sites de HTML simples), `electron/sistema/leitor.cjs`
   (a pasta, a assinatura do código) e `electron/sistema/vigia.cjs` (aviso de mudança só de estilo).
 - Câmera: `electron/retratos.cjs` e `electron/retratos-preload.cjs`. Ponte: `window.trama.retratos` em `electron/preload.cjs` e `src/platform.ts`.
 - Tela: `src/components/telas/TelasDoProjeto.tsx`, `retratos.ts`, `guardado.ts`, `AchouTelas.tsx`, `telasIA.ts` e

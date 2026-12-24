@@ -119,8 +119,8 @@ const LOJA = {
   const cort = await ler(b, { maxArquivos: 3 }); igual([cort.cortado, cort.arquivos <= 3], [true, true], 'pasta grande demais: lê até o limite e avisa');
 
   /* ---------- a configuração que diz o endereço do projeto: é lida, e só ela, entre os *.config.* ---------- */
-  igual(['vite.config.ts', 'next.config.mjs', 'svelte.config.js', 'nuxt.config.ts', 'vue.config.js', 'react-router.config.ts', 'web/vite.config.ts', 'apps/web/next.config.js'].filter((f) => !interessa(f)), [], 'as configurações que dizem o endereço do projeto são lidas');
-  igual(['tailwind.config.js', 'postcss.config.cjs', 'eslint.config.mjs', 'vitest.config.ts', 'playwright.config.ts', 'a/b/c/vite.config.ts', 'node_modules/x/vite.config.js', '.cache/vite.config.js', 'tests/vite.config.ts', 'dist/vite.config.js'].filter(interessa), [], 'as outras configurações continuam de fora');
+  igual(['vite.config.ts', 'next.config.mjs', 'svelte.config.js', 'nuxt.config.ts', 'vue.config.js', 'react-router.config.ts', 'web/vite.config.ts', 'apps/web/next.config.js', 'apps/web/cliente/vite.config.ts'].filter((f) => !interessa(f)), [], 'as configurações que dizem o endereço do projeto são lidas, na pasta do app em que estiverem');
+  igual(['tailwind.config.js', 'postcss.config.cjs', 'eslint.config.mjs', 'vitest.config.ts', 'playwright.config.ts', 'node_modules/x/vite.config.js', '.cache/vite.config.js', 'tests/vite.config.ts', 'dist/vite.config.js'].filter(interessa), [], 'as outras configurações continuam de fora');
   {
     const v = path.join(raiz, 'vite'), cfg = (base) => `import { defineConfig } from 'vite';\nexport default defineConfig({ base: '${base}', plugins: [] });`;
     poe(v, { 'package.json': JSON.stringify({ dependencies: { react: '19', 'react-router-dom': '7', vite: '6' } }), 'vite.config.ts': cfg('/loja/'), 'src/main.tsx': "import { BrowserRouter, Routes, Route } from 'react-router-dom';\nimport A from './A';\nexport const App = () => <BrowserRouter basename={import.meta.env.BASE_URL}><Routes><Route path=\"/clientes\" element={<A />} /></Routes></BrowserRouter>;", 'src/A.tsx': 'export default function A() { return <h1>A</h1>; }' });
@@ -144,6 +144,19 @@ const LOJA = {
     const h = path.join(raiz, 'so-paginas'); poe(h, { 'index.html': pag('Início') }); for (let i = 0; i < 40; i++) poe(h, { [`pagina-${i}.html`]: pag(`Página ${i}`) });
     const inteiro = await ler(h), parte = await ler(h, { maxBytesPaginas: 30_000 });
     igual([inteiro.cortado, telas(inteiro).length, parte.cortado, telas(parte).length < 41], [false, 41, true, true], 'num site só de páginas, passar do teto delas é ler uma parte do projeto, e a leitura avisa');
+    // quando o peso das páginas passa do teto, ficam as mais perto da raiz: a de entrada nunca é a que sobra
+    const bl = path.join(raiz, 'com-blog'); poe(bl, { 'index.html': pag('Início'), 'sobre.html': pag('Sobre') }); for (let i = 1; i <= 24; i++) poe(bl, { [`blog/p${String(i).padStart(2, '0')}.html`]: pag(`Post ${i}`) });
+    const blog = await ler(bl, { maxBytesPaginas: 30_000 });
+    igual([telas(blog).includes('tela:/'), telas(blog).includes('tela:/sobre.html'), telas(blog).length < 26, blog.cortado], [true, true, true, true], 'passou do teto das páginas: ficam as mais perto da raiz (a de entrada e as vizinhas), e as do fundo é que sobram');
+    // páginas que sobram de um manual gerado não são "uma parte do projeto": nenhuma página lida de lá virou tela
+    const sphinx = (t) => `<!doctype html><html><head><meta name="generator" content="Sphinx 7.2"><title>${t}</title></head><body><p>manual</p></body></html>`;
+    const mn = path.join(raiz, 'com-manual'); poe(mn, { 'index.html': pag('Início'), 'contato.html': pag('Contato') }); for (let i = 0; i < 605; i++) poe(mn, { [`manual/cap-${i}.html`]: sphinx(`Capítulo ${i}`) });
+    const manual = await ler(mn);
+    igual([telas(manual), manual.cortado], [['tela:/', 'tela:/contato.html'], false], 'um site de duas páginas ao lado de um manual gerado com centenas: a leitura está inteira, e não diz que faltou projeto');
+    // já as que sobram de uma pasta de onde saíram telas fazem falta
+    const mt = path.join(raiz, 'com-muitas'); poe(mt, { 'index.html': pag('Início') }); for (let i = 0; i < 605; i++) poe(mt, { [`artigos/a-${i}.html`]: `<!doctype html><html><head><title>Artigo ${i}</title></head><body><p>texto</p></body></html>` });
+    const muitas = await ler(mt);
+    igual([telas(muitas).includes('tela:/'), muitas.cortado], [true, true], 'num site com mais páginas do que o trama lê, a leitura avisa que é uma parte');
   }
 
   /* ---------- o exemplo da versão web é o que o leitor acha hoje ---------- */

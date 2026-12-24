@@ -63,8 +63,10 @@ export function comecoDe(s?: { comeco?: unknown } | null): string {
 /** O caminho de um endereço, sem o que vem depois de `?` e `#`, e sem o começo do projeto (`/loja/clientes` → `/clientes`). Vazio quando não é um endereço. */
 export function rotaDe(url: string, comeco = ''): string {
   let p = ''; try { p = new URL(url).pathname; } catch { return ''; }
-  return comeco && (p === comeco || p.startsWith(`${comeco}/`)) ? p.slice(comeco.length) || '/' : p;
+  return semComeco(p, comeco);
 }
+/** Um caminho sem o começo do projeto (`/loja/clientes` → `/clientes`, `/loja` → `/`). O que não começa por ele fica como está. */
+export const semComeco = (caminho: string, comeco = ''): string => (comeco && (caminho === comeco || caminho.startsWith(`${comeco}/`)) ? caminho.slice(comeco.length) || '/' : caminho);
 /** O valor inteiro é só ponto? */
 export const soPonto = (v: string): boolean => sobe(v.trim());
 /** Este valor serve de exemplo no cartão da tela? Um ponto sozinho (ou dois), mesmo entre barras, mudaria de pasta, e não serve. */

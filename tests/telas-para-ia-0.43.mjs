@@ -150,9 +150,17 @@ const ix = le(LOJA), m = T.telasDe(ix), de = (rota) => m.telas.find((t) => t.rot
   const ix = le({ ...LOJA, 'next.config.mjs': "export default { basePath: '/docs' };" }), m = T.telasDe(ix), ped = m.telas.find((t) => t.rota === '/pedidos/[id]');
   igual(T.comecoDe(ix.s), '/docs', 'o leitor achou o começo do endereço');
   const da = (o) => I.telasParaIA(m, ix, o).telas.find((t) => t.endereco === '/pedidos/[id]');
-  igual(da({ fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/docs/pedidos/12', foi: '/docs/pedidos/12/itens' } } }).abre_em, '/docs/pedidos/12/itens', 'o retrato tirado no endereço que o próprio código escreve continua contando para onde a tela mandou');
+  igual(da({ fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/docs/pedidos/12', foi: '/docs/pedidos/12/itens' } } }).abre_em, '/pedidos/12/itens', 'o retrato tirado no endereço que o próprio código escreve continua contando para onde a tela mandou, e sem o começo do projeto, como o endereço das telas');
   igual(da({ fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/pedidos/12', foi: '/pedidos/12/itens' } } }).abre_em, undefined, 'a foto tirada fora do começo não é a do endereço do código');
   igual(da({ digitados: { [ped.id]: { id: '77' } }, fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/docs/pedidos/77', foi: '/docs/pedidos/77/itens' } } }).abre_em, undefined, 'e o retrato tirado com o valor da pessoa continua sem contar');
+  // a IA pode pedir a tela pelo endereço que vê no navegador, com o começo do projeto
+  const com = T.comecoDe(ix.s), acha = (q, c = com) => { const a = I.acharTela(m, q, c); return 'tela' in a ? a.tela.rota : 'candidatas' in a ? 'várias' : 'nada'; };
+  igual([acha('/docs/clientes'), acha('http://localhost:3000/docs/clientes/'), acha('/docs/pedidos/[id]'), acha('/docs'), acha('/docs/')], ['/clientes', '/clientes', '/pedidos/[id]', '/', '/'], 'a tela pedida pelo endereço inteiro, com o começo do projeto, é achada');
+  igual([acha('/clientes'), acha('Clientes')], ['/clientes', '/clientes'], 'e pelo endereço sem o começo e pelo nome, como antes');
+  igual([acha('/docs/clientes', ''), acha('/documentos/clientes'), acha('/docsclientes')], ['nada', 'nada', 'nada'], 'sem começo, ou com outro começo, o endereço não é de nenhuma tela');
+  // a tela cujo endereço é igual ao começo (/docs/docs): o endereço exato ganha
+  const dd = le({ ...LOJA, 'next.config.mjs': "export default { basePath: '/docs' };", 'app/docs/page.tsx': "export default function D() { return <h1>Documentos</h1>; }" }), md = T.telasDe(dd), achaD = (q) => { const a = I.acharTela(md, q, T.comecoDe(dd.s)); return 'tela' in a ? a.tela.rota : 'nada'; };
+  igual([achaD('/docs'), achaD('/docs/docs'), achaD('/docs/clientes')], ['/docs', '/docs', '/clientes'], 'quando uma tela tem o mesmo endereço que o começo, o pedido exato é o dela');
 }
 
 console.log(erros.length ? `${erros.join('\n')}\ntelas-para-ia: ${erros.length} de ${n} falharam` : `telas-para-ia: ${n} conferências, tudo certo`);

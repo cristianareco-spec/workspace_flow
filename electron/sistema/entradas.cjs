@@ -8,6 +8,7 @@ const { argsPy } = require('./python.cjs');
 const V = require('./valores.cjs');
 const E = require('./enderecos.cjs');
 const { atributos, GUARDA } = require('./usos.cjs');
+const C = require('./comeco.cjs');
 
 const VERBO = /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/;
 const bonito = (s) => s.replace(/[-_]+/g, ' ').replace(/([a-zà-ÿ])([A-Z])/g, '$1 $2').trim().replace(/^./, (c) => c.toUpperCase());
@@ -81,6 +82,8 @@ function telaDoJsx(S, d, ini, fim) {
 
 /* ---------- Telas ---------- */
 const ROTA_EXT = ['tsx', 'jsx', 'ts', 'js'];
+/** Um endereço maior que isto não é endereço de tela: é texto torto, ou rotas demais uma dentro da outra. */
+const MAX_ROTA = 2000;
 /** Remix e React Router 7: a tela de um módulo de rota, com o que roda no servidor antes dela. */
 function telaDoModulo(S, rota, arq) {
   const e = tela(S, rota, arq, entrega(S, arq, 'default'));
@@ -178,38 +181,134 @@ function telasDeArquivos(S) {
   }
   for (const f of depois) f();
 }
+/** O roteador de # e o de memória não montam endereço de site: o que vem escrito neles não é começo. */
+const SEM_ENDERECO = /^(?:Hash|Memory|Native|Static)Router$/;
+/** Que roteador é esta marca: 'navegador' (o do endereço do site), 'wouter', 'outro' (um componente do projeto), ou nenhum. */
+function tipoDeRoteador(arq, el) {
+  if (!/(?:^|\.)\w*Router$/.test(el.nome)) return '';
+  const p = el.nome.split('.'), imp = arq.nomes?.get(p[0]);
+  // import { BrowserRouter as Router }: o nome de verdade é o que veio do pacote
+  const real = p.length === 1 && imp?.de && imp.nome && imp.nome !== 'default' && imp.nome !== '*' ? imp.nome : p[p.length - 1], de = imp?.de ?? '';
+  if (SEM_ENDERECO.test(real)) return '';
+  if (/^(?:Browser|History|unstable_History)Router$/.test(real)) return 'navegador';
+  if (real !== 'Router') return 'outro';
+  return /^wouter(?:\/|$)/.test(de) ? 'wouter' : /^(?:react-router|@reach\/router|preact-router)/.test(de) ? 'navegador' : 'outro';
+}
+/** A marca recebe propriedades espalhadas ({...opcoes})? Então o que está escrito nela pode não ser o que vale. */
+function espalha(arq, el) {
+  const s = arq.esq;
+  for (let i = el.ini + 1 + el.nome.length; i < el.abre - 1;) {
+    i = espaco(s, i, el.abre);
+    if (s[i] === '{') return true;
+    const n = /^[@:\w$-]+/.exec(s.slice(i, Math.min(el.abre, i + 80)));
+    if (!n) { i++; continue; }
+    i = espaco(s, i + n[0].length, el.abre);
+    if (s[i] !== '=') continue;
+    i = espaco(s, i + 1, el.abre);
+    if (s[i] === '{') { const f = fecha(s, i); if (f < 0) return true; i = f + 1; }
+    else if (s[i] === '"' || s[i] === "'") { const f = s.indexOf(s[i], i + 1); if (f < 0) return true; i = f + 1; }
+    else i++;
+  }
+  return false;
+}
 /**
- * O começo do endereço escrito no roteador: <BrowserRouter basename="/painel">, createBrowserRouter(rotas, { basename }),
- * createRouter({ basepath }) e createWebHistory('/painel/'). Só o que dá para ler como texto fixo (comeco.cjs decide).
+ * O que cada roteador do projeto diz sobre o começo do endereço: <BrowserRouter basename="/painel">,
+ * createBrowserRouter(rotas, { basename }), createRouter({ routeTree, basepath }) e createWebHistory('/painel/').
+ * Cada um vira { arquivo, v } (o texto escrito; vazio quando não há nada escrito, que é a raiz), { arquivo, segue }
+ * (ele segue o empacotador: import.meta.env.BASE_URL) ou só { arquivo } (uma conta: só se sabe com o projeto rodando).
+ * Aqui nada é resolvido nem seguido: quem junta tudo é comeco.cjs.
  */
-function comecosDoRoteador(S) {
-  const achados = new Set();
-  for (const arq of S.comTexto(/\bbasename\b|\bbasepath\b|\bcreateWebHistory\s*\(|<Router\b/)) {
+function roteadoresDe(S) {
+  const achados = [];
+  for (const arq of S.comTexto(/<[\w$.]*Router\b|\bcreate(?:Browser)?Router\s*\(|\bcreateWebHistory\s*\(/)) {
     if (arq.lang !== 'js') continue;
-    const s = arq.esq, poe = (t) => { if (typeof t === 'string' && t) achados.add(t); }, doValor = (v) => { if (v && v[1] > v[0]) poe(textoEm(S, arq, v)); };
-    // no roteador de # e no de memória, o que vem escrito não é começo de endereço
-    for (const el of arq.els) { if (!/(?:^|\.)\w*Router$/.test(el.nome) || /(?:Hash|Memory)Router$/.test(el.nome)) continue; const a = atributos(arq, el), b = a.get('basename') ?? a.get('base'); if (b) { if (b.texto !== undefined) poe(b.texto); else doValor(b.v); } }
-    for (const m of s.matchAll(/(?<![\w$.])create(?:Browser)?Router\s*\(/g)) {
-      const a = m.index + m[0].length - 1, f = fecha(s, a); if (f < 0) continue;
-      // só o objeto que é argumento da chamada: um `basename` perdido dentro de uma rota não é o do roteador
-      for (const [x, y] of partes(s, a + 1, f)) { const o = espaco(s, x, y); if (s[o] !== '{') continue; const fim = fecha(s, o); if (fim < 0 || fim > y) continue; const k = chaves(arq, o + 1, fim); doValor((k.get('basename') ?? k.get('basepath'))?.v); }
+    const s = arq.esq, poe = (x) => achados.push({ arquivo: arq.caminho, ...x });
+    const doValor = ([a, b]) => { const t = C.textoFixo(s, arq.cod, a, b); poe(t !== undefined ? { v: t } : C.segue(arq.src, a, b) ? { segue: true } : {}); };
+    const daChave = (k, nome) => { const x = k.valor(nome); if (x.ausente) poe({ v: '' }); else if (x.v) doValor(x.v); else poe({}); };
+    /** As chaves de um argumento que é um objeto escrito ali mesmo. */
+    const objeto = ([x, y]) => (s[x] === '{' && fecha(s, x) === y - 1 ? C.chavesDe(s, arq.cod, x + 1, y - 1) : undefined);
+    for (const el of arq.els ?? []) {
+      const tipo = tipoDeRoteador(arq, el);
+      if (!tipo) continue;
+      const a = atributos(arq, el), b = a.get('basename') ?? a.get('basepath') ?? (tipo === 'wouter' ? a.get('base') : undefined);
+      if (tipo === 'wouter' && a.has('hook')) continue; // o wouter com outro jeito de ler o endereço (o de #, o de memória)
+      if (!b) { if (tipo !== 'outro') poe(espalha(arq, el) ? {} : { v: '' }); continue; }
+      if (espalha(arq, el)) poe({}); else if (b.texto !== undefined) poe({ v: b.texto }); else if (b.v && b.v[1] > b.v[0]) doValor(b.v); else poe({});
     }
-    for (const m of s.matchAll(/(?<![\w$.])createWebHistory\s*\(/g)) { const a = m.index + m[0].length - 1, f = fecha(s, a); if (f > a + 1) doValor([espaco(s, a + 1, f), f]); }
+    for (const m of s.matchAll(/(?<![\w$.])(createBrowserRouter|createRouter|createWebHistory)\s*\(/g)) {
+      if (/\bfunction\s*\*?\s*$/.test(s.slice(Math.max(0, m.index - 16), m.index))) continue; // a função do próprio projeto com esse nome
+      const a = m.index + m[0].length - 1, f = fecha(s, a);
+      if (f < 0) { poe({}); continue; }
+      const args = partes(s, a + 1, f);
+      if (m[1] === 'createWebHistory') { if (args.length) doValor(args[0]); else poe({ v: '' }); continue; }
+      if (m[1] === 'createBrowserRouter') { const k = args.length > 1 ? objeto(args[1]) : undefined; if (args.length < 2) poe({ v: '' }); else if (k) daChave(k, 'basename'); else poe({}); continue; }
+      // createRouter: no Vue Router (o que tem `history`), o começo vem do createWebHistory; no TanStack (o que tem `routeTree`), de `basepath`
+      const k = args.length ? objeto(args[0]) : undefined;
+      if (k?.tem('routeTree')) daChave(k, 'basepath');
+    }
   }
   return achados;
 }
 /** O que fica em volta de várias telas (layout): só aparece se fizer alguma coisa. */
 /** O que não mostra nada de seu: o lugar das filhas, um desvio, um provedor. */
 const PASSA = /^(?:Outlet|Navigate|Redirect|RouterView|router-view|Suspense|suspense|Fragment|React\.Fragment|StrictMode|React\.StrictMode|Transition|transition|KeepAlive|keep-alive|template|slot|component)?$|(?:Provider|Boundary)$/;
-/** O componente de uma rota-mãe só deixa passar as filhas (um guarda, um provedor)? Então o endereço dela não tem tela própria. */
-function soPassa(d) {
-  if (/\.vue$/i.test(d.arq.caminho)) {
-    const t = /<template\b[^>]*>([\s\S]*)<\/template>/i.exec(d.arq.src ?? '')?.[1], tags = t === undefined ? [] : [...t.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<([\w.-]+)/g)].map((m) => m[1]);
-    return tags.length > 0 && tags.every((x) => PASSA.test(x));
+/** O lugar onde as filhas aparecem. */
+const LUGAR = /^(?:Outlet|RouterView|router-view)$/;
+/**
+ * Todas as marcas do <template> de uma página Vue só deixam passar? Lido uma vez por arquivo, de ponta a ponta e sem
+ * voltar atrás: um arquivo enorme, com mil <template> ou comentários sem fechar, não prende a leitura.
+ */
+function vuePassa(arq) {
+  if (arq.vuePassa !== undefined) return arq.vuePassa;
+  const src = arq.src ?? '', a = src.search(/<template\b/i), g = a < 0 ? -1 : src.indexOf('>', a), b = src.lastIndexOf('</template>');
+  let tem = false, ok = g >= 0 && b > g;
+  for (let i = g + 1; ok && i < b;) {
+    const c = src.indexOf('<', i);
+    if (c < 0 || c >= b) break;
+    if (src.startsWith('<!--', c)) { const f = src.indexOf('-->', c + 4); if (f < 0 || f >= b) break; i = f + 3; continue; }
+    const m = /^<([\w.-]+)/.exec(src.slice(c, c + 80));
+    if (m) { tem = true; if (!PASSA.test(m[1])) ok = false; }
+    i = c + 1;
   }
-  const els = (d.arq.els ?? []).filter((x) => x.ini >= d.ini && x.fim <= d.fim);
+  return (arq.vuePassa = ok && tem);
+}
+/**
+ * As marcas que contam para saber se um trecho só deixa passar. Ficam de fora as escritas dentro de um atributo de uma
+ * marca que só deixa passar: a espera de um Suspense (fallback), o erro de um Boundary. `els` vem na ordem do arquivo.
+ */
+function semEsperas(els) {
+  const out = []; let ate = -1;
+  for (const x of els) { if (x.ini < ate) continue; out.push(x); if (PASSA.test(x.nome)) ate = Math.max(ate, x.abre); }
+  return out;
+}
+/** O componente de uma rota-mãe só deixa passar as filhas (um guarda, um provedor)? Então o endereço dela não tem tela própria. */
+function soPassa(d) { return (d.passa ??= soPassaLido(d)); }
+function soPassaLido(d) {
+  if (/\.vue$/i.test(d.arq.caminho)) return vuePassa(d.arq);
+  const els = (d.arq.els ?? []).filter((x) => x.ini >= d.ini && x.fim <= d.fim), texto = d.arq.esq.slice(d.ini, d.fim);
   // sem nenhuma marca de tela escrita: só é guarda quando devolve as filhas
-  return els.length ? els.every((x) => PASSA.test(x.nome)) : d.tipo !== 'arquivo' && /\buseOutlet\s*\(|\bchildren\b/.test(d.arq.esq.slice(d.ini, d.fim));
+  if (!els.length) return d.tipo !== 'arquivo' && /\buseOutlet\s*\(|\bchildren\b/.test(texto);
+  const contam = semEsperas(els);
+  if (contam.every((x) => PASSA.test(x.nome))) return true;
+  // Com marcas dele: ainda é guarda quando o lugar das filhas aparece sozinho numa das respostas (return <Outlet />), e
+  // o resto é o que ele mostra enquanto espera ou quando desvia. Com alguma coisa em volta ou ao lado do lugar das
+  // filhas (um menu, um título), é tela.
+  const raizDe = (p) => els.find((x) => x.ini <= p && x.fim > p);
+  const lugares = [
+    ...els.filter((x) => LUGAR.test(x.nome)).map((x) => raizDe(x.ini)),
+    ...[...texto.matchAll(/\breturn\s+(?:props\s*\.\s*)?children\b/g)].map(() => undefined), // devolve as filhas sem nada em volta
+    // {children} só é o lugar das filhas dentro de uma marca: fora dela é o nome sendo tirado das propriedades
+    ...[...texto.matchAll(/\{\s*(?:props\s*\.\s*)?children\s*\}/g)].map((m) => raizDe(d.ini + m.index)).filter(Boolean),
+  ];
+  if (!lugares.length || lugares.length > 12) return false;
+  return lugares.every((raiz) => !raiz || contam.every((x) => x.ini < raiz.ini || x.fim > raiz.fim || PASSA.test(x.nome)));
+}
+/** O que está escrito na própria rota, sem um componente do projeto por trás (element: <Outlet />, component: RouterView), só deixa passar? */
+function passaDireto(S, arq, modulo, [a, b]) {
+  const els = semEsperas((arq.els ?? []).filter((x) => x.ini >= a && x.fim <= b));
+  if (els.length) return els.length <= 40 && els.every((x) => { if (PASSA.test(x.nome)) return true; const d = /^[A-Z]/.test(x.nome) && !x.nome.includes('.') ? componente(S, modulo, x.nome, x.ini + 1) : undefined; return !!d && soPassa(d); });
+  const n = /^\s*([\w$.]+)\s*$/.exec(arq.esq.slice(a, b));
+  return !!n && PASSA.test(n[1]);
 }
 function moldura(S, rota, arq, d) {
   if (d) novaEntrada(S, 'moldura', `moldura:${rota}`, { nome: rota === '/' ? 'Em volta de todas as telas' : `Em volta de ${rota}`, rota, arquivo: d.arq.caminho, linha: linhaDe(d.arq, d.em ?? d.ini), ds: [marca(d, { tela: true })] });
@@ -219,28 +318,46 @@ function telasDeRotas(S) {
   for (const arq of S.comTexto(/<Route\b|\bpath\s*:|\bcreate(?:File|Lazy|Root)?\w*Route\w*\b|\.Screen\b/)) {
     const deps = S.dono(arq.caminho)?.deps ?? {};
     if (!Object.keys(deps).some((k) => /^(?:react-router|vue-router|wouter|@tanstack\/react-router|@react-navigation|@reach\/router|preact-router|react-native)/.test(k))) continue;
-    const s = arq.esq, nos = [];
+    const s = arq.esq, nos = [], vistos = new Set();
     for (const el of arq.els) {
       const nav = /\.Screen$/.test(el.nome);
       if (el.nome !== 'Route' && !nav && !/^(?:PrivateRoute|ProtectedRoute|PublicRoute|AuthRoute|RotaPrivada)$/.test(el.nome)) continue;
       const a = atributos(arq, el), alvo = a.get('element') ?? a.get('component') ?? a.get('Component') ?? a.get('children') ?? a.get('render'), p = a.get(nav ? 'name' : 'path');
       nos.push({ ini: el.ini, fim: el.fim, dentro: [el.abre, el.fecha], path: p?.texto ?? (p?.v ? textoEm(S, arq, p.v) : undefined), index: a.has('index'), alvo: alvo?.v, filho: !alvo && el.fecha > el.abre ? [el.abre, el.fecha] : undefined, nav });
+      vistos.add(el.ini);
     }
     for (const m of s.matchAll(/(?<![\w$.])(?:path|index)\s*:/g)) {
       const ini = abreObjeto(s, m.index), f = ini < 0 ? -1 : fecha(s, ini);
-      if (f < 0 || nos.some((n) => n.ini === ini)) continue;
+      if (f < 0 || vistos.has(ini)) continue;
+      vistos.add(ini);
       const k = chaves(arq, ini + 1, f), alvo = k.get('element') ?? k.get('Component') ?? k.get('component') ?? k.get('lazy');
-      if (!alvo && !k.has('children')) continue;
-      nos.push({ ini, fim: f + 1, dentro: k.get('children')?.v ?? [f, f], path: k.get('path')?.v ? textoEm(S, arq, k.get('path').v) : undefined, index: k.has('index'), alvo: alvo?.v ?? (alvo ? [alvo.ini, alvo.fim] : undefined), pai: /\bgetParentRoute\s*:/.test(s.slice(ini, f)), desvia: k.has('redirect') });
+      // a rota sem tela que só manda para outro endereço (redirect, ou um loader que desvia) não vira cartão, mas é dona do endereço dela
+      const so = !alvo && !k.has('children') && (k.has('redirect') || (k.has('loader') && /\bredirect\w*\s*\(/.test(s.slice(ini, f))));
+      if (!alvo && !k.has('children') && !so) continue;
+      nos.push({ ini, fim: f + 1, dentro: k.get('children')?.v ?? [f, f], path: k.get('path')?.v ? textoEm(S, arq, k.get('path').v) : undefined, index: k.has('index'), alvo: alvo?.v ?? (alvo ? [alvo.ini, alvo.fim] : undefined), pai: /\bgetParentRoute\s*:/.test(s.slice(ini, f)), desvia: k.has('redirect'), so });
     }
-    if (!nos.length) continue;
-    (arq.rotasEm ??= []).push(...nos.map((n) => [n.ini, n.fim]));
+    if (!nos.some((n) => !n.so)) continue;
+    (arq.rotasEm ??= []).push(...nos.filter((n) => !n.so).map((n) => [n.ini, n.fim]));
     const modulo = decl(arq, '', 0, s.length, { tipo: 'arquivo' });
-    const dentroDe = (n) => nos.filter((x) => x !== n && x.ini >= n.dentro[0] && x.fim <= n.dentro[1]);
-    const rotaDoNo = (n) => { let r = ''; for (const x of [...nos.filter((x) => x !== n && n.ini >= x.dentro[0] && n.fim <= x.dentro[1]).sort((a, b) => a.ini - b.ini), n]) { const p = x.path ?? ''; r = p.startsWith('/') ? p : `${r}/${p}`; } return r; };
+    // Quem é mãe de quem e o endereço de cada rota, numa passada só: os nós na ordem em que estão escritos, e uma
+    // pilha com os que ainda estão abertos. (Perguntar a cada nó por todos os outros travava num arquivo com
+    // centenas de rotas uma dentro da outra.)
+    const abertos = [], porRota = new Map();
+    for (const n of [...nos].sort((a, b) => a.ini - b.ini || b.fim - a.fim)) {
+      while (abertos.length && abertos[abertos.length - 1].fim <= n.ini) abertos.pop();
+      let mae; for (let i = abertos.length - 1; i >= 0 && !mae; i--) { const x = abertos[i]; if (n.ini >= x.dentro[0] && n.fim <= x.dentro[1]) mae = x; }
+      const p = n.path ?? '', base = mae ? mae.rota : '';
+      n.rota = p.startsWith('/') ? p : base.length > MAX_ROTA ? base : `${base}/${p}`;
+      if (mae) mae.temFilhos = true;
+      abertos.push(n);
+      if ((n.index || n.path !== undefined) && n.rota.length <= MAX_ROTA) { const r = limpa(n.rota); if (!porRota.has(r)) porRota.set(r, []); porRota.get(r).push(n); }
+    }
+    /** Alguma rota de dentro desta fica com este endereço (a filha index, a de caminho vazio, a que só desvia)? */
+    const tomado = (n, r) => { for (const x of porRota.get(r) ?? []) { if (x.ini >= n.dentro[1]) break; if (x !== n && x.ini >= n.dentro[0] && x.fim <= n.dentro[1]) return true; } return false; };
     for (const n of nos) {
-      const filhas = dentroDe(n), temFilhos = filhas.length > 0;
-      let rota = rotaDoNo(n);
+      if (n.so || n.rota.length > MAX_ROTA) continue;
+      const temFilhos = !!n.temFilhos;
+      let rota = n.rota;
       if (rota === '/*' || rota === '*' || /\/\*$/.test(rota)) { if (!temFilhos && !n.path?.replace(/\/?\*$/, '')) continue; rota = rota.replace(/\/?\*$/, ''); }
       const v = n.alvo ?? n.filho;
       if (v && /^\s*<(?:Navigate|Redirect)\b/.test(s.slice(v[0], v[1]))) continue; // só manda para outra rota: não é tela
@@ -251,7 +368,8 @@ function telasDeRotas(S) {
         // A mãe com endereço próprio também é tela: sem uma filha que fique com o endereço dela (index, ou caminho vazio
         // no Vue Router), abrir /clientes mostra a própria mãe, com o lugar das filhas vazio. O que está escrito nela é
         // dela, e não um menu. Fica de fora a que só deixa passar (um guarda, um provedor) e a que só desvia.
-        const propria = n.alvo && !n.desvia && !!n.path?.replace(/\/?\*$/, '') && !(d && soPassa(d)) && !filhas.some((x) => (x.index || x.path !== undefined) && limpa(rotaDoNo(x)) === limpa(rota));
+        // O que está escrito na própria rota conta igual: element: <Outlet /> e component: RouterView só deixam passar.
+        const propria = n.alvo && !n.desvia && !!n.path?.replace(/\/?\*$/, '') && !(d ? soPassa(d) : passaDireto(S, arq, modulo, n.alvo)) && !tomado(n, limpa(rota));
         if (!propria || !tela(S, limpa(rota), arq, d, d ? undefined : { linha: linhaDe(arq, n.ini) })) moldura(S, limpa(rota), arq, d);
         continue;
       }
@@ -656,8 +774,12 @@ function acoes(S) {
 
 function entradas(S, folhas) {
   pontes(S); acoes(S);
-  telasDeRotas(S); telasDeArquivos(S);
-  S.comecos = comecosDoRoteador(S);
+  // de onde veio cada tela: quem monta o endereço dela é o roteador ('rota') ou o framework da pasta ('arquivo')
+  S.origem = new Map();
+  const marcaOrigem = (de) => { for (const e of S.entradas.values()) if (e.tipo === 'tela' && !S.origem.has(e.id)) S.origem.set(e.id, de); };
+  telasDeRotas(S); marcaOrigem('rota');
+  telasDeArquivos(S); marcaOrigem('arquivo');
+  S.roteadores = roteadoresDe(S);
   if (![...S.entradas.values()].some((e) => e.tipo === 'tela')) telasSoltas(S);
   apisDeArquivos(S); apisDeRoteador(S); apisDoNest(S); trpc(S); canais(S); apisPython(S);
   tarefas(S, folhas);

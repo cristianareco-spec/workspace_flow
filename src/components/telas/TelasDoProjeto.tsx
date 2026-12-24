@@ -11,7 +11,7 @@ import { abrirTelas, useAbertos } from '../../data/frotaAbertos';
 import { comPedido, desdeDe, fimDoTexto, pedidoAqui, quemMexe, type NaPeca, type Olhar } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
 import { guardarRascunho } from '../../data/rascunhos';
-import { comecoDe, contagem, encerraSessao, enderecoDaTela, enderecoDe, exemploServe, exemplosDe, LARG_TELA, moldesDe, montarTelas, rodadaDevida, rotaDe, telasDe, type ParaFoto, type TelaProj, type XY } from '../../data/telasProjeto';
+import { comecoDe, contagem, encerraSessao, enderecoDaTela, enderecoDe, exemploServe, exemplosDe, LARG_TELA, moldesDe, montarTelas, rodadaDevida, rotaDe, semComeco, telasDe, type ParaFoto, type TelaProj, type XY } from '../../data/telasProjeto';
 import { abrirEditor, abrirTerminal, copiaDe } from '../frota/Abertos';
 import { leituras, leReal, useDaPasta, useLido, useVigia, useVigiar } from '../frota/lido';
 import { Pontas } from '../frota/Nos';
@@ -99,8 +99,8 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
     void tirarRetratos(root, lista, (fim) => {
       if (fim === 'feita') { c.falhas = 0; if (inteira) { c.visual = v; if (codigo) retratosValem(root, codigo); } }
       else if (fim !== 'trocada') c.falhas++;
-    });
-  }, [root, visual, codigo]);
+    }, comeco);
+  }, [root, visual, codigo, comeco]);
   /*
    * A câmera só trabalha sozinha quando há o que fotografar (data/telasProjeto.ts → rodadaDevida): as telas sem retrato, e tudo
    * de novo quando o código ou o estilo mudou desde a última rodada inteira. Voltar à aba não fotografa o projeto outra vez.
@@ -150,9 +150,9 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
     exemplo: (t, v) => {
       const limpo = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim().slice(0, 200)]).filter(([, x]) => x && exemploServe(x)));
       setExemplos((a) => { const n = { ...a }; if (Object.keys(limpo).length) n[t.id] = limpo; else delete n[t.id]; guardar(EXEMPLOS, root, Object.keys(n).length ? n : undefined); return n; });
-      const url = noAr && cam ? enderecoDe(r.url, t, { ...(ix ? exemplosDe(ix, t) : {}), ...limpo }, comeco) : ''; if (url) tirarUm(root, t.id, url);
+      const url = noAr && cam ? enderecoDe(r.url, t, { ...(ix ? exemplosDe(ix, t) : {}), ...limpo }, comeco) : ''; if (url) tirarUm(root, t.id, url, comeco);
     },
-    deNovo: (t) => { const url = enderecos.get(t.id); if (url && cam) tirarUm(root, t.id, url); },
+    deNovo: (t) => { const url = enderecos.get(t.id); if (url && cam) tirarUm(root, t.id, url, comeco); },
   }), [demo, noAr, rodada, fotos, agora, enderecos, valores, quem, novas, comeco, verTarefa, root, nome, pasta, lente, ir, olhar.lente, cam, r.url, ix]);
 
   if (!ix || !leitura || !m) return (
@@ -287,7 +287,7 @@ function Foto({ t, f, url, nova, c }: { t: TelaProj; f?: Retrato; url: string; n
             : !c.noAr ? ['monitor', 'O retrato aparece com o projeto no ar.']
               : !url ? ['monitor', 'Sem endereço para abrir.']
                 : agora ? null : c.rodando ? ['clock', 'Na fila do retrato.'] : ['camera', 'Sem retrato ainda.'];
-  const dica = nova ? 'Esta tela só existe na cópia do agente. O retrato vem depois de juntar.' : f?.foto ? `Retrato ${haQuanto(Date.now() - f.quando)}${f.foi ? `. Abriu em ${f.foi}` : ''}${f.fora ? `. Tenta sair para ${f.fora}` : ''}${f.erro ? `. Da última vez: ${f.erro.replace(/[.\s]+$/, '')}` : ''}. Toque para editar esta tela.` : sai ? 'Toque para abrir no Editor de telas. Abrir esta tela encerra a sua sessão no projeto.' : t.solta ? 'Toque para abrir o projeto no Editor de telas, na entrada.' : 'Toque para abrir esta tela no Editor de telas.';
+  const dica = nova ? 'Esta tela só existe na cópia do agente. O retrato vem depois de juntar.' : f?.foto ? `Retrato ${haQuanto(Date.now() - f.quando)}${f.foi ? `. Abriu em ${semComeco(f.foi, c.comeco)}` : ''}${f.fora ? `. Tenta sair para ${f.fora}` : ''}${f.erro ? `. Da última vez: ${f.erro.replace(/[.\s]+$/, '')}` : ''}. Toque para editar esta tela.` : sai ? 'Toque para abrir no Editor de telas. Abrir esta tela encerra a sua sessão no projeto.' : t.solta ? 'Toque para abrir o projeto no Editor de telas, na entrada.' : 'Toque para abrir esta tela no Editor de telas.';
   const falhou = !agora && !c.demo && !!f?.erro && !f.foto && !!url;
   return (
     <div className={`tq-foto${pulsa ? ' mudou' : ''}${agora ? ' agora' : ''}`}>
@@ -298,7 +298,7 @@ function Foto({ t, f, url, nova, c }: { t: TelaProj; f?: Retrato; url: string; n
         {!motivo && !f?.foto && !c.demo && <span className="tq-vazio espera" />}
       </button>
       {agora && <span className="tq-selo-foto"><i />Fotografando</span>}
-      {!agora && !!f?.foto && !!f.foi && <span className="tq-selo-foto" title={ABRIU_EM}>abriu em {f.foi}<span className="tq-so-leitor">. {ABRIU_EM}</span></span>}
+      {!agora && !!f?.foto && !!f.foi && <span className="tq-selo-foto" title={ABRIU_EM}>abriu em {semComeco(f.foi, c.comeco)}<span className="tq-so-leitor">. {ABRIU_EM}</span></span>}
       {!agora && !!f?.foto && !!f.fora && <span className="tq-selo-foto" title={SAI_PARA}>sai para {f.fora}<span className="tq-so-leitor">. {SAI_PARA}</span></span>}
       {falhou && <button type="button" className="btn sm tq-de-novo nodrag" onClick={() => c.deNovo(t)}>Tentar de novo</button>}
     </div>

@@ -14,6 +14,7 @@
  * `cameraDe`.
  */
 const fs = require('node:fs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto');
+const { limpo: comecoLimpo } = require('./sistema/comeco.cjs');
 
 // A sessão das páginas do projeto: a mesma do Editor de telas (src/components/telas/Quadro.tsx) e das janelas da Frota.
 // Quem cuida das permissões dela é electron/accounts.cjs; quem deixa uma página embutida entrar nela é electron/browser.cjs.
@@ -38,23 +39,33 @@ const comPrazo = (p, ms, frase) => { let t; return Promise.race([p, new Promise(
 function local(t) {
   try { const u = new URL(String(t)); return /^https?:$/.test(u.protocol) && !u.username && !u.password && /^(([a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) ? u.href : ''; } catch { return ''; }
 }
-/** Abrir este endereço tira a pessoa da conta dela no projeto (sair, logout)? A mesma regra de `encerraSessao` (src/data/telasProjeto.ts). */
+/** O começo do endereço de um projeto servido num caminho (`/loja`), conferido: só pastas simples. Qualquer outra coisa não é começo. */
+const comecoDe = (v) => (typeof v === 'string' ? comecoLimpo(v) : '');
+/**
+ * Abrir este endereço tira a pessoa da conta dela no projeto (sair, logout)? A mesma regra de `encerraSessao`
+ * (src/data/telasProjeto.ts). `comeco`: o começo do endereço do projeto, que não é uma tela: num projeto servido em
+ * /sair, /sair/clientes é a tela de clientes, e /sair/sair é a de sair.
+ */
 const SAI = /^(sair|deslogar|desconectar|log[-_]?(out|off)|sign[-_]?(out|off)|encerrar[-_]?sess[aã]o)$/;
-function encerra(u) {
+function encerra(u, comeco = '') {
   let caminho = ''; try { caminho = new URL(String(u)).pathname; } catch { return false; }
+  const c = comecoDe(comeco); if (c && (caminho === c || caminho.startsWith(`${c}/`))) caminho = caminho.slice(c.length);
   return caminho.split('/').some((p) => { let x = p; try { x = decodeURIComponent(p); } catch { /* fica como veio */ } return SAI.test(x.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, '')); });
 }
 /** As janelas que só fotografam. A sessão não concede nem pergunta nada por elas (electron/accounts.cjs). */
 const caladas = new WeakSet();
 const calada = (wc) => !!wc && typeof wc === 'object' && caladas.has(wc);
 const lugarDe = (u) => { try { return new URL(u).hostname.slice(0, MAX_FATO) || 'outro endereço'; } catch { return 'outro endereço'; } };
-/** O que a tela pediu, já conferido: no máximo 60 telas, cada uma com um nome curto e um endereço deste computador. A tela de sair fica de fora. */
-function pedidos(itens) {
-  const out = [], vistos = new Set();
+/**
+ * O que a tela pediu, já conferido: no máximo 60 telas, cada uma com um nome curto e um endereço deste computador. A tela
+ * de sair fica de fora. `comeco`: o começo do endereço do projeto, quando ele é servido num caminho; segue com cada pedido.
+ */
+function pedidos(itens, comeco) {
+  const out = [], vistos = new Set(), c = comecoDe(comeco);
   for (const x of Array.isArray(itens) ? itens : []) {
     const id = typeof x?.id === 'string' ? x.id : '', url = local(x?.url);
-    if (!id || id.length > 400 || !url || url.length > MAX_URL || vistos.has(id) || encerra(url)) continue;
-    vistos.add(id); out.push({ id, url }); if (out.length >= MAX_TELAS) break;
+    if (!id || id.length > 400 || !url || url.length > MAX_URL || vistos.has(id) || encerra(url, c)) continue;
+    vistos.add(id); out.push(c ? { id, url, comeco: c } : { id, url }); if (out.length >= MAX_TELAS) break;
   }
   return out;
 }
@@ -125,7 +136,7 @@ async function limpar(wc) {
 // A janela desenha fora da tela (offscreen). Numa janela só escondida a página quase para: as animações de entrada ficam
 // pela metade e a foto sai apagada. Assim a página anima como se estivesse aberta, e nada aparece para a pessoa.
 function cameraDe({ BrowserWindow }) {
-  let win = null, soltar = () => undefined, vez = null; // `vez`: a foto que está sendo tirada agora
+  let win = null, soltar = () => undefined, vez = null, doProjeto = null; // `vez`: a foto que está sendo tirada agora; `doProjeto`: de que endereço ela é
   const fechar = () => { const w = win; win = null; soltar(); soltar = () => undefined; if (w && !w.isDestroyed()) w.destroy(); };
   const abre = () => {
     if (win && !win.isDestroyed()) return win;
@@ -144,9 +155,12 @@ function cameraDe({ BrowserWindow }) {
     // momento, e este aviso chega depois de a abertura já ter dado erro. Um quadro embutido de outro site (um vídeo, um
     // mapa) faz parte da tela e fica.
     // A tela de sair também é barrada: a câmera usa a sessão do Editor de telas, e seguir até lá tiraria a pessoa da conta dela.
+    // O começo do projeto só é descontado em endereço do próprio projeto que está sendo fotografado. Para qualquer
+    // outro (outra porta deste computador, onde pode estar outro projeto), vale a regra inteira.
+    const comecoPara = (para) => { try { return doProjeto && new URL(para).origin === doProjeto.origem ? doProjeto.comeco : ''; } catch { return ''; } };
     const sai = (e, u, _noLugar, principal) => {
       const para = e?.url ?? u, topo = e?.isMainFrame ?? principal ?? true; if (!topo) return;
-      if (!local(para)) { e.preventDefault(); if (vez) vez.fora = lugarDe(para); } else if (encerra(para)) { e.preventDefault(); if (vez) vez.sairia = true; }
+      if (!local(para)) { e.preventDefault(); if (vez) vez.fora = lugarDe(para); } else if (encerra(para, comecoPara(para))) { e.preventDefault(); if (vez) vez.sairia = true; }
     };
     wc.on('will-navigate', sai); wc.on('will-redirect', sai);
     wc.on('did-navigate', (_e, u) => {
@@ -162,15 +176,17 @@ function cameraDe({ BrowserWindow }) {
   return {
     /**
      * Abre o endereço e devolve a foto. `fora`: para onde a página tentou sair. `foi`: o caminho em que ela parou, quando é outro.
-     * `pressa`: as telas de antes demoraram demais, e esta espera menos para montar.
+     * `pressa`: as telas de antes demoraram demais, e esta espera menos para montar. `comeco`: o começo do endereço do projeto.
      */
-    async tirar(url, { pressa = false } = {}) {
+    async tirar(url, { pressa = false, comeco = '' } = {}) {
       if (!local(url)) throw new Error('Só fotografo endereços deste computador.');
-      if (encerra(url)) throw new Error('Esta tela encerra a sessão. Fica sem retrato.');
+      const c = comecoDe(comeco);
+      if (encerra(url, c)) throw new Error('Esta tela encerra a sessão. Fica sem retrato.');
       const wc = abre().webContents, r = {};
       // começa de uma folha em branco: sem isto, o mesmo endereço (ou só o # diferente) não recarrega
       if (wc.getURL() && wc.getURL() !== 'about:blank') await limpar(wc);
-      vez = r; let presa = false; // a tela não respondeu no prazo: pode estar travada, e a janela dela não serve para a próxima
+      vez = r; doProjeto = c ? { origem: new URL(url).origin, comeco: c } : null;
+      let presa = false; // a tela não respondeu no prazo: pode estar travada, e a janela dela não serve para a próxima
       try {
         const abriu = await abrir(wc, url, r, pressa ? ESPERA_CURTA : ESPERA);
         // a ida para fora foi barrada antes de qualquer tela abrir: não há foto
@@ -189,7 +205,7 @@ function cameraDe({ BrowserWindow }) {
         return semSobras(r);
       } catch (e) { if (e?.lento) presa = true; if (r.baixa && !e?.calado) throw new Error(BAIXA); throw e; }
       // a janela de uma tela que travou vai embora: fechar é o que solta o programa dela, e a próxima foto abre outra
-      finally { vez = null; if (presa) fechar(); else if (win && !win.isDestroyed()) await limpar(wc); }
+      finally { vez = null; doProjeto = null; if (presa) fechar(); else if (win && !win.isDestroyed()) await limpar(wc); }
     },
     fechar,
   };
@@ -253,7 +269,7 @@ function criar({ camera, pasta, avisa = () => undefined, agora = Date.now, vivo 
         avisa(r.quem, j.id, { andando: true });
         emCurso = r.base; atual = r;
         const m = await daBase(r.base), antes = m.get(j.id), vez = esquecidos.get(r.base) ?? 0; let x;
-        try { x = await camera.tirar(j.url, { pressa: r.lentos >= PRESSA }); } catch (e) { x = { erro: String(e?.message ?? e).slice(0, 200), calado: !!e?.calado, lento: !!e?.lento }; }
+        try { x = await camera.tirar(j.url, { pressa: r.lentos >= PRESSA, ...(j.comeco ? { comeco: j.comeco } : {}) }); } catch (e) { x = { erro: String(e?.message ?? e).slice(0, 200), calado: !!e?.calado, lento: !!e?.lento }; }
         // as fotos deste projeto foram esquecidas no meio desta: ela não fica guardada nem aparece na tela
         if ((esquecidos.get(r.base) ?? 0) !== vez) { r.falta--; acabou(r); continue; }
         // o servidor do projeto parou de responder: não adianta tentar as outras telas
@@ -328,7 +344,7 @@ function setup({ ipcMain, trusted, ensure, send, userData, camera, vivo }) {
   // as fotos são do projeto que está no ar; a cópia de um agente não roda aqui
   const base = async (root) => { if (/^frota:/.test(String(root ?? ''))) throw new Error('Os retratos são do projeto, não da cópia de um agente.'); return ensure(root); };
   ipcMain.handle('telas:retratos', async (e, root) => { trusted(e); return m.ver(await base(root)); });
-  ipcMain.handle('telas:retratar', async (e, root, itens, junta) => { trusted(e); return m.tirar(await base(root), String(root), pedidos(itens), junta === true); });
+  ipcMain.handle('telas:retratar', async (e, root, itens, junta, comeco) => { trusted(e); return m.tirar(await base(root), String(root), pedidos(itens, comeco), junta === true); });
   ipcMain.handle('telas:retratos-parar', async (e, root) => { trusted(e); m.parar(await base(root)); });
   ipcMain.handle('telas:retratos-esquecer', async (e, root) => { trusted(e); await m.esquecer(await base(root)); });
   setTimeout(() => void m.faxina(), 45000).unref?.();

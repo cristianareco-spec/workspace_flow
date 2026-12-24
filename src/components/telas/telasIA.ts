@@ -64,7 +64,7 @@ export async function verTelasIA(root: string): Promise<Record<string, unknown>>
  * a pessoa. `mostrar` leva a pessoa até onde a janela aparece: é chamado assim que a janela existe, antes de esperar a tela.
  */
 export async function abrirTelaIA(root: string, projeto: string, pedido: string, exemplo: unknown, mostrar: () => void = () => undefined): Promise<{ output: Record<string, unknown>; tela: string; aberta: boolean; /** Por que não abriu, quando não é o projeto parado. */ resumo?: string }> {
-  const ix = await indiceDe(root), m = telasDe(ix), a = acharTela(m, pedido);
+  const ix = await indiceDe(root), m = telasDe(ix), a = acharTela(m, pedido, comecoDe(ix.s));
   if ('nada' in a) throw new Error(`Não achei a tela "${pedido.slice(0, 80)}" neste projeto. Veja os nomes e os endereços em ver_telas_do_projeto.`);
   if ('candidatas' in a) throw new Error(`Há mais de uma tela assim: ${a.candidatas.map((t) => `${t.nome} (${t.solta ? 'sem endereço' : t.rota})`).join(', ')}. Peça pelo endereço.`);
   const t = a.tela, quem = (id: string) => ({ editor: { id, projeto }, tela: t.nome, ...(t.solta ? {} : { endereco: t.rota }) });

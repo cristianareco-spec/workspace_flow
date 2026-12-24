@@ -63,7 +63,8 @@ function* passos(textos) {
   if (![...S.entradas.values()].some((e) => e.tipo === 'tela')) { const p = paginas(textos); for (const t of p.telas) S.entradas.set(t.id, t); S.daPagina = p.fios; }
   yield;
   // O projeto servido num caminho (/loja/): as telas ficam depois dele. Só entra na leitura quando existe.
-  const sistema = yield* montar(S), comeco = comecoDe(textos, S.comecos);
+  const telas = [...S.entradas.values()].filter((e) => e.tipo === 'tela').map((e) => ({ arquivo: e.arquivo, de: S.origem?.get(e.id) }));
+  const sistema = yield* montar(S), comeco = comecoDe(textos, { roteadores: S.roteadores, telas });
   return comeco ? { ...sistema, comeco } : sistema;
 }
 
