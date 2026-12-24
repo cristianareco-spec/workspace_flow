@@ -50,7 +50,10 @@ const entrega = (S, arq, nome) => { const x = exportado(S, arq, nome); return x 
 function componente(S, d, nome, pos) {
   let x = V.raiz(S, d, nome, pos);
   if (x?.k === 'decl') return daLazy(S, x.d);
-  return x?.k === 'mod' ? entrega(S, x.arq, 'default') : undefined;
+  if (x?.k === 'mod') return entrega(S, x.arq, 'default');
+  // página Vue ou Svelte importada pelo nome: sem "export default" para achar, a tela é o arquivo inteiro
+  const de = d.arq.nomes?.get(nome)?.de, c = de && /\.(?:vue|svelte)$/i.test(de) ? S.resolve(d.arq.caminho, de) : undefined, arq = c && S.abre(c);
+  return arq ? inteiro(arq) : undefined;
 }
 function daLazy(S, d) {
   if (!d?.v) return d;
@@ -77,16 +80,81 @@ function telaDoJsx(S, d, ini, fim) {
 }
 
 /* ---------- Telas ---------- */
+const ROTA_EXT = ['tsx', 'jsx', 'ts', 'js'];
+/** Remix e React Router 7: a tela de um módulo de rota, com o que roda no servidor antes dela. */
+function telaDoModulo(S, rota, arq) {
+  const e = tela(S, rota, arq, entrega(S, arq, 'default'));
+  for (const n of ['loader', 'action', 'clientLoader', 'clientAction']) { const d = e && entrega(S, arq, n); if (d) e.ds.push(marca(d, { tela: true })); }
+  return e;
+}
+/** React Router 7: com o arquivo de rotas, a pasta só vale se ele pedir (flatRoutes). Sem ele (Remix), vale a pasta. */
+function pelaPasta(S, raiz, deps) {
+  if (!('@react-router/dev' in deps)) return true;
+  const c = ['ts', 'js', 'mts', 'mjs', 'tsx', 'jsx'].map((x) => junta(raiz, `app/routes.${x}`)).find((y) => S.tem(y)), arq = c && S.abre(c);
+  return !arq || /(?:(?<=\.\.\.)|(?<![\w$.]))flatRoutes\s*\(/.test(arq.esq);
+}
+/**
+ * React Router 7 (modo framework): as rotas escritas em app/routes.ts com index(), route(), layout() e prefix().
+ * Só lê o que está escrito: endereço e arquivo entre aspas, na lista que o arquivo entrega (ou numa constante dele).
+ * O que é montado por código, ou vem de outro arquivo, fica de fora, sem chute.
+ */
+function rotasEscritas(S, arq, app) {
+  const s = arq.esq, NOME = /^[A-Za-z_$][\w$]*$/;
+  const texto = ([a, b]) => { const m = /^(['"`])([^'"`$\\]*)\1$/.exec(arq.cod.slice(a, b)); return m ? m[2] : undefined; };
+  const modulo = (v) => { const t = v && texto(v), c = t === undefined ? undefined : junta(app, t); return c && S.tem(c) ? S.abre(c) : undefined; };
+  /** O miolo da lista guardada numa constante deste arquivo. */
+  const daConstante = (nome) => {
+    const m = new RegExp(`(?<![\\w$.])(?:const|let|var)\\s+${nome.replace(/\$/g, '\\$')}(?![\\w$])[^=;]*=\\s*\\[`).exec(s), a = m ? m.index + m[0].length - 1 : -1, f = a < 0 ? -1 : fecha(s, a);
+    return f < 0 ? undefined : [a + 1, f];
+  };
+  /** O miolo de uma lista: a que está escrita ali entre colchetes, ou a da constante com aquele nome. */
+  const lista = (v) => {
+    if (!v) return undefined;
+    if (s[v[0]] === '[') return fecha(s, v[0]) === v[1] - 1 ? [v[0] + 1, v[1] - 1] : undefined;
+    return NOME.test(s.slice(v[0], v[1])) ? daConstante(s.slice(v[0], v[1])) : undefined;
+  };
+  const anda = (ini, fim, base, prof) => {
+    if (prof > 12) return;
+    // uma chamada, ou uma lista espalhada (...outras). O ...prefix() é chamada: os três pontos não são o ponto de um objeto
+    const re = /(?:(?<=\.\.\.)|(?<![\w$.]))(index|route|layout|prefix)\s*\(|\.\.\.\s*([A-Za-z_$][\w$]*)(?![\w$]*\s*[.(])/g; re.lastIndex = ini;
+    for (let m; (m = re.exec(s)) && m.index < fim;) {
+      if (m[2]) { const d = daConstante(m[2]); if (d) anda(d[0], d[1], base, prof + 1); continue; }
+      const abre = m.index + m[0].length - 1, f = fecha(s, abre);
+      if (f < 0 || f > fim) continue;
+      re.lastIndex = f + 1;
+      const args = partes(s, abre + 1, f), filhas = (de) => args.slice(de).map(lista).find(Boolean);
+      if (m[1] === 'index') { const a = modulo(args[0]); if (a) telaDoModulo(S, limpa(base), a); continue; }
+      if (m[1] === 'layout') { const d = filhas(1); if (d) anda(d[0], d[1], base, prof + 1); continue; }
+      const caminho = args[0] && texto(args[0]);
+      if (caminho === undefined) continue; // endereço montado por código: não dá para saber
+      const rota = `${base}/${caminho}`;
+      if (m[1] === 'prefix') { const d = filhas(1); if (d) anda(d[0], d[1], rota, prof + 1); continue; }
+      const a = modulo(args[1]), d = filhas(2);
+      if (d && /\S/.test(s.slice(d[0], d[1]))) { if (a) moldura(S, limpa(rota), a, entrega(S, a, 'default')); anda(d[0], d[1], rota, prof + 1); continue; }
+      if (/^\/?\*$/.test(caminho)) continue; // a página de "não achei"
+      if (a) telaDoModulo(S, limpa(rota), a);
+    }
+  };
+  // só a lista que o arquivo entrega: export default [ … ] ou export default nome
+  const m = /(?<![\w$.])export\s+default\s+/.exec(s), i = m ? m.index + m[0].length : -1;
+  const n = i < 0 ? undefined : s[i] === '[' ? [i, fecha(s, i) + 1] : /^[A-Za-z_$][\w$]*/.exec(s.slice(i)), d = !n ? undefined : Array.isArray(n) && typeof n[0] === 'number' ? lista(n) : daConstante(n[0]);
+  if (d) anda(d[0], d[1], '', 0);
+}
 function telasDeArquivos(S) {
+  const depois = [];
   for (const c of S.caminhos) {
     const deps = S.dono(c)?.deps ?? {}, raiz = S.dono(c)?.dir ?? '', r = raiz ? c.slice(raiz.length + 1) : c;
     let m;
     if ('next' in deps && (m = /^(?:src\/)?app\/(?:(.*)\/)?(page|layout|template)\.(?:tsx|jsx|ts|js)$/.exec(r))) {
       if (/(?:^|\/)_/.test(m[1] ?? '')) continue;
+      // a janela que intercepta outra rota — (.)foto, (..)foto — não tem endereço próprio: a tela é a página de verdade
+      if (/(?:^|\/)\(\.{1,3}\)/.test(m[1] ?? '')) continue;
       const arq = S.abre(c), d = arq && entrega(S, arq, 'default'), rota = deArquivo(m[1] ?? '');
       if (!arq) continue;
-      if (m[2] === 'page') tela(S, rota, arq, d); else moldura(S, rota, arq, d);
-    } else if ('next' in deps && (m = /^(?:src\/)?pages\/(?!api\/|_)(.*?)\.(?:tsx|jsx|ts|js)$/.exec(r))) {
+      const poe = () => { if (m[2] === 'page') tela(S, rota, arq, d); else moldura(S, rota, arq, d); };
+      // o pedaço paralelo (@nome) aparece dentro de outra página: só fica com o endereço se nenhuma página for dona dele
+      if (/(?:^|\/)@/.test(m[1] ?? '')) depois.push(poe); else poe();
+    } else if ('next' in deps && (m = /^(?:src\/)?pages\/(?!api\/|_|(?:404|500)\.[a-z]+$)(.*?)\.(?:tsx|jsx|ts|js)$/.exec(r))) {
       const arq = S.abre(c), e = arq && tela(S, deArquivo(m[1].replace(/(?:^|\/)index$/, '')), arq, entrega(S, arq, 'default'));
       for (const n of ['getServerSideProps', 'getStaticProps']) { const d = e && entrega(S, arq, n); if (d) e.ds.push(marca(d, { tela: true })); }
     } else if ('expo-router' in deps && (m = /^(?:src\/)?app\/(.*?)\.(?:tsx|jsx|ts|js)$/.exec(r)) && !/(?:^|\/)(?:_layout|\+[\w-]+)$/.test(m[1])) { const arq = S.abre(c); if (arq) tela(S, deArquivo(m[1].replace(/(?:^|\/)index$/, '')), arq, entrega(S, arq, 'default')); }
@@ -94,11 +162,21 @@ function telasDeArquivos(S) {
       const arq = S.abre(c), e = arq && tela(S, deArquivo(m[1] ?? ''), arq, marca(inteiro(arq)));
       for (const x of ['+page.server.ts', '+page.ts', '+page.server.js', '+page.js']) { const b = e && S.abre(junta(pasta(c), x)); if (b) e.ds.push(marca(inteiro(b), { tela: true })); }
     } else if ('nuxt' in deps && (m = /^(?:app\/)?pages\/(.*?)\.vue$/.exec(r))) { const arq = S.abre(c); if (arq) tela(S, deArquivo(m[1].replace(/(?:^|\/)index$/, '')), arq, marca(inteiro(arq))); }
+    else if ('@react-router/dev' in deps && /^app\/routes\.(?:ts|js|mts|mjs|tsx|jsx)$/.test(r)) { const arq = S.abre(c); if (arq) rotasEscritas(S, arq, junta(raiz, 'app')); }
     else if (('@remix-run/react' in deps || '@react-router/dev' in deps) && (m = /^app\/routes\/(.*?)(?:\/route)?\.(?:tsx|jsx)$/.exec(r))) {
-      const arq = S.abre(c), rota = limpa(m[1].replace(/(?:^|\.)_index$/, '').split('.').filter((p) => p[0] !== '_').map((p) => p.replace(/_$/, '')).join('/')), e = arq && tela(S, rota, arq, entrega(S, arq, 'default'));
-      for (const n of ['loader', 'action', 'clientLoader', 'clientAction']) { const d = e && entrega(S, arq, n); if (d) e.ds.push(marca(d, { tela: true })); }
+      if (!pelaPasta(S, raiz, deps)) continue;
+      // numa pasta de rota (a que tem o route.tsx), os outros arquivos são apoio; e moldura sem endereço (_auth.tsx) não é tela
+      if (m[1].includes('/') && ROTA_EXT.some((x) => S.tem(junta(raiz, 'app/routes', m[1].split('/')[0], `route.${x}`)))) continue;
+      if (/(?:^|\.)_(?!index$)[^./]*$/.test(m[1])) continue;
+      const arq = S.abre(c), rota = limpa(m[1].replace(/(?:^|\.)_index$/, '').split('.').filter((p) => p[0] !== '_').map((p) => p.replace(/_$/, '')).join('/'));
+      if (!arq) continue;
+      // com um _index ao lado, este arquivo é o que fica em volta, e a tela daquele endereço é o _index
+      const temIndex = !/(?:^|\.)_index$/.test(m[1]) && !m[1].includes('/') && ROTA_EXT.some((x) => S.tem(junta(raiz, 'app/routes', `${m[1]}._index.${x}`)) || S.tem(junta(raiz, 'app/routes', `${m[1]}._index`, `route.${x}`)));
+      if (temIndex) { moldura(S, rota, arq, entrega(S, arq, 'default')); continue; }
+      telaDoModulo(S, rota, arq);
     }
   }
+  for (const f of depois) f();
 }
 /** O que fica em volta de várias telas (layout): só aparece se fizer alguma coisa. */
 function moldura(S, rota, arq, d) {
@@ -132,19 +210,30 @@ function telasDeRotas(S) {
       let rota = '';
       for (const x of [...pais, n]) { const p = x.path ?? ''; rota = p.startsWith('/') ? p : `${rota}/${p}`; }
       if (rota === '/*' || rota === '*' || /\/\*$/.test(rota)) { if (!temFilhos && !n.path?.replace(/\/?\*$/, '')) continue; rota = rota.replace(/\/?\*$/, ''); }
-      const v = n.alvo ?? n.filho, d = v && alvoDaRota(S, arq, modulo, v);
+      const v = n.alvo ?? n.filho;
+      if (v && /^\s*<(?:Navigate|Redirect)\b/.test(s.slice(v[0], v[1]))) continue; // só manda para outra rota: não é tela
+      const d = v && alvoDaRota(S, arq, modulo, v);
       if (!v || (!d && n.path === undefined && !n.index)) continue;
       if (d && d.nome === 'Navigate') continue;
       if (temFilhos) { moldura(S, limpa(rota), arq, d); continue; }
-      tela(S, n.nav ? limpa(rota) : limpa(rota), arq, d, d ? {} : { linha: linhaDe(arq, n.ini) });
+      // tela de app de celular (React Navigation): o nome dela não é endereço de site
+      tela(S, limpa(rota), arq, d, { ...(d ? {} : { linha: linhaDe(arq, n.ini) }), ...(n.nav ? { suposta: true } : {}) });
     }
   }
+  const achadas = [];
   for (const arq of S.comTexto(/\bcreate(?:Lazy)?FileRoute\s*\(/)) for (const m of arq.esq.matchAll(/\bcreate(?:Lazy)?FileRoute\s*\(\s*(['"`])/g)) {
     const a = m.index + m[0].length, f = arq.esq.indexOf(m[1], a), z = arq.esq.indexOf('(', arq.esq.indexOf(')', f)), g = z < 0 ? -1 : fecha(arq.esq, z), o = z < 0 ? -1 : espaco(arq.esq, z + 1, g);
     if (g < 0 || arq.esq[o] !== '{') continue;
     const k = chaves(arq, o + 1, fecha(arq.esq, o)), modulo = decl(arq, '', 0, arq.esq.length, { tipo: 'arquivo' }), c = k.get('component'), d = c?.v && alvoDaRota(S, arq, modulo, c.v);
-    const e = tela(S, limpa(arq.cod.slice(a, f).split('/').filter((p) => p[0] !== '_').join('/')), arq, d);
-    for (const n of ['loader', 'beforeLoad']) { const l = k.get(n); if (e && l) e.ds.push(marca(l, { tela: true })); }
+    const id = arq.cod.slice(a, f), p = id.split('/').filter(Boolean);
+    if (p.length && p[p.length - 1][0] === '_') continue; // moldura sem endereço (_auth): não é tela
+    // o grupo entre parênteses e a moldura saem do endereço; "posts_" é "posts" fora da moldura dele
+    achadas.push({ inicio: id.endsWith('/'), rota: limpa(p.filter((x) => x[0] !== '_' && !/^\(.*\)$/.test(x)).map((x) => x.replace(/_$/, '')).join('/')), arq, d, k });
+  }
+  // no mesmo endereço, a tela de início da pasta ("/posts/") vale mais que a moldura ("/posts")
+  for (const x of achadas.sort((a, b) => Number(b.inicio) - Number(a.inicio))) {
+    const e = tela(S, x.rota, x.arq, x.d);
+    for (const n of ['loader', 'beforeLoad']) { const l = x.k.get(n); if (e && l) e.ds.push(marca(l, { tela: true })); }
   }
 }
 /** O "{" do objeto que contém a posição. */
@@ -168,9 +257,11 @@ function telasSoltas(S) {
     const arq = S.abre(c), nome = m[2].replace(/(?:Screen|Page|View|Tela)$/, '') || m[2];
     if (!arq) continue;
     const d = /\.(?:vue|svelte)$/.test(c) ? marca(inteiro(arq)) : entrega(S, arq, 'default') ?? entrega(S, arq, m[2]) ?? [...arq.exps.values()].map((x) => x.decl).find((x) => x && /^[A-Z]/.test(x.nome));
-    if (d) tela(S, `/${nome.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase()}`, arq, d);
+    // `suposta`: sem rota no código, o endereço é só um nome tirado do arquivo. A tela existe, mas não se sabe onde ela abre
+    if (d) tela(S, `/${nome.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase()}`, arq, d, { suposta: true });
   }
-  if ([...S.entradas.values()].some((e) => e.tipo === 'tela')) return;
+  // a entrada é o App: o endereço dela é certo (a raiz do site), com ou sem telas achadas pela pasta
+  if (S.entradas.has('tela:/')) return;
   for (const p of S.pacotes) {
     if (!Object.keys(p.deps).some((k) => /^(?:react|vue|svelte|solid-js|preact)$/.test(k))) continue;
     for (const x of ['src/App', 'App', 'src/app', 'app/App']) { const c = ['.tsx', '.jsx', '.vue', '.svelte', '.js', '.ts'].map((e) => junta(p.dir, x) + e).find((y) => S.tem(y)), arq = c && S.abre(c); if (!arq) continue; const d = /\.(?:vue|svelte)$/.test(c) ? inteiro(arq) : entrega(S, arq, 'default') ?? entrega(S, arq, 'App'); if (d) { tela(S, '/', arq, d); break; } }

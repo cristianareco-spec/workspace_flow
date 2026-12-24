@@ -134,12 +134,13 @@ contextBridge.exposeInMainWorld('trama', {
     vigiar: (root) => ipcRenderer.invoke('proj:sistema-vigiar', root),
     desvigiar: (root) => ipcRenderer.invoke('proj:sistema-desvigiar', root),
     onMexeu: (cb) => { const h = (_e, root, n) => cb(root, n); ipcRenderer.on('proj:sistema-mexeu', h); return () => ipcRenderer.removeListener('proj:sistema-mexeu', h); },
+    onVisual: (cb) => { const h = (_e, root, n) => cb(root, n); ipcRenderer.on('proj:sistema-visual', h); return () => ipcRenderer.removeListener('proj:sistema-visual', h); },
     onProgress: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:progress', h); return () => ipcRenderer.removeListener('proj:progress', h); },
   },
   /** Retratos das telas do projeto (0.43): a foto de cada tela, tirada por uma janela que ninguém vê. Só endereços deste computador. */
   retratos: {
     ver: (root) => ipcRenderer.invoke('telas:retratos', root),
-    tirar: (root, itens) => ipcRenderer.invoke('telas:retratar', root, itens),
+    tirar: (root, itens, junta) => ipcRenderer.invoke('telas:retratar', root, itens, junta === true),
     parar: (root) => ipcRenderer.invoke('telas:retratos-parar', root),
     onRetrato: (cb) => { const h = (_e, root, id, r) => cb(root, id, r); ipcRenderer.on('telas:retrato', h); return () => ipcRenderer.removeListener('telas:retrato', h); },
   },

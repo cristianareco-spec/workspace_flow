@@ -59,7 +59,7 @@ function setup({ ipcMain, trusted, ensure, send, abre, origem, limite = LIMITE, 
   });
   // Sai da lista na hora: pedir de novo a mesma leitura começa outra, em vez de receber a que foi parada.
   const para = (qual) => { for (const [chave, it] of lendo) if (qual(it)) { lendo.delete(chave); it.parou = true; it.para?.(); it.solta(); } };
-  const vigia = criar({ avisa: (base, n) => send('proj:sistema-mexeu', base, n) });
+  const vigia = criar({ avisa: (base, n) => send('proj:sistema-mexeu', base, n), avisaVisual: (base, n) => send('proj:sistema-visual', base, n) });
   let naTela = null; // o projeto que a tela quer acompanhar agora
   ipcMain.handle('proj:sistema-vigiar', async (e, root) => {
     trusted(e);

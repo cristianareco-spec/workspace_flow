@@ -5,7 +5,7 @@ import type { Coberto } from './frotaEspaco';
 import { caberAberto, CHAVE_TAMANHOS, lerTamanhos, semTamanhosDe, type Tam } from './frotaTeia.ts'; // com a extensão: os testes de regra abrem este arquivo direto no node
 
 /** Um card de código do trama numa janela, a interface do projeto rodando, ou o Editor de telas e o código dele solto. */
-export type DadoCard = Omit<DevData, 'kind'> & { kind: DevKind | 'interface' | 'telas' | 'telas-codigo'; url?: string; /** Na janela Telas, o código que ela soltou; no código solto, a janela Telas dele. */ par?: string };
+export type DadoCard = Omit<DevData, 'kind'> & { kind: DevKind | 'interface' | 'telas' | 'telas-codigo'; url?: string; /** Na janela Telas: muda a cada pedido para abrir uma tela (`url`), mesmo que seja a mesma de antes. */ vai?: number; /** Na janela Telas, o código que ela soltou; no código solto, a janela Telas dele. */ par?: string };
 
 export type Conteudo =
   | { k: 'tarefa'; id: string; arquivo?: string }
@@ -13,7 +13,7 @@ export type Conteudo =
   | { k: 'passo'; id: string; n: number }
   | { k: 'card'; /** De onde veio (título da tarefa ou nome do projeto). */ de: string; d: DadoCard };
 type Lugar = { x: number; y: number; w: number; h: number; /** De onde a conversa com a IA tirou a janela: para lá ela volta quando a conversa fecha. */ casa?: { x: number; w: number } };
-export type Janela = Lugar & { id: string; c: Conteudo; z: number };
+export type Janela = Lugar & { id: string; c: Conteudo; z: number; /** Aberta sem aparecer: o terminal que a vista Telas põe para rodar o projeto. Vir para a frente mostra. */ fundo?: boolean; /** Aberta antes de a área ser medida (a IA abriu uma tela com a pessoa em outra parte do trama): o lugar de verdade vem na primeira medida. */ semLugar?: true };
 /** O tamanho da área e quanto a conversa com a IA cobre dela. */
 export type Tela = { w: number; h: number } & Partial<Coberto>;
 const faixa = ({ w, esq = 0, dir = 0 }: Tela) => ({ x: esq, w: w - esq - dir });
@@ -46,39 +46,49 @@ const tamanhosGuardados = (): Record<string, Tam> => { try { return lerTamanhos(
 const guardarTamanhos = (tam: Record<string, Tam>) => { try { if (Object.keys(tam).length) localStorage.setItem(CHAVE_TAMANHOS, JSON.stringify(tam)); else localStorage.removeItem(CHAVE_TAMANHOS); } catch { /* sem armazenamento */ } };
 
 type Abertos = {
-  janelas: Janela[]; /** Cartões abertos no próprio quadro. */ aqui: ReadonlySet<string>; tela: Tela;
+  janelas: Janela[]; /** Cartões abertos no próprio quadro. */ aqui: ReadonlySet<string>; tela: Tela; /** O Workspace já mediu a área alguma vez. Antes disso, `tela` é só um palpite. */ medida: boolean;
   /** O tamanho que a pessoa deu a cada cartão aberto no quadro. Fica guardado no computador. */ tam: Record<string, Tam>; /** `null` volta ao tamanho de sempre. */ esticar: (id: string, tam: Tam | null) => void; /** Tarefa que saiu da frota leva o tamanho do cartão dela. */ esquecer: (vivas: ReadonlySet<string>) => void;
-  /** `sai`: o cartão do quadro que vira esta janela, para não ficar aberto nos dois lugares. */ janela: (c: Conteudo, sai?: string) => string; fechar: (id: string) => void; frente: (id: string) => void; /** A pessoa pôs a janela aqui. `sai`: mas não embaixo da conversa. */ por: (id: string, x: Partial<Janela>, sai?: boolean) => void;
+  /** `sai`: o cartão do quadro que vira esta janela, para não ficar aberto nos dois lugares. */ janela: (c: Conteudo, sai?: string, /** Abre sem aparecer. A que já aparece continua à vista. */ fundo?: boolean) => string; fechar: (id: string) => void; frente: (id: string) => void; /** A pessoa pôs a janela aqui. `sai`: mas não embaixo da conversa. */ por: (id: string, x: Partial<Janela>, sai?: boolean) => void;
   /** A área mudou de tamanho, ou a conversa com a IA abriu, fechou ou mudou de lado. */ medir: (tela: Tela) => void;
   mudarCard: (id: string, d: Partial<DadoCard>) => void; abrirAqui: (id: string, sim?: boolean) => void; limpar: (vivas: ReadonlySet<string>, copias: ReadonlySet<string>) => void;
 };
+/**
+ * As janelas de cartão que já fecharam (o nome delas é sorteado, e não volta). Um terminal que ainda estava a caminho de
+ * começar pergunta aqui antes de rodar: sem isto, fechar a janela nesse meio tempo deixava o programa rodando sem janela,
+ * e ninguém conseguia parar.
+ */
+const fechadas = new Set<string>();
+export const foiFechada = (id: string) => fechadas.has(id);
+
 export const useAbertos = create<Abertos>((set, get) => ({
-  janelas: [], aqui: new Set(), tela: { w: 1200, h: 700 }, tam: tamanhosGuardados(),
+  janelas: [], aqui: new Set(), tela: { w: 1200, h: 700 }, medida: false, tam: tamanhosGuardados(),
   esticar: (id, novo) => {
     const { [id]: _antes, ...resto } = get().tam, tam = novo ? { ...resto, [id]: caberAberto({ w: Math.round(novo.w), h: Math.round(novo.h) }, id) } : resto;
     guardarTamanhos(tam); set({ tam });
   },
   esquecer: (vivas) => { const antes = get().tam, tam = semTamanhosDe(antes, vivas); if (tam !== antes) { guardarTamanhos(tam); set({ tam }); } },
-  janela: (c, sai) => {
+  janela: (c, sai, fundo) => {
     const id = idDe(c), l = get().janelas, z = Math.max(0, ...l.map((j) => j.z)) + 1;
     const aqui = new Set(get().aqui); aqui.delete(id); if (sai) aqui.delete(sai);
     // o mesmo arquivo em dois lugares seriam dois editores no mesmo texto: o cartão da teia (a:pasta|arquivo) recolhe
     if (c.k === 'arquivo') for (const x of aqui) if (x.startsWith('a:') && x.endsWith(`|${c.arquivo}`)) aqui.delete(x);
     if (l.some((j) => j.id === id)) { set({ aqui, janelas: l.map((j) => (j.id === id ? { ...aoLado(j, get().tela), c, z } : j)) }); return id; }
-    set({ aqui, janelas: [...l, { id, c, z, ...lugarDaJanela(l, c, get().tela) }] });
+    set({ aqui, janelas: [...l, { id, c, z, ...lugarDaJanela(l, c, get().tela), ...(fundo ? { fundo } : {}), ...(get().medida ? {} : { semLugar: true as const }) }] });
     return id;
   },
-  fechar: (id) => set({ janelas: get().janelas.filter((j) => j.id !== id) }),
+  fechar: (id) => { if (id.startsWith('c-')) fechadas.add(id); set({ janelas: get().janelas.filter((j) => j.id !== id) }); },
   frente: (id) => {
     const l = get().janelas, j = l.find((x) => x.id === id), par = j?.c.k === 'card' && j.c.d.kind === 'telas' ? j.c.d.par : undefined, outras = Math.max(0, ...l.filter((x) => x.id !== id && x.id !== par).map((x) => x.z)), topo = Math.max(0, ...l.map((x) => x.z)), p = l.find((x) => x.id === par);
     // o código que a tela soltou vem junto, por cima: senão um clique na página o esconderia
+    if (j?.fundo) { set({ janelas: l.map((x) => (x.id === id ? { ...x, fundo: false, z: topo + 1 } : x)) }); return; }
     if (!j || (j.z > outras && (!p || p.z > j.z))) return; set({ janelas: l.map((x) => (x.id === id ? { ...x, z: topo + 1 } : x.id === par ? { ...x, z: topo + 2 } : x)) });
   },
   por: (id, x, sai) => { const { janelas, tela } = get(); set({ janelas: janelas.map((j) => { if (j.id !== id) return j; const n = { ...j, ...conter({ ...j, ...x }, tela), casa: undefined }; return sai ? aoLado(n, tela) : n; }) }); },
   medir: (tela) => {
     // só quando o espaço muda: a janela que a pessoa deixou embaixo da conversa de propósito fica onde está
     const { janelas, tela: a } = get(), mudou = a.w !== tela.w || (a.esq ?? 0) !== (tela.esq ?? 0) || (a.dir ?? 0) !== (tela.dir ?? 0);
-    set({ tela, janelas: janelas.map((j) => { const n = { ...j, ...conter(j, tela) }; return mudou ? aoLado(n, tela) : n; }) });
+    // a que abriu antes de a área existir ganha agora o lugar de uma janela nova: inteira na área, em cascata, ao lado da conversa
+    set({ tela, medida: true, janelas: janelas.map((j, i) => { if (j.semLugar) { const { semLugar: _antes, ...resto } = j; return { ...resto, ...lugarDaJanela(janelas.slice(0, i), j.c, tela), casa: undefined }; } const n = { ...j, ...conter(j, tela) }; return mudou ? aoLado(n, tela) : n; }) });
   },
   mudarCard: (id, d) => set({ janelas: get().janelas.map((j) => (j.id === id && j.c.k === 'card' ? { ...j, c: { ...j.c, d: { ...j.c.d, ...d } } } : j)) }),
   abrirAqui: (id, sim = true) => { const aqui = new Set(get().aqui); if (sim) aqui.add(id); else aqui.delete(id); set({ aqui, janelas: sim ? get().janelas.filter((j) => j.id !== id) : get().janelas }); },
@@ -90,10 +100,11 @@ export const useAbertos = create<Abertos>((set, get) => ({
 }));
 
 /* ---------- o Editor de telas (0.42): a tela e o código dela, juntos ou em duas janelas ---------- */
-/** Abre a tela do projeto, ou traz para a frente a que já está aberta. */
-export function abrirTelas(root: string, de: string): string {
-  const st = useAbertos.getState(), ja = st.janelas.find((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && j.c.d.root === root); if (ja) { st.frente(ja.id); return ja.id; }
-  return st.janela({ k: 'card', de, d: { kind: 'telas', title: 'Telas', root } });
+/** Abre a tela do projeto, ou traz para a frente a que já está aberta. Com `url`, ela vai para essa tela. */
+export function abrirTelas(root: string, de: string, url?: string): string {
+  const st = useAbertos.getState(), ja = st.janelas.find((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && j.c.d.root === root);
+  if (ja) { if (url) st.mudarCard(ja.id, { url, vai: Date.now() }); st.frente(ja.id); return ja.id; }
+  return st.janela({ k: 'card', de, d: { kind: 'telas', title: 'Telas', root, ...(url ? { url } : {}) } });
 }
 /** O código sai da janela da tela e vira uma janela dele, no mesmo lugar em que estava. */
 export function soltarCodigo(id: string, larg: number): string {

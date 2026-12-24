@@ -3,7 +3,9 @@
 //  - a foto mostra a tela de verdade, com a animação de entrada terminada;
 //  - nenhuma janela aparece, nem caixa de aviso, nem janela nova, e um arquivo que ia baixar não baixa;
 //  - a página nunca sai deste computador: redirecionamento, script, formulário, meta e quadro embutido tentando trocar a
-//    página inteira. O "site de fora" é um segundo servidor (127.0.0.2) que anota todo pedido que recebe.
+//    página inteira. O "site de fora" é um segundo servidor (127.0.0.2) que anota todo pedido que recebe;
+//  - as telas difíceis não estragam a fila: a que manda imprimir, a que fecha a própria janela, a que trava, a que volta
+//    no histórico e a que manda para a tela de sair.
 // Uso: node tests/telas-camera-0.43.mjs [pasta para guardar as fotos]   (no Linux, dentro de xvfb-run)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -23,7 +25,7 @@ const cor = (rgb, hex, m) => { const e = [1, 3, 5].map((i) => Number.parseInt(he
 
 const filho = spawn(req('electron'), [path.join(aqui, 'apoio', 'telas-camera.cjs'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'dados')}`, `--saida=${saida}`, ...(fotos ? [`--fotos=${fotos}`] : [])], { stdio: ['ignore', 'ignore', 'pipe'] });
 let disse = ''; filho.stderr.on('data', (d) => { disse = (disse + d).slice(-4000); });
-const prazo = setTimeout(() => filho.kill(), 150_000);
+const prazo = setTimeout(() => filho.kill(), 400_000);
 const codigo = await new Promise((ok) => filho.on('exit', ok)); clearTimeout(prazo);
 if (!fs.existsSync(saida)) { console.error(`A câmera não respondeu (saída ${codigo}).\n${disse}`); process.exit(1); }
 const o = JSON.parse(fs.readFileSync(saida, 'utf8')), c = o.casos ?? {};
@@ -77,6 +79,35 @@ igual((o.pedidosFora ?? []).filter((u) => u !== '/embutido' && u !== '/favicon.i
 certo((o.pedidosFora ?? []).includes('/embutido'), 'o quadro embutido carregou (senão a prova de cima não vale)');
 certo(/Só fotografo endereços deste computador/.test(String(o.naoLocal)), `endereço de fora nem chega a abrir: ${o.naoLocal}`);
 igual(o.noFim, ['about:blank'], 'entre as fotos a janela fica em branco: nada de uma tela respinga na outra');
+
+/* ---------- as telas difíceis ---------- */
+{
+  const d = o.dificeis ?? {};
+  // mandar imprimir: a caixa de impressão do sistema seguraria a página (e apareceria na frente da pessoa)
+  certo(d.imprime?.foto === true && (d.imprime?.ms ?? 1e9) < 6000, `a tela que manda imprimir ganha a foto sem esperar ninguém: ${JSON.stringify(d.imprime)}`);
+  cor(d.imprime?.centro, '#16a085', 'e a foto é dela');
+  cor(d['depois de imprimir']?.centro, '#1f4fd1', 'a tela seguinte sai certa');
+  certo((d['depois de imprimir']?.ms ?? 1e9) < 6000, `e sem demora (${d['depois de imprimir']?.ms} ms)`);
+  // fechar a própria janela: a foto sai, ou o recado diz o que houve; nada de erro cru, e a fila segue
+  certo(d.fecha?.foto === true || /fechou a própria janela/.test(d.fecha?.erro ?? ''), `a tela que fecha a própria janela não derruba a câmera: ${JSON.stringify(d.fecha)}`);
+  certo(!/destroyed/i.test(JSON.stringify(d)), `nenhum erro cru do Electron chega à pessoa: ${JSON.stringify(Object.entries(d).filter(([, v]) => /destroyed/i.test(v.erro ?? '')))}`);
+  cor(d['depois de fechar']?.centro, '#1f4fd1', 'depois dela, a tela seguinte ganha a foto');
+  // voltar no histórico: a tela anterior (ou a folha em branco) não vira o retrato desta
+  cor(d.volta?.centro, '#f39c12', 'a tela que manda voltar é fotografada ela mesma');
+  // a tela de sair: a câmera não vai até lá, nem por redirecionamento nem por script
+  igual(o.pedidosSair ?? ['?'], [], 'nenhuma tela de sair foi aberta pela câmera');
+  certo(d['manda-sair']?.foto !== true && /tela de sair/.test(d['manda-sair']?.erro ?? ''), `redirecionamento para a tela de sair: sem foto, com o motivo: ${JSON.stringify(d['manda-sair'])}`);
+  certo(/tela de sair/.test(d['sair-js']?.erro ?? ''), `script que manda para a tela de sair: o motivo é dito: ${JSON.stringify(d['sair-js'])}`);
+  // o que a página escreve no próprio endereço não cresce sem limite na memória nem no disco
+  certo(d.longa?.foto === true && (d.longa?.foiLetras ?? 1e9) <= 300, `um endereço enorme, escrito pela página, chega cortado: ${JSON.stringify(d.longa)}`);
+  // a espera pela tela assentar não empresta um clique da pessoa à página
+  cor(d.gesto?.centro, '#c0392c', 'a página não ganha um clique de mentira (não abre seletor de arquivo nem pede aparelho)');
+  // travar: o prazo vale só para ela, e a seguinte abre numa janela nova
+  certo(d.trava?.foto !== true && d.trava?.lento === true, `a tela que trava dá o recado de demora: ${JSON.stringify(d.trava)}`);
+  cor(d['depois de travar']?.centro, '#1f4fd1', 'a tela seguinte não herda a trava');
+  certo((d['depois de travar']?.ms ?? 1e9) < 8000, `e abre sem esperar o prazo de novo (${d['depois de travar']?.ms} ms)`);
+  certo(Object.values(d).every((v) => v.janelas <= 1), `em nenhum momento há mais de uma janela: ${JSON.stringify(Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.janelas])))}`);
+}
 
 /* ---------- o projeto parou ---------- */
 igual(o.desligado, { erro: 'A tela não abriu (ERR_CONNECTION_REFUSED).', calado: true }, 'projeto desligado: o erro vem calado, para a fila desistir');

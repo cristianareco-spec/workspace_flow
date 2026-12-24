@@ -26,7 +26,7 @@ export const leituras = criarLeituras(proj ?? exemplo, (e) => fraseDoErro(e, 'le
 export const useDaPasta = (pasta: string): DaPasta | undefined => useStore(leituras.st, (s) => (pasta ? s[pasta] : undefined));
 
 /** O vigia do projeto que está na tela. `ok`: ele abriu, e o código está sendo acompanhado. `vistas`: quantas mudanças ele já viu em cada pasta. */
-export const useVigia = create<{ vez: number; root: string; ok: boolean; vistas: Record<string, number> }>(() => ({ vez: 0, root: '', ok: false, vistas: {} }));
+export const useVigia = create<{ vez: number; root: string; ok: boolean; vistas: Record<string, number>; /** Mudanças só de estilo: não refazem o mapa, renovam os retratos das telas. */ visuais: Record<string, number> }>(() => ({ vez: 0, root: '', ok: false, vistas: {}, visuais: {} }));
 let vezes = 0;
 /**
  * Devolve o sinal desta pasta: um texto que troca quando o código muda. Cada vez que alguém abre a tela também é um sinal novo:
@@ -39,9 +39,10 @@ export function useVigiar(root: string): string {
     const eu = () => useVigia.getState().vez === vez;
     useVigia.setState({ vez, root, ok: false });
     const off = proj.onMexeu((r) => { if (eu() && mesmaPasta(r, root)) useVigia.setState((s) => ({ vistas: { ...s.vistas, [root]: (s.vistas[root] ?? 0) + 1 } })); });
+    const offVisual = proj.onVisual?.((r) => { if (eu() && mesmaPasta(r, root)) useVigia.setState((s) => ({ visuais: { ...s.visuais, [root]: (s.visuais[root] ?? 0) + 1 } })); });
     proj.vigiar(root).then((ok) => { if (eu()) useVigia.setState({ ok }); }, () => undefined);
     // Ao trocar de vista, a cena nova chega antes de a velha sair: só larga a pasta se ninguém mais ficou com ela.
-    return () => { off(); if (!eu()) return; useVigia.setState({ vez: 0, root: '', ok: false }); void proj.desvigiar(root).catch(() => undefined); };
+    return () => { off(); offVisual?.(); if (!eu()) return; useVigia.setState({ vez: 0, root: '', ok: false }); void proj.desvigiar(root).catch(() => undefined); };
   }, [root, vez]);
   return `${leve ? '' : vez}:${n}`;
 }
@@ -56,5 +57,17 @@ export function useLido(pasta: string, sinal: string, desde?: string, pede = tru
   useEffect(() => { if (pasta) leituras.acompanhar(pasta, sinal, { desde, sozinho: !leve }); }, [pasta, sinal, desde, leve]);
   const falta = !!pasta && pede && !e?.lendo && !(e?.parou && e.parou.desde === desde) && (!e?.leitura || (!!desde && !!e.leitura.git && e.leitura.mudou?.desde !== desde));
   useEffect(() => { if (falta) leituras.ler(pasta, desde); }, [falta, pasta, desde]);
+  return e;
+}
+
+/**
+ * Lê a pasta uma vez, no fundo, se ninguém leu ainda: para quem só quer saber o que há nela (as telas, contadas nas pastas).
+ * Não acompanha as mudanças nem lê de novo: isso é de quem mostra o mapa. `pede` falso: usa o que houver, sem começar a ler.
+ */
+export function useLidoUmaVez(pasta: string, pede = true): DaPasta | undefined {
+  const e = useDaPasta(pasta);
+  useEffect(() => (pasta ? leituras.olhar(pasta) : undefined), [pasta]);
+  const falta = !!pasta && pede && !e?.leitura && !e?.lendo && !e?.parou && !e?.erro;
+  useEffect(() => { if (falta) void leituras.ler(pasta); }, [falta, pasta]);
   return e;
 }

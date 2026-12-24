@@ -117,6 +117,15 @@ export function enderecoDe(saida: string, porta = 0): string {
   return melhor;
 }
 /**
+ * Só o que o terminal escreveu desde a última vez em que o comando foi digitado. O mesmo terminal roda o projeto mais de
+ * uma vez (parou com Ctrl+C, rodou de novo), e o endereço de uma rodada antiga não vale: a porta pode ter mudado.
+ * Sem achar o comando na saída, devolve tudo.
+ */
+export function ultimaRodada(saida: string, comando = ''): string {
+  const limpa = saida.replace(COR_DE_TERMINAL, ''), i = comando.trim() ? limpa.lastIndexOf(comando.trim()) : -1;
+  return i >= 0 ? limpa.slice(i) : saida;
+}
+/**
  * O que a pessoa digitou (ou o endereço em que a página está) vira um endereço deste computador. Vazio quando não é.
  * Vale localhost, os nomes que terminam em .localhost (projeto com um endereço por cliente) e o próprio computador
  * pelos números 127.0.0.1 e ::1. O navegador nunca leva esses nomes para a internet.
@@ -125,3 +134,6 @@ export function enderecoLocal(t: string): string {
   const x = t.trim(), y = /^\d{2,5}$/.test(x) ? `http://localhost:${x}/` : /^https?:\/\//i.test(x) ? x : `http://${x}`;
   try { const u = new URL(y); return /^https?:$/.test(u.protocol) && !u.username && !u.password && /^(([a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) ? u.href : ''; } catch { return ''; }
 }
+
+/** O terminal não conseguiu nem começar o comando. Quem avisa é o cartão do terminal, e quem espera o projeto subir escuta. */
+export const TERMINAL_FALHOU = 'trama:terminal-nao-comecou';

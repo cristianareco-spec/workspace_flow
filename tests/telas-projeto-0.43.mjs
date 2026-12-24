@@ -5,6 +5,7 @@
 import { createRequire } from 'node:module';
 import * as P from '../src/data/porDentro.ts';
 import * as T from '../src/data/telasProjeto.ts';
+import { enderecoDe as doTerminal, ultimaRodada } from '../src/data/telas/gente.ts';
 const exige = createRequire(import.meta.url), { analisar } = exige('../electron/sistema.cjs');
 let n = 0; const erros = [];
 const certo = (c, nome, veio) => { n++; if (!c) erros.push(`FALHOU: ${nome}${veio === undefined ? '' : `\n   veio: ${JSON.stringify(veio)}`}`); };
@@ -80,6 +81,19 @@ igual(T.enderecoDaTela('http://localhost:3000/', '/docs/[...partes]', { partes: 
 igual(T.enderecoDaTela('http://localhost:3000/', '/perfil/:nome?'), 'http://localhost:3000/perfil', 'o pedaço com interrogação pode faltar');
 igual(T.enderecoDaTela('nada', '/clientes'), '', 'sem endereço do projeto, nada');
 igual(T.enderecoDaTela('http://localhost:3000/', '/x/:id', { id: '../../etc' }), 'http://localhost:3000/x/..%2F..%2Fetc', 'o exemplo não sai do lugar dele');
+// um ponto sozinho (ou dois) no lugar de um pedaço muda de pasta: `/pedido/..` é a pasta de cima. Não vira endereço
+igual([T.enderecoDaTela('http://localhost:3000/', '/pedido/:id', { id: '..' }), T.enderecoDaTela('http://localhost:3000/', '/x/:id', { id: '.' }), T.enderecoDaTela('http://localhost:3000/', '/a/:x/:y', { x: '..', y: 'api' })], ['', '', ''], 'ponto sozinho como exemplo não dá endereço');
+igual([T.enderecoDaTela('http://localhost:3000/', '/docs/[...slug]', { slug: '../api/reset' }), T.enderecoDaTela('http://localhost:3000/', '/docs/[...slug]', { slug: 'a/./b' }), T.enderecoDaTela('http://localhost:3000/', '/docs/[...slug]', { slug: '/' })], ['', '', ''], 'nem dentro de um resto com vários níveis');
+igual([T.enderecoDaTela('http://localhost:3000/', '/x/:id', { id: '...' }), T.enderecoDaTela('http://localhost:3000/', '/x/:id', { id: 'v1..2' }), T.enderecoDaTela('http://localhost:3000/', '/x/:id', { id: '.env' })], ['http://localhost:3000/x/...', 'http://localhost:3000/x/v1..2', 'http://localhost:3000/x/.env'], 'ponto dentro de um valor continua valendo');
+for (const [rota, ex] of [['/pedido/:id', { id: '..' }], ['/a/:x/:y', { x: '..', y: 'api' }], ['/docs/[...slug]', { slug: '../api/reset' }], ['/x/:id', { id: '%2e%2e' }], ['/x/:id', { id: '..%2f..' }]]) { const u = T.enderecoDaTela('http://localhost:3000/', rota, ex); certo(!u || new URL(u).pathname.startsWith(`/${rota.split('/')[1]}/`), `o exemplo ${JSON.stringify(ex)} não tira o endereço de ${rota} da pasta dele`, u); }
+igual([T.exemploServe('12'), T.exemploServe('a/b'), T.exemploServe('..'), T.exemploServe('a/../b'), T.exemploServe(' . ')], [true, true, false, false, false], 'a regra que o cartão usa para avisar a pessoa');
+// pedaços que podem faltar e pedaços com regra, de cada jeito de escrever
+igual([T.pedacosDe('/[[lang]]/sobre'), T.enderecoDaTela('http://localhost:3000/', '/[[lang]]/sobre'), T.enderecoDaTela('http://localhost:3000/', '/[[lang]]/sobre', { lang: 'pt' })], [['lang'], 'http://localhost:3000/sobre', 'http://localhost:3000/pt/sobre'], 'pedaço entre dois colchetes pode faltar (SvelteKit)');
+igual([T.pedacosDe('/($lang)/sobre'), T.enderecoDaTela('http://localhost:3000/', '/($lang)/sobre')], [['lang'], 'http://localhost:3000/sobre'], 'pedaço entre parênteses pode faltar (Remix)');
+igual([T.pedacosDe('/{-$locale}/sobre'), T.enderecoDaTela('http://localhost:3000/', '/{-$locale}/sobre')], [['locale'], 'http://localhost:3000/sobre'], 'pedaço com traço pode faltar (TanStack)');
+igual([T.pedacosDe('/itens/[id=integer]'), T.pedacosDe('/itens/:id(\\d+)'), T.pedacosDe('/arquivos/[...resto=caminho]')], [['id'], ['id'], ['resto']], 'a regra do pedaço não entra no nome dele');
+igual(T.enderecoDaTela('http://localhost:3000/', '/itens/:id(\\d+)', { id: '7' }), 'http://localhost:3000/itens/7', 'e o endereço sai certo');
+igual([T.encerraSessao('/encerrarsessao'), T.encerraSessao('/conta/encerrar-sessao'), T.encerraSessao('/encerrar'), T.encerraSessao('/sessao')], [true, true, false, false], 'encerrar sessão, junto ou separado, é tela de sair');
 igual(T.rotaDe('http://localhost:3000/pedidos/12?x=1#a'), '/pedidos/12', 'o caminho de um endereço');
 igual(T.rotaDe('isto não é endereço'), '', 'o que não é endereço não tem caminho');
 
@@ -97,17 +111,56 @@ igual(T.rotaDe('isto não é endereço'), '', 'o que não é endereço não tem 
   igual(new Set(q.fios.map(par)).size, q.fios.length, 'ida e volta entre duas telas é um fio só');
   certo(q.fios.some((f) => par(f) === 'tela:/ tela:/entrar'), 'há um fio entre o Início e o Entrar', q.fios.map(par));
   certo(q.fios.every((f) => f.type === 'fio' && f.data.jeito === 'usa' && q.nos.some((x) => x.id === f.source) && q.nos.some((x) => x.id === f.target)), 'todo fio liga dois cartões que estão no quadro');
-  // lado a lado, o fio sai pela direita e chega pela esquerda; um em cima do outro, sai por baixo e chega por cima
-  const lado = q.fios.find((f) => par(f) === 'tela:/ tela:/entrar'), a = q.nos.find((x) => x.id === lado.source), b = q.nos.find((x) => x.id === lado.target);
-  igual([lado.sourceHandle, lado.targetHandle], a.position.y === b.position.y ? (a.position.x < b.position.x ? ['d', 'e'] : ['e', 'd']) : (a.position.y < b.position.y ? ['b', 'c'] : ['c', 'b']), 'o fio sai pelo lado que olha para a outra tela');
+  // lado a lado, o fio sai pela direita e chega pela esquerda; um em cima do outro, sai por baixo e chega por cima; com um cartão no
+  // meio (mesma linha, duas colunas adiante), sai e chega por cima
+  const lado = q.fios.find((f) => par(f) === 'tela:/ tela:/entrar'), a = q.nos.find((x) => x.id === lado.source), b = q.nos.find((x) => x.id === lado.target), colunas = Math.abs(a.position.x - b.position.x) / (T.LARG_TELA + T.VAO_TELA.x);
+  igual([a.position.y === b.position.y, colunas], [true, 2], 'o Início e o Entrar ficam na mesma linha, com o Pedido entre eles');
+  igual([lado.sourceHandle, lado.targetHandle], ['c', 'c'], 'o fio entre eles passa por cima, sem cortar o cartão do meio');
+  const perto = q.fios.find((f) => par(f) === 'tela:/ tela:/pedidos/[id]');
+  igual([perto.sourceHandle, perto.targetHandle], perto.source === 'tela:/' ? ['d', 'e'] : ['e', 'd'], 'e o fio para a vizinha sai pelo lado que olha para ela');
   // cartão medido mais alto empurra a linha de baixo
   const alto = T.montarTelas(m.telas, { alturas: new Map([[q.nos[0].id, 500]]) });
   certo(Math.min(...alto.nos.slice(4).map((x) => x.position.y)) >= 500 + T.VAO_TELA.y, 'a linha de baixo começa depois do cartão mais alto da de cima', alto.nos.map((x) => x.position.y));
   // a pessoa arrastou um cartão: ele fica onde ela pôs, e o fio escolhe o lado de novo
   const movido = T.montarTelas(m.telas, { alturas: new Map(), movidos: { 'tela:/entrar': { x: 0, y: 900 } } }), e = movido.nos.find((x) => x.id === 'tela:/entrar'), f = movido.fios.find((x) => par(x) === 'tela:/ tela:/entrar');
   igual(e.position, { x: 0, y: 900 }, 'o cartão arrastado fica onde a pessoa pôs');
-  igual([f.sourceHandle, f.targetHandle], f.source === 'tela:/' ? ['b', 'c'] : ['c', 'b'], 'e o fio passa a sair por baixo');
+  igual([f.sourceHandle, f.targetHandle], ['e', 'e'], 'e o fio dá a volta pelo lado: há um cartão entre os dois, na mesma coluna');
+  const embaixo = T.montarTelas(m.telas.slice(0, 3), { alturas: new Map(), movidos: { 'tela:/entrar': { x: 0, y: 400 } } }).fios.find((x) => par(x) === 'tela:/ tela:/entrar');
+  igual([embaixo.sourceHandle, embaixo.targetHandle], embaixo.source === 'tela:/' ? ['b', 'c'] : ['c', 'b'], 'logo embaixo, sem nada no meio, o fio sai por baixo e chega por cima');
   igual(T.porLinha(1), 1, 'uma tela, uma coluna'); igual(T.porLinha(3), 3, 'três telas, uma linha'); igual(T.porLinha(8), 4, 'oito telas, quatro por linha'); igual(T.porLinha(40), 6, 'muitas telas, seis por linha');
+}
+
+/* ---------- o fio que cortaria um cartão dá a volta ---------- */
+{
+  const tela = (id, leva = []) => ({ id, nome: id, rota: `/${id}`, pedacos: [], leva: leva.map((para) => ({ para, quando: '' })), noMenu: false, apis: 0, tabelas: 0, login: false });
+  // doze telas em linhas de cinco, e a primeira abre todas as outras
+  const letras = 'bcdefghijkl'.split(''), l = [tela('a', letras), ...letras.map((x) => tela(x))], q = T.montarTelas(l, { alturas: new Map() });
+  const k = T.porLinha(l.length), a = q.nos[0], lugar = (x) => { const i = q.nos.indexOf(x); return { c: i % k, l: Math.floor(i / k) }; };
+  igual(q.fios.length, 11, 'um fio para cada tela que a primeira abre');
+  const errados = [];
+  for (const f of q.fios) {
+    const { c, l: li } = lugar(q.nos.find((x) => x.id === f.target)), veio = [f.sourceHandle, f.targetHandle, !!f.data.longe];
+    const quer = li === 0 ? (c === 1 ? ['d', 'e', false] : ['c', 'c', false]) : c === 0 ? (li === 1 ? ['b', 'c', false] : ['e', 'e', false]) : null;
+    if (quer ? JSON.stringify(veio) !== JSON.stringify(quer) : veio[2] !== (c > 1 || li > 1)) errados.push({ para: f.target, c, li, veio, quer });
+  }
+  igual(errados, [], 'vizinha: direto. Na mesma linha ou coluna com cartão no meio: por cima ou pelo lado. Longe na diagonal: fio apagado');
+  certo(a.position.x === 0 && a.position.y === 0, 'a primeira fica no canto', a.position);
+  // arrastada para longe na mesma linha, a vizinha também ganha a volta
+  const longe = T.montarTelas(l, { alturas: new Map(), movidos: { b: { x: 3 * (T.LARG_TELA + T.VAO_TELA.x), y: 30 } } }).fios.find((f) => f.target === 'b');
+  igual([longe.sourceHandle, longe.targetHandle], ['c', 'c'], 'o cartão arrastado para longe, quase na mesma linha: o fio passa por cima');
+}
+
+/* ---------- telas ligadas ficam perto ---------- */
+{
+  const ix = le({
+    'package.json': JSON.stringify({ name: 'painel', dependencies: { next: '15', react: '19' } }),
+    'app/page.tsx': "export default function Inicio() { return <main><h1>Painel</h1></main>; }",
+    'app/alfa/page.tsx': "export default function A() { return <h1>Alfa</h1>; }",
+    'app/entrar/page.tsx': "'use client';\nimport { useRouter } from 'next/navigation';\nexport default function Entrar() { const r = useRouter(); return <form onSubmit={() => r.push('/')}><button>Entrar</button></form>; }",
+    'app/zeta/page.tsx': "import Link from 'next/link';\nexport default function Z() { return <Link href=\"/entrar\">Sair</Link>; }",
+    'app/beta/page.tsx': "export default function B() { return <h1>Beta</h1>; }",
+  });
+  igual(T.telasDe(ix).telas.map((t) => t.rota), ['/', '/entrar', '/zeta', '/alfa', '/beta'], 'quem leva à entrada vem logo depois dela, antes das telas soltas');
 }
 
 /* ---------- projeto grande: só as primeiras, e diz quantas faltam ---------- */
@@ -198,6 +251,244 @@ igual(T.rotaDe('isto não é endereço'), '', 'o que não é endereço não tem 
   certo(r.arquivos <= 610 && telas.telas.length <= 300, 'um site com centenas de páginas geradas não é lido inteiro', [r.arquivos, telas.telas.length]);
   certo(telas.telas.some((t) => t.rota === '/loja/carrinho.html'), 'e as páginas mais perto da raiz entram antes das do fundo');
   fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/* ---------- a tela que encerra a sessão (sair, logout): fica sem retrato, e o app e a tela seguem a mesma regra ---------- */
+{
+  const R = exige('../electron/retratos.cjs');
+  const sim = ['/sair', '/logout', '/conta/sair', '/auth/logout', '/sign-out', '/signout', '/sign_out', '/log-out', '/logoff', '/deslogar', '/desconectar', '/Sair', '/sair/', '/sair.html', '/painel/LOGOUT', '/api/auth/signout', '/encerrar-sessao'];
+  const nao = ['/', '/entrar', '/login', '/sair-do-grupo', '/saida', '/pedidos/[id]', '/:sair', '/[logout]', '/logoutros', '/encerrar-pedido', '/produtos/sair-ganhando', ''];
+  for (const r of sim) certo(T.encerraSessao(r) === true, `abrir ${r} encerra a sessão`);
+  for (const r of nao) certo(T.encerraSessao(r) === false, `abrir ${r || '(vazio)'} não encerra`);
+  for (const r of [...sim, ...nao]) igual(R.encerra(`http://localhost:3000${r}`), T.encerraSessao(r), `o app e a tela dizem o mesmo de ${r || '(vazio)'}`);
+  igual([R.encerra('http://localhost:3000/s%61ir?de=menu#topo'), R.encerra('nada'), R.encerra(undefined)], [true, false, false], 'o app olha o caminho do endereço, já lido, e não se perde com o resto');
+  // o exemplo que entra no endereço também conta: /conta/:acao com "sair" é a tela de sair
+  igual(T.encerraSessao(T.rotaDe(T.enderecoDaTela('http://localhost:3000', '/conta/:acao', { acao: 'sair' }))), true, 'o endereço montado com um exemplo é olhado inteiro');
+}
+
+/* ---------- Remix: as rotas vêm do nome dos arquivos; moldura sem endereço e arquivo de apoio não são telas ---------- */
+{
+  const REMIX = {
+    'package.json': JSON.stringify({ name: 'rx', dependencies: { '@remix-run/react': '2', '@remix-run/node': '2', react: '18' } }),
+    'app/root.tsx': "import { Outlet } from '@remix-run/react';\nexport default function App() { return <html><body><Outlet /></body></html>; }",
+    'app/routes/_auth.tsx': "import { Outlet } from '@remix-run/react';\nexport default function Auth() { return <section><Outlet /></section>; }",
+    'app/routes/_auth.entrar.tsx': 'export default function Entrar() { return <h1>Entrar</h1>; }',
+    'app/routes/_index.tsx': "import { Link } from '@remix-run/react';\nexport default function Index() { return <main><h1>Início</h1><Link to=\"/pedidos/12\">Pedido</Link><Link to=\"/sobre\">Sobre</Link></main>; }",
+    'app/routes/sobre.tsx': 'export default function Sobre() { return <h1>Sobre</h1>; }',
+    'app/routes/pedidos.$id.tsx': "export async function loader() { return null; }\nexport default function Pedido() { return <h1>Pedido</h1>; }",
+    'app/routes/painel.tsx': "import { Outlet } from '@remix-run/react';\nexport default function Painel() { return <div><Outlet /></div>; }",
+    'app/routes/painel._index.tsx': 'export default function PainelInicio() { return <h1>Painel</h1>; }',
+    'app/routes/painel.relatorio/route.tsx': "import { Grafico } from './grafico';\nexport default function R() { return <Grafico />; }",
+    'app/routes/painel.relatorio/grafico.tsx': 'export function Grafico() { return <svg />; }',
+    'app/routes/arquivos.$.tsx': 'export default function A() { return <h1>Arquivos</h1>; }',
+    'app/routes/sair.tsx': 'export default function Sair() { return <h1>Saindo</h1>; }',
+  };
+  const m = T.telasDe(le(REMIX)), de = (r) => m.telas.find((t) => t.rota === r);
+  igual(m.telas.map((t) => t.rota).sort(), ['/', '/arquivos/$', '/entrar', '/painel', '/painel/relatorio', '/pedidos/$id', '/sair', '/sobre'], 'Remix: uma tela por rota, sem a moldura e sem o arquivo de apoio');
+  igual(m.telas[0].rota, '/', 'a entrada vem primeiro');
+  igual(de('/')?.arquivo, 'app/routes/_index.tsx', 'a entrada é o _index, e não a moldura sem endereço que vem antes dele na pasta');
+  igual(de('/entrar')?.arquivo, 'app/routes/_auth.entrar.tsx', 'a tela de dentro da moldura fica com o endereço dela');
+  igual(de('/painel')?.arquivo, 'app/routes/painel._index.tsx', 'com _index, a tela é ele, e o arquivo de fora é só a moldura');
+  igual(de('/painel/relatorio')?.arquivo, 'app/routes/painel.relatorio/route.tsx', 'rota em pasta: quem vale é o route');
+  igual(de('/')?.leva.map((x) => x.para).sort(), ['tela:/pedidos/$id', 'tela:/sobre'], 'os links da entrada viram fios');
+  igual(T.enderecoDaTela('http://localhost:5173', '/pedidos/$id', T.exemplosDe(le(REMIX), de('/pedidos/$id'))), 'http://localhost:5173/pedidos/12', 'e o código do link serve de exemplo para o endereço');
+  igual(T.pedacosDe('/arquivos/$'), ['resto'], 'o resto do endereço pede um exemplo');
+  // sem _index, o arquivo de fora é a tela daquele endereço
+  const m2 = T.telasDe(le({ 'package.json': REMIX['package.json'], 'app/routes/_index.tsx': REMIX['app/routes/_index.tsx'], 'app/routes/painel.tsx': REMIX['app/routes/painel.tsx'], 'app/routes/painel.relatorio.tsx': 'export default function R() { return <h1>R</h1>; }' }));
+  igual(m2.telas.map((t) => [t.rota, t.arquivo]).sort(), [['/', 'app/routes/_index.tsx'], ['/painel', 'app/routes/painel.tsx'], ['/painel/relatorio', 'app/routes/painel.relatorio.tsx']], 'sem _index, o arquivo de fora continua sendo a tela');
+}
+
+/* ---------- React Router 7 (modo framework): as rotas estão escritas em app/routes.ts ---------- */
+{
+  const pacote = JSON.stringify({ name: 'rr', dependencies: { 'react-router': '7', react: '19' }, devDependencies: { '@react-router/dev': '7' } });
+  const RR = {
+    'package.json': pacote,
+    'app/routes.ts': [
+      "import { type RouteConfig, index, layout, prefix, route } from '@react-router/dev/routes';",
+      'export default [',
+      "  index('routes/home.tsx'),",
+      "  route('sobre', './routes/sobre.tsx'),",
+      "  // route('antiga', 'routes/antiga.tsx'),",
+      "  layout('routes/auth/moldura.tsx', [route('entrar', 'routes/auth/entrar.tsx')]),",
+      "  route('painel', 'routes/painel/moldura.tsx', [",
+      "    index('routes/painel/inicio.tsx'),",
+      "    route('pedidos/:id', 'routes/painel/pedido.tsx'),",
+      '  ]),',
+      "  ...prefix('loja', [index('routes/loja/inicio.tsx'), route(':slug', 'routes/loja/produto.tsx')]),",
+      "  route('*', 'routes/nao-achou.tsx'),",
+      '] satisfies RouteConfig;',
+    ].join('\n'),
+    'app/root.tsx': "import { Outlet } from 'react-router';\nexport default function App() { return <html><body><Outlet /></body></html>; }",
+    'app/routes/home.tsx': "import { Link } from 'react-router';\nexport default function Home() { return <main><h1>Início</h1><Link to=\"/sobre\">Sobre</Link><Link to=\"/painel/pedidos/12\">Pedido</Link></main>; }",
+    'app/routes/sobre.tsx': 'export default function Sobre() { return <h1>Sobre</h1>; }',
+    'app/routes/antiga.tsx': 'export default function Antiga() { return <h1>Antiga</h1>; }',
+    'app/routes/auth/moldura.tsx': "import { Outlet } from 'react-router';\nexport default function M() { return <section><Outlet /></section>; }",
+    'app/routes/auth/entrar.tsx': 'export default function Entrar() { return <h1>Entrar</h1>; }',
+    'app/routes/painel/moldura.tsx': "import { Outlet } from 'react-router';\nexport default function M() { return <div><Outlet /></div>; }",
+    'app/routes/painel/inicio.tsx': 'export default function Inicio() { return <h1>Painel</h1>; }',
+    'app/routes/painel/pedido.tsx': 'export default function Pedido() { return <h1>Pedido</h1>; }',
+    'app/routes/loja/inicio.tsx': 'export default function Loja() { return <h1>Loja</h1>; }',
+    'app/routes/loja/produto.tsx': 'export default function Produto() { return <h1>Produto</h1>; }',
+    'app/routes/nao-achou.tsx': 'export default function N() { return <h1>404</h1>; }',
+  };
+  const m = T.telasDe(le(RR)), de = (r) => m.telas.find((t) => t.rota === r);
+  igual(m.telas.map((t) => t.rota).sort(), ['/', '/entrar', '/loja', '/loja/:slug', '/painel', '/painel/pedidos/:id', '/sobre'], 'React Router 7: as telas são as do arquivo de rotas, com o endereço escrito lá');
+  igual(m.telas[0].rota, '/', 'a entrada vem primeiro');
+  igual([de('/')?.arquivo, de('/sobre')?.arquivo, de('/entrar')?.arquivo], ['app/routes/home.tsx', 'app/routes/sobre.tsx', 'app/routes/auth/entrar.tsx'], 'cada tela aponta para o arquivo que o arquivo de rotas diz');
+  igual([de('/painel')?.arquivo, de('/painel/pedidos/:id')?.arquivo], ['app/routes/painel/inicio.tsx', 'app/routes/painel/pedido.tsx'], 'rota com filhas: a tela é a do index, e a de fora é a moldura');
+  igual([de('/loja')?.arquivo, de('/loja/:slug')?.arquivo], ['app/routes/loja/inicio.tsx', 'app/routes/loja/produto.tsx'], 'o prefixo entra no endereço das telas de dentro');
+  certo(!m.telas.some((t) => /antiga|nao-achou|moldura/.test(t.arquivo ?? '')), 'rota comentada, página de "não achei" e moldura não viram tela', m.telas.map((t) => t.arquivo));
+  igual(de('/')?.leva.map((x) => x.para).sort(), ['tela:/painel/pedidos/:id', 'tela:/sobre'], 'os links da entrada viram fios');
+  // quem pede as rotas pela pasta (flatRoutes) continua lido pela pasta, com o que mais estiver escrito
+  const m2 = T.telasDe(le({
+    'package.json': pacote,
+    'app/routes.ts': "import { type RouteConfig, route } from '@react-router/dev/routes';\nimport { flatRoutes } from '@react-router/fs-routes';\nexport default [route('ajuda', 'paginas/ajuda.tsx'), ...(await flatRoutes())] satisfies RouteConfig;",
+    'app/paginas/ajuda.tsx': 'export default function Ajuda() { return <h1>Ajuda</h1>; }',
+    'app/routes/_index.tsx': 'export default function Home() { return <h1>Início</h1>; }',
+    'app/routes/contato.tsx': 'export default function Contato() { return <h1>Contato</h1>; }',
+  }));
+  igual(m2.telas.map((t) => [t.rota, t.arquivo]).sort(), [['/', 'app/routes/_index.tsx'], ['/ajuda', 'app/paginas/ajuda.tsx'], ['/contato', 'app/routes/contato.tsx']], 'com flatRoutes, valem a pasta e as rotas escritas, juntas');
+}
+
+/* ---------- React Router 7: lista guardada numa constante, opções no meio, e o que não está nas rotas fica de fora ---------- */
+{
+  const pacote = JSON.stringify({ name: 'rr2', dependencies: { 'react-router': '7', react: '19' }, devDependencies: { '@react-router/dev': '7' } });
+  const tela = (n) => `export default function ${n}() { return <h1>${n}</h1>; }`;
+  const m = T.telasDe(le({
+    'package.json': pacote,
+    'app/routes.ts': [
+      "import { type RouteConfig, index, layout, prefix, route } from '@react-router/dev/routes';",
+      "const doPainel = [index('painel/inicio.tsx'), route('contas', 'painel/contas.tsx')];",
+      "const daLoja: RouteConfig = [route('loja', 'loja/vitrine.tsx'), ...prefix('loja', [route(':slug', 'loja/produto.tsx')])];",
+      "const rascunho = [route('rascunho', 'rascunho.tsx')];",
+      'const rotas = [',
+      '  index("inicio.tsx"),',
+      "  route('painel', 'painel/moldura.tsx', { id: 'painel' }, doPainel),",
+      "  layout('conta/moldura.tsx', { id: 'conta' }, [route('entrar', 'conta/entrar.tsx')]),",
+      '  ...daLoja,',
+      "  route(`ajuda/${'x'}`, 'ajuda.tsx'),",
+      '] satisfies RouteConfig;',
+      'export default rotas;',
+    ].join('\n'),
+    'app/inicio.tsx': tela('Inicio'), 'app/painel/moldura.tsx': tela('Moldura'), 'app/painel/inicio.tsx': tela('Painel'), 'app/painel/contas.tsx': tela('Contas'),
+    'app/conta/moldura.tsx': tela('MolduraConta'), 'app/conta/entrar.tsx': tela('Entrar'), 'app/loja/vitrine.tsx': tela('Vitrine'), 'app/loja/produto.tsx': tela('Produto'),
+    'app/rascunho.tsx': tela('Rascunho'), 'app/ajuda.tsx': tela('Ajuda'),
+  }));
+  igual(m.telas.map((t) => [t.rota, t.arquivo]).sort(), [['/', 'app/inicio.tsx'], ['/entrar', 'app/conta/entrar.tsx'], ['/loja', 'app/loja/vitrine.tsx'], ['/loja/:slug', 'app/loja/produto.tsx'], ['/painel', 'app/painel/inicio.tsx'], ['/painel/contas', 'app/painel/contas.tsx']],
+    'lista numa constante, opções antes das filhas e lista espalhada: cada tela no endereço certo; a lista que ninguém usa e o endereço montado por código ficam de fora');
+  // sem uma lista escrita para ler, o trama não inventa telas a partir dos arquivos da pasta
+  const m3 = T.telasDe(le({ 'package.json': pacote, 'app/routes.ts': "import { rotas } from './minhas-rotas';\nexport default rotas;", 'app/routes/home.tsx': tela('Home') }));
+  certo(!m3.telas.some((t) => t.rota === '/home'), 'rotas que vêm de outro arquivo: o nome do arquivo da pasta não vira endereço', m3.telas.map((t) => t.rota));
+}
+
+/* ---------- o que não é tela: redirecionamento, página de erro, moldura sem endereço, janela que intercepta outra ---------- */
+{
+  const tela = (n) => `export default function ${n}() { return <h1>${n}</h1>; }`;
+  // React Router: a rota que só manda para outra não tem tela própria
+  const rr = T.telasDe(le({
+    'package.json': JSON.stringify({ name: 'a', dependencies: { react: '18', 'react-router-dom': '6' } }),
+    'src/App.tsx': "import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';\nimport Inicio from './Inicio';\nexport default function App() { return <BrowserRouter><Routes>\n<Route path=\"/\" element={<Inicio />} />\n<Route path=\"/antigo\" element={<Navigate to=\"/\" replace />} />\n<Route path=\"*\" element={<Navigate to=\"/\" />} />\n</Routes></BrowserRouter>; }",
+    'src/Inicio.tsx': tela('Inicio'),
+  }));
+  igual(rr.telas.map((t) => t.rota), ['/'], 'React Router: a rota que só redireciona não vira cartão');
+  // Next (app): a janela que intercepta outra rota e o pedaço paralelo não têm endereço próprio
+  const nx = T.telasDe(le({
+    'package.json': JSON.stringify({ name: 'n', dependencies: { next: '15', react: '19' } }),
+    'app/@painel/page.tsx': tela('Pedaco'), 'app/page.tsx': tela('Inicio'), 'app/loja/page.tsx': tela('Loja'),
+    'app/loja/@modal/(.)produto/[id]/page.tsx': tela('Janela'), 'app/loja/@modal/default.tsx': 'export default function D() { return null; }',
+    'app/loja/produto/[id]/page.tsx': tela('Produto'), 'app/(..)fotos/page.tsx': tela('Fotos'),
+  }));
+  igual(nx.telas.map((t) => [t.rota, t.arquivo]), [['/', 'app/page.tsx'], ['/loja', 'app/loja/page.tsx'], ['/loja/produto/[id]', 'app/loja/produto/[id]/page.tsx']], 'Next: a tela de cada endereço é a página dele, e não o pedaço paralelo nem a janela que intercepta');
+  // Next (pages): as páginas de erro não são telas do sistema
+  const np = T.telasDe(le({ 'package.json': JSON.stringify({ name: 'p', dependencies: { next: '14', react: '18' } }), 'pages/index.tsx': tela('Home'), 'pages/sobre.tsx': tela('Sobre'), 'pages/404.tsx': tela('NaoAchou'), 'pages/500.tsx': tela('Quebrou'), 'pages/_app.tsx': tela('App') }));
+  igual(np.telas.map((t) => t.rota), ['/', '/sobre'], 'Next (pages): 404 e 500 ficam de fora');
+  // Vue Router: a tela importada no alto do arquivo aponta para o arquivo dela
+  const vue = T.telasDe(le({
+    'package.json': JSON.stringify({ name: 'v', dependencies: { vue: '3', 'vue-router': '4' } }),
+    'src/router/index.ts': "import { createRouter, createWebHistory } from 'vue-router';\nimport Home from '../views/Home.vue';\nexport default createRouter({ history: createWebHistory(), routes: [{ path: '/', component: Home }, { path: '/sobre', component: () => import('../views/Sobre.vue') }] });",
+    'src/views/Home.vue': '<script setup>\nconst nome = "Home";\n</script>\n<template><h1>{{ nome }}</h1></template>', 'src/views/Sobre.vue': '<template><h1>Sobre</h1></template>',
+  }));
+  igual(vue.telas.map((t) => [t.rota, t.arquivo]), [['/', 'src/views/Home.vue'], ['/sobre', 'src/views/Sobre.vue']], 'Vue Router: cada tela aponta para o arquivo dela, importada no alto ou só na hora');
+  // TanStack Router: moldura sem endereço, grupo, pedaço que foge da moldura e a tela de início de uma pasta
+  const rota = (id, n) => `import { createFileRoute } from '@tanstack/react-router';\nexport const Route = createFileRoute('${id}')({ component: ${n} });\nfunction ${n}() { return <h1>${n}</h1>; }`;
+  const ts = T.telasDe(le({
+    'package.json': JSON.stringify({ name: 't', dependencies: { react: '19', '@tanstack/react-router': '1' } }),
+    'src/routes/__root.tsx': "import { createRootRoute, Outlet } from '@tanstack/react-router';\nexport const Route = createRootRoute({ component: () => <Outlet /> });",
+    'src/routes/_auth.tsx': rota('/_auth', 'Moldura'), 'src/routes/_auth.conta.tsx': rota('/_auth/conta', 'Conta'), 'src/routes/index.tsx': rota('/', 'Inicio'),
+    'src/routes/posts.tsx': rota('/posts', 'MolduraPosts'), 'src/routes/posts/index.tsx': rota('/posts/', 'Posts'), 'src/routes/posts_.$postId.edit.tsx': rota('/posts_/$postId/edit', 'Editar'),
+    'src/routes/(ajuda)/duvidas.tsx': rota('/(ajuda)/duvidas', 'Duvidas'),
+  }));
+  igual(ts.telas.map((t) => [t.rota, t.arquivo]).sort(), [['/', 'src/routes/index.tsx'], ['/conta', 'src/routes/_auth.conta.tsx'], ['/duvidas', 'src/routes/(ajuda)/duvidas.tsx'], ['/posts', 'src/routes/posts/index.tsx'], ['/posts/$postId/edit', 'src/routes/posts_.$postId.edit.tsx']],
+    'TanStack Router: o endereço de cada tela sem a moldura, sem o grupo e sem o sublinhado; no endereço da pasta, vale a tela de início');
+}
+
+/* ---------- projeto sem rotas: a entrada tem endereço; a tela achada só pela pasta, não ---------- */
+{
+  const tela = (n) => `export default function ${n}() { return <h1>${n}</h1>; }`;
+  const ABAS = {
+    'package.json': JSON.stringify({ name: 'abas', dependencies: { react: '19', 'react-dom': '19' }, devDependencies: { vite: '6' } }),
+    'index.html': '<!doctype html><html><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>',
+    'src/main.tsx': "import { createRoot } from 'react-dom/client';\nimport App from './App';\ncreateRoot(document.getElementById('root')!).render(<App />);",
+    'src/App.tsx': "import { useState } from 'react';\nimport Painel from './pages/Painel';\nimport Clientes from './pages/Clientes';\nexport default function App() { const [aba, setAba] = useState('painel'); return <main><button onClick={() => setAba('clientes')}>Clientes</button>{aba === 'painel' ? <Painel /> : <Clientes />}</main>; }",
+    'src/pages/Painel.tsx': tela('Painel'), 'src/pages/Clientes.tsx': tela('Clientes'),
+  };
+  const m = T.telasDe(le(ABAS)), de = (r) => m.telas.find((t) => t.rota === r);
+  igual(m.telas.map((t) => [t.rota, t.arquivo, t.solta === true]), [['/', 'src/App.tsx', false], ['/clientes', 'src/pages/Clientes.tsx', true], ['/painel', 'src/pages/Painel.tsx', true]],
+    'sem rotas no código: a entrada é o App, no endereço da raiz; as telas achadas pela pasta vêm marcadas, sem endereço próprio');
+  igual([T.enderecoDe('http://localhost:5173', de('/')), T.enderecoDe('http://localhost:5173', de('/clientes')), T.enderecoDe('http://localhost:5173', de('/painel'))], ['http://localhost:5173/', '', ''],
+    'só a entrada tem endereço para abrir e fotografar: o nome tirado do arquivo não é endereço');
+  certo(P.emTexto(le(ABAS), 'tela:/clientes').startsWith('# Tela: Clientes (src/pages/Clientes.tsx:1)') && P.emTexto(le(ABAS), 'tela:/').startsWith('# Tela: Início / (src/App.tsx:'), 'o texto da tela, para copiar ou dar a um agente, também não traz o endereço que não existe', [P.emTexto(le(ABAS), 'tela:/clientes').split('\n')[0], P.emTexto(le(ABAS), 'tela:/').split('\n')[0]]);
+  igual(de('/clientes').pedacos, [], 'e uma tela sem endereço não pede exemplo de endereço');
+  // com rotas de verdade, nada muda: toda tela tem o endereço dela
+  const rr = T.telasDe(le({ 'package.json': JSON.stringify({ name: 'r', dependencies: { react: '19', 'react-router-dom': '7' } }), 'src/App.tsx': "import { Routes, Route } from 'react-router-dom';\nimport Painel from './pages/Painel';\nexport default function App() { return <Routes><Route path=\"/painel\" element={<Painel />} /></Routes>; }", 'src/pages/Painel.tsx': tela('Painel') }));
+  igual(rr.telas.map((t) => [t.rota, t.solta === true, T.enderecoDe('http://localhost:5173', t)]), [['/painel', false, 'http://localhost:5173/painel']], 'com rota escrita no código, a tela tem endereço');
+  // app de celular (React Navigation): os nomes das telas não são endereços de site
+  const rn = T.telasDe(le({
+    'package.json': JSON.stringify({ name: 'cel', dependencies: { react: '18', 'react-native': '0.76', '@react-navigation/native': '7', '@react-navigation/native-stack': '7' } }),
+    'App.tsx': "import { NavigationContainer } from '@react-navigation/native';\nimport { createNativeStackNavigator } from '@react-navigation/native-stack';\nimport Inicio from './telas/Inicio';\nimport Perfil from './telas/Perfil';\nconst Stack = createNativeStackNavigator();\nexport default function App() { return <NavigationContainer><Stack.Navigator><Stack.Screen name=\"Inicio\" component={Inicio} /><Stack.Screen name=\"Perfil\" component={Perfil} /></Stack.Navigator></NavigationContainer>; }",
+    'telas/Inicio.tsx': tela('Inicio'), 'telas/Perfil.tsx': tela('Perfil'),
+  }));
+  certo(rn.telas.length === 2 && rn.telas.every((t) => t.solta === true && T.enderecoDe('http://localhost:8081', t) === ''), 'tela de app de celular: aparece no cartão, mas sem endereço de site para abrir', rn.telas.map((t) => [t.rota, t.solta]));
+}
+
+/* ---------- SvelteKit e Nuxt: a pasta diz o endereço ---------- */
+{
+  const sk = T.telasDe(le({
+    'package.json': JSON.stringify({ name: 'sk', devDependencies: { '@sveltejs/kit': '2', svelte: '5', vite: '6' } }),
+    'src/routes/+layout.svelte': '<nav><a href="/">Início</a></nav>\n<slot />',
+    'src/routes/+page.svelte': '<h1>Início</h1>',
+    'src/routes/produtos/+page.svelte': '<h1>Produtos</h1>',
+    'src/routes/produtos/+page.server.ts': 'export async function load() { return { itens: [] }; }',
+    'src/routes/produtos/[id]/+page.svelte': '<h1>Produto</h1>',
+    'src/routes/(conta)/perfil/+page.svelte': '<h1>Perfil</h1>',
+    'src/routes/api/ping/+server.ts': 'export function GET() { return new Response("ok"); }',
+  }));
+  igual(sk.telas.map((t) => [t.rota, t.arquivo]), [['/', 'src/routes/+page.svelte'], ['/perfil', 'src/routes/(conta)/perfil/+page.svelte'], ['/produtos', 'src/routes/produtos/+page.svelte'], ['/produtos/[id]', 'src/routes/produtos/[id]/+page.svelte']], 'SvelteKit: uma tela por +page.svelte, o grupo entre parênteses sai do endereço e a API não é tela');
+  igual(T.pedacosDe('/produtos/[id]'), ['id'], 'e o pedaço que muda pede um exemplo');
+  const nx = T.telasDe(le({
+    'package.json': JSON.stringify({ name: 'nx', dependencies: { nuxt: '3', vue: '3' } }),
+    'app.vue': '<template><NuxtPage /></template>',
+    'pages/index.vue': '<template><h1>Início</h1></template>',
+    'pages/sobre.vue': '<template><h1>Sobre</h1></template>',
+    'pages/produtos/index.vue': '<template><h1>Produtos</h1></template>',
+    'pages/produtos/[id].vue': '<template><h1>Produto</h1></template>',
+    'server/api/ping.get.ts': 'export default defineEventHandler(() => "ok")',
+  }));
+  igual(nx.telas.map((t) => [t.rota, t.arquivo]), [['/', 'pages/index.vue'], ['/produtos', 'pages/produtos/index.vue'], ['/produtos/[id]', 'pages/produtos/[id].vue'], ['/sobre', 'pages/sobre.vue']], 'Nuxt: uma tela por arquivo da pasta pages');
+  const nx4 = T.telasDe(le({ 'package.json': JSON.stringify({ name: 'nx4', dependencies: { nuxt: '4', vue: '3' } }), 'app/pages/index.vue': '<template><h1>Início</h1></template>', 'app/pages/conta/[id].vue': '<template><h1>Conta</h1></template>' }));
+  igual(nx4.telas.map((t) => t.rota), ['/', '/conta/[id]'], 'Nuxt 4: a pasta pages dentro de app');
+}
+
+/* ---------- o endereço que o terminal conta: só o da última rodada do comando ---------- */
+{
+  const antes = '$ npm run dev\r\n  VITE v6  ready\r\n  \u001b[32m➜\u001b[39m  Local:   http://localhost:5173/\r\n^C\r\n', depois = '$ npm run dev\r\nPort 5173 is in use, trying another one...\r\n  ➜  Local:   http://localhost:5174/\r\n';
+  igual(doTerminal(antes + depois, 5173), 'http://localhost:5173/', 'a saída inteira: ganha a porta de sempre, mesmo sendo de uma rodada antiga');
+  igual(doTerminal(ultimaRodada(antes + depois, 'npm run dev'), 5173), 'http://localhost:5174/', 'só a última rodada: vale a porta em que o projeto subiu agora');
+  igual(doTerminal(ultimaRodada(antes, 'npm run dev'), 5173), 'http://localhost:5173/', 'uma rodada só: o endereço dela');
+  igual(ultimaRodada(antes + depois, ''), antes + depois, 'sem saber o comando, devolve tudo');
+  igual(ultimaRodada(antes + depois, 'pnpm dev'), antes + depois, 'o comando não aparece na saída: devolve tudo');
+  igual(doTerminal(ultimaRodada('$ \u001b[1mnpm run dev\u001b[0m\r\nLocal: http://localhost:3000/\r\n$ \u001b[1mnpm run dev\u001b[0m\r\nouvindo\r\n', 'npm run dev'), 3000), '', 'a última rodada ainda não contou endereço: o da rodada antiga não vale');
+  igual(doTerminal(ultimaRodada('$ npm install && npm run dev\r\nLocal: http://localhost:3000/\r\n', 'npm run dev'), 3000), 'http://localhost:3000/', 'o comando vem depois da instalação, na mesma linha');
 }
 
 console.log(erros.length ? `${erros.join('\n')}\ntelas-projeto: ${erros.length} de ${n} falharam` : `telas-projeto: ${n} conferências, tudo certo`);

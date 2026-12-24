@@ -619,6 +619,28 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Telas do projeto: cada tela vira um cartão, com o retrato dela (0.43.0, pronta no ramo, à espera da publicação)
+
+É a parte 2 do Editor de telas. Você traz um projeto para a Frota e o trama acha as telas no código. Cada uma vira um cartão do workspace, com o retrato da tela de verdade.
+
+- **Onde abre:** Frota → Workspace → **Ver por dentro** → aba **Telas**. O número na aba conta as telas. Na primeira vez em cada projeto, um aviso nas Pastas diz quantas ele achou.
+- **O que ele acha:** páginas e rotas no código. Next (pastas `app` e `pages`), React Router (rotas no código e o arquivo de rotas da versão 7), Remix, Vue Router, TanStack Router, Nuxt, SvelteKit e sites de HTML simples. Até 60 telas viram cartão. Um fio liga cada tela às telas que ela abre.
+- **O que não vira cartão:** rota que só manda para outra, página de erro (404, 500), moldura que fica em volta das telas e a janela que abre por cima de outra rota. Nenhuma delas tem endereço próprio para abrir.
+- **Projeto sem rotas no código:** quando o app troca de tela por dentro, sem endereço para cada uma, a entrada do projeto vira o cartão `/`, com retrato. As telas achadas pela pasta (`pages`, `screens`, `views`, `telas`) e as telas de app de celular aparecem marcadas com "sem endereço": ficam sem retrato, e "Editar" abre o projeto na entrada. O trama não inventa endereço a partir do nome do arquivo.
+- **Ainda sem fios:** em páginas Vue e Svelte, os cartões aparecem, mas os links escritos no modelo da página ainda não viram fios. Projetos Astro e Angular ainda não têm as telas lidas.
+- **O retrato:** com o projeto no ar, uma janela que ninguém vê abre cada tela e fotografa. Ela só abre endereços deste computador. Se a tela tenta ir para um site de fora, a ida é barrada e o cartão diz para onde ela ia. A janela não mostra aviso, não baixa arquivo, não toca som e não ganha permissão nenhuma. As fotos ficam guardadas no próprio app e aparecem na hora da próxima vez.
+- **Tela atrás de login:** ela sai com a foto da tela de entrar, e o cartão diz "abriu em /entrar". A pessoa entra no projeto pelo Editor de telas, no modo "Usar", e clica em "Atualizar": os retratos passam a mostrar as telas de dentro. O Editor de telas e os retratos usam a mesma sessão, só das páginas do projeto. As contas da pessoa no navegador do trama e nas conversas ficam de fora.
+- **Tela de sair:** fica sem retrato, e o cartão diz por quê. Abrir essa tela encerraria a sessão de quem entrou. A IA também não abre.
+- **Endereço com código:** em telas como `/pedido/:id`, o trama usa o exemplo que achar no código. Sem exemplo, o cartão pede um. O que a pessoa escreve fica neste computador.
+- **Do cartão para o resto:** "Editar" abre a tela no Editor de telas. "Mapa" mostra o que ela chama e em que dado mexe. "Código" abre o arquivo. O último botão pede uma mudança a um agente, já com o lugar no código. No editor, o botão ao lado do endereço volta para todas as telas.
+- **Sempre em dia:** quando o código muda, o retrato se renova sozinho (no modo leve, só quando a pessoa pede). "Atualizar" fotografa todas de novo.
+- **A IA:** a conversa com a IA (e um agente de fora, pelo MCP) lista as telas do projeto e abre uma delas no Editor de telas. Ela não roda o projeto e não muda nada: com o projeto parado, quem clica em "Rodar o projeto" é a pessoa. O exemplo que a pessoa digitou e as fotos não vão para ela. No app, o trama pede antes a licença de leitura do projeto.
+- **Projeto parado:** a faixa de cima e a janela do editor dizem que ele parou, com "Rodar o projeto" e "Ver o terminal". Se a pessoa roda de novo no terminal, a janela acorda sozinha.
+- **Permissões das páginas do projeto:** no Editor de telas, a página do projeto só usa câmera, microfone, avisos ou localização se a pessoa deixar, na mesma pergunta que o trama faz para um site. Antes, essas páginas ganhavam tudo sem perguntar.
+- **Limites:** o retrato precisa do projeto rodando neste computador. O retrato abre a tela como a pessoa abriria: se abrir uma tela já faz alguma coisa no projeto (marcar um aviso como lido, por exemplo), o retrato também faz. O trama reconhece a tela de sair pelo endereço (`/sair`, `/logout` e parecidos); uma tela que encerra a sessão com outro endereço ele não tem como saber. A IA trabalha no projeto, e não na cópia de uma tarefa.
+
+Guia de uso: Ajuda → "Telas do projeto". Testes: `tests/telas-projeto-0.43.mjs`, `tests/retratos-0.43.mjs`, `tests/telas-para-ia-0.43.mjs`, `tests/telas-vista-0.43.mjs`, `tests/telas-ia-vista-0.43.mjs`, `tests/telas-camera-0.43.mjs` e `tests/telas-vista-app-0.43.mjs`. Detalhes e provas em `docs/ENTREGA-0.43.0.md`.
+
 ## Ajustes pedidos pelo dono antes da parte 2 do editor (0.42.1, pronta para publicar)
 
 - **Perguntas no visual do trama:** "Descartar" da Frota e "Fechar sem salvar" aparecem na tela do app, com o texto inteiro e dois botões. Quem apaga algo abre com o foco em Cancelar.

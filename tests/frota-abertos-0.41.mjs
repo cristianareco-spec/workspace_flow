@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { abrirTelas, conter, encaixarCodigo, idDe, lugarDaJanela, soltarCodigo, useAbertos } from '../src/data/frotaAbertos.ts';
 const A = () => useAbertos.getState(), ids = () => A().janelas.map((j) => j.id), topo = () => [...A().janelas].sort((a, b) => b.z - a.z)[0].id;
-const zera = (tela = { w: 1200, h: 700 }) => useAbertos.setState({ janelas: [], aqui: new Set(), tela });
+const zera = (tela = { w: 1200, h: 700 }) => useAbertos.setState({ janelas: [], aqui: new Set(), tela, medida: true }); // `medida`: o Workspace já está na tela
 
 // a mesma coisa não abre duas vezes: vem para a frente
 zera(); const t = A().janela({ k: 'tarefa', id: 'a' }), f = A().janela({ k: 'arquivo', id: 'a', arquivo: 'src/x.ts' });
@@ -46,4 +46,25 @@ A().frente(tl); const largura = J(tl).w, cod = soltarCodigo(tl, 360); assert.equ
 assert.deepEqual([J(tl).c.d.par, J(cod).c.d.par, J(cod).c.d.root], [cod, tl, '/casa/loja']); assert.ok(J(tl).w <= largura - 340 && J(cod).x >= J(tl).x + J(tl).w && J(cod).x + J(cod).w <= 1200, JSON.stringify([J(tl), J(cod)].map((x) => [x.x, x.w])));
 const outra = A().janela({ k: 'tarefa', id: 'a' }); A().frente(tl); assert.equal(topo(), cod, 'clicar na página não esconde o código'); assert.ok(J(tl).z > J(outra).z); const duas = A().janelas; A().frente(tl); assert.equal(A().janelas, duas, 'as duas já estão na frente');
 encaixarCodigo(cod); assert.deepEqual([J(cod), J(tl).c.d.par], [undefined, undefined]); assert.ok(J(tl).w >= largura - 20 && J(tl).x + J(tl).w <= 1200, `${J(tl).w} de ${largura}`); assert.equal(topo(), tl);
+// a janela aberta no fundo (0.43, o terminal que a vista Telas põe para rodar): existe, mas não aparece nem conta como a da frente
+zera(); { const vista = A().janela({ k: 'tarefa', id: 'a' }), term = A().janela({ k: 'card', de: 'Loja', d: { kind: 'terminal', title: 'npm run dev', preset: 'rodar', root: '/casa/loja' } }, undefined, true);
+  assert.equal(J(term).fundo, true, 'abre sem aparecer'); assert.ok(!J(vista).fundo, 'as outras continuam à vista');
+  A().frente(term); assert.ok(!J(term).fundo, 'vir para a frente mostra a janela'); assert.equal(topo(), term);
+  A().janela({ k: 'tarefa', id: 'a' }, undefined, true); assert.ok(!J(vista).fundo, 'pedir no fundo uma janela que já aparece não a esconde');
+  const outro = A().janela({ k: 'card', de: 'Loja', d: { kind: 'terminal', title: 'npm run dev', preset: 'rodar', root: '/casa/outra' } }, undefined, true), z = J(outro).z; A().frente(outro); assert.ok(!J(outro).fundo && J(outro).z >= z, 'a que estava no fundo aparece por cima'); }
+// aberta antes de a área existir (0.43: a IA abre uma tela com a pessoa em outra parte do trama): o lugar de verdade vem na primeira medida
+{ useAbertos.setState({ janelas: [], aqui: new Set(), tela: { w: 1200, h: 700 }, medida: false });
+  const id = abrirTelas('/casa/loja', 'loja', 'http://localhost:3000/clientes'), outra = A().janela({ k: 'tarefa', id: 'q' }), J = (x = id) => A().janelas.find((j) => j.id === x), cx = (j) => [j.x, j.y, j.w, j.h];
+  const area = { w: 1000, h: 560 }; A().medir(area);
+  for (const j of [J(), J(outra)]) assert.ok(j.x >= 12 && j.x + j.w <= area.w - 12 && j.y >= 12 && j.y + j.h <= area.h - 12, `na primeira medida a janela cabe inteira na área, com folga: ${cx(j)}`);
+  assert.deepEqual(cx(J()), cx(lugarDaJanela([], J().c, area)), 'no lugar de uma janela aberta com a área à vista');
+  assert.notDeepEqual(cx(J()).slice(0, 2), cx(J(outra)).slice(0, 2), 'e duas abertas antes não ficam uma em cima da outra');
+  assert.ok(!('semLugar' in J()) && A().medida, 'daí em diante ela é uma janela como as outras');
+  // depois disso o lugar é da pessoa: outra medida não a devolve ao lugar de saída
+  A().por(id, { x: 40, y: 30, w: 500, h: 400 }); A().medir({ w: 1100, h: 600 }); assert.deepEqual(cx(J()), [40, 30, 500, 400], 'mudar o tamanho da área não tira a janela de onde a pessoa pôs');
+  // e a que abre com a área já medida fica onde abriu
+  const t2 = A().janela({ k: 'tarefa', id: 'z' }), antes = cx(J(t2)); A().medir({ w: 1100, h: 600, dir: 0 }); assert.deepEqual(cx(J(t2)), antes, 'a aberta com a área medida não muda de lugar na medida seguinte');
+  // a conversa com a IA aberta na primeira medida: a janela já nasce ao lado dela
+  useAbertos.setState({ janelas: [], aqui: new Set(), tela: { w: 1200, h: 700 }, medida: false }); const e = abrirTelas('/casa/loja', 'loja'); A().medir({ w: 1300, h: 700, dir: 420 });
+  assert.ok(J(e).x >= 12 && J(e).x + J(e).w <= 1300 - 420 - 12, `com a conversa aberta, a janela nasce ao lado dela: ${cx(J(e))}`); }
 console.log(JSON.stringify({ erros: [] }));

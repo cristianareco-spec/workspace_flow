@@ -14,7 +14,7 @@ const ANIMADA = `<!doctype html><html><head><meta charset="utf-8"><style>html,bo
 <script>let n = 0; (function t() { if (++n === 20) { document.body.style.background = '#00aa00'; document.getElementById('b').style.opacity = 1; } requestAnimationFrame(t); })();</script></body></html>`;
 
 function servidores() {
-  const pedidosFora = [];
+  const pedidosFora = [], pedidosSair = [];
   const fora = http.createServer((q, r) => { pedidosFora.push(q.url); r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(pag('#000000')); });
   let urlFora = '';
   const projeto = http.createServer((q, r) => {
@@ -37,11 +37,21 @@ function servidores() {
       case '/nunca.png': return undefined; // nunca responde
       case '/baixa': r.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="x.bin"' }); return r.end('abc');
       case '/animada': return t(200, ANIMADA);
+      // as telas difíceis: mandar imprimir, fechar a própria janela, travar, voltar, mandar para a tela de sair
+      case '/imprime': return t(200, pag('#16a085', '<script>window.print()</script>'));
+      case '/fecha': return t(200, pag('#2c3e50', '<script>window.close()</script>'));
+      case '/trava': return t(200, pag('#7f8c8d', '<script>while (!confirm("Aceita os termos?")) {}</script>'));
+      case '/volta': return t(200, pag('#f39c12', '<script>history.back()</script>'));
+      case '/manda-sair': return t(302, '', { location: '/logout' });
+      case '/sair-js': return t(200, pag('#e67e22', '<script>location.href = "/conta/sair"</script>'));
+      case '/logout': case '/conta/sair': pedidosSair.push(u.pathname); return t(200, pag('#000001'));
+      case '/longa': return t(200, pag('#27ae60', '<script>history.pushState({}, "", "/" + "a".repeat(5000))</script>'));
+      case '/gesto': return t(200, pag('#c0392c', '<script>setInterval(() => { if (navigator.userActivation && navigator.userActivation.hasBeenActive) document.body.style.background = "#00ff00"; }, 40)</script>'));
       default: return t(404, pag('#222222'));
     }
   });
   const ouve = (s, host) => new Promise((ok, falha) => { s.once('error', falha); s.listen(0, host, ok); });
-  return { projeto, fora, pedidosFora, ouve, porFora: (u) => { urlFora = u; } };
+  return { projeto, fora, pedidosFora, pedidosSair, ouve, porFora: (u) => { urlFora = u; } };
 }
 
 const ponto = (jpg, fx, fy) => { const im = nativeImage.createFromBuffer(jpg), s = im.getSize(), b = im.toBitmap(), i = (Math.floor(s.height * fy) * s.width + Math.floor(s.width * fx)) * 4; return { w: s.width, h: s.height, rgb: [b[i + 2], b[i + 1], b[i]] }; };
@@ -66,6 +76,15 @@ app.whenReady().then(async () => {
       } catch (e) { out.casos[nome] = { ms: Date.now() - t0, erro: String(e?.message ?? e), calado: !!e?.calado }; }
       clearTimeout(clique);
     }
+    // as telas difíceis, uma depois da outra na mesma câmera: o que uma faz não pode estragar a foto da seguinte
+    const dif = out.dificeis = {};
+    for (const [nome, rota] of [['imprime', '/imprime'], ['depois de imprimir', '/azul'], ['fecha', '/fecha'], ['depois de fechar', '/azul'], ['volta', '/volta'], ['manda-sair', '/manda-sair'], ['sair-js', '/sair-js'], ['longa', '/longa'], ['gesto', '/gesto'], ['trava', '/trava'], ['depois de travar', '/azul']]) {
+      const t0 = Date.now();
+      try { const r = await cam.tirar(base + rota); dif[nome] = { ms: Date.now() - t0, foto: !!r.jpg, ...(r.jpg ? { centro: ponto(r.jpg, 0.75, 0.75).rgb } : {}), foi: r.foi && r.foi.length > 80 ? `${r.foi.slice(0, 12)}…` : r.foi, foiLetras: r.foi?.length, fora: r.fora }; }
+      catch (e) { dif[nome] = { ms: Date.now() - t0, erro: String(e?.message ?? e), calado: !!e?.calado, lento: !!e?.lento }; }
+      dif[nome].janelas = BrowserWindow.getAllWindows().length;
+    }
+    out.pedidosSair = S.pedidosSair;
     try { await cam.tirar('https://example.com/'); out.naoLocal = 'abriu'; } catch (e) { out.naoLocal = String(e.message); }
     // o projeto parou: o erro vem calado, para a fila desistir das outras telas
     await new Promise((ok) => { S.projeto.close(ok); S.projeto.closeAllConnections?.(); });

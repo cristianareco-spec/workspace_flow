@@ -225,6 +225,26 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.43.0 — Telas do projeto: Editor de telas, parte 2 (pronta no ramo, à espera da publicação)
+
+- [x] O leitor do código acha as telas (Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit e sites em HTML simples) e cada uma vira um cartão, na aba Telas do projeto por dentro.
+- [x] Endereço certo em cada tipo de projeto: arquivo de rotas do React Router 7, molduras e pastas de rota do Remix e do TanStack, pedaços paralelos e janelas que interceptam do Next. Redirecionamento e página de erro não viram cartão.
+- [x] Projeto sem rotas no código: a entrada vira o cartão `/`, e a tela achada só pela pasta aparece marcada "sem endereço", sem retrato. O trama não inventa endereço pelo nome do arquivo.
+- [x] Retrato de cada tela, tirado por uma janela que ninguém vê, só em endereços deste computador. Renova sozinho quando o código muda.
+- [x] Endereço com código (`/pedido/:id`): exemplo tirado do próprio código, ou escolhido pela pessoa e guardado só neste computador.
+- [x] Do cartão para o Editor de telas, o código, o mapa e o pedido a um agente. Aviso de uma vez nas Pastas: "Achei N telas neste projeto."
+- [x] A IA lista as telas e abre uma no editor, só com a licença de ler o projeto. Não roda o projeto, não recebe o exemplo digitado nem as fotos.
+- [x] Login feito no Editor de telas vale para os retratos (a mesma sessão, só das páginas do projeto). Tela de sair fica sem retrato.
+- [x] Páginas do projeto só ganham câmera, microfone, avisos ou localização com a palavra da pessoa. Página embutida só entra em três sessões.
+- [x] Projeto parado com o terminal aberto: a janela diz que parou, mostra "Ver o terminal" e acorda sozinha quando o projeto volta.
+
+Ficou para depois:
+
+- [ ] Renovar sozinho os retratos depois que a pessoa entra pelo Editor de telas (hoje ela clica em "Atualizar").
+- [ ] A IA abrir uma tela na cópia de uma tarefa (hoje ela trabalha no projeto), e os fios entre os cartões mostrarem o sentido.
+- [ ] Fios em páginas Vue e Svelte (os links escritos no modelo da página), e telas de projetos Astro e Angular.
+- [ ] O seletor "Ir para outra tela" do Editor de telas passar a usar o leitor novo (hoje usa o da parte 1).
+
 ## 0.42.1 — Ajustes pedidos pelo dono antes da parte 2 (pronta no ramo, à espera da publicação)
 
 - [x] Pergunta de "Descartar" da Frota e de "Fechar sem salvar" no visual do trama, sem a caixa do Windows e sem texto cortado.
@@ -250,7 +270,7 @@ Pedidos do dono em 24/12/2026, ainda sem data:
 Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA no meio.
 
 - [x] Parte 1, mexer e salvar (publicada na 0.42.0): clicar num elemento da tela real, esticar, mudar espaço, cor, degradê, sombra, borda e texto. O trama acha a linha do código, mostra a mudança ao lado e grava só ela. Abre como janela solta no workspace da Frota, com o código ao lado ou em outra janela. Detalhes e provas em `docs/ENTREGA-0.42.md`.
-- [ ] Parte 2, telas sozinhas: ao importar um projeto, cada tela vira um cartão clicável no workspace.
+- [x] Parte 2, telas sozinhas (0.43.0, pronta no ramo, à espera da publicação): ao trazer um projeto, o trama acha as telas no código e cada uma vira um cartão do workspace, na aba Telas do projeto por dentro. Com o projeto no ar, uma janela que ninguém vê tira o retrato de cada tela, só em endereços deste computador. Do cartão sai o Editor de telas, o mapa, o código e o pedido a um agente. A IA lista as telas e abre uma no editor, sem rodar nem mudar nada. Detalhes e provas em `docs/ENTREGA-0.43.0.md`.
 - [ ] Parte 3, peças e IA: cartões, botões e modelos prontos, combinações de cor e sombra, opções da IA ao vivo na tela, os estados (carregando, vazio, erro, pronto) e "Achar erros" (texto em cima de texto, texto cortado, pouco contraste, espaço desigual).
 - [ ] Parte 4, o sistema inteiro: juntar "Mapear sistema" (0.32) e "Tela por tela" dos Ambientes (0.19) no Workspace da Frota, com cada tela ligada ao arquivo que a faz.
 

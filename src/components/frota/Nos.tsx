@@ -31,7 +31,7 @@ const XTerm = lazy(() => import('../../screens/canvas/DevLive').then((m) => ({ d
 export type Cena = { agora: number; lista: TarefaFrota[]; nova: (r?: Rascunho) => void; tudo: () => void };
 export const CenaCtx = createContext<Cena>({ agora: 0, lista: [], nova: () => {}, tudo: () => {} });
 type P<N extends { type: string; data: unknown }, K extends N['type']> = NodeProps & { data: Extract<N, { type: K }>['data'] };
-const Pontas = () => <>{([['e', Position.Left], ['d', Position.Right], ['c', Position.Top], ['b', Position.Bottom]] as const).map(([id, p]) => <Handle key={id} id={id} type="source" position={p} isConnectable={false} className="tt-ponta" />)}</>;
+export const Pontas = () => <>{([['e', Position.Left], ['d', Position.Right], ['c', Position.Top], ['b', Position.Bottom]] as const).map(([id, p]) => <Handle key={id} id={id} type="source" position={p} isConnectable={false} className="tt-ponta" />)}</>;
 const mil = (n: number) => n.toLocaleString('pt-BR');
 /** Um cartão aberto no quadro. Recebe o foco, Esc recolhe e o foco volta ao cartão pequeno de onde a pessoa abriu. */
 function Aberto({ id, nome, w, h, children, canto }: { id: string; nome: string; w: number; h: number; children: React.ReactNode; /** O canto de esticar, quando o cartão estica. */ canto?: React.ReactNode }) {

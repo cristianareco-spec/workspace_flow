@@ -7,10 +7,10 @@ import { mesmo, mexendoEm } from './frotaTeia.ts';
 import { desdePadrao, type Indice, type Leitura, type Novidade, type Peca, type TipoPeca } from './porDentro.ts';
 
 /* ---------- onde a pessoa está ---------- */
-export type Vista = 'mapa' | 'dados' | 'mudou';
+export type Vista = 'telas' | 'mapa' | 'dados' | 'mudou';
 /** Sem `ver`, são as pastas do projeto. `lente`: a tarefa cuja cópia se vê; sem ela, o projeto. `desde`: com que ponto do git comparar. */
 export type Olhar = { ver?: Vista; lente?: string; foco?: string; cena?: string; desde?: string };
-const VISTAS: readonly string[] = ['mapa', 'dados', 'mudou'];
+const VISTAS: readonly string[] = ['telas', 'mapa', 'dados', 'mudou'];
 /** Fica no endereço: dá para voltar, e o botão voltar do sistema também volta. O que não faz sentido é ignorado. */
 export function lerOlhar(p: Pick<URLSearchParams, 'get'>): Olhar {
   const ver = p.get('ver') ?? ''; if (!VISTAS.includes(ver)) return {};

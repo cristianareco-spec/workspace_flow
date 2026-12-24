@@ -16,6 +16,8 @@ import { useCanvasActions } from './context';
 import { lnVar } from './nodes2';
 import { LogoDoPrograma } from '../../components/AgenteIcone';
 import { abrirLink } from '../../components/NavDentro';
+import { TERMINAL_FALHOU } from '../../data/telas/gente';
+import { foiFechada } from '../../data/frotaAbertos';
 import { EsqueletoLista, EsqueletoTerminal } from '../../components/agentes/Esqueleto';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
@@ -97,7 +99,8 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
     void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); setAviso(s.aviso ?? ''); setServidor((s as { server?: boolean }).server); if (d.auto) { update(id, { auto: false });
         // já aberto no prompt depois de Ctrl+C (servidor parado): roda de novo no mesmo terminal (0.29)
         if (s.running && preset === 'rodar') { void desktop!.term.rerun?.(id).then((r) => { if (r === 'ok') { setFalhou(false); setServidor(undefined); } }); return; }
-        if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, retomar: d.retomar, modelo: d.modelo, esforco: d.esforco, ...TAMANHO.get(id) }).then((r) => { setAviso(r.aviso ?? ''); setRunning(true); setFalhou(false); setServidor(undefined); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
+        if (foiFechada(id)) return; // a janela fechou enquanto o terminal se preparava: não há o que rodar
+        if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, retomar: d.retomar, modelo: d.modelo, esforco: d.esforco, ...TAMANHO.get(id) }).then((r) => { if (foiFechada(id)) { void desktop!.term.stop(id); return; } setAviso(r.aviso ?? ''); setRunning(true); setFalhou(false); setServidor(undefined); setExit(null); setErr(''); }).catch((e) => { setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); window.dispatchEvent(new CustomEvent(TERMINAL_FALHOU, { detail: id })); }); } });
     void desktop.term.presets().then((l) => setInstalled(Object.fromEntries(l.map((p) => [p.id, p.installed]))));
     const offSrv = desktop.term.onServer?.((tid, up) => { if (tid === id) setServidor(up); });
     const offFail = desktop.term.onFail?.((tid, f) => { if (tid === id) setFalhou(f); });
@@ -114,7 +117,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   }, [full]);
   const start = async () => {
     setErr(''); setExit(null); setFalhou(false); setServidor(undefined);
-    try { const r = await desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, retomar: d.retomar, modelo: d.modelo, esforco: d.esforco, ...TAMANHO.get(id) }); setAviso(r.aviso ?? ''); setRunning(true); } catch (e) { setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+    try { const r = await desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, retomar: d.retomar, modelo: d.modelo, esforco: d.esforco, ...TAMANHO.get(id) }); setAviso(r.aviso ?? ''); setRunning(true); } catch (e) { setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); window.dispatchEvent(new CustomEvent(TERMINAL_FALHOU, { detail: id })); }
   };
   const send = () => {
     const t = msg.trim(); if (!t || !running) return;

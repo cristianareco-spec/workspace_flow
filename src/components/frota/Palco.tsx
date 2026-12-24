@@ -26,6 +26,7 @@ type Props = {
   onArrastar?: (id: string, p: XY, fim: boolean) => void; movidos?: boolean; onArrumar?: () => void;
   tocarFio?: (alvo: string, tarefa: string, jeito: 'erro' | 'espera') => void;
   /** Alguém espera a decisão da pessoa: a câmera não sai do lugar sozinha, para o botão não fugir do cursor. */ parada?: boolean;
+  /** Quando nem tudo cabe, o quadro começa do alto, à esquerda, como uma página. */ doAlto?: boolean;
   children?: React.ReactNode;
 };
 const FIOS = { fio: FioTeia };
@@ -33,7 +34,7 @@ const suaviza = (x: number) => 1 - (1 - x) ** 3;
 
 export function Palco(p: Props) { return <ReactFlowProvider><Cena {...p} /></ReactFlowProvider>; }
 
-function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos = 0, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, parada = false, children }: Props) {
+function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos = 0, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, parada = false, doAlto = false, children }: Props) {
   const zoom = useViewportStore((s) => s.transform[2]), quieto = useQuieto();
   const caixa = useRef<HTMLDivElement>(null);
   const [medidas, setMedidas] = useState<Map<string, { width: number; height: number }>>(() => new Map());
@@ -88,7 +89,7 @@ function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos
 
   /* ---------- câmera ---------- */
   // aberto, vale o tamanho que ele vai ter; fechado, o que a tela mediu
-  const { camera, vez, andando, cob } = useCamera(caixa, nos, (n) => (n.data.aberto ? undefined : medidas.get(n.id)) ?? { width: larguras(n), height: n.data.altura }, camadas, vigia?.ids);
+  const { camera, vez, andando, cob } = useCamera(caixa, nos, (n) => (n.data.aberto ? undefined : medidas.get(n.id)) ?? { width: larguras(n), height: n.data.altura }, camadas, vigia?.ids, doAlto);
   const primeira = useRef(true), enquadrado = useRef('');
   useEffect(() => {
     if (!pronto || camera.ocupada() || enquadrado.current === ids || (parada && !primeira.current)) return;

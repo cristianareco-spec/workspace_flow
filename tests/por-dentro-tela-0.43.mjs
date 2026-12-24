@@ -34,7 +34,7 @@ const CASOS = {
   /** A versão web: um projetinho de exemplo, marcado como exemplo, do começo ao fim. */
   async exemplo() {
     const { p, fecha, foto } = await abrir('exemplo', { onde: '/frota?dentro=p:exemplo', w: 1440, h: 900 });
-    igual(await p.locator('.tt-abas button span').allInnerTexts(), ['Pastas', 'Mapa', 'Dados', 'O que mudou'], 'as quatro vistas');
+    igual(await p.locator('.tt-abas button span').allInnerTexts(), ['Pastas', 'Telas', 'Mapa', 'Dados', 'O que mudou'], 'as cinco vistas');
     igual(await aba(p, 'Pastas').getAttribute('aria-selected'), 'true', 'começa nas pastas'); ok(await p.locator('.react-flow__node').count() > 5, 'as pastas continuam ali');
     await aba(p, 'Mapa').click(); await linha(p, 'Checkout').waitFor(); igual(await onde(p), { dentro: 'p:exemplo', ver: 'mapa' }, 'o mapa fica no endereço');
     ok(await p.locator('.fr-exemplo').isVisible(), 'o exemplo está marcado como exemplo'); igual(await p.locator('.tt-leu').count(), 0, 'sem pasta de verdade, nada de "Ao vivo"');

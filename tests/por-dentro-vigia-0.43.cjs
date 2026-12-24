@@ -23,7 +23,7 @@ function projeto() {
 async function chega(l, de, ms = 1500) { const t = Date.now(); while (l.length <= de && Date.now() - t < ms) await espera(10); return l.length > de; }
 
 async function deVerdade(jeito, recursivo) {
-  const p = projeto(), avisos = [], v = criarVigia({ avisa: (b, k) => avisos.push([b, k]), junta: JUNTA, ...(recursivo === undefined ? {} : { recursivo }) }), diz = (t) => `${jeito}: ${t}`;
+  const p = projeto(), avisos = [], visuais = [], v = criarVigia({ avisa: (b, k) => avisos.push([b, k]), avisaVisual: (b, k) => visuais.push([b, k]), junta: JUNTA, ...(recursivo === undefined ? {} : { recursivo }) }), diz = (t) => `${jeito}: ${t}`;
   igual(await v.vigiar(p.base), true, diz('começa a vigiar'));
   await espera(120); const nada = avisos.length; igual(nada, 0, diz('sem mudança, sem aviso'));
   const muda = async (faz, nome) => { await espera(JUNTA * 3); const de = avisos.length; faz(); certo(await chega(avisos, de), diz(nome)); };
@@ -34,6 +34,12 @@ async function deVerdade(jeito, recursivo) {
   await quieto(() => { p.poe('node_modules/react/index.js', 'outro'); p.poe('dist/app.js', 'outro'); p.poe('.git/HEAD', 'outro'); }, 'bibliotecas, build e o git por dentro não contam');
   await quieto(() => p.poe('.env', 'SEGREDO=1'), 'o .env de verdade não conta');
   await muda(() => p.poe('.env.example', 'CHAVE='), 'o modelo do .env conta');
+  // folha de estilo: o mapa não se refaz, mas quem mostra a cara das telas fica sabendo (os retratos da vista Telas)
+  { await espera(JUNTA * 3); const de = avisos.length, dv = visuais.length; p.poe('src/app.css', 'a { color: red }'); certo(await chega(visuais, dv), diz('folha de estilo mudou: avisa que a cara das telas mudou')); await espera(200); igual(avisos.length - de, 0, diz('e não manda refazer o mapa')); certo(visuais.every(([b]) => b === p.base) && visuais.every(([, k], i) => !i || k > visuais[i - 1][1]), diz('o aviso da cara diz a pasta e um número que só sobe'), visuais); }
+  { await espera(JUNTA * 3); const dv = visuais.length; p.poe('src/tema/cores.scss', '$a: red'); certo(await chega(visuais, dv), diz('estilo em pasta nova também')); }
+  { await espera(JUNTA * 3); const dv = visuais.length; p.poe('node_modules/react/estilo.css', 'a{}'); p.poe('dist/app.css', 'a{}'); p.poe('README.md', 'de novo'); await espera(300); igual(visuais.length - dv, 0, diz('estilo de biblioteca e de build, e texto, não mudam a cara')); }
+  { await espera(JUNTA * 3); const dv = visuais.length; p.poe('src/App.tsx', 'só código'); await espera(300); igual(visuais.length - dv, 0, diz('código mudou: o aviso é o do mapa, não o da cara')); }
+  { await espera(JUNTA * 3); const dv = visuais.length; p.tira('src/app.css'); certo(await chega(visuais, dv), diz('folha de estilo apagada também muda a cara')); }
   await muda(() => p.poe('src/conta/Conta.tsx', 'nova'), 'pasta nova com arquivo');
   await muda(() => p.poe('src/conta/Conta.tsx', 'nova, mudada'), 'mudança dentro da pasta nova');
   await muda(() => p.tira('server/index.ts'), 'arquivo apagado');
@@ -80,7 +86,7 @@ function falso({ erra } = {}) {
 
   {
     // o jeito do Windows: um vigia só, que conta tudo da pasta
-    const p = projeto(), f = falso(), avisos = [], v = criarVigia({ avisa: (b, k) => avisos.push(k), olha: f.olha, recursivo: true, junta: 20 });
+    const p = projeto(), f = falso(), avisos = [], visuais = [], v = criarVigia({ avisa: (b, k) => avisos.push(k), avisaVisual: (b, k) => visuais.push(k), olha: f.olha, recursivo: true, junta: 20 });
     await v.vigiar(p.base); igual([f.abertos.length, f.abertos[0].op.recursive], [1, true], 'Windows: um vigia para a pasta inteira');
     const w = f.abertos[0], diz = async (tipo, nome) => { const de = avisos.length; w.cb(tipo, nome); await espera(60); return avisos.length - de; };
     const velho = new Date(Date.now() - 3600e3); fs.utimesSync(path.join(p.base, 'src/App.tsx'), velho, velho);
@@ -88,6 +94,12 @@ function falso({ erra } = {}) {
     p.poe('src/App.tsx', 'gravou'); igual(await diz('change', 'src\\App.tsx'), 1, 'Windows: gravou');
     igual(await diz('change', 'src\\App.tsx'), 0, 'Windows: leu de novo o que já foi avisado');
     igual(await diz('change', 'node_modules\\react\\index.js'), 0, 'Windows: biblioteca não conta');
+    { const cara = async (tipo, nome) => { const de = avisos.length, dv = visuais.length; w.cb(tipo, nome); await espera(60); return [avisos.length - de, visuais.length - dv]; };
+      p.poe('src/tema.css', 'a{}'); fs.utimesSync(path.join(p.base, 'src/tema.css'), velho, velho); igual(await cara('change', 'src\\tema.css'), [0, 0], 'Windows: um programa só leu a folha de estilo');
+      p.poe('src/tema.css', 'a { color: red }'); igual(await cara('change', 'src\\tema.css'), [0, 1], 'Windows: gravou a folha de estilo: muda a cara, não o mapa');
+      igual(await cara('change', 'src\\tema.css'), [0, 0], 'Windows: o mesmo aviso de novo não conta');
+      p.poe('node_modules/react/estilo.css', 'a{}'); igual(await cara('change', 'node_modules\\react\\estilo.css'), [0, 0], 'Windows: estilo de biblioteca não conta');
+      p.poe('src/tudo.min.css', 'a{}'); igual(await cara('change', 'src\\tudo.min.css'), [0, 0], 'Windows: estilo gerado por ferramenta não conta'); }
     igual(await diz('change', null), 1, 'Windows: aviso sem nome (muita coisa de uma vez) conta');
     fs.utimesSync(path.join(p.base, 'src/loja/Lista.tsx'), velho, velho); igual(await diz('rename', 'src\\loja\\Lista.tsx'), 1, 'Windows: arquivo que chegou de outro lugar, com data velha, conta');
     igual(await diz('rename', 'src\\loja'), 1, 'Windows: pasta que mudou de nome conta');

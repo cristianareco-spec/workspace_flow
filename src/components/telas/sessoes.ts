@@ -19,26 +19,36 @@ const doComputador = (root: string): Io => ({
   daPasta: async (inteiro) => { try { return await desktop!.proj.onde(root, inteiro); } catch { return null; } },
 });
 
-/* ---------- o exemplo da versão web: dois arquivos, e salvar fica só na memória ---------- */
+/* ---------- o exemplo da versão web: páginas prontas do próprio trama, e salvar fica só na memória ---------- */
 export const PAGINA_EXEMPLO = 'exemplo-interface.html', ESTILO_EXEMPLO = 'exemplo-interface.css';
+/** As telas do projeto de exemplo (src/data/porDentroExemplo.json), cada uma numa página pronta. */
+const TELAS_EXEMPLO: Record<string, string> = { '/': PAGINA_EXEMPLO, '/entrar': 'exemplo-entrar.html', '/clientes': 'exemplo-clientes.html', '/relatorio': 'exemplo-relatorio.html', '/checkout/:id': 'exemplo-checkout.html' };
+const ESTILO_TELAS = 'exemplo-telas.css', PAGINAS_EXEMPLO = Object.values(TELAS_EXEMPLO), ARQUIVOS_EXEMPLO = [...PAGINAS_EXEMPLO, ESTILO_EXEMPLO, ESTILO_TELAS];
 export const enderecoExemplo = () => new URL(PAGINA_EXEMPLO, `${window.location.origin}/`).href;
+/** A página pronta de uma tela do projeto de exemplo. Vazio quando a tela não tem página. */
+export const enderecoTelaExemplo = (rota: string) => (TELAS_EXEMPLO[rota] ? new URL(TELAS_EXEMPLO[rota], `${window.location.origin}/`).href : '');
 const memoria = new Map<string, { texto: string; mtime: number }>();
+/** A página que está aberta no editor. A busca olha só os arquivos dela: as outras telas repetem o mesmo cabeçalho. */
+let aberta = PAGINA_EXEMPLO;
+const daPagina = () => (aberta === PAGINA_EXEMPLO ? [PAGINA_EXEMPLO, ESTILO_EXEMPLO] : [aberta, ESTILO_EXEMPLO, ESTILO_TELAS]);
 export const doExemplo = (): Io => {
   const ler = async (a: string) => {
-    if (a !== PAGINA_EXEMPLO && a !== ESTILO_EXEMPLO) return null; const ja = memoria.get(a); if (ja) return ja;
+    if (!ARQUIVOS_EXEMPLO.includes(a)) return null; const ja = memoria.get(a); if (ja) return ja;
     try { const r = await fetch(new URL(a, `${window.location.origin}/`)); const x = { texto: await r.text(), mtime: 1 }; if (!r.ok) return null; memoria.set(a, x); return x; } catch { return null; }
   };
   return {
     root: 'exemplo', ler,
-    buscar: async (t) => (await Promise.all([PAGINA_EXEMPLO, ESTILO_EXEMPLO].map(async (a) => ((await ler(a))?.texto ?? '').split('\n').flatMap((l, i) => (l.toLowerCase().includes(t.toLowerCase()) ? [{ arquivo: a, linha: i + 1 }] : [])).concat(a.includes(t) ? [{ arquivo: a, linha: 0 }] : [])))).flat(),
+    buscar: async (t) => (await Promise.all(daPagina().map(async (a) => ((await ler(a))?.texto ?? '').split('\n').flatMap((l, i) => (l.toLowerCase().includes(t.toLowerCase()) ? [{ arquivo: a, linha: i + 1 }] : [])).concat(a.includes(t) ? [{ arquivo: a, linha: 0 }] : [])))).flat(),
     gravar: async (a, texto) => { const x = { texto, mtime: Date.now() }; memoria.set(a, x); return { mtime: x.mtime }; },
   };
 };
 /** A página de exemplo recarregou: ela volta com o que a pessoa já tinha salvo. */
 export function porExemplo(w: Window) {
-  const html = memoria.get(PAGINA_EXEMPLO)?.texto, css = memoria.get(ESTILO_EXEMPLO)?.texto, d = w.document;
+  const nome = decodeURIComponent(w.location.pathname.split('/').pop() ?? ''); aberta = PAGINAS_EXEMPLO.includes(nome) ? nome : PAGINA_EXEMPLO;
+  const html = memoria.get(aberta)?.texto, d = w.document;
   if (html) { const novo = new DOMParser().parseFromString(html, 'text/html'); d.body.replaceWith(d.importNode(novo.body, true)); }
-  if (css) for (const s of d.styleSheets) if (s.href?.includes(ESTILO_EXEMPLO)) {
+  for (const s of d.styleSheets) {
+    const css = memoria.get([ESTILO_EXEMPLO, ESTILO_TELAS].find((a) => s.href?.includes(a)) ?? '')?.texto; if (!css) continue;
     const nova = new CSSStyleSheet(); nova.replaceSync(css);
     while (s.cssRules.length) s.deleteRule(0); for (const [i, r] of [...nova.cssRules].entries()) s.insertRule(r.cssText, i);
   }

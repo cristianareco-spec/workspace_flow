@@ -21,9 +21,10 @@ const mesmo = (a: Coberto, b: Coberto) => a.esq === b.esq && a.dir === b.dir;
 const meio = (a: number, t: number, de: number, ate: number) => Math.min(a + t, ate) - Math.max(a, de) >= t / 2;
 const escrevendo = () => { const a = document.activeElement; return !!a?.matches('input, textarea, select, [contenteditable="true"]') && !!a.closest('.react-flow__node'); };
 
-export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[], tamanho: (n: NoPalco) => { width: number; height: number }, camadas?: Camadas, vigiados: string[] = []) {
-  const rf = useReactFlow(), quieto = useQuieto(), cob = useContext(CobertoCtx), agora = useRef({ nos, tamanho, camadas, vigiados, cob, quieto });
-  agora.current = { nos, tamanho, camadas, vigiados, cob, quieto };
+/** `doAlto`: quando nem tudo cabe num tamanho que dê para ler, o quadro começa do alto, à esquerda, como uma página (em vez de mostrar o meio). */
+export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[], tamanho: (n: NoPalco) => { width: number; height: number }, camadas?: Camadas, vigiados: string[] = [], doAlto = false) {
+  const rf = useReactFlow(), quieto = useQuieto(), cob = useContext(CobertoCtx), agora = useRef({ nos, tamanho, camadas, vigiados, cob, quieto, doAlto });
+  agora.current = { nos, tamanho, camadas, vigiados, cob, quieto, doAlto };
   const [vez, setVez] = useState(0), [andando, setAndando] = useState(false), solta = useRef(0);
   useEffect(() => () => window.clearTimeout(solta.current), []);
   const camera = useMemo(() => {
@@ -32,11 +33,13 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
     const acha = (id: string) => agora.current.nos.find((n) => n.id === id), caixaDe = (n: NoPalco) => ({ ...n.position, ...agora.current.tamanho(n) });
     /** O que a conta do quadro olha: o tamanho dele e o lugar de cada cartão. */
     const cena = () => JSON.stringify([caixa.current?.clientWidth, caixa.current?.clientHeight, agora.current.nos.map((n) => [n.id, caixaDe(n)])]);
-    /** O pedaço do quadro à vista: ao lado da conversa, embaixo dos avisos e acima da barra. `mais`: com o lugar de outro aviso guardado. */
+    /** O pedaço do quadro à vista: ao lado da conversa, embaixo dos avisos (e da faixa que a vista puser no alto) e acima da barra. `mais`: com o lugar de outro aviso guardado. */
     const vista = (mais = false) => {
-      const q = caixa.current!, { esq, dir } = agora.current.cob, avisos = q.closest('.fr-area')?.querySelector<HTMLElement>('.tt-avisos'), barra = q.querySelector<HTMLElement>('.fr-comando');
-      const alto = (avisos?.offsetHeight ?? 0) + (mais ? (avisos?.offsetHeight ? 8 : 0) + AVISO : 0);
-      return { x: esq, w: q.clientWidth - esq - dir, h: q.clientHeight, topo: Math.max(64, avisos && alto ? avisos.offsetTop + alto + 12 : 0), pe: Math.max(140, barra ? q.clientHeight - barra.offsetTop + 12 : 0) };
+      const q = caixa.current!, { esq, dir } = agora.current.cob, avisos = q.closest('.fr-area')?.querySelector<HTMLElement>('.tt-avisos'), barra = q.querySelector<HTMLElement>('.fr-comando'), faixa = q.querySelector<HTMLElement>('[data-faixa-do-alto]');
+      const alto = (avisos?.offsetHeight ?? 0) + (mais ? (avisos?.offsetHeight ? 8 : 0) + AVISO : 0), pe = Math.max(140, barra ? q.clientHeight - barra.offsetTop + 12 : 0), fim = faixa ? faixa.offsetTop + faixa.offsetHeight : 0;
+      // a folga embaixo da faixa é a que a vista pede (o número em `data-faixa-do-alto`), e encolhe quando sobra pouca altura
+      const folga = faixa ? Math.max(12, Math.min(Number(faixa.dataset.faixaDoAlto) || 12, Math.round((q.clientHeight - fim - pe) * 0.12))) : 0;
+      return { x: esq, w: q.clientWidth - esq - dir, h: q.clientHeight, topo: Math.max(64, fim + folga, avisos && alto ? avisos.offsetTop + alto + 12 : 0), pe };
     };
     /** Com a câmera ali, quais dos vigiados ficam cortados ou fora da vista? */
     const faltam = ({ x, y, zoom: z }: Viewport) => {
@@ -59,11 +62,12 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
       const tem = l.map((x) => x.filter(acha)); if (!tem.some((x) => x.length)) return false;
       const conta = (v: ReturnType<typeof vista>) => {
         const borda = { top: `${v.topo}px`, bottom: `${v.pe}px`, left: '28px', right: '28px' } as const;
-        const olha = (ids: string[], menor: number) => {
-          const c = ids.map((id) => caixaDe(acha(id)!)), x = Math.min(...c.map((n) => n.x)), y = Math.min(...c.map((n) => n.y));
-          return getViewportForBounds({ x, y, width: Math.max(...c.map((n) => n.x + n.width)) - x, height: Math.max(...c.map((n) => n.y + n.height)) - y }, v.w, v.h, menor, 1, borda);
-        };
-        const o = olha(camadaQueCabe(tem, (x) => olha(x, 0.01).zoom, legivel), min); return { ...o, x: o.x + v.x };
+        const limites = (ids: string[]) => { const c = ids.map((id) => caixaDe(acha(id)!)), x = Math.min(...c.map((n) => n.x)), y = Math.min(...c.map((n) => n.y)); return { x, y, width: Math.max(...c.map((n) => n.x + n.width)) - x, height: Math.max(...c.map((n) => n.y + n.height)) - y }; };
+        const olha = (ids: string[], menor: number) => getViewportForBounds(limites(ids), v.w, v.h, menor, 1, borda);
+        const ids = camadaQueCabe(tem, (x) => olha(x, 0.01).zoom, legivel), o = olha(ids, min);
+        // não coube: em vez do meio (que corta o começo e o fim), o começo
+        if (agora.current.doAlto) { const b = limites(ids); if (b.width * o.zoom > v.w - 56) o.x = 28 - b.x * o.zoom; if (b.height * o.zoom > v.h - v.topo - v.pe) o.y = v.topo - b.y * o.zoom; }
+        return { ...o, x: o.x + v.x };
       };
       ir(ms ? comLugar(conta) : conta(vista()), ms, so); return true;
     };

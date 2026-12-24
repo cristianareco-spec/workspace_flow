@@ -12,6 +12,7 @@ export type Prova = Lugar & { trecho: string; via?: Lugar[] };
 export type Gatilho = { t: 'abrir' | 'clicar' | 'enviar' | 'mudar'; x?: string };
 export type Peca = {
   id: string; tipo: TipoPeca; nome: string; arquivo?: string; linha?: number; rota?: string; canal?: boolean; procedimento?: 'query' | 'mutation' | 'subscription'; funcao?: boolean;
+  /** Tela achada só pela pasta, ou tela de app de celular: `rota` é um nome tirado do código, e não um endereço que abre. */ suposta?: boolean;
   /** Onde a conferência de login (ou o segredo do webhook) acontece. */ guarda?: Prova & { jeito: string };
   campos?: { nome: string }[]; /** Regras de acesso do Supabase ligadas. */ rls?: boolean; regras?: number; env?: string[]; hora?: string; arquivos?: number;
 };
@@ -458,7 +459,7 @@ const onde = (l?: Lugar) => (l?.arquivo ? ` (${l.arquivo}:${l.linha})` : '');
 /** A explicação de uma peça em texto, com arquivo e linha: serve para a documentação ou para dar contexto a um agente. */
 export function emTexto(ix: Indice, id: string): string {
   const p = ix.peca.get(id); if (!p) return '';
-  const l = [`# ${maiuscula(TIPO[p.tipo][0])}: ${p.nome}${p.rota && p.tipo === 'tela' ? ` ${p.rota}` : ''}${onde(p.arquivo ? { arquivo: p.arquivo, linha: p.linha ?? 1 } : undefined)}`];
+  const l = [`# ${maiuscula(TIPO[p.tipo][0])}: ${p.nome}${p.rota && p.tipo === 'tela' && !p.suposta ? ` ${p.rota}` : ''}${onde(p.arquivo ? { arquivo: p.arquivo, linha: p.linha ?? 1 } : undefined)}`];
   if (p.guarda) l.push(`- Confere ${p.guarda.jeito === 'login' ? 'o login' : 'uma chave secreta'}${onde(p.guarda)}`);
   if (p.campos?.length) l.push(`- Colunas: ${p.campos.map((c) => c.nome).join(', ')}`);
   for (const x of semDestinoDe(ix, id)) l.push(`- ${coluna(p) === 0 ? `${lista((x.gatilhos.length ? x.gatilhos : [undefined]).map(dizGatilho))}: ${VERBO[x.tela ? 'abre' : 'chama']}` : maiuscula(VERBO.chama)} ${x.endereco}, que não achei neste projeto${onde(x.prova)}`);

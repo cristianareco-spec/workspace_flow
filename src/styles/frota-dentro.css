@@ -64,6 +64,8 @@
 /* Janelas */
 .jn { position: absolute; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--e2); overflow: hidden; outline: none; }
 .jn.frente { box-shadow: var(--e3); } .jn:focus-visible { border-color: var(--accent); }
+/* aberta no fundo: continua montada (o terminal dela roda), mas não aparece nem pega o mouse */
+.jn.fundo { visibility: hidden; pointer-events: none; }
 .jn-barra { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--border); font-size: 13px; cursor: grab; user-select: none; touch-action: none; }
 .jn-barra:active { cursor: grabbing; } .jn-barra b { font-weight: 600; } .jn-barra .ell:not(b) { flex: 0 1 auto; min-width: 0; color: var(--text-3); } .jn-barra .grow { flex: 1; }
 .jn-barra button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; } .jn-barra button:hover { background: var(--hover); color: var(--text); }

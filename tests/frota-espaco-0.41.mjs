@@ -55,7 +55,7 @@ igual([camadaQueCabe(camadas, z({ tudo: 0.7, meio: 1, um: 1 })), camadaQueCabe(c
 /* ---------- janelas ---------- */
 const A = () => useAbertos.getState(), dentro = (j, t) => j.x >= (t.esq ?? 0) && j.x + j.w <= t.w - (t.dir ?? 0) && j.y >= 0 && j.y + j.h <= t.h;
 for (const t of [{ w: 1196, h: 796, esq: 0, dir: 426 }, { w: 1196, h: 796, esq: 584, dir: 0 }, { w: 936, h: 656, esq: 0, dir: 426 }, { w: 780, h: 536, esq: 0, dir: 426 }]) {
-  useAbertos.setState({ janelas: [], aqui: new Set(), tela: t }); for (let i = 0; i < 9; i++) A().janela({ k: ['tarefa', 'arquivo', 'passo'][i % 3], id: `x${i}`, arquivo: 'a', n: i });
+  useAbertos.setState({ janelas: [], aqui: new Set(), tela: t, medida: true }); for (let i = 0; i < 9; i++) A().janela({ k: ['tarefa', 'arquivo', 'passo'][i % 3], id: `x${i}`, arquivo: 'a', n: i });
   for (const j of A().janelas) ok(dentro(j, t), `janela nova em ${JSON.stringify(t)} ficou em ${[j.x, j.y, j.w, j.h]}`);
   if (t.h > 700) ok(new Set(A().janelas.slice(0, 6).map((j) => `${j.x},${j.y}`)).size === 6, `em ${JSON.stringify(t)} as janelas nascem uma em cima da outra`);
 }
@@ -67,7 +67,7 @@ ok(dentro(j1, meia) && j1.w === 520, `a janela não saiu de baixo da conversa: $
 const livre = { x: 40, y: 24, w: 520, h: 560 }; ok(aoLado(livre, meia) === livre, 'janela que já está livre não sai do lugar');
 const grande = aoLado({ x: 0, y: 0, w: 1196, h: 796 }, meia); igual([grande.x, grande.w], [0, 770], 'a janela em tela cheia ocupa o que sobrou'); igual((({ x, w }) => [x, w])(aoLado(grande, cheia)), [0, 1196], 'e volta a ocupar tudo');
 // a pessoa arrastou: a casa agora é onde ela pôs
-useAbertos.setState({ janelas: [], aqui: new Set(), tela: cheia }); const id = A().janela({ k: 'tarefa', id: 'a' }); A().medir(meia); ok(dentro(A().janelas[0], meia), 'medir com a conversa aberta não tirou a janela de baixo');
+useAbertos.setState({ janelas: [], aqui: new Set(), tela: cheia, medida: true }); const id = A().janela({ k: 'tarefa', id: 'a' }); A().medir(meia); ok(dentro(A().janelas[0], meia), 'medir com a conversa aberta não tirou a janela de baixo');
 A().por(id, { x: 100, y: 60 }); A().medir(cheia); igual([A().janelas[0].x, A().janelas[0].y], [100, 60], 'a janela que a pessoa arrastou voltou sozinha para outro lugar');
 // de propósito embaixo da conversa: ali fica, até o espaço mudar de novo ou a pessoa pedir a mesma janela outra vez
 A().medir(meia); A().por(id, { x: 700, y: 60 }); A().medir({ ...meia }); ok(A().janelas[0].x === 700, `sem mudar o espaço, a janela andou para ${A().janelas[0].x}`); A().janela({ k: 'tarefa', id: 'a' }); ok(dentro(A().janelas[0], meia), 'pedida de novo, a janela continuou escondida embaixo da conversa');

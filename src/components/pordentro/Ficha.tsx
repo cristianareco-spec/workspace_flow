@@ -143,7 +143,7 @@ export function Ficha({ ix, foco, passo, foram, quem, aoAgente, mudou, fz }: { i
     <div className="pd-ficha">
       <header><button type="button" className="pd-volta" onClick={() => fz.focar(undefined)}><Icon name="back" size={12} />Mapa inteiro</button>
         <Titulo tom="codigo" icone={ICONE_PECA[p.tipo]} dica={TIPO[p.tipo][0].charAt(0).toUpperCase() + TIPO[p.tipo][0].slice(1)}>{r.metodo && <i className="pd-met forte">{r.metodo}</i>}<span className={r.mono ? 'pd-mono' : ''}><Quebra t={r.nome} /></span></Titulo>
-        <div className="pd-sub">{p.rota && p.tipo === 'tela' && <code>{p.rota}</code>}{p.hora && <span>{p.hora}</span>}{p.arquivo && <LugarBtn l={{ arquivo: p.arquivo, linha: p.linha ?? 1 }} abrir={fz.abrir} />}</div>
+        <div className="pd-sub">{p.rota && p.tipo === 'tela' && !p.suposta && <code>{p.rota}</code>}{p.hora && <span>{p.hora}</span>}{p.arquivo && <LugarBtn l={{ arquivo: p.arquivo, linha: p.linha ?? 1 }} abrir={fz.abrir} />}</div>
       </header>
       <div className="pd-atos">
         {!grande && (cs.length > 0 || usos.direto.length + sai.length > 0) && <button type="button" className="pd-bt forte" onClick={() => fz.percorrer(p.id, foco.cena)}><Icon name="play" size={12} />Percorrer</button>}

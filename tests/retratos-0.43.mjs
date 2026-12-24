@@ -36,8 +36,8 @@ for (const u of ['https://exemplo.com/', 'http://localhost.exemplo.com/', 'http:
 /* ---------- a câmera de mentira ---------- */
 const jpg = (t) => Buffer.from(`foto de ${t}`), marca = (v) => Buffer.alloc(24 * 15 * 4, v);
 function camera(respostas = {}) {
-  const c = { pedidos: [], abertas: 0, maximo: 0, fechou: 0, demora: 5, respostas,
-    async tirar(url) { c.pedidos.push(url); c.abertas++; c.maximo = Math.max(c.maximo, c.abertas); await dorme(c.demora); c.abertas--; const r = c.respostas[url]; if (r instanceof Error) throw r; return typeof r === 'function' ? r() : r ?? { jpg: jpg(url), marca: marca(100) }; },
+  const c = { pedidos: [], pressas: [], abertas: 0, maximo: 0, fechou: 0, demora: 5, respostas,
+    async tirar(url, o) { c.pedidos.push(url); c.pressas.push(!!o?.pressa); c.abertas++; c.maximo = Math.max(c.maximo, c.abertas); await dorme(c.demora); c.abertas--; const r = c.respostas[url]; if (r instanceof Error) throw r; return typeof r === 'function' ? r() : r ?? { jpg: jpg(url), marca: marca(100) }; },
     fechar() { c.fechou++; } };
   return c;
 }
@@ -81,6 +81,10 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   const w = await m.ver('/p');
   igual([dado(w['tela:/ok'].foto), w['tela:/ok'].erro, w['tela:/ok'].quando], ['foto de ok', 'A tela demorou demais para abrir.', 5], 'se a foto nova falha, a de antes continua, com o aviso');
   igual([w['tela:/painel'].foto, w['tela:/painel'].fora], ['', 'fora.com'], 'se a tela passou a sair do computador, a foto antiga some');
+  // a foto que ficou continua contando o que contava: para onde a tela mandou, para onde tentou sair, o motivo
+  c.respostas[U('/vai')] = { jpg: jpg('vai'), marca: marca(1), foi: '/entrar', fora: 'pagamentos.exemplo.com', status: 404 };
+  await m.tirar('/p', 'P', itens('/vai')); c.respostas[U('/vai')] = new Error('A tela demorou demais para abrir.'); await m.tirar('/p', 'P', itens('/vai'));
+  { const z = (await m.ver('/p'))['tela:/vai']; igual([dado(z.foto), z.foi, z.fora, z.status, z.erro], ['foto de vai', '/entrar', 'pagamentos.exemplo.com', 404, 'A tela demorou demais para abrir.'], 'a foto que ficou continua dizendo para onde a tela mandou e para onde tentou sair'); }
   const d = await R.criar({ camera: camera(), pasta: path.join(dir, 'b') }).ver('/p');
   igual([d['tela:/sair'].fora, d['tela:/nada'].status, 'erro' in d['tela:/quebra']], ['contas.exemplo.com', 404, false], 'o disco guarda para onde ia e o motivo, e não guarda o erro de uma vez');
 }
@@ -106,6 +110,16 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   igual(await p, { total: 3, feitos: 1, parou: 'parado' }, 'parar deixa terminar a foto do momento e larga as outras');
 }
 
+/* ---------- o pedido que entra na fila sem largar ninguém: uma tela só, a pedido da pessoa ---------- */
+{
+  const c = camera(); c.demora = 30; const m = R.criar({ camera: c, pasta: path.join(dir, 'j') });
+  const a = m.tirar('/p', 'P', itens('/1', '/2', '/3')); await dorme(10);
+  const b = m.tirar('/p', 'P', itens('/9'), true), de = m.tirar('/p', 'P', itens('/3'), true);
+  igual(await a, { total: 3, feitos: 2 }, 'a rodada em curso segue até o fim; só a tela pedida de novo sai dela, sem contar como trocada');
+  igual([await b, await de], [{ total: 1, feitos: 1 }, { total: 1, feitos: 1 }], 'os pedidos que entraram na fila são atendidos');
+  igual(c.pedidos, [U('/1'), U('/2'), U('/9'), U('/3')], 'cada tela é fotografada uma vez só, na ordem da fila'); igual(c.maximo, 1, 'e continua sendo uma foto por vez');
+}
+
 /* ---------- o projeto parou de responder ---------- */
 {
   const mudo = () => Object.assign(new Error('ERR_CONNECTION_REFUSED (-102)'), { calado: true });
@@ -118,6 +132,73 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   igual(await m2.tirar('/p', 'P', itens('/1', '/2', '/3')), { total: 3, feitos: 2 }, 'uma tela sem resposta entre duas que respondem não para a rodada');
 }
 
+/* ---------- a tela que demora demais não segura as outras ---------- */
+{
+  const lenta = () => Object.assign(new Error('A tela demorou demais para abrir.'), { lento: true });
+  const c = camera({ [U('/2')]: lenta(), [U('/3')]: lenta() }), m = R.criar({ camera: c, pasta: path.join(dir, 'l1') });
+  igual(await m.tirar('/p', 'P', itens('/1', '/2', '/3', '/4', '/5')), { total: 5, feitos: 3 }, 'duas telas lentas seguidas não param a rodada');
+  igual(c.pressas, [false, false, false, true, false], 'depois de duas lentas seguidas, a próxima ganha um prazo curto; quando uma responde, a paciência volta');
+  igual((await m.ver('/p'))['tela:/2'].erro, 'A tela demorou demais para abrir.', 'a tela lenta diz o motivo');
+  const todas = Object.fromEntries(['/1', '/2', '/3', '/4', '/5', '/6', '/7', '/8'].map((x) => [U(x), lenta()])), c2 = camera(todas), m2 = R.criar({ camera: c2, pasta: path.join(dir, 'l2') });
+  igual(await m2.tirar('/p', 'P', itens('/1', '/2', '/3', '/4', '/5', '/6', '/7', '/8')), { total: 8, feitos: 0, parou: 'sem-resposta' }, 'seis lentas seguidas: o projeto não está respondendo, e a rodada para');
+  igual(c2.pedidos.length, 6, 'e não insiste nas outras');
+}
+
+/* ---------- sem a janela do trama, ninguém vê as fotos: a fila para ---------- */
+{
+  let aberto = true; const c = camera(); c.demora = 30; const m = R.criar({ camera: c, pasta: path.join(dir, 'v'), vivo: () => aberto });
+  const a = m.tirar('/p', 'P', itens('/1', '/2', '/3')); await dorme(10); aberto = false;
+  igual(await a, { total: 3, feitos: 1, parou: 'parado' }, 'a janela do trama fechou no meio: termina a foto do momento e larga as outras');
+  igual(c.pedidos, [U('/1')], 'a câmera não abre mais nenhuma tela');
+  aberto = true; igual(await m.tirar('/p', 'P', itens('/2')), { total: 1, feitos: 1 }, 'com a janela de volta, a fila anda de novo');
+}
+
+/* ---------- a guarda das fotos: as mais novas ficam, e nada some no meio de uma rodada ---------- */
+{
+  // mais telas do que cabe guardar: ficam as mais novas, e a foto das que saem é apagada
+  let t = 0; const pasta = path.join(dir, 'g1'), m = R.criar({ camera: camera(), pasta, agora: () => ++t }), muitas = Array.from({ length: 130 }, (_, i) => `/t${i}`);
+  await m.tirar('/p', 'P', itens(...muitas));
+  const sub = path.join(pasta, fs.readdirSync(pasta)[0]), guardadas = Object.keys(JSON.parse(fs.readFileSync(path.join(sub, 'indice.json'), 'utf8')).itens);
+  igual([guardadas.length, guardadas.includes('tela:/t129'), guardadas.includes('tela:/t0')], [R.MAX_TELAS * 2, true, false], 'o índice guarda as mais novas, e larga as mais antigas');
+  igual(fs.readdirSync(sub).filter((x) => x.endsWith('.jpg')).length, R.MAX_TELAS * 2, 'a foto de quem saiu do índice é apagada do disco');
+  const v = await R.criar({ camera: camera(), pasta }).ver('/p');
+  igual([Object.keys(v).length, !!v['tela:/t129']?.foto, 'tela:/t0' in v], [R.MAX_TELAS * 2, true, false], 'e ao abrir de novo voltam as mais novas');
+  // um índice antigo, maior que o limite e fora de ordem: também voltam as mais novas
+  const ix = JSON.parse(fs.readFileSync(path.join(sub, 'indice.json'), 'utf8')); for (let i = 0; i < 40; i++) ix.itens = { [`tela:/velha${i}`]: { quando: -5, url: U(`/velha${i}`) }, ...ix.itens };
+  fs.writeFileSync(path.join(sub, 'indice.json'), JSON.stringify(ix));
+  const v2 = await R.criar({ camera: camera(), pasta }).ver('/p');
+  igual([Object.keys(v2).length, 'tela:/t129' in v2, Object.keys(v2).some((k) => k.startsWith('tela:/velha'))], [R.MAX_TELAS * 2, true, false], 'de um índice grande demais, entram as fotos mais novas');
+}
+{
+  // a foto que está sendo tirada não perde o lugar quando a pessoa olha outros projetos
+  const pasta = path.join(dir, 'g2'), c = camera(); c.demora = 60; const m = R.criar({ camera: c, pasta });
+  const a = m.tirar('/p1', 'P1', itens('/1')); await dorme(10);
+  for (const outro of ['/p2', '/p3', '/p4', '/p5', '/p6']) await m.ver(outro);
+  igual(await a, { total: 1, feitos: 1 }, 'a rodada termina');
+  certo(!!(await m.ver('/p1'))['tela:/1']?.foto, 'a foto continua na memória', Object.keys(await m.ver('/p1')));
+  certo(!!(await R.criar({ camera: camera(), pasta }).ver('/p1'))['tela:/1']?.foto, 'e foi para o disco, com o índice');
+}
+{
+  // a faxina passa no meio da primeira rodada de um projeto: a pasta ainda não tem índice, mas não é lixo
+  const pasta = path.join(dir, 'g3'), c = camera(); c.demora = 50; const m = R.criar({ camera: c, pasta });
+  const a = m.tirar('/novo', 'N', itens('/1', '/2')); await dorme(75); await m.faxina();
+  igual(await a, { total: 2, feitos: 2 }, 'a rodada termina');
+  const v = await R.criar({ camera: camera(), pasta }).ver('/novo');
+  igual([!!v['tela:/1']?.foto, !!v['tela:/2']?.foto], [true, true], 'as duas fotos estão no disco: a faxina não apagou a pasta no meio');
+  // e uma pasta sem índice, parada há meses, continua sendo lixo
+  const orfa = path.join(pasta, '0123456789abcdef'); fs.mkdirSync(orfa); fs.writeFileSync(path.join(orfa, 'x.jpg'), 'x'); const velho = new Date(Date.now() - 90 * 864e5); fs.utimesSync(path.join(orfa, 'x.jpg'), velho, velho); fs.utimesSync(orfa, velho, velho);
+  await m.faxina(); certo(!fs.existsSync(orfa), 'pasta sem índice e parada há meses é apagada');
+}
+
+/* ---------- o que vem da página tem tamanho ---------- */
+{
+  igual(R.pedidos([{ id: 'a', url: `http://localhost:1/${'x'.repeat(3000)}` }, { id: 'b', url: 'http://localhost:1/b' }]).map((x) => x.id), ['b'], 'endereço grande demais nem entra na fila');
+  const c = camera({ [U('/longa')]: { jpg: jpg('longa'), marca: marca(1), foi: `/${'a'.repeat(5000)}`, fora: `${'b'.repeat(900)}.exemplo.com` } }), pasta = path.join(dir, 'k'), m = R.criar({ camera: c, pasta });
+  await m.tirar('/p', 'P', itens('/longa')); const z = (await m.ver('/p'))['tela:/longa'];
+  certo(z.foi.length <= 300 && z.fora.length <= 300, 'o caminho e o site que a página conta chegam cortados', [z.foi.length, z.fora.length]);
+  certo(fs.statSync(path.join(pasta, fs.readdirSync(pasta)[0], 'indice.json')).size < 2000, 'e o índice no disco não incha');
+}
+
 /* ---------- a faxina só apaga fotos velhas, e só na pasta das fotos ---------- */
 {
   const pasta = path.join(dir, 'f'), dia = 864e5, agora = 100 * dia, m = R.criar({ camera: camera(), pasta, agora: () => agora });
@@ -125,7 +206,10 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   const [x, y] = fs.readdirSync(pasta), velho = JSON.stringify(JSON.parse(fs.readFileSync(path.join(pasta, x, 'indice.json'), 'utf8')).itens).includes('localhost') ? x : y;
   fs.utimesSync(path.join(pasta, velho, 'indice.json'), new Date(agora - 60 * dia), new Date(agora - 60 * dia)); fs.utimesSync(path.join(pasta, [x, y].find((k) => k !== velho), 'indice.json'), new Date(agora - dia), new Date(agora - dia));
   fs.mkdirSync(path.join(pasta, 'minha-pasta')); fs.writeFileSync(path.join(pasta, 'minha-pasta', 'nota.txt'), 'não é foto'); fs.writeFileSync(path.join(pasta, 'solto.txt'), 'x');
-  await m.faxina();
+  // quem tirou as fotos está com os dois projetos na memória: para ele, estão em uso, e nada é apagado
+  await m.faxina(); igual(fs.readdirSync(pasta).length, 4, 'o projeto que está aberto agora não perde as fotos, mesmo antigas');
+  // noutro dia, com o trama aberto de novo, a faxina passa
+  await R.criar({ camera: camera(), pasta, agora: () => agora }).faxina();
   igual(fs.readdirSync(pasta).sort(), [[x, y].find((k) => k !== velho), 'minha-pasta', 'solto.txt'].sort(), 'a pasta parada há dois meses some; a recente e o que não é do trama ficam');
   await R.criar({ camera: camera(), pasta: path.join(dir, 'nao-existe') }).faxina(); certo(true, 'faxina sem pasta não quebra');
 }
@@ -144,6 +228,16 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   igual(enviados.map((a) => [a[0], a[1], a[2], a[3].andando ? 'andando' : 'foto']), [['telas:retrato', '/proj/liberado', 'tela:/', 'andando'], ['telas:retrato', '/proj/liberado', 'tela:/', 'foto']], 'a tela recebe cada foto pelo nome do projeto que ela pediu');
   igual(Object.keys(await maos['telas:retratos']({ dono: true }, '/proj/liberado')), ['tela:/'], 'e pode pedir as que já existem');
   igual(await maos['telas:retratos-parar']({ dono: true }, '/proj/liberado'), undefined, 'parar não devolve nada'); void m;
+}
+
+/* ---------- a tela de sair não entra na fila, e a câmera usa a sessão do Editor de telas ---------- */
+{
+  igual(R.pedidos([{ id: 'a', url: 'http://localhost:1/' }, { id: 'b', url: 'http://localhost:1/sair' }, { id: 'c', url: 'http://localhost:1/conta/logout?x=1' }, { id: 'd', url: 'http://localhost:1/saida' }]).map((x) => x.id), ['a', 'd'], 'endereço que encerra a sessão não é fotografado, nem se a tela pedir');
+  for (const u of ['/encerrarsessao', '/encerrar-sessao', '/encerrar_sessão', '/Logout', '/conta/signout.php']) certo(R.encerra(`http://localhost:1${u}`), `${u} é tela de sair`);
+  for (const u of ['/encerrar', '/sessao', '/sair-do-grupo', '/logoutros']) certo(!R.encerra(`http://localhost:1${u}`), `${u} não é tela de sair`);
+  const quadro = fs.readFileSync(new URL('../src/components/telas/Quadro.tsx', import.meta.url), 'utf8'), doEditor = /partition: '([^']+)'/.exec(quadro)?.[1];
+  certo(!!doEditor && R.PARTITION === doEditor, 'a câmera usa a mesma sessão do Editor de telas: o login feito lá vale para os retratos', [R.PARTITION, doEditor]);
+  certo(!['persist:trama-navegador', 'persist:trama-conversas'].includes(R.PARTITION), 'e não a do navegador nem a das conversas: página de projeto não roda com as contas da pessoa', R.PARTITION);
 }
 
 fs.rmSync(dir, { recursive: true, force: true });

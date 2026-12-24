@@ -29,7 +29,7 @@ import { achado, evidencias, type Troca } from '../data/agente';
 import * as codigo from './codigo';
 import { prontosAgora } from '../data/quemFaz';
 import { marcaDe, semChaves, somarLeitura, acharTarefa, normParecer, normPropostas, resumoParaIA, textoDasMudancas, useFrotaIA } from '../data/frotaIA';
-import { projetosDaFrota, useFrota } from '../data/frotaStore';
+import { naFrota, projetosDaFrota, useFrota, useModoFrota, verFrota } from '../data/frotaStore';
 import { JEITOS, buscarJeitos, buscarTopicos, paraIA } from '../data/jeitos';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { normCasa, type Casa } from '../data/casa';
@@ -1132,7 +1132,7 @@ const conta = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : 
 const elementos = (n: number) => conta(n, 'elemento', 'elementos');
 
 /** O que a IA pode fazer por quem só lê o espaço. */
-const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela', 'dicas_de_uso', 'ver_frota', 'ler_mudancas_frota', 'ver_editor_de_telas']);
+const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela', 'dicas_de_uso', 'ver_frota', 'ler_mudancas_frota', 'ver_editor_de_telas', 'ver_telas_do_projeto', 'abrir_tela_no_editor']);
 const podeMudar = () => canEdit(roleOf(useTrama.getState().me));
 
 export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar } = {}): Promise<ToolResult> {
@@ -1385,7 +1385,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const { editoresAbertos } = await import('../components/telas/sessoes'), { useAbertos } = await import('../data/frotaAbertos'), { escolhaDaIA, pedidoDaIA } = await import('../data/telas/paraIA');
       // o da frente vem primeiro: é o que a pessoa está olhando
       const z = new Map(useAbertos.getState().janelas.map((j) => [j.id, j.z])), abertos = editoresAbertos().sort((a, b) => (z.get(b.id) ?? -1) - (z.get(a.id) ?? -1)), mudar = name === 'mudar_no_editor_de_telas';
-      const rotulo = (e: (typeof abertos)[number]) => { const copia = e.root.startsWith('frota:') ? useFrota.getState().lista.find((t) => t.id === e.root.slice(6)) : null; return { id: e.id, ...(e.root.startsWith('frota:') ? { copia_da_tarefa: copia?.titulo ?? e.root.slice(6) } : { projeto: e.root.split(/[\\/]/).filter(Boolean).pop() ?? e.root }) }; };
+      const rotulo = (e: (typeof abertos)[number]) => { const copia = e.root.startsWith('frota:') ? useFrota.getState().lista.find((t) => t.id === e.root.slice(6)) : null; return { id: e.id, ...(e.root.startsWith('frota:') ? { copia_da_tarefa: copia?.titulo ?? e.root.slice(6) } : { projeto: projetosDaFrota().find(([r]) => r === e.root)?.[1] ?? e.root.split(/[\\/]/).filter(Boolean).pop() ?? e.root }) }; };
       const abrir = 'A pessoa abre na Frota: clica em "Workspace" e, no cartão do projeto, em "Telas".';
       if (!abertos.length) { if (mudar) throw new Error(`Nenhum Editor de telas está aberto. ${abrir}`); return { output: { editores: [], como_abrir: abrir }, summary: 'Nenhum editor de telas aberto' }; }
       const qual = str(args.editor), e = qual ? abertos.find((x) => x.id === qual) : abertos[0];
@@ -1396,6 +1396,23 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       if (!mudar) { const o = await e.s.paraIA({ lista: args.listar === true, escolher: escolhaDaIA(args.escolher) }); return { output: { ...quem, ...o }, summary: tagDe(o) ? `Olhou ${tagDe(o)} no editor de telas` : 'Olhou o editor de telas' }; }
       const o = await e.s.mudarIA(pedidoDaIA(args)), feitas = Array.isArray(o.mudou) ? o.mudou.length : 0, ajustadas = Array.isArray(o.ajustado) ? o.ajustado.length : 0;
       return { output: { ...quem, ...o }, summary: feitas + ajustadas ? `Mudou ${tagDe(o) || 'a tela'} no editor (prévia)` : o.desfez ? 'Desfez a última mudança no editor de telas' : 'Não mudou a tela' };
+    }
+    case 'ver_telas_do_projeto': case 'abrir_tela_no_editor': {
+      // o projeto, pelo nome que a pessoa vê na Frota. Com um só, não precisa dizer
+      const todos = projetosDaFrota(), qual = str(args.projeto), nomes = todos.map(([, n]) => n).join(', ');
+      if (!todos.length) throw new Error('A Frota ainda não tem projeto. A pessoa traz um em Frota → Novo projeto.');
+      const sao = qual ? todos.filter(([r, n]) => n.toLowerCase() === qual.toLowerCase() || r === qual) : todos;
+      if (!sao.length) throw new Error(`Não achei o projeto "${qual!.slice(0, 80)}" na Frota. Há: ${nomes}.`);
+      if (sao.length > 1) throw new Error(qual ? `Há mais de um projeto com esse nome na Frota. Peça para a pessoa abrir o que ela quer.` : `Há mais de um projeto na Frota: ${nomes}. Diga qual em projeto.`);
+      const [raiz, nome] = sao[0];
+      // as telas saem do código do projeto: ver a lista, ou abrir uma, pede a mesma licença de ler o código dele. Na web só há o exemplo
+      if (desktop?.agente) await codigo.liberar(raiz, 'ler', via);
+      const { verTelasIA, abrirTelaIA } = await import('../components/telas/telasIA');
+      if (name === 'ver_telas_do_projeto') { const o = await verTelasIA(raiz), n = Number(o.quantas) || 0; return { output: { projeto: nome, ...o }, summary: n === 1 ? `Viu 1 tela de ${nome}` : `Viu ${n} telas de ${nome}` }; }
+      const pedida = str(args.tela); if (!pedida) throw new Error('Diga a tela: o endereço ("/clientes") ou o nome que veio em ver_telas_do_projeto.');
+      // a janela do editor mora no Workspace da Frota: se a pessoa está em outro lugar, a tela vai até lá, na aba Telas do projeto
+      const r = await abrirTelaIA(raiz, nome, pedida, args.exemplo, () => { if (naFrota() && useModoFrota.getState().modo === 'workspace') return; verFrota('workspace'); live.navigate?.(`/frota?dentro=${encodeURIComponent(`p:${raiz}`)}&ver=telas`); });
+      return { output: r.output, summary: r.resumo ?? (r.aberta ? `Abriu a tela ${r.tela} no editor` : `Abriu o editor de telas: ${nome} está parado`) };
     }
     case 'ver_frota': {
       const { lista } = useFrota.getState(), { propostas, pareceres } = useFrotaIA.getState();

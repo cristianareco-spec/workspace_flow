@@ -8,6 +8,7 @@ const { readerScript } = require('./page-reader.cjs');
 
 const PARTITION = 'persist:trama-navegador';
 const COM_PARTITION = 'persist:trama-conversas';
+const LOCAL_PARTITION = 'persist:trama-local'; // as páginas do projeto: Editor de telas, janelas da Frota e a câmera dos retratos
 const TABS = 40; // faixa das abas (também a altura dos botões da janela no Windows)
 const BAR = 84; // abas + barra de endereço
 /** O Google recusou a entrada por este navegador ("pode não ser seguro"). O trama não tenta contornar: mostra o caminho. */
@@ -567,10 +568,12 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       prefs.contextIsolation = true;
       prefs.sandbox = true;
       prefs.webSecurity = true;
-      // Só duas sessões: a do navegador e a isolada das conversas.
-      params.partition = params.partition === COM_PARTITION ? COM_PARTITION : PARTITION;
+      // Só três sessões: a do navegador, a isolada das conversas e a das páginas do projeto. Qualquer outra vira a do navegador.
+      // Quem vale é `prefs.partition`: o Electron lê o pedido antes deste aviso, e mudar só `params.partition` não troca a sessão.
+      const sessao = params.partition === COM_PARTITION || params.partition === LOCAL_PARTITION ? params.partition : PARTITION;
+      params.partition = sessao; prefs.partition = sessao;
       // Nas conversas, a ponte de avisos (só repassa os avisos que o próprio site mostraria).
-      if (params.partition === COM_PARTITION) prefs.preload = path.join(__dirname, 'com-preload.cjs');
+      if (sessao === COM_PARTITION) prefs.preload = path.join(__dirname, 'com-preload.cjs');
       if (params.src && !/^(https?|about|data):/i.test(params.src)) e.preventDefault();
     });
     win.webContents.on('did-attach-webview', (_e, wc) => {

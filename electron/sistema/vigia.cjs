@@ -7,6 +7,9 @@
  * a pessoa manda ler de novo quando quiser.
  *
  * Um commit não muda arquivo nenhum, mas muda com o que comparar: do Git, só o diário (logs/HEAD) é acompanhado.
+ *
+ * Folha de estilo não muda o mapa, mas muda a cara das telas: ela tem um aviso só dela (`avisaVisual`), que não manda ler o
+ * projeto de novo. Quem ouve são os retratos da vista Telas.
  */
 const fs = require('node:fs'), fsp = fs.promises, path = require('node:path');
 const { PULA, interessa } = require('./leitor.cjs');
@@ -14,6 +17,9 @@ const { PULA, interessa } = require('./leitor.cjs');
 /** O lugar do diário na lista de vigias abertos: não é nome de pasta do projeto. */
 const DIARIO = ':git';
 const conta = (nome) => !PULA.has(nome) && nome[0] !== '.';
+/** Folhas de estilo, fora as que uma ferramenta gera. */
+const ESTILO = /\.(?:css|scss|sass|less|styl|pcss)$/i, GERADO = /\.min\.css$/i;
+const estilo = (f) => ESTILO.test(f) && !GERADO.test(f);
 /** Pasta que saiu do lugar não dá mais para olhar: sem ponto no nome, pode ter sido uma. */
 const parecePasta = (rel) => !path.posix.basename(rel).includes('.');
 
@@ -27,16 +33,18 @@ function diarioDoGit(base) {
   }
 }
 
-function criarVigia({ avisa, junta = 300, olha = fs.watch, recursivo = process.platform === 'win32' || process.platform === 'darwin', maxPastas = 5000 }) {
-  let atual = null, k = 0; // { base, abertos: Map<pasta, vigia>, vistos: Map<arquivo, data e tamanho>, desde, tempo, pronto }
+function criarVigia({ avisa, avisaVisual, junta = 300, olha = fs.watch, recursivo = process.platform === 'win32' || process.platform === 'darwin', maxPastas = 5000 }) {
+  let atual = null, k = 0, kv = 0; // { base, abertos: Map<pasta, vigia>, vistos: Map<arquivo, data e tamanho>, desde, tempo, tempoVisual, pronto }
 
   const fecha = (v) => {
     if (!v || v.fim) return;
-    v.fim = true; clearTimeout(v.tempo); if (atual === v) atual = null;
+    v.fim = true; clearTimeout(v.tempo); clearTimeout(v.tempoVisual); if (atual === v) atual = null;
     for (const w of v.abertos.values()) try { w.close(); } catch { /* já fechou */ }
     v.abertos.clear();
   };
   const mudou = (v) => { if (v.fim) return; clearTimeout(v.tempo); v.tempo = setTimeout(() => { if (!v.fim) avisa(v.base, ++k); }, junta); };
+  /** Só a cara mudou: o mapa fica como está. */
+  const visual = (v) => { if (v.fim || !avisaVisual) return; clearTimeout(v.tempoVisual); v.tempoVisual = setTimeout(() => { if (!v.fim) avisaVisual(v.base, ++kv); }, junta); };
   const ve = (v, rel) => { try { return fs.statSync(path.join(v.base, rel)); } catch { return null; } };
 
   function abre(v, dir) {
@@ -52,19 +60,19 @@ function criarVigia({ avisa, junta = 300, olha = fs.watch, recursivo = process.p
   }
   const fechaDentro = (v, dir) => { for (const [d, w] of v.abertos) if (d === dir || d.startsWith(dir + '/')) { try { w.close(); } catch { /* já fechou */ } v.abertos.delete(d); } };
 
-  /** Abre um vigia em cada pasta que conta, daqui para dentro. Devolve se achou algum arquivo de código. */
+  /** Abre um vigia em cada pasta que conta, daqui para dentro. Devolve se achou algum arquivo de código (`achou`) ou de estilo (`cara`). */
   async function desce(v, de) {
-    const pilha = [de]; let achou = false;
+    const pilha = [de]; let achou = false, cara = false;
     while (pilha.length) {
       const d = pilha.pop(); let l;
-      if (v.fim) return achou;
+      if (v.fim) return { achou, cara };
       if (v.abertos.size >= maxPastas) throw new Error('Pastas demais para acompanhar.');
       // primeiro o vigia, depois a lista: um arquivo que nasce entre os dois não passa despercebido
       if (!v.abertos.has(d)) abre(v, d);
       try { l = await fsp.readdir(path.join(v.base, d), { withFileTypes: true }); } catch { continue; }
-      for (const e of l) { const f = d ? `${d}/${e.name}` : e.name; if (e.isDirectory()) { if (conta(e.name)) pilha.push(f); } else if (e.isFile() && interessa(f)) achou = true; }
+      for (const e of l) { const f = d ? `${d}/${e.name}` : e.name; if (e.isDirectory()) { if (conta(e.name)) pilha.push(f); } else if (e.isFile()) { if (interessa(f)) achou = true; else if (estilo(f)) cara = true; } }
     }
-    return achou;
+    return { achou, cara };
   }
 
   function mexeu(v, tipo, rel) {
@@ -74,6 +82,7 @@ function criarVigia({ avisa, junta = 300, olha = fs.watch, recursivo = process.p
     if (!st) { // saiu daqui
       v.vistos.delete(rel); fechaDentro(v, rel);
       if (interessa(rel) || (tipo === 'rename' && conta(nome) && parecePasta(rel))) mudou(v);
+      else if (estilo(rel)) visual(v);
       return;
     }
     if (st.isDirectory()) {
@@ -81,16 +90,17 @@ function criarVigia({ avisa, junta = 300, olha = fs.watch, recursivo = process.p
       if (tipo !== 'rename' || !conta(nome)) return;
       if (recursivo) return mudou(v);
       fechaDentro(v, rel);
-      desce(v, rel).then((achou) => { if (achou) mudou(v); }, () => fecha(v));
+      desce(v, rel).then(({ achou, cara }) => { if (achou) mudou(v); else if (cara) visual(v); }, () => fecha(v));
       return;
     }
-    if (!st.isFile() || !interessa(rel)) return;
+    const codigo = interessa(rel);
+    if (!st.isFile() || (!codigo && !estilo(rel))) return;
     const sinal = `${st.mtimeMs}:${st.size}`, antes = v.vistos.get(rel);
     if (antes === sinal) return;
     v.vistos.set(rel, sinal);
     // O Windows avisa também quando um programa só lê o arquivo: a data de gravação diz se ele mudou mesmo.
     if (antes === undefined && tipo !== 'rename' && st.mtimeMs < v.desde - 1000) return;
-    mudou(v);
+    if (codigo) mudou(v); else visual(v);
   }
 
   /** Sem o diário, a pasta continua vigiada: só um commit sem mudança nos arquivos é que passa despercebido. */

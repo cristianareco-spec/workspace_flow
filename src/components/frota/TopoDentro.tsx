@@ -8,6 +8,7 @@ import type { TarefaFrota } from '../../platform';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { mesmaPasta } from '../../data/comecar';
 import { desdeDe, type Olhar, type Vista } from '../../data/frotaPorDentro';
+import { telasDe } from '../../data/telasProjeto';
 import { useModoLeve } from '../../data/modoLeve';
 import { novidades, procurar, rotulo, TIPO, type Indice } from '../../data/porDentro';
 import type { IconName } from '../icons';
@@ -17,7 +18,7 @@ import { copiaDe } from './Abertos';
 import { leituras, leReal, useDaPasta, useVigia } from './lido';
 
 const VISTAS: [Vista | undefined, string, IconName, string][] = [
-  [undefined, 'Pastas', 'folder', 'As pastas do projeto, ligadas pelo que usam'], ['mapa', 'Mapa', 'rede', 'Que tela chama qual API, e em que dado ela mexe'],
+  [undefined, 'Pastas', 'folder', 'As pastas do projeto, ligadas pelo que usam'], ['telas', 'Telas', 'monitor', 'Cada tela do projeto num cartão, com o retrato dela'], ['mapa', 'Mapa', 'rede', 'Que tela chama qual API, e em que dado ela mexe'],
   ['dados', 'Dados', 'grid', 'Quem lê e quem grava cada dado'], ['mudou', 'O que mudou', 'history', 'As telas, APIs e dados que entraram ou saíram'],
 ];
 const haQuanto = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
@@ -29,11 +30,13 @@ type Props = {
 export function TopoDentro({ children, root, nome, tarefas, olhar, lente, ir, agora, propostas }: Props) {
   const pasta = lente ? copiaDe(lente.id) : root, e = useDaPasta(olhar.ver ? pasta : ''), { leitura, ix } = e ?? {}, copias = useMemo(() => tarefas.filter((t) => !t.juntada), [tarefas]);
   const novas = useMemo(() => (ix && leitura?.mudou ? novidades(ix, leitura.mudou).length : 0), [ix, leitura]);
+  // quantas telas o trama achou: aparece na aba assim que o projeto foi lido, em qualquer vista
+  const lido = useDaPasta(root ? pasta : '')?.ix, telas = useMemo(() => { if (!lido) return 0; const m = telasDe(lido); return m.telas.length + m.resto; }, [lido]);
   return (
     <div className={`tt-topo${root ? ' com-abas' : ''}`}>
       {children}
       {root && <div className="float tt-abas" role="tablist" aria-label="Jeito de ver o projeto">{VISTAS.map(([v, n, icone, dica]) => (
-        <button key={n} type="button" role="tab" aria-selected={olhar.ver === v} title={dica} onClick={() => { if (olhar.ver !== v) ir(v ? { ...olhar, ver: v } : {}); }}><Icon name={icone} size={13} /><span>{n}</span>{v === 'mudou' && novas > 0 && <em>{novas}</em>}</button>
+        <button key={n} type="button" role="tab" aria-selected={olhar.ver === v} title={dica} onClick={() => { if (olhar.ver !== v) ir(v ? { ...olhar, ver: v } : {}); }}><Icon name={icone} size={13} /><span>{n}</span>{v === 'mudou' && novas > 0 && <em>{novas}</em>}{v === 'telas' && telas > 0 && <em aria-label={`${telas} ${telas === 1 ? 'tela achada' : 'telas achadas'}`}>{telas}</em>}</button>
       ))}</div>}
       {root && olhar.ver && <>
         <span className="grow" />

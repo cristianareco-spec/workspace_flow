@@ -26,6 +26,7 @@ import { CarregandoTrama } from '../plano';
 import { Icon } from '../ui';
 import { AbrirArquivo } from './PainelTarefa';
 import { IrCtx, Janelas, type Ir } from './Abertos';
+import { AchouTelas } from '../telas/AchouTelas';
 import { CenaCtx, TIPOS_DENTRO, TIPOS_TEIA, type Cena } from './Nos';
 import { Palco, type FioPalco, type NoPalco } from './Palco';
 import type { Camadas } from './useCamera';
@@ -40,6 +41,7 @@ import '../../styles/frota-teia.css';
 import '../../styles/frota-dentro.css';
 
 const ProjetoPorDentro = lazy(() => import('./ProjetoPorDentro').then((m) => ({ default: m.ProjetoPorDentro })));
+const TelasDoProjeto = lazy(() => import('../telas/TelasDoProjeto').then((m) => ({ default: m.TelasDoProjeto })));
 
 const CHAVE = 'trama.frota.teia';
 const lerMovidos = (): Record<string, XY> => { try { const x = JSON.parse(localStorage.getItem(CHAVE) ?? '{}'); return x && typeof x === 'object' ? Object.fromEntries(Object.entries(x as Record<string, XY>).filter(([, v]) => Number.isFinite(v?.x) && Number.isFinite(v?.y))) : {}; } catch { return {}; } };
@@ -52,7 +54,7 @@ export function Workspace({ lista, agora, aberta, arquivo, dentro, olhar, irPara
   const [area, setArea] = useState<HTMLElement | null>(null), [tudo, setTudo] = useState(false), quieto = useQuieto(), cob = useCoberto(area);
   // de dentro de uma tarefa ou de um projeto, o botão das propostas volta à teia e a câmera vai até elas
   const [ver, setVer] = useState(false), viu = useCallback(() => setVer(false), []);
-  const ir = useMemo<Ir>(() => ({ naTeia: !dentro, dentroTarefa: (id) => { useAbertos.getState().fechar(idDe({ k: 'tarefa', id })); irPara(`t:${id}`); }, dentroProjeto: (r) => irPara(`p:${r}`), mudou: (x) => irPara(`p:${x.raiz}`, { ver: 'mudou', lente: x.id }) }), [irPara, dentro]);
+  const ir = useMemo<Ir>(() => ({ naTeia: !dentro, dentroTarefa: (id) => { useAbertos.getState().fechar(idDe({ k: 'tarefa', id })); irPara(`t:${id}`); }, dentroProjeto: (r) => irPara(`p:${r}`), mudou: (x) => irPara(`p:${x.raiz}`, { ver: 'mudou', lente: x.id }), telas: (r) => irPara(`p:${r}`, { ver: 'telas' }) }), [irPara, dentro]);
   const cena = useMemo<Cena>(() => ({ agora, lista, nova, tudo: () => setTudo(true) }), [agora, lista, nova]);
   const abrirArquivo = useCallback((t: TarefaFrota, a: string) => { useAbertos.getState().janela({ k: 'arquivo', id: t.id, arquivo: a }); }, []);
   useEffect(() => { const copias = new Set(lista.filter((t) => !t.juntada).map((t) => t.id)); useAbertos.getState().limpar(new Set(lista.map((t) => t.id)), copias); esquecerCopias(copias); }, [lista]);
@@ -62,14 +64,14 @@ export function Workspace({ lista, agora, aberta, arquivo, dentro, olhar, irPara
   const trazidos = useProjetosFrota(), propostas = useFrotaIA((s) => s.propostas.length), vazia = !propostas && !lista.length && !trazidos.length;
   const doProjeto = useMemo(() => (root ? lista.filter((x) => x.raiz === root || (root === 'exemplo' && x.exemplo)) : []), [lista, root]), noProjeto = useCallback((o: Olhar, troca?: boolean) => irPara(`p:${root}`, o, troca), [irPara, root]);
   // `lente`: a tarefa cuja cópia se vê no lugar do projeto. Depois que ela entra no projeto ou é descartada, a cópia não existe mais
-  const lente = olhar.lente ? doProjeto.find((x) => x.id === olhar.lente && !x.juntada) : undefined, porDentro = !!root && !!olhar.ver;
-  const onde = t ? dentro : root ? `${dentro}${porDentro ? '|codigo' : ''}` : 'teia', avisos = propostas ? 1 : 0, verPropostas = () => { setVer(true); irPara(''); };
+  const lente = olhar.lente ? doProjeto.find((x) => x.id === olhar.lente && !x.juntada) : undefined, porDentro = !!root && !!olhar.ver, telas = porDentro && olhar.ver === 'telas';
+  const onde = t ? dentro : root ? `${dentro}${telas ? '|telas' : porDentro ? '|codigo' : ''}` : 'teia', avisos = propostas ? 1 : 0, verPropostas = () => { setVer(true); irPara(''); };
   return (
     <IrCtx.Provider value={ir}><CenaCtx.Provider value={cena}><AbrirArquivo.Provider value={abrirArquivo}><CobertoCtx.Provider value={cob}>
       <div className="fr-area" ref={setArea} style={{ '--cob-e': `${cob.esq}px`, '--cob-d': `${cob.dir}px` } as React.CSSProperties}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={onde} className="fr-cena" variants={GOTA} initial={quieto ? false : 'inicio'} animate="fica" exit={quieto ? undefined : 'sai'} transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}>
-            {t ? <Tarefa t={t} agora={agora} tudo={tudo} avisos={avisos} /> : porDentro ? <Suspense fallback={<div className="fr-ws fr-vazio"><CarregandoTrama /></div>}><ProjetoPorDentro key={root} root={root} nome={nomeProj} tarefas={doProjeto} olhar={olhar} lente={lente} ir={noProjeto} verTarefa={ir.dentroTarefa}>{lente ? <Recado t={lente} agora={agora} /> : <Comando projeto={root} onAjustar={nova} onCriada={() => {}} />}</ProjetoPorDentro></Suspense>
+            {t ? <Tarefa t={t} agora={agora} tudo={tudo} avisos={avisos} /> : telas ? <Suspense fallback={<div className="fr-ws fr-vazio"><CarregandoTrama /></div>}><TelasDoProjeto key={root} root={root} nome={nomeProj} tarefas={doProjeto} olhar={olhar} lente={lente} ir={noProjeto} verTarefa={ir.dentroTarefa}>{lente ? <Recado t={lente} agora={agora} /> : <Comando projeto={root} onAjustar={nova} onCriada={() => {}} />}</TelasDoProjeto></Suspense> : porDentro ? <Suspense fallback={<div className="fr-ws fr-vazio"><CarregandoTrama /></div>}><ProjetoPorDentro key={root} root={root} nome={nomeProj} tarefas={doProjeto} olhar={olhar} lente={lente} ir={noProjeto} verTarefa={ir.dentroTarefa}>{lente ? <Recado t={lente} agora={agora} /> : <Comando projeto={root} onAjustar={nova} onCriada={() => {}} />}</ProjetoPorDentro></Suspense>
               : root ? <Projeto key={root} root={root} tarefas={doProjeto} nova={nova} avisos={avisos} /> : <Teia lista={lista} agora={agora} aberta={aberta} arquivo={arquivo} esquecer={esquecer} nova={nova} irPara={irPara} ver={ver} viu={viu} />}
           </motion.div>
         </AnimatePresence>
@@ -82,6 +84,7 @@ export function Workspace({ lista, agora, aberta, arquivo, dentro, olhar, irPara
             </> : <AbrirProjeto lista={lista} irPara={irPara} />}
           </nav>}</TopoDentro>
           {(t || (root && !porDentro)) && propostas > 0 && <div className="tt-avisos"><VerPropostas n={propostas} ver={verPropostas} /></div>}
+          {root && !porDentro && <AchouTelas key={root} root={root} ver={() => noProjeto({ ver: 'telas' })} />}
         </div>
         <Janelas lista={lista} agora={agora} area={area} />
       </div>

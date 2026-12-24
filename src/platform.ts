@@ -98,7 +98,7 @@ type Bridge = {
   /** Retratos das telas do projeto (0.43): a foto de cada tela. Só de endereços deste computador, e só do projeto (nunca da cópia de um agente). */
   retratos?: {
     /** As fotos que já existem deste projeto. */ ver: (root: string) => Promise<Record<string, Retrato>>;
-    /** Fotografa estas telas, uma de cada vez. Um pedido novo do mesmo projeto fica no lugar do anterior. */ tirar: (root: string, itens: { id: string; url: string }[]) => Promise<{ total: number; feitos: number; parou?: 'trocado' | 'parado' | 'sem-resposta' }>;
+    /** Fotografa estas telas, uma de cada vez. Um pedido novo do mesmo projeto fica no lugar do anterior; com `junta`, entra na fila sem largar o resto. */ tirar: (root: string, itens: { id: string; url: string }[], junta?: boolean) => Promise<{ total: number; feitos: number; parou?: 'trocado' | 'parado' | 'sem-resposta' }>;
     parar: (root: string) => Promise<void>;
     /** Cada foto que chega. `andando`: a tela está sendo fotografada agora. */ onRetrato: (cb: (root: string, id: string, r: Retrato | { andando: true }) => void) => () => void;
   };
@@ -157,6 +157,8 @@ type Bridge = {
     vigiar: (root: string) => Promise<boolean>;
     desvigiar: (root: string) => Promise<boolean>;
     onMexeu: (cb: (root: string, n: number) => void) => () => void;
+    /** Só a cara das telas mudou (uma folha de estilo): o mapa fica como está, os retratos se renovam. */
+    onVisual?: (cb: (root: string, n: number) => void) => () => void;
     onProgress: (cb: (root: string, p: ProjProgress) => void) => () => void;
   };
   /** Depurador de Node: roda um arquivo, pausa nas linhas marcadas e mostra as variáveis. */

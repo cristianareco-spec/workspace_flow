@@ -13,6 +13,11 @@ export type TelaProj = {
   /** Para que telas a pessoa vai a partir desta. */ leva: Leva[];
   /** Está no menu que fica em volta de todas as telas. */ noMenu: boolean;
   apis: number; tabelas: number; /** O código confere o login antes de mostrar. */ login: boolean;
+  /**
+   * Sem endereço próprio: o projeto não tem rotas no código, e esta tela foi achada pela pasta (ou é tela de app de celular).
+   * `rota` é só um nome tirado do arquivo. Ela aparece dentro de outra tela: não dá para abrir nem fotografar pelo endereço.
+   */
+  solta?: true;
 };
 export type Telas = { telas: TelaProj[]; /** Quantas ficaram de fora dos cartões. */ resto: number };
 /** Mais cartões que isso ninguém percorre com os olhos, e cada um pede um retrato. */
@@ -22,11 +27,15 @@ export const MAX_TELAS = 60;
 type Pedaco = { nome: string; /** Aceita mais de um nível: `a/b/c`. */ resto: boolean; opcional: boolean };
 function pedaco(p: string): Pedaco | null {
   let m: RegExpExecArray | null;
-  if ((m = /^\[\[\.{3}([\w-]+)\]\]$/.exec(p))) return { nome: m[1], resto: true, opcional: true };
-  if ((m = /^\[\.{3}([\w-]+)\]$/.exec(p))) return { nome: m[1], resto: true, opcional: false };
-  if ((m = /^\[([\w-]+)\]$/.exec(p))) return { nome: m[1], resto: false, opcional: false };
-  if ((m = /^:([\w-]+)([?*+])?$/.exec(p))) return { nome: m[1], resto: m[2] === '*' || m[2] === '+', opcional: m[2] === '?' || m[2] === '*' };
+  // a regra do pedaço (`[id=integer]`, `:id(\d+)`) não faz parte do nome dele
+  if ((m = /^\[\[\.{3}([\w-]+)(?:=[\w-]+)?\]\]$/.exec(p))) return { nome: m[1], resto: true, opcional: true };
+  if ((m = /^\[\.{3}([\w-]+)(?:=[\w-]+)?\]$/.exec(p))) return { nome: m[1], resto: true, opcional: false };
+  if ((m = /^\[\[([\w-]+)(?:=[\w-]+)?\]\]$/.exec(p))) return { nome: m[1], resto: false, opcional: true }; // SvelteKit: pode faltar
+  if ((m = /^\[([\w-]+)(?:=[\w-]+)?\]$/.exec(p))) return { nome: m[1], resto: false, opcional: false };
+  if ((m = /^:([\w-]+)(?:\([^)]*\))?([?*+])?$/.exec(p))) return { nome: m[1], resto: m[2] === '*' || m[2] === '+', opcional: m[2] === '?' || m[2] === '*' };
+  if ((m = /^\(\$([\w-]+)\)$/.exec(p))) return { nome: m[1], resto: false, opcional: true }; // Remix: pode faltar
   if ((m = /^\$([\w-]+)$/.exec(p))) return { nome: m[1], resto: false, opcional: false };
+  if ((m = /^\{-\$([\w-]+)\}$/.exec(p))) return { nome: m[1], resto: false, opcional: true }; // TanStack: pode faltar
   if ((m = /^\{([\w-]+)\}$/.exec(p))) return { nome: m[1], resto: false, opcional: false };
   if (p === '*' || p === '**' || p === '$') return { nome: 'resto', resto: true, opcional: true };
   return /[:*[\]{}$]/.test(p) ? { nome: p.replace(/[^\w-]+/g, '') || 'valor', resto: false, opcional: false } : null;
@@ -36,21 +45,31 @@ const partesDe = (rota: string) => rota.split('/').filter(Boolean);
 export const pedacosDe = (rota: string): string[] => partesDe(rota).flatMap((p) => pedaco(p)?.nome ?? []);
 /** O caminho de um endereço, sem o que vem depois de `?` e `#`. Vazio quando não é um endereço. */
 export function rotaDe(url: string): string { try { return new URL(url).pathname; } catch { return ''; } }
+/** Um ponto sozinho, ou dois: num endereço, quer dizer "esta pasta" e "a pasta de cima". */
+const sobe = (s: string) => s === '.' || s === '..';
+/** O valor inteiro é só ponto? */
+export const soPonto = (v: string): boolean => sobe(v.trim());
+/** Este valor serve de exemplo no cartão da tela? Um ponto sozinho (ou dois), mesmo entre barras, mudaria de pasta, e não serve. */
+export const exemploServe = (v: string): boolean => !v.split('/').some((p) => sobe(p.trim()));
 /**
  * O endereço de uma tela no projeto que está no ar. Vazio quando falta o exemplo de um pedaço que muda, ou quando não há
- * endereço do projeto. O exemplo entra como texto: barra e ponto dele não mudam de pasta.
+ * endereço do projeto. O exemplo entra como texto: a barra dele não muda de pasta, e um exemplo que é só ponto (`.` ou `..`,
+ * que o endereço leria como "a pasta de cima") não vale.
  */
 export function enderecoDaTela(base: string, rota: string, exemplos: Record<string, string> = {}): string {
   let origem = ''; try { origem = new URL(base).origin; } catch { return ''; }
   const partes: string[] = [];
   for (const p of partesDe(rota)) {
     const x = pedaco(p); if (!x) { partes.push(p); continue; }
-    const v = (exemplos[x.nome] ?? '').trim();
-    if (!v) { if (x.opcional) continue; return ''; }
-    partes.push(x.resto ? v.split('/').filter(Boolean).map(encodeURIComponent).join('/') : encodeURIComponent(v));
+    const v = (exemplos[x.nome] ?? '').trim(), niveis = x.resto ? v.split('/').filter(Boolean) : v ? [v] : [];
+    if (!niveis.length) { if (x.opcional) continue; return ''; }
+    if (niveis.some(sobe)) return '';
+    partes.push(niveis.map(encodeURIComponent).join('/'));
   }
   return `${origem}/${partes.join('/')}${partes.length && rota.endsWith('/') ? '/' : ''}`;
 }
+/** O endereço de uma tela para abrir e fotografar. Vazio também quando ela não tem endereço próprio (`solta`). */
+export const enderecoDe = (base: string, t: Pick<TelaProj, 'rota' | 'solta'>, exemplos: Record<string, string> = {}): string => (t.solta ? '' : enderecoDaTela(base, t.rota, exemplos));
 
 /** O endereço escrito num link serve de exemplo para o molde? Devolve o valor de cada pedaço que muda. */
 function casa(molde: string[], l: string[]): Record<string, string> | null {
@@ -79,6 +98,17 @@ export function exemplosDe(ix: Indice, t: Pick<TelaProj, 'id' | 'rota' | 'pedaco
   return {};
 }
 
+/* ---------- a tela que encerra a sessão ---------- */
+const SAI = /^(sair|deslogar|desconectar|log[-_]?(out|off)|sign[-_]?(out|off)|encerrar[-_]?sess[aã]o)$/;
+/**
+ * Abrir este caminho tira a pessoa da conta dela no projeto (sair, logout)? O retrato é tirado na mesma sessão do Editor de
+ * telas, para o login feito lá valer: uma tela assim fica sem retrato, e a IA não a abre. Cada pedaço é olhado por inteiro:
+ * `/sair-do-grupo` não é sair. A mesma regra de `encerra` em electron/retratos.cjs.
+ */
+export function encerraSessao(caminho: string): boolean {
+  return caminho.split(/[?#]/)[0].split('/').some((p) => { let x = p; try { x = decodeURIComponent(p); } catch { /* fica como veio */ } return SAI.test(x.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, '')); });
+}
+
 /* ---------- as telas ---------- */
 export function telasDe(ix: Indice, max = MAX_TELAS): Telas {
   const pecas = ix.s.pecas.filter((p) => p.tipo === 'tela' && p.rota), ids = new Set(pecas.map((p) => p.id));
@@ -90,19 +120,22 @@ export function telasDe(ix: Indice, max = MAX_TELAS): Telas {
     const sai = ix.sai.get(p.id) ?? [], leva = new Map<string, Leva>();
     for (const f of sai) if (f.tipo === 'abre' && !f.comum && f.para !== p.id && ids.has(f.para) && !leva.get(f.para)?.quando) leva.set(f.para, { para: f.para, quando: quando(f) });
     return {
-      id: p.id, nome: p.nome, rota: p.rota!, ...(p.arquivo ? { arquivo: p.arquivo, linha: p.linha ?? 1 } : {}), pedacos: pedacosDe(p.rota!),
+      id: p.id, nome: p.nome, rota: p.rota!, ...(p.arquivo ? { arquivo: p.arquivo, linha: p.linha ?? 1 } : {}), pedacos: p.suposta ? [] : pedacosDe(p.rota!),
       // na ordem em que o código escreve: num site, é a ordem do próprio menu
       leva: [...leva.values()], noMenu: menu.has(p.id),
       apis: new Set(sai.filter((f) => f.tipo === 'chama').map((f) => f.para)).size,
       tabelas: new Set(chegaEm(ix, p.id).filter((x) => x.alvo.tipo === 'tabela').map((x) => x.alvo.id)).size, login: p.guarda?.jeito === 'login',
+      ...(p.suposta ? { solta: true as const } : {}),
     };
   };
   const todas = pecas.map(de).sort((a, b) => a.rota.localeCompare(b.rota)), por = new Map(todas.map((t) => [t.id, t]));
   const chegam = new Set(todas.flatMap((t) => t.leva.map((x) => x.para)));
-  // a entrada primeiro; depois quem ela abre, de perto para longe; por fim as que ninguém liga, em ordem de endereço
+  // a entrada primeiro; depois quem ela abre e quem leva até ela, de perto para longe: telas ligadas ficam perto, e o fio entre
+  // elas fica curto. Por fim as que ninguém liga, em ordem de endereço
   const entrada = todas.find((t) => t.rota === '/') ?? [...todas].sort((a, b) => Number(chegam.has(a.id)) - Number(chegam.has(b.id)) || b.leva.length - a.leva.length || a.rota.localeCompare(b.rota))[0];
   const ordem: TelaProj[] = [], vistas = new Set<string>();
-  const anda = (t: TelaProj) => { const fila = [t]; vistas.add(t.id); for (let i = 0; i < fila.length; i++) { ordem.push(fila[i]); for (const x of fila[i].leva) { const y = por.get(x.para); if (y && !vistas.has(y.id)) { vistas.add(y.id); fila.push(y); } } } };
+  const trazem = new Map<string, TelaProj[]>(); for (const t of todas) for (const x of t.leva) trazem.set(x.para, [...(trazem.get(x.para) ?? []), t]);
+  const anda = (t: TelaProj) => { const fila = [t]; vistas.add(t.id); for (let i = 0; i < fila.length; i++) { ordem.push(fila[i]); for (const y of [...fila[i].leva.map((x) => por.get(x.para)), ...(trazem.get(fila[i].id) ?? [])]) if (y && !vistas.has(y.id)) { vistas.add(y.id); fila.push(y); } } };
   if (entrada) anda(entrada);
   for (const t of todas) if (!vistas.has(t.id)) anda(t);
   return { telas: ordem.slice(0, max), resto: Math.max(0, ordem.length - max) };
@@ -134,8 +167,11 @@ export function montarTelas(l: TelaProj[], { alturas, movidos = {} }: { alturas:
   for (const t of l) for (const x of t.leva) {
     const a = no.get(t.id), b = no.get(x.para), par = [t.id, x.para].sort().join('|'); if (!a || !b || feitos.has(par)) continue; feitos.add(par);
     const p = meio(a), q = meio(b), dx = q.x - p.x, dy = q.y - p.y, deitado = Math.abs(dx) >= Math.abs(dy);
-    const [sai, chega]: [Ponta, Ponta] = deitado ? (dx >= 0 ? ['d', 'e'] : ['e', 'd']) : dy >= 0 ? ['b', 'c'] : ['c', 'b'];
-    const longe = Math.abs(dx) > (LARG_TELA + VAO_TELA.x) * 1.5 || Math.abs(dy) > (Math.max(a.data.altura, b.data.altura) + VAO_TELA.y) * 1.5;
+    const passoX = LARG_TELA + VAO_TELA.x, passoY = Math.max(a.data.altura, b.data.altura) + VAO_TELA.y, distante = Math.abs(dx) > passoX * 1.5 || Math.abs(dy) > passoY * 1.5;
+    // na mesma linha ou coluna, com cartão no meio: em vez de passar por trás dele, o fio sai e chega pelo mesmo lado e corre pelo vão
+    const volta: Ponta | '' = !distante ? '' : Math.abs(a.position.y - b.position.y) < VAO_TELA.y ? 'c' : Math.abs(a.position.x - b.position.x) < VAO_TELA.x ? 'e' : '';
+    const [sai, chega]: [Ponta, Ponta] = volta ? [volta, volta] : deitado ? (dx >= 0 ? ['d', 'e'] : ['e', 'd']) : dy >= 0 ? ['b', 'c'] : ['c', 'b'];
+    const longe = distante && !volta;
     fios.push({ id: `${t.id}>${x.para}`, source: t.id, target: x.para, sourceHandle: sai, targetHandle: chega, type: 'fio', data: { jeito: 'usa', ...(longe ? { longe } : {}) } });
   }
   return { nos, fios };

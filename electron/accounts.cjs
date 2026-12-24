@@ -11,6 +11,11 @@ const PARTITION = 'persist:trama-navegador';
 // Conversas (WhatsApp, Telegram, Slack, Discord, Gather) ficam numa sessão separada: não dividem
 // cookies nem armazenamento com os outros sites abertos no trama.
 const COM_PARTITION = 'persist:trama-conversas';
+// As páginas do projeto da pessoa (Editor de telas, janelas da Frota e a câmera dos retratos) ficam numa terceira sessão:
+// o login que ela faz no projeto mora aqui, longe das contas do navegador e das conversas.
+const LOCAL_PARTITION = 'persist:trama-local';
+/** Um endereço deste computador, em http: é o projeto da pessoa rodando. */
+const daCasa = (origin) => /^http:\/\/(([a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
 
 // Mesma lista de src/data/services.ts (o processo principal não confia em endereços vindos da interface).
 const ACCOUNTS = {
@@ -41,7 +46,8 @@ function setup({ getMain, openBrowser }) {
   const ses = (p = PARTITION) => session.fromPartition(p);
   const remembered = new Map(); // origem+permissão → resposta da pessoa nesta execução
 
-  function harden(s) {
+  // `casa`: a sessão das páginas do projeto. Só nela um endereço deste computador (http) também pode pedir, com a mesma pergunta.
+  function harden(s, { casa = false } = {}) {
     s.setPermissionRequestHandler((wc, permission, callback, details) => {
       // a janela escondida que tira o retrato das telas (electron/retratos.cjs) não ganha nem pergunta nada
       if (calada(wc)) return callback(false);
@@ -50,13 +56,13 @@ function setup({ getMain, openBrowser }) {
       if (!what) return callback(false);
       let origin = '';
       try { origin = new URL(details.requestingUrl || wc.getURL()).origin; } catch { return callback(false); }
-      if (!origin.startsWith('https://')) return callback(false);
+      if (!origin.startsWith('https://') && !(casa && daCasa(origin))) return callback(false);
       const key = `${origin}|${permission}`;
       if (remembered.has(key)) return callback(remembered.get(key));
       const win = BrowserWindow.fromWebContents(wc.hostWebContents || wc) || getMain();
       dialog.showMessageBox(win, {
         type: 'question', buttons: ['Permitir', 'Bloquear'], defaultId: 1, cancelId: 1,
-        message: `${origin.replace('https://', '')} quer ${what}.`,
+        message: `${origin.replace(/^https?:\/\//, '')} quer ${what}.`,
         detail: 'Só permita se você confia neste site. A escolha vale até fechar o trama.',
       }).then(({ response }) => { const ok = response === 0; remembered.set(key, ok); callback(ok); }).catch(() => callback(false));
     });
@@ -64,7 +70,7 @@ function setup({ getMain, openBrowser }) {
     // Downloads sempre perguntam onde salvar.
     s.on('will-download', (_e, item) => { item.setSaveDialogOptions({ title: 'Salvar arquivo baixado' }); });
   }
-  app.whenReady().then(() => { harden(ses()); harden(ses(COM_PARTITION)); require('./identity.cjs').apply(ses(COM_PARTITION)); });
+  app.whenReady().then(() => { harden(ses()); harden(ses(COM_PARTITION)); harden(ses(LOCAL_PARTITION), { casa: true }); require('./identity.cjs').apply(ses(COM_PARTITION)); });
 
   async function status() {
     const out = {};

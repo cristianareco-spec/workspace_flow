@@ -34,7 +34,7 @@ const CodigoSolto = lazy(() => import('../telas/Telas').then((m) => ({ default: 
 
 /** O endereço que os cards de código entendem para a cópia de uma tarefa. */
 export const copiaDe = (id: string) => `frota:${id}`;
-export type Ir = { /** Na teia das tarefas, onde um cartão pode ficar preso no quadro. */ naTeia: boolean; dentroTarefa: (id: string) => void; dentroProjeto: (root: string) => void; /** O que a cópia desta tarefa mudou no funcionamento do projeto. */ mudou: (t: TarefaFrota) => void };
+export type Ir = { /** Na teia das tarefas, onde um cartão pode ficar preso no quadro. */ naTeia: boolean; dentroTarefa: (id: string) => void; dentroProjeto: (root: string) => void; /** O que a cópia desta tarefa mudou no funcionamento do projeto. */ mudou: (t: TarefaFrota) => void; /** As telas deste projeto, cada uma num cartão. Só existe dentro da Frota. */ telas?: (root: string) => void };
 export const IrCtx = createContext<Ir>({ naTeia: true, dentroTarefa: () => {}, dentroProjeto: () => {}, mudou: () => {} });
 
 /** Três jeitos de abrir: aqui mesmo, numa janela ou por dentro. */
@@ -132,7 +132,7 @@ function PassoAberto({ t, n }: { t: TarefaFrota; n: number }) {
 const ICONE_CARD: Record<string, IconName> = { codigo: 'doc', arquivos: 'folder', terminal: 'terminal', interface: 'monitor', telas: 'monitor', 'telas-codigo': 'doc' };
 const NOME_CARD: Record<string, string> = { codigo: 'Editor', arquivos: 'Pastas', terminal: 'Terminal', interface: 'Interface', telas: 'Telas', 'telas-codigo': 'Código' };
 export function Janelas({ lista, agora, area }: { lista: TarefaFrota[]; agora: number; area: HTMLElement | null }) {
-  const janelas = useAbertos((s) => s.janelas), topo = Math.max(0, ...janelas.map((j) => j.z));
+  const janelas = useAbertos((s) => s.janelas), topo = Math.max(0, ...janelas.filter((j) => !j.fundo).map((j) => j.z));
   const cob = useContext(CobertoCtx);
   useLayoutEffect(() => {
     if (!area) return;
@@ -141,7 +141,7 @@ export function Janelas({ lista, agora, area }: { lista: TarefaFrota[]; agora: n
   }, [area, cob]);
   if (!area) return null;
   // os cards de código procuram um quadro em volta: aqui ele existe e fica vazio
-  return createPortal(<ReactFlowProvider><AnimatePresence>{janelas.map((j) => <UmaJanela key={j.id} j={j} lista={lista} agora={agora} frente={j.z === topo} />)}</AnimatePresence></ReactFlowProvider>, area);
+  return createPortal(<ReactFlowProvider><AnimatePresence>{janelas.map((j) => <UmaJanela key={j.id} j={j} lista={lista} agora={agora} frente={j.z === topo && !j.fundo} />)}</AnimatePresence></ReactFlowProvider>, area);
 }
 function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[]; agora: number; frente: boolean }) {
   const st = useAbertos.getState(), ir = useContext(IrCtx), quieto = useQuieto(), caixa = useRef<HTMLElement>(null), antes = useRef<Partial<Janela> | null>(null);
@@ -171,7 +171,7 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
   const encher = () => { if (antes.current) { st.por(j.id, antes.current, true); antes.current = null; } else { antes.current = { x: j.x, y: j.y, w: j.w, h: j.h }; st.por(j.id, { x: 0, y: 0, w: 9999, h: 9999 }, true); } };
   useEffect(() => { caixa.current?.focus({ preventScroll: true }); }, []);
   return (
-    <motion.section ref={caixa} tabIndex={-1} className={`jn${frente ? ' frente' : ''}`} role="dialog" aria-label={titulo} style={{ left: j.x, top: j.y, width: j.w, height: j.h, zIndex: 20 + j.z }}
+    <motion.section ref={caixa} tabIndex={-1} className={`jn${frente ? ' frente' : ''}${j.fundo ? ' fundo' : ''}`} role="dialog" aria-label={titulo} style={{ left: j.x, top: j.y, width: j.w, height: j.h, zIndex: 20 + j.z }}
       initial={quieto ? false : { opacity: 0, scale: 0.94, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: quieto ? 1 : 0.96 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
       onPointerDownCapture={() => st.frente(j.id)} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor,input,textarea')) void fechar(); }}>
       <header className="jn-barra" onPointerDown={pegar('mover')} onDoubleClick={encher}>

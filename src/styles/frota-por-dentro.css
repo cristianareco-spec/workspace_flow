@@ -36,3 +36,8 @@
 }
 @container livre (max-width: 420px) { .tt-abas button > span { display: none; } .tt-abas button { padding: 0 9px; } }
 @media (prefers-reduced-motion: reduce) { .tt-leu > i { animation: none !important; } }
+/* O aviso da primeira vez, nas pastas: o trama achou telas neste projeto (0.43). Fica embaixo da linha do alto. */
+.fr-livre > .tt-telas-aviso { position: absolute; z-index: 6; top: 62px; left: 16px; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 38px; padding: 5px 6px 5px 12px; border-radius: 12px; color: var(--text-2); font: 400 12.5px/18px var(--font); pointer-events: auto; }
+.tt-telas-aviso > .ic { flex: none; color: var(--brand); } .tt-telas-aviso b { color: var(--text); font-weight: 600; } .tt-telas-aviso > span { flex: 1 1 200px; min-width: 0; }
+@container livre (max-width: 740px) { .fr-area:has(.tt-avisos > *) .tt-telas-aviso { top: 104px; } }
+@container livre (max-width: 560px) { .fr-livre > .tt-telas-aviso { top: 104px; } }
