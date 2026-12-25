@@ -310,6 +310,19 @@ const casos = {
     }
   },
 
+  /** Um cartão inteiro que é um link dá um nome comprido à tela. Ele fica numa linha só, e não cai por cima do vizinho. */
+  async nomes() {
+    const olhar = { letras: 200, vazia: false, senha: false, larg: 1280, alt: 800, resposta: 10, montou: 30, cortados: [], vazando: [], porCima: [], imagens: [], estranhos: [], semNome: [], nSemNome: 0, apagados: [], nApagados: 0 }, casa = 'https://staging.loja.test';
+    const NOMES = [['/a', 'Implantação do cliente novo RASCUNHO 9 etapas AB Ana Braga'], ['/b', 'Tipos de nota e centros de custo EXEMPLO 18 453 MIN'], ['/c', 'Equipe'], ['/d', 'Entrada de pessoas: nova analista de atendimento ao cliente']], links = NOMES.map(([c, nome]) => ({ nome, href: casa + c, regiao: 'conteudo' }));
+    const usa = [{ metodo: 'GET', url: `${casa}/api/clientes`, status: 500, ms: 20, nome: 'GET /api/clientes', tipo: 'xhr' }], pagina = { olhar, links, pedidos: usa }, { p, fecha, foto } = await app('nomes', { onde: '/debug?s=loja', debug: { sistemas: [LOJA], visita: 15, responde: Object.fromEntries(['/', ...NOMES.map((x) => x[0])].map((c) => [c, pagina])) } });
+    /** O texto de cada nome fica dentro do botão dele, e nenhum botão encosta no outro. */
+    const nomes = () => painel(p).locator('.dg-liga').evaluate((ul) => { const bs = [...ul.querySelectorAll('button')], cx = (e) => e.getBoundingClientRect(); return { quantos: bs.length, vaza: bs.filter((b) => { const r = cx(b), faixa = document.createRange(), le = b.querySelector('.dg-so-leitor'); faixa.selectNodeContents(b); if (le) faixa.setEndBefore(le); return [...faixa.getClientRects()].some((x) => x.width > 1 && (x.top < r.top - 1 || x.bottom > r.bottom + 1)); }).map((b) => b.textContent.slice(0, 30)), porCima: bs.filter((b, i) => bs.some((o, j) => { if (j <= i) return false; const x = cx(b), y = cx(o); return x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1; })).length, dicas: bs.map((b) => b.title) }; });
+    await faixa(p).getByRole('button', { name: 'Caçar problemas' }).click(); await acabou(p); await painel(p).getByRole('tab', { name: /^Telas/ }).click(); await painel(p).locator('.dg-li', { hasText: 'Equipe' }).click(); await espera(900); await painel(p).locator('.dg-liga').scrollIntoViewIfNeeded(); await espera(200); await foto('tela');
+    let v = await nomes(); igual([v.quantos, v.vaza, v.porCima], [3, [], 0], 'com quem ela se liga: cada nome dentro do seu botão'); ok(NOMES.filter((x) => x[0] !== '/c').every((x) => v.dicas.some((d) => d.includes(x[1]))), 'e o nome inteiro aparece ao parar o mouse', v.dicas);
+    await painel(p).getByRole('button', { name: 'Todas as telas' }).click(); await painel(p).getByRole('tab', { name: /^APIs/ }).click(); await chamada(p, 'GET /api/clientes').click(); await espera(900); await painel(p).locator('.dg-liga').scrollIntoViewIfNeeded(); await espera(200); await foto('api');
+    v = await nomes(); igual([v.quantos, v.vaza, v.porCima], [5, [], 0], 'as telas que usam uma chamada: também'); await fecha();
+  },
+
   /** Movimento reduzido e o modo leve: nada se mexe, e tudo continua legível. */
   async quieto() {
     // no modo leve a frase da marca ainda entra uma vez (é assim no app todo); o que não pode é algo ficar se mexendo.
