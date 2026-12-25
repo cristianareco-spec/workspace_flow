@@ -5,6 +5,7 @@ import { Select } from '../../components/Select';
 import { desktop, type PageBox, type PageItem } from '../../platform';
 import { WEB_SIZES, type Hotspot, type TramaNode, type WebData, type WebTab } from '../../data/types';
 import { newNote, newTab, sameScreen, shortUrl, wid } from './web';
+import { levar } from '../../data/paginaDentro';
 import { useTrama } from '../../data/store';
 import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, novidades, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
 import type { Treino } from '../../data/types';
@@ -159,7 +160,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     if (!u || !tab) return;
     const st = lives.current.get(tab.id);
     if (!tab.url) patchTab(tab.id, { url: u, title: tab.title === 'Nova aba' ? '' : tab.title });
-    if (st?.el) st.el.loadURL(u).catch(() => {});
+    if (st?.el) levar(st.el, u);
     else srcs.current.set(tab.id, u);
     setOmni(u);
   };

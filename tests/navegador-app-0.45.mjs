@@ -9,6 +9,7 @@
  *  sozinha  janela que o site tenta abrir sem clique nenhum fica guardada, e a pessoa decide
  *  links    link que pede outra aba: na Tela ao vivo e na gaveta abre ali, no cartão abre a gaveta, na conversa o navegador
  *  arrasta  a barra de cima arrasta a janela, e nada do que é clicável nela arrasta
+ *  digita   o endereço que a pessoa está digitando não some quando a página de antes termina de carregar
  * Os sites são inventados e moram neste arquivo: *.exemplo.test e *.outrosite.test apontam para um servidor deste computador, e
  * todo https é respondido aqui mesmo. Nada sai para a internet, e nenhuma conta de verdade é usada.
  *   npm run build && xvfb-run -a -s "-screen 0 2700x1400x24" node tests/navegador-app-0.45.mjs [caso|todos] [pasta das fotos]
@@ -34,13 +35,14 @@ const PAGINAS = {
   'loja.exemplo.test/com-caixa': () => folha('Loja com a caixinha', `<iframe id="cx" src="${CAIXA}/botao" style="width:320px;height:90px;border:1px solid #ccc"></iframe><p id="quem">ninguém</p>`, `addEventListener('message', (e) => { if (e.origin === '${CAIXA}' && e.data.nome) quem.textContent = e.data.nome; });`),
   'botao.outrosite.test/botao': () => `<!doctype html><meta charset="utf-8"><style>body{margin:0}button{position:absolute;left:20px;top:20px;width:200px;height:44px}</style><button id="b">Entrar com a conta</button><script>b.onclick = () => window.open('${CONTAS}/escolher', 'contas', 'popup,width=480,height=560'); addEventListener('message', (e) => { if (e.origin === '${CONTAS}') parent.postMessage(e.data, '*'); });</script>`,
   'loja.exemplo.test/ajuda': () => folha('Ajuda da loja', '<p>Fale com a gente.</p>'),
+  'loja.exemplo.test/devagar': () => folha('Página que demora', '<p>Cheguei.</p>'),
   'loja.exemplo.test/propaganda': () => folha('Loja com propaganda', '<p id="quem">nada</p>', `window.open('${CONTAS}/escolher', 'propaganda', 'popup,width=300,height=300');`),
   'contas.exemplo.test/escolher': () => folha('Escolha uma conta', '<button id="ana">Ana</button><a id="termos" href="/termos" target="_blank">Termos</a>', `document.cookie = 'conta=1'; ana.onclick = () => { opener.postMessage({ nome: 'Ana' }, '*'); close(); };`),
   'contas.exemplo.test/termos': () => folha('Termos', '<p>Regras.</p>'),
 };
 /** `LENTO` (ms): os sites demoram para responder, como num computador mais fraco. */
 const LENTO = Number(process.env.LENTO) || 0;
-const srv = http.createServer((q, r) => { const f = PAGINAS[(/^localhost:/.test(q.headers.host) ? 'loja.exemplo.test' : q.headers.host) + q.url.split('?')[0]]; setTimeout(() => { r.writeHead(f ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); r.end(f ? f() : folha('Não existe', '')); }, LENTO); });
+const srv = http.createServer((q, r) => { const f = PAGINAS[(/^localhost:/.test(q.headers.host) ? 'loja.exemplo.test' : q.headers.host) + q.url.split('?')[0]]; setTimeout(() => { r.writeHead(f ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); r.end(f ? f() : folha('Não existe', '')); }, LENTO + (/devagar/.test(q.url) ? 1500 : 0)); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 /** O cartão só mostra site com cadeado ou deste computador: a loja, no cartão, atende neste endereço. */
 const AQUI = `http://localhost:${srv.address().port}`;
@@ -76,6 +78,7 @@ async function abre() {
       /** Clique de mouse de verdade no botão da página, pelo mesmo caminho do mouse da pessoa. `dentro`: um ponto contado do canto do elemento. */
       clica: async (sel, dentro) => {
         // A página terminou, mas ainda precisa ser desenhada: antes disso ninguém a vê, e o clique cai no vazio.
+        await ate(() => js(`!!document.querySelector(${JSON.stringify(sel)})`), `o botão ${sel} aparece na página`, 15_000 + LENTO);
         await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))'); await espera(150);
         const r = await js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x + ${dentro ? dentro[0] : 'b.width / 2'}, y: b.y + ${dentro ? dentro[1] : 'b.height / 2'}, w: innerWidth }; })()`);
         if (caixa) {
@@ -97,11 +100,22 @@ async function abre() {
   return { app, p, dentro, ate, foto, janelas, abreJanela, fecha, fora: () => app.evaluate(() => globalThis.__fora) };
 }
 
+/** Espera a página pedida, já inteira. Um tempo fixo não serve: num computador mais fraco ainda estaria ali a página de antes. */
+const chegou = async (v, url) => {
+  const certo = await v.locator('webview').first().evaluate(async (w, [url, ms]) => {
+    const onde = async () => { try { return await w.executeJavaScript("document.readyState === 'complete' ? location.href : ''"); } catch { return ''; } }; // ainda chegando
+    for (const fim = Date.now() + ms; Date.now() < fim; await new Promise((r) => setTimeout(r, 60))) if (await onde() === url) return true;
+    return false;
+  }, [url, 15_000 + LENTO * 2]).catch(() => false);
+  ok(certo, `a página pedida abre: ${url}`);
+};
+/** Escolhe a conta na janelinha. Ela fecha no meio do próprio clique, e isso é o certo: quem confere o fim é quem chama. */
+const escolhe = (j) => j.locator('#ana').click().catch((e) => { if (!j.isClosed()) throw e; });
 /** As três formas de dentro do app: como abre, onde mora a página, como fecha. */
 const FORMAS = {
   'Tela ao vivo': { abrir: async (p) => { await p.locator('.web-el .web-shot').dblclick(); const v = p.locator('.live[role=dialog]'); await v.waitFor(); return v; }, pagina: 'webview', fechar: (p) => p.locator('.live-hd').getByRole('button', { name: /Fechar \(Esc\)/ }).click() },
   'cartão em tela cheia': { abrir: async (p) => { await p.locator('.emb-el').hover(); await p.locator('.emb-el').getByRole('button', { name: 'Abrir em tela cheia' }).click(); const v = p.locator('.emb-full'); await v.waitFor(); return v; }, pagina: 'webview', fechar: (p) => p.locator('.emb-full-bar').getByRole('button', { name: /Voltar ao canvas/ }).click() },
-  gaveta: { abrir: async (p) => { await p.getByRole('button', { name: 'Navegador e capturas' }).first().click(); const v = p.locator('.navd'); await v.waitFor(); const e = v.getByLabel('Endereço'); await e.fill(LOJA + '/entrar'); await e.press('Enter'); await espera(600); return v; }, pagina: 'webview', fechar: (p) => p.getByRole('button', { name: 'Fechar navegador' }).click() },
+  gaveta: { abrir: async (p) => { await p.getByRole('button', { name: 'Navegador e capturas' }).first().click(); const v = p.locator('.navd'); await v.waitFor(); const e = v.getByLabel('Endereço'); await e.fill(LOJA + '/entrar'); await e.press('Enter'); await chegou(v, LOJA + '/entrar'); return v; }, pagina: 'webview', fechar: (p) => p.getByRole('button', { name: 'Fechar navegador' }).click() },
 };
 /** O que é clicável em `v` e encosta na área dos botões da janela. A área vem do próprio sistema. */
 const embaixo = (v) => v.evaluate((r) => {
@@ -144,7 +158,7 @@ const CASOS = {
             // dela não sai outra janela: o link abre no navegador do trama
             await j.locator('#termos').click(); ok(await t.ate(() => app.evaluate(({ webContents }, u) => webContents.getAllWebContents().some((w) => w.getURL() === u), CONTAS + '/termos'), 'o link da janelinha abre no navegador do trama'), 'o link da janelinha'); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /browser\.html/.test(w.webContents.getURL()))?.close()); await espera(300);
           }
-          await j.locator('#ana').click(); await t.ate(async () => j.isClosed(), `${nome}: a janelinha fecha quando a entrada termina`);
+          await escolhe(j); await t.ate(async () => j.isClosed(), `${nome}: a janelinha fecha quando a entrada termina`);
           ok(await t.ate(async () => (await d.js('quem.textContent')) === 'Ana', `${nome}, janela ${jeito}: a página fica sabendo quem entrou`), `${nome}: a entrada terminou`);
         }
         ok(await t.janelas() === antes, `${nome}: não sobrou janela`); await f.fechar(p); await v.waitFor({ state: 'detached' });
@@ -160,7 +174,7 @@ const CASOS = {
       const d = await t.dentro(null), abas = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /browser\.html/.test(w.webContents.getURL())).contentView.children.length), antes = await t.janelas();
       for (const [botao, jeito] of [['#conta', 'com endereço'], ['#vazia', 'vazia, com o endereço depois'], ['#pedido', 'sem dizer o tamanho']]) {
         await d.js("quem.textContent = 'ninguém'; 1"); const j = await t.abreJanela(() => d.clica(botao)); if (!j) { ok(false, `janela separada, ${jeito}: o pop-up não abriu`); continue; }
-        await j.waitForURL(/\/escolher/); await j.locator('#ana').click(); ok(await t.ate(async () => (await d.js('quem.textContent')) === 'Ana', `janela separada, ${jeito}: a página fica sabendo quem entrou`), `janela separada, ${jeito}`); await t.ate(async () => j.isClosed(), 'a janelinha fecha');
+        await j.waitForURL(/\/escolher/); await escolhe(j); ok(await t.ate(async () => (await d.js('quem.textContent')) === 'Ana', `janela separada, ${jeito}: a página fica sabendo quem entrou`), `janela separada, ${jeito}`); await t.ate(async () => j.isClosed(), 'a janelinha fecha');
       }
       const n = await abas(); await d.clica('#ajuda'); ok(await t.ate(async () => (await abas()) === n + 1, 'link de outra aba abre outra aba'), 'link de outra aba'); ok(await t.janelas() === antes, 'link de outra aba não abre janela');
     } finally { await t.fecha(); }
@@ -169,11 +183,11 @@ const CASOS = {
   async caixa() {
     const t = await abre(), { p, app } = t;
     try {
-      const v = await FORMAS.gaveta.abrir(p), e = v.getByLabel('Endereço'); await e.fill(LOJA + '/com-caixa'); await e.press('Enter'); await espera(1200);
+      const v = await FORMAS.gaveta.abrir(p), e = v.getByLabel('Endereço'); await e.fill(LOJA + '/com-caixa'); await e.press('Enter'); await chegou(v, LOJA + '/com-caixa'); await espera(300);
       const d = await t.dentro(v.locator('webview').first()); ok(await d.url() === LOJA + '/com-caixa', 'a página da caixinha abriu: ' + await d.url());
       const processos = await app.evaluate(({ webContents }, id) => new Set(webContents.fromId(id).mainFrame.framesInSubtree.map((f) => f.processId)).size, d.id); ok(processos === 2, `a caixinha é mesmo de outro site, num processo só dela: ${processos}`);
       const j = await t.abreJanela(() => d.clica('#cx', [120, 42])); ok(j, 'o botão da caixinha de outro site abre a janela'); if (!j) return;
-      await j.waitForURL(CONTAS + '/escolher'); await j.locator('#ana').click(); ok(await t.ate(async () => (await d.js('quem.textContent')) === 'Ana', 'a caixinha conta para a página quem entrou'), 'a entrada pela caixinha termina');
+      await j.waitForURL(CONTAS + '/escolher'); await escolhe(j); ok(await t.ate(async () => (await d.js('quem.textContent')) === 'Ana', 'a caixinha conta para a página quem entrou'), 'a entrada pela caixinha termina');
       ok(!await v.locator('.nav-faixa').count(), 'sem aviso: a pessoa clicou');
     } finally { await t.fecha(); }
   },
@@ -185,7 +199,7 @@ const CASOS = {
       const clicaIA = async (sel) => { const r = await d.js(`(() => { const b = document.querySelector('${sel}').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`); await p.evaluate(([id, x, y]) => window.trama.live.click(id, x, y), [d.id, r.x, r.y]); };
       for (const [sel, nome] of [['#conta', 'com tamanho'], ['#pedido', 'sem dizer o tamanho']]) {
         await d.js("quem.textContent = 'ninguém'; 1"); const j = await t.abreJanela(() => clicaIA(sel)); ok(j, `o clique da IA abre a janela (${nome})`); if (!j) continue;
-        await j.waitForURL(/\/escolher/); await j.locator('#ana').click(); ok(await t.ate(async () => (await d.js('quem.textContent')) === 'Ana', `clique da IA, ${nome}: a entrada termina`), `clique da IA, ${nome}`);
+        await j.waitForURL(/\/escolher/); await escolhe(j); ok(await t.ate(async () => (await d.js('quem.textContent')) === 'Ana', `clique da IA, ${nome}: a entrada termina`), `clique da IA, ${nome}`);
       }
     } finally { await t.fecha(); }
   },
@@ -239,6 +253,25 @@ const CASOS = {
         await p.evaluate(() => window.trama.accounts.connect('slack')); const w = p.locator('webview[data-svc="slack"]'); await w.waitFor(); await espera(900); const d = await t.dentro(w), onde = await d.url();
         await d.clica('#defora'); await t.ate(() => app.evaluate(({ webContents }, u) => webContents.getAllWebContents().some((x) => x.getURL() === u), LOJA + '/ajuda'), 'conversa: o link de fora abre no navegador do trama'); ok(await d.url() === onde, 'conversa: ela continua no lugar');
         const j = await t.abreJanela(() => d.clica('#mesmo')); ok(j && /app\.slack\.com\/outra/.test(j.url()), 'conversa: o link do mesmo serviço abre em outra janela: ' + j?.url()); ok(await d.url() === onde, 'conversa: ela continua no lugar também aqui'); }
+    } finally { await t.fecha(); }
+  },
+
+  async digita() {
+    const t = await abre(), { p } = t;
+    try {
+      { // gaveta: ela digita enquanto a página de antes ainda carrega, e a página termina no meio
+        const v = await FORMAS.gaveta.abrir(p), e = v.getByLabel('Endereço'); await e.fill(LOJA + '/devagar'); await e.press('Enter'); await espera(200); await e.fill(LOJA + '/ajuda'); await chegou(v, LOJA + '/devagar'); await espera(400);
+        ok(await e.inputValue() === LOJA + '/ajuda', 'gaveta: o que ela digitou continua no campo depois que a página de antes carrega: ' + await e.inputValue());
+        await e.press('Enter'); await chegou(v, LOJA + '/ajuda'); await t.ate(async () => (await e.inputValue()) === LOJA + '/ajuda', 'gaveta: o campo fica com o endereço da página');
+        // desistiu no meio: ao sair do campo, volta o endereço da página que está aberta
+        await e.fill('outra coisa'); await v.getByRole('button', { name: 'Recarregar' }).focus(); ok(await e.inputValue() === LOJA + '/ajuda', 'gaveta: fora do campo, ele mostra a página aberta: ' + await e.inputValue());
+        // só clicou no campo: o texto continua todo marcado, e o que ela digitar entra no lugar dele
+        await e.fill(LOJA + '/devagar'); await e.press('Enter'); await v.getByRole('button', { name: 'Recarregar' }).focus(); await espera(100); await e.focus(); await chegou(v, LOJA + '/devagar'); await espera(400); await p.keyboard.type('abc'); ok(await e.inputValue() === 'abc', 'gaveta: digitar com o endereço marcado troca o endereço: ' + await e.inputValue());
+        // e a página anda sozinha: sem ninguém no campo, ele acompanha
+        await v.getByRole('button', { name: 'Recarregar' }).focus(); await v.locator('webview').first().evaluate((w, u) => w.executeJavaScript(`location.href = '${u}'`), LOJA + '/entrar'); await chegou(v, LOJA + '/entrar'); await t.ate(async () => (await e.inputValue()) === LOJA + '/entrar', 'gaveta: sem ninguém no campo, ele acompanha a página');
+        await FORMAS.gaveta.fechar(p); await v.waitFor({ state: 'detached' }); }
+      { // Tela ao vivo: ela manda para outro endereço antes de a página nascer, e o pedido não se perde
+        await p.locator('.web-el .web-shot').dblclick(); const v = p.locator('.live[role=dialog]'), e = v.getByLabel('Endereço'); await e.fill(LOJA + '/ajuda'); await e.press('Enter'); await chegou(v, LOJA + '/ajuda'); await FORMAS['Tela ao vivo'].fechar(p); await v.waitFor({ state: 'detached' }); }
     } finally { await t.fecha(); }
   },
 
