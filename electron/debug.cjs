@@ -45,6 +45,8 @@ function setup({ getMain, DATA, electron = require('electron') }) {
   let sistemas = null; const guardado = new Map(), prontas = new Map(), corridas = new Map(), porteiros = new Map(), tentou = new Map();
   /** Com que cabeçalhos as telas pedem os dados: por sistema, e em cada um por endereço. Só aqui, na memória. `viu`: quando foi a última tela. */
   const fichas = new Map(), viu = new Map();
+  /** A leitura da descrição que vale em cada sistema: outra leitura, ou a folha fechada, faz a de antes parar. */
+  const lendo = new Map();
   const carregar = async () => {
     if (sistemas) return sistemas;
     const j = await cofre.lerJson('sistemas'), l = []; if (j?.config) config = { guardar: j.config.guardar === 'memoria' ? 'memoria' : 'cifrado', fotos: j.config.fotos !== false };
@@ -74,18 +76,17 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     if (e.origem) guardado.set(s.id, { origem: String(e.origem), sessao: texto(e.sessao), local: texto(e.local), reposto: true });
     if (!fichas.has(s.id)) fichas.set(s.id, new Map(Object.entries(e.fichas ?? {}).map(([o, h]) => [o, A.daTela(texto(h))])));
   }
-  const esquecer = async (s) => { guardado.delete(s.id); fichas.delete(s.id); viu.delete(s.id); porteiros.delete(particaoDe(s)); await cofre.apagar(`entrada-${s.id}`); if (!daMaquina(s)) await session.fromPartition(particaoDe(s)).clearStorageData().catch(() => undefined); };
+  const esquecer = async (s) => { guardado.delete(s.id); fichas.delete(s.id); viu.delete(s.id); porteiros.delete(particaoDe(s)); await cofre.apagar(`entrada-${s.id}`); const ses = session.fromPartition(particaoDe(s)); await ses.clearAuthCache().catch(() => undefined); if (!daMaquina(s)) await ses.clearStorageData().catch(() => undefined); };
   /** O servidor pede usuário e senha antes de qualquer página (comum em endereço de teste). Só na memória, e só para ele. */
   app.on('login', (e, wc, d, info, cb) => {
-    if (info.isProxy || !wc) return; const p = [...entradas].find((x) => session.fromPartition(x) === wc.session), dele = p && porteiros.get(p); if (!dele) return;
-    let host = ''; try { host = new URL(d.url).host; } catch { return; } const k = `${wc.id}\n${host}`;
-    if (host !== dele.host || Date.now() - (tentou.get(k) ?? 0) < 4000) return; // recusou agora: tentar de novo não muda nada
+    if (!wc) return; const p = [...entradas].find((x) => session.fromPartition(x) === wc.session), dele = p && porteiros.get(p); if (!dele || !R.daPorta(info, d.url, dele.origem)) return;
+    const k = `${wc.id}\n${dele.origem}`; if (Date.now() - (tentou.get(k) ?? 0) < 4000) return; // recusou agora: tentar de novo não muda nada
     tentou.set(k, Date.now()); e.preventDefault(); cb(dele.usuario, dele.senha);
   });
 
   /* ---------- a visita ---------- */
   const anotaGuardado = (s, g, origem) => { if (g && g.origem === origem) guardado.set(s.id, { origem, sessao: texto(g.sessao), local: texto(g.local) }); };
-  const pararDe = (id) => { for (const [vez, c] of corridas) if (!id || c.s.id === id) parar(vez); };
+  const pararDe = (id) => { if (id) lendo.delete(id); else lendo.clear(); for (const [vez, c] of corridas) if (!id || c.s.id === id) parar(vez); };
   function parar(vez) { const c = corridas.get(vez); if (!c) return; corridas.delete(vez); c.vale = false; for (const j of c.janelas) j.janela.fechar(); }
   const fotoDe = (url) => crypto.createHash('sha256').update(String(url)).digest('hex').slice(0, 24);
   const vigiadas = new WeakSet(), comAJanela = () => { const w = getMain(); if (!w || vigiadas.has(w)) return; vigiadas.add(w); w.once('closed', () => pararDe()); };
@@ -121,7 +122,7 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     const { s, wc } = await daPagina(id, wcId); anotaGuardado(s, await roda(wc, LE_GUARDADO).catch(() => null), new URL(wc.getURL()).origin);
     await wc.session.cookies.flushStore().catch(() => undefined); if (s.lembrar && !daMaquina(s)) await lembrar(s, wc.session);
   });
-  ouve('porteiro', async (id, usuario, senha) => { const s = await pega(id); if (!usuario) { porteiros.delete(particaoDe(s)); return; } porteiros.set(particaoDe(s), { host: new URL(s.url).host, usuario: String(usuario).slice(0, 200), senha: String(senha ?? '').slice(0, 500) }); tentou.clear(); });
+  ouve('porteiro', async (id, usuario, senha) => { const s = await pega(id), p = particaoDe(s); await session.fromPartition(p).clearAuthCache().catch(() => undefined); if (!usuario) { porteiros.delete(p); return; } porteiros.set(p, { origem: new URL(s.url).origin, usuario: String(usuario).slice(0, 200), senha: String(senha ?? '').slice(0, 500) }); tentou.clear(); });
   ouve('sair', async (id) => { const s = await pega(id); pararDe(s.id); await esquecer(s); });
 
   ouve('comecar', async (id, o = {}) => {
@@ -154,14 +155,17 @@ function setup({ getMain, DATA, electron = require('electron') }) {
   const anotaFicha = (s, onde, h) => { const x = A.daTela(h); if (!Object.keys(x).length) return; const m = fichas.get(s.id) ?? new Map(); if (m.has(onde) || m.size < 20) m.set(onde, x); fichas.set(s.id, m); };
   const chaveDoCofre = async (s) => { if (s.api?.entrada !== 'chave') return null; const k = await cofre.lerJson(`chave-${s.id}`); return k && k.origem === new URL(s.api.base).origin && typeof k.valor === 'string' ? k : null; };
   const ninguem = () => { const v = session.fromPartition('trama-debug-ninguem'); if (!prontas.has('ninguem')) { prontas.set('ninguem', true); require('./identity.cjs').apply(v); v.setPermissionRequestHandler((_w, _p, cb) => cb(false)); } return v; };
-  /** Acha a descrição da API: no endereço que a pessoa deu, ou nos lugares de costume do sistema. */
+  /** Acha a descrição da API: no endereço que a pessoa deu, ou nos lugares de costume do sistema. Só lê, e não segue o que age. */
   ouve('api-ler', async (id, url, o = {}) => {
-    const s = await pega(id), u = url ? R.limpaApi({ base: String(url).split(/[?#]/)[0] }) && new URL(String(url)) : null;
-    if (!u && s.ambiente === 'producao' && o?.palavra !== true) throw new Error('Este é o sistema de verdade: procurar nele só com a sua palavra.');
-    const x = sessaoDe(s); await x.pronta; const minhas = (v) => fichas.get(s.id)?.get(new URL(v).origin) ?? {};
-    const faz = (v) => { const origem = new URL(v).origin; return A.pedir({ net, ses: x.ses, url: v, cabecalhos: minhas(v), porteiro: porteiros.get(x.p), max: A.MAX_DESCRICAO, prazo: 8000, vai: (p) => { try { return new URL(p).origin === origem && R.podeAbrir(p, origem) !== 'sair'; } catch { return false; } } }); };
-    return A.achar({ casa: s.url, url: u?.href, faz });
+    const s = await pega(id), u = url ? R.limpaApi({ base: String(url).split(/[?#]/)[0] }) && new URL(String(url)) : null, estrito = R.ondeRoda(s, u?.href ?? s.url) === 'producao', comeco = (u ?? new URL(s.url)).origin;
+    const pode = (v) => { try { const x = new URL(v); return x.origin === comeco && !x.username && !x.password && !R.decide({ metodo: 'GET', url: v, tipo: 'xhr', origem: comeco }); } catch { return false; } };
+    if (u && !pode(u.href)) throw new Error('Este endereço parece executar uma ação: não é aberto.');
+    if (estrito && o?.palavra !== true) throw new Error(u ? 'Este é um endereço de verdade: ler nele só com a sua palavra.' : 'Este é o sistema de verdade: procurar nele só com a sua palavra.');
+    const esta = {}, vale = () => lendo.get(s.id) === esta; lendo.set(s.id, esta); const x = sessaoDe(s); await x.pronta;
+    const faz = (v) => A.pedir({ net, ses: x.ses, url: v, cabecalhos: fichas.get(s.id)?.get(comeco) ?? {}, porteiro: porteiros.get(x.p), max: A.MAX_DESCRICAO, prazo: 8000, vai: pode });
+    try { return await A.achar({ casa: s.url, url: u?.href, faz, pode, vale, vias: estrito ? 1 : 3 }); } finally { if (vale()) lendo.delete(s.id); }
   });
+  ouve('api-parar', (id) => { lendo.delete(String(id)); });
   /** A chave que a API pede. Vai para o cofre (ou fica na memória, se este computador não protege), e não volta para a tela. */
   ouve('api-chave', async (id, c) => { const s = await pega(id); if (!c) { await cofre.apagar(`chave-${s.id}`); return ''; } return cofre.gravar(`chave-${s.id}`, A.chaveDe(c, s.api?.base)); });
   ouve('api-chamar', async (vez, o = {}) => {

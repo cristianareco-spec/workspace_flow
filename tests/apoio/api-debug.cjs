@@ -5,7 +5,8 @@ const DESCRICAO = { openapi: '3.0.1', info: { title: 'API do ensaio' }, servers:
 /** `chegou`: tudo o que os dois receberam, com os cabeçalhos que importam. */
 async function sobe() {
   // outro nome, e não só outra porta: o cookie de um computador vale em todas as portas dele
-  const chegou = [], abre = (nome, trata) => new Promise((ok) => { const s = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); trata(q, r, u, { json: (c, j, h = {}) => { r.writeHead(c, { 'content-type': 'application/json', ...h }); r.end(JSON.stringify(j)); }, html: (c, t, h = {}) => { r.writeHead(c, { 'content-type': 'text/html; charset=utf-8', ...h }); r.end(t); } }); }); s.listen(0, '127.0.0.1', () => ok({ s, url: `http://${nome}:${s.address().port}` })); });
+  // `medida.lento`: demora a responder, para dar para contar quantos pedidos chegam ao mesmo tempo (`medida.pico`)
+  const medida = { lento: 0, agora: 0, pico: 0 }, chegou = [], abre = (nome, trata) => new Promise((ok) => { const s = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); medida.agora++; medida.pico = Math.max(medida.pico, medida.agora); const responde = () => { medida.agora--; trata(q, r, u, { json: (c, j, h = {}) => { r.writeHead(c, { 'content-type': 'application/json', ...h }); r.end(JSON.stringify(j)); }, html: (c, t, h = {}) => { r.writeHead(c, { 'content-type': 'text/html; charset=utf-8', ...h }); r.end(t); } }); }; if (medida.lento) setTimeout(responde, medida.lento); else responde(); }); s.listen(0, '127.0.0.1', () => ok({ s, url: `http://${nome}:${s.address().port}` })); });
   const fora = await abre('api.exemplo.test', (q, r, u, { json }) => {
     r.setHeader('access-control-allow-origin', q.headers.origin ?? '*'); r.setHeader('access-control-allow-headers', 'authorization, x-empresa'); if (q.method === 'OPTIONS') { r.writeHead(204); return r.end(); }
     chegou.push({ onde: 'fora', o: `${q.method} ${u.pathname}`, auth: q.headers.authorization, empresa: q.headers['x-empresa'], chave: q.headers['x-api-key'], cookie: q.headers.cookie });
@@ -25,6 +26,13 @@ async function sobe() {
     if (p === '/spring') return html(200, '<html><script src="./swagger-initializer.js"></script></html>');
     if (p === '/swagger-initializer.js') { r.writeHead(200, { 'content-type': 'application/javascript' }); return r.end('window.ui = SwaggerUIBundle({ url: "https://petstore.swagger.io/v2/swagger.json", "configUrl" : "/v3/api-docs/swagger-config" });'); }
     if (p === '/v3/api-docs/swagger-config') return json(200, { configUrl: '/v3/api-docs/swagger-config', url: '/escondida' }); if (p === '/escondida') return json(200, DESCRICAO);
+    // um endereço que não existe mostra o painel do sistema, com os botões de sempre. Nenhum deles é a descrição de uma API
+    if (p === '/redoc') return html(200, `<!doctype html><title>Painel</title><button class="apaga" data-url="/clientes/3/excluir">Excluir</button><a data-url="/aba/2">Aba</a><script>
+      $(document).on('click', '.apaga', function () { $.ajax({ url: $(this).data('url') }) }); $('#limpar').on('click', function () { $.ajax({ url: "/carrinho/limpar" }) }); $('#sair').on('click', function () { $.get({ url: '/logout' }) });</script>`);
+    if (p === '/swagger') return html(302, '', { location: '/pedidos/9/aprovar' });
+    // e a página de documentação que aponta para o que age, além da descrição
+    if (p === '/scalar') return html(200, `<!doctype html><script id="api-reference" data-url="/guardada/openapi.json"></script><script>fetch2({ url: "/clientes/4/excluir" })</script>`);
+    if (p === '/exportada/export/openapi.json') return json(200, DESCRICAO);
     if (p === '/redoc-page') return html(200, `<html><redoc spec-url='${fora.url}/openapi.json'></redoc></html>`);
     if (p === '/guardada/openapi.json') return dentro ? json(200, DESCRICAO) : html(302, '', { location: '/entrar' });
     if (p === '/swagger/v1/swagger.json') return dentro ? json(200, DESCRICAO) : json(401, {});
@@ -45,6 +53,6 @@ async function sobe() {
     if (p === '/') return html(200, `<!doctype html><title>Início</title><h1>Início</h1><p id="n">…</p><script>sessionStorage.setItem('f', 'ficha-1'); fetch('${fora.url}/v1/pedidos', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('f'), 'x-empresa': '7' } }).then((x) => x.json()).then((j) => { document.getElementById('n').textContent = j.data.length + ' pedido em aberto nesta semana'; });</script>`);
     return html(404, '<!doctype html><title>404</title><p>Não tem.</p>');
   });
-  return { casa: casa.url, fora: fora.url, chegou, fecha: () => { for (const x of [casa, fora]) { x.s.closeAllConnections?.(); x.s.close(); } } };
+  return { casa: casa.url, fora: fora.url, chegou, medida, fecha: () => { for (const x of [casa, fora]) { x.s.closeAllConnections?.(); x.s.close(); } } };
 }
 module.exports = { sobe, NOMES: cli.map((c) => c.nome) };

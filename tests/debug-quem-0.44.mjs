@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { quemE } from '../src/data/debug/quem.ts';
 let n = 0; const erros = [], ok = (c, t, x) => { n++; if (!c) erros.push(t); console.log(c ? '  ok  ' : 'FALHOU', t, c || x === undefined ? '' : JSON.stringify(x)?.slice(0, 500)); };
 const eq = (a, b, t) => ok(JSON.stringify(a) === JSON.stringify(b), t, { veio: a, era: b });
@@ -18,7 +19,7 @@ console.log('\nO nome chega ao app');
 const dados = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-quem-')), chegou = [], app = http.createServer((q, r) => { let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => { chegou.push(JSON.parse(b)); r.end('{"ok":true,"result":{"feito":true}}'); }); });
 await new Promise((r) => app.listen(0, '127.0.0.1', r)); fs.writeFileSync(path.join(dados, 'mcp.json'), JSON.stringify({ port: app.address().port, token: 'x' }));
 const chama = (params, env = {}) => new Promise((res, rej) => {
-  const p = spawn(process.execPath, [new URL('../electron/mcp-stdio.cjs', import.meta.url).pathname, '--data', dados], { env: { ...process.env, TRAMA_NOVELO: '', TRAMA_FERRAMENTAS: '', ...env }, stdio: ['pipe', 'pipe', 'inherit'] }), t = setTimeout(() => { p.kill(); rej(new Error('sem resposta')); }, 8000); let b = '';
+  const p = spawn(process.execPath, [fileURLToPath(new URL('../electron/mcp-stdio.cjs', import.meta.url)), '--data', dados], { env: { ...process.env, TRAMA_NOVELO: '', TRAMA_FERRAMENTAS: '', ...env }, stdio: ['pipe', 'pipe', 'inherit'] }), t = setTimeout(() => { p.kill(); rej(new Error('sem resposta')); }, 8000); let b = '';
   p.stdout.on('data', (c) => { b += c; if (b.split('\n').length > 2) { clearTimeout(t); p.kill(); res(chegou.pop()); } });
   p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params })}\n${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'ver_debug', arguments: { sistema: 'Loja' } } })}\n`);
 });

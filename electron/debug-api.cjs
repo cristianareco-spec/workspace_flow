@@ -23,7 +23,7 @@ function pedir({ net, ses, url, cabecalhos = {}, max = MAX_CORPO, prazo = PRAZO,
     try {
       req = net.request({ method: 'GET', url, session: ses, redirect: 'manual', cache: 'no-store', ...(entrada ? { useSessionCookies: true } : { credentials: 'omit' }) });
       for (const [k, v] of Object.entries({ Accept: 'application/json, */*;q=0.5', ...cabecalhos })) req.setHeader(k, v);
-      req.on('login', (info, cb) => { if (porteiro && !tentou && !info.isProxy && `${info.host}:${info.port}` === porteiro.host) { tentou = true; cb(porteiro.usuario, porteiro.senha); } else cb(); });
+      req.on('login', (info, cb) => { if (porteiro && !tentou && R.daPorta(info, foi, porteiro.origem)) { tentou = true; cb(porteiro.usuario, porteiro.senha); } else cb(); });
       req.on('redirect', (status, metodo, para) => { const p = urlDe(para, foi)?.href ?? ''; if (metodo === 'GET' && ++voltas <= VOLTAS && vai(p)) { foi = p; req.followRedirect(); } else acaba({ status, foi: p }); });
       req.on('error', (e) => acaba({ erro: /net::(\w+)/.exec(String(e?.message))?.[1] ?? 'ERR_FAILED' }));
       req.on('response', (r) => {
@@ -61,19 +61,26 @@ function escrita(t) {
   for (let k = i; k < t.length; k++) { const c = t[k]; if (dentro) { if (c === '\\') k++; else if (c === '"') dentro = false; } else if (c === '"') dentro = true; else if (c === '{') nivel++; else if (c === '}' && !--nivel) return t.slice(i, k + 1); }
   return '';
 }
-/** Para onde a página de documentação aponta (Swagger UI, Redoc, Scalar, Spring). Só no mesmo endereço. */
+/** O endereço tem cara de descrição ("/openapi.json", "/v3/api-docs"). E a página, de documentação: nela, `url` é mesmo onde a descrição está. */
+const CARA = /openapi|swagger|api-?docs?\b|\b(docs|api)-json\b|\b(spec|schema)s?\b|\.(json|ya?ml)$/i, DOCUMENTA = /swagger-ui|SwaggerUIBundle|<redoc\b|redoc\.standalone|\bRedoc\.init|api-reference|\bscalar\b|rapi-?doc|<elements-api\b|"(configUrl|oauth2RedirectUrl)"\s*:/i;
+/**
+ * Para onde a página de documentação aponta (Swagger UI, Redoc, Scalar, Spring). Só no mesmo endereço. "url:" e "data-url" são
+ * comuns em qualquer página ("Excluir" costuma ter um): fora de uma documentação, só valem se o endereço tiver cara de descrição.
+ */
 function pistas(t, base) {
-  const s = t.slice(0, 400000), l = [], poe = (x) => { const u = urlDe(String(x).replace(/\\\//g, '/'), base); if (u && u.origin === urlDe(base)?.origin && !l.includes(u.href)) l.push(u.href); };
-  for (const re of [/spec-url\s*=\s*["']([^"'<>]{1,300})["']/gi, /data-url\s*=\s*["']([^"'<>]{1,300})["']/gi, /["']?\b(?:url|configUrl|specUrl|openapi|swaggerUrl)["']?\s*:\s*["']([^"'<>\s]{1,300})["']/g, /<script[^>]{0,200}src\s*=\s*["']([^"'<>]{0,200}swagger[\w-]{0,40}(?:initializer|init)[\w.-]{0,20}\.js[^"'<>]{0,60})["']/gi]) for (const m of s.matchAll(re)) { if (l.length < 12) poe(m[1]); }
-  return l.filter((u) => !/petstore\.swagger\.io/.test(u));
+  const s = t.slice(0, 400000), l = [], casa = urlDe(base)?.origin, solto = DOCUMENTA.test(s);
+  const poe = (x, certo) => { const u = urlDe(String(x).replace(/\\\//g, '/'), base); if (u && u.origin === casa && l.length < 12 && !l.includes(u.href) && (certo || CARA.test(u.pathname))) l.push(u.href); };
+  for (const [re, certo] of [[/spec-url\s*=\s*["']([^"'<>]{1,300})["']/gi, true], [/["']?\b(?:configUrl|specUrl|swaggerUrl|openapi)["']?\s*:\s*["']([^"'<>\s]{1,300})["']/g, true], [/data-url\s*=\s*["']([^"'<>]{1,300})["']/gi, solto], [/["']?\burl["']?\s*:\s*["']([^"'<>\s]{1,300})["']/g, solto], [/<script[^>]{0,200}src\s*=\s*["']([^"'<>]{0,200}swagger[\w-]{0,40}(?:initializer|init)[\w.-]{0,20}\.js[^"'<>]{0,60})["']/gi, true]]) for (const m of s.matchAll(re)) poe(m[1], certo);
+  return l;
 }
 /**
  * Acha a descrição. Com `url`, começa no endereço que a pessoa deu, que pode ser a página de documentação. Sem ele, olha os
- * lugares de costume no endereço do sistema. `faz(url)`: um pedido, com a entrada certa.
+ * lugares de costume no endereço do sistema. `faz(url)`: um pedido, com a entrada certa. `pode(url)`: este pode ser lido? O
+ * que a página aponta passa pela mesma pergunta. `vias`: quantos por vez.
  */
-async function achar({ casa, url, faz, vale = () => true }) {
+async function achar({ casa, url, faz, pode = () => true, vale = () => true, vias = 3 }) {
   const visto = new Set(), olha = async (u, saltos) => {
-    if (visto.has(u) || visto.size > 60 || !vale()) return null; visto.add(u);
+    if (visto.has(u) || visto.size > 60 || !vale() || !pode(u)) return null; visto.add(u);
     const r = await faz(u); if (r.erro || r.status !== 200 || !r.corpo) return { status: r.status, erro: r.erro };
     const t = r.corpo.toString('utf8'); if (pareceDescricao(t)) return { url: u, texto: t };
     const dela = escrita(t); if (dela && pareceDescricao(dela)) return { url: u, texto: dela };
@@ -83,7 +90,7 @@ async function achar({ casa, url, faz, vale = () => true }) {
   if (url) return await olha(url, 3) ?? {};
   const base = urlDe(casa).origin, fila = LUGARES.map((p) => `${base}/${p}`), achou = [];
   const via = async () => { for (let u = fila.shift(); u && !achou.length && vale(); u = fila.shift()) { const r = await olha(u, 3); if (r?.texto) achou.push(r); } };
-  await Promise.all([via(), via(), via()]); return achou[0] ?? { olhei: visto.size };
+  await Promise.all(Array.from({ length: vias }, via)); return achou[0] ?? { olhei: visto.size };
 }
 
 /* ---------- a resposta ---------- */

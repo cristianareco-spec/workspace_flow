@@ -19,6 +19,13 @@ export function ambienteDe(url: string): Ambiente | '' {
   return h.split('.').slice(0, -1).join('.').split(/[.-]/).some((p) => DE_TESTE.test(p)) ? 'teste' : 'producao';
 }
 
+const casaDe = (u?: string) => { try { return new URL(u ?? '').origin; } catch { return ''; } };
+/** Onde roda um endereço que a pessoa colou ou guardou (a mesma conta do motor): o do sistema e o da API são como ela disse. Na dúvida, é o de verdade. */
+export function ondeRoda(s: Pick<Sistema, 'url' | 'ambiente' | 'api'>, url: string): Ambiente {
+  const o = casaDe(url); if (o && o === casaDe(s.url)) return s.ambiente;
+  return s.api && o && o === casaDe(s.api.base) ? s.api.ambiente : ambienteDe(url) || 'producao';
+}
+
 /** O que a pessoa escreveu vira um endereço que abre. Vazio: não serve, e `porque` diz o motivo. */
 export function enderecoDigitado(texto: string): { url: string; porque: string } {
   const t = texto.trim(), nao = (porque: string) => ({ url: '', porque }); if (!t) return nao('');

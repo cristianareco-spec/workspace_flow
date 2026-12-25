@@ -1,0 +1,47 @@
+// Debug (0.44): o endereço que age. O trama só abre o que mostra: um link, um pedido da página ou uma chamada da API que
+// apaga, aprova, envia ou encerra a sessão fica de fora, escrito do jeito que for (excluirCliente.php, /pedidos/9/aprovar,
+// ?op=del). E a tela de "contas a pagar" continua abrindo. O motor (electron/acoes.cjs) e a tela (src/data/acoes.ts) leem as
+// mesmas palavras (electron/acoes.json), e aqui se confere que os dois dizem o mesmo.
+// Regras puras: node --experimental-strip-types tests/acoes-0.44.mjs
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import * as T from '../src/data/acoes.ts';
+import { perigoso } from '../src/data/mapear.ts';
+import { porqueNao } from '../src/data/debug/descricao.ts';
+const require = createRequire(import.meta.url);
+const M = require('../electron/acoes.cjs'), R = require('../electron/debug-regras.cjs');
+let n = 0; const falhas = []; const igual = (a, b, msg) => { n++; if (a !== b) falhas.push(`${msg}: veio "${a}", devia ser "${b}"`); };
+const O = 'https://homolog.exemplo.com';
+
+/* ---------- o que age nunca é aberto ---------- */
+const SAIR = ['/logout', '/sair', '/conta/sair', '/#/logout', '/auth/sign-out', '/users/sign_out', '/Account/LogOff', '/doLogout', '/fazerLogout', '/logoutUser', '/usuario/efetuarLogoff', '/logout2', '/sairDoSistema', '/encerrarSessao', '/session/destroy', '/sessions/end', '/sessoes/7/encerrar',
+  '/logout;jsessionid=A1B2C3', '/LOGOUT', '/LogOut.aspx', '/logoutall', '/globallogout', '/index.php?page=logout', '/?q=user/logout', '/wp-login.php?action=logout', '/index.php?option=com_users&task=user.logout', '/#!/sair', '/app#logout', '/x%zz/%6Cogout', '/exit', '/end-session', '/Conta/Desconectar', '/deslogarUsuario', '/userlogout', '/fazer-logout', '/log/out'];
+const ACAO = ['/clientes/excluirCliente.php?id=5', '/Cliente/ExcluirCliente/5', '/admin/deleteUser/5', '/removeItem?id=9', '/index.php?acao=excluirPedido&id=3', '/pedidos/9/aprovar', '/faturas/3/pagar', '/faturas/7/enviarCobranca', '/cobrancas/3/enviar', '/agenda/7/confirmar', '/carrinho/limpar', '/boletos/gerar?cliente=4', '/usuarios/4/inativar', '/usuarios/4/bloquear', '/admin/reset', '/rotinas/fechamento/executar', '/propostas/2/duplicar', '/pagamentos/2/estornar', '/orders/9/cancel', '/orders/9/approve', '/users/3/disable', '/integrations/1/sync', '/avisos/3/marcar-lida', '/clientes/5?_method=DELETE', '/clientes?del=5', '/clientes?op=del&id=5',
+  // o que já valia
+  '/clientes/3/excluir', '/pedidos/9/cancelar', '/users/3/delete', '/relatorio/exportar', '/nota?acao=imprimir', '/arquivo.pdf', '/manual.docx', '/baixar', '/config?aba=imprimir',
+  // o mesmo, escrito de outros jeitos
+  '/excluircliente.php?id=5', '/deleteuser.php?id=5', '/aprovarpedido?id=9', '/pedidos/aprovar/9', '/Pedidos/Aprovar/9', '/pedido/PED-1234/aprovar', '/contas/7/pagar', '/faturas/pagar/3', '/pedidos/4f2c1d6e-8a5b-4c3d-9e1f-2a3b4c5d6e7f/enviar', '/#/pedidos/9/aprovar', '/app#/clientes?acao=excluir&id=3', '/index.php?acao=aprovarPedido&id=3', '/index.php?acao=aprovarPedido', '/x?do=publish', '/notifications/mark-all-read', '/pedidos/aprovar-todos', '/avisos/marcar-todas-lidas', '/carrinho/adicionar/5', '/cart/add/5', '/carrinho/adicionar?id=5', '/?add-to-cart=5', '/empresas/3/selecionar', '/pedidos/5/alterar-status?status=3', '/pedido/mudarStatus/5', '/users/3/reset-password', '/eliminar/5', '/rascunhos/5/descartar', '/fila/processar', '/cache/clear', '/clear-cache', '/limpar-cache', '/cron/diario', '/seed', '/users/3/impersonate', '/posts/5/like', '/posts/5/publish', '/tarefas/4/concluir', '/tasks/4/complete', '/orders/close?id=9', '/mensagens/5/arquivar', '/servidores/3/reiniciar', '/cupons/10/ativar', '/x%zz/%65xcluir', '/pagina(excluir)/5', '/excluir_5', '/delete5', '/enderecos/5/definir-padrao', '/enderecos/5/tornar-principal', '/messages/move-to-trash/5'];
+const ABRE = ['/', '/clientes', '/clientes/12?aba=dados', '/#/pedidos', '/relatorios/mensal', '/configuracoes', '/contas-a-pagar', '/contas/pagar', '/contasPagar', '/contasAPagar', '/contas/pagar/7', '/contas/receber', '/titulos/pagar/9', '/pedidos/aprovar', '/pedidos-a-aprovar', '/pedidos/para-aprovar', '/pedidos/aprovar?pagina=2', '/relatorios/gerar', '/usuarios/novo', '/usuarios/criar', '/clientes/5/editar', '/clientes/editar/5', '/pedidos/novo?cliente=4', '/pedidos/5/alterar', '/usuarios/convidar', '/mensagens/enviar', '/importar', '/projetos/5/importar', '/checkout', '/pedidos/5/checkout', '/store/products', '/store/3', '/updates', '/processos', '/processos/7', '/reset-password', '/password/reset', '/trocar-senha', '/saida-de-estoque', '/entradas-e-saidas', '/removerias', '/canceladora', '/cancelamentos', '/cancelados', '/printers', '/downloads', '/exportacoes', '/items/deleted', '/usuarios/inativos', '/usuarios/bloqueados', '/orders/open', '/orders/9/open', '/catalogo', '/catalogoutros', '/blog/outros', '/blog/2024/how-to-send-money', '/blog/como-emitir-nota-fiscal-em-2024', '/blog/5-dicas-para-gerar-leads', '/ajuda/como-excluir-um-cliente', '/design/office', '/produtos-a-sair', '/session/new', '/sessoes', '/sessoes/7', '/training/sessions/3', '/pedidos/9', '/pedidos/9/itens', '/pedidos/9/pagamentos', '/clientes/5/enderecos/3', '/v2/clientes/3', '/passo-2/confirmar', '/etapa3/enviar', '/pt-br/produtos', '/agenda?data=2026-12-25', '/pedidos/aprovar?status=3', '/a/b/c', '/admin/cron', '/integracoes', '/integrations/1', '/sync/status', '/limpeza', '/x%zz/clientes', '/desconto%', '/cartoes/3', '/marcas/5', '/assinaturas/3', '/ativos/12', '/validades', '/start', '/like', '/login', '/entrar', '/produtos?q=100%25', '/icones?icone=/desenhos/logout.svg'];
+for (const u of SAIR) igual(R.podeAbrir(O + u, O), 'sair', `encerra a sessão: ${u}`);
+for (const u of ACAO) igual(R.podeAbrir(O + u, O), 'acao', `executa uma ação: ${u}`);
+for (const u of ABRE) igual(R.podeAbrir(O + u, O), '', `só mostra: ${u}`);
+// a tela e o motor dizem o mesmo de cada um
+for (const u of [...SAIR, ...ACAO, ...ABRE]) { igual(perigoso('', O + u), !!R.podeAbrir(O + u, O), `a tela diz o mesmo que o motor: ${u}`); const x = new URL(O + u); igual(T.oQueFaz(x), M.oQueFaz(x), `a mesma conta nos dois: ${u}`); }
+
+/* ---------- o texto do link também conta ---------- */
+for (const [nome, h] of [['Sair', '/x'], ['Log off', '/x'], ['Excluir cliente', '/c/1'], ['Exportar', '/e'], ['Cancelar assinatura', '/plano'], ['Aprovar', '/pedidos/9/a'], ['Enviar lembrete', '/faturas/7/lembrete'], ['Executar agora', '/rotinas/3'], ['Pagar', '/f?id=3'], ['Desconectar', '/integracoes/google']]) igual(perigoso(nome, O + h), true, `o texto diz que age: ${nome} ${h}`);
+for (const [nome, h] of [['Clientes', '/clientes'], ['Contas a pagar', '/contas/7'], ['Pagar', '/contas/pagar'], ['Pedidos a cancelar', '/pedidos/lista'], ['Processar folha', '/folha/processamento'], ['Enviar documentos', '/documentos/envio'], ['Impressoras', '/impressoras'], ['Relatório de cobranças enviadas', '/cobrancas/7'], ['Pagamentos', '/pagamentos/3'], ['Catálogo', '/catalogo'], ['Saídas', '/estoque/saidas']]) igual(perigoso(nome, O + h), false, `o texto só mostra: ${nome} ${h}`);
+// um endereço quebrado não derruba a conta
+for (const u of ['javascript:alert(1)', 'nada', '', 'mailto:ana@exemplo.com', `${O}/${'a'.repeat(5000)}`]) igual(perigoso('x', u), true, `não é endereço de tela: ${u.slice(0, 30)}`);
+
+/* ---------- a API: ali não há tela de formulário ---------- */
+const api = (caminho, metodo = 'GET') => porqueNao({ metodo, caminho });
+const NAO_CHAMA = ['/api/Cliente/ExcluirCliente/{id}', '/api/deleteUser/{id}', '/api/pedidos/{id}/aprovar', '/api/pedidos/{id}/cancelarPedido', '/api/auth/logoutAll', '/api/sessoes/logoutAll', '/api/cache/clear', '/api/jobs/{id}/run', '/api/fila/enviarTodos', '/api/x/delete/{id}', '/api/clientes/criar', '/api/createUser', '/api/pedidos/salvar', '/api/updateStatus', '/api/chamados/{id}/abrir', '/api/cron/diario', '/api/jobs/run', '/api/sync', '/api/seed', '/api/emails/send', '/api/pagamentos/confirmar', '/api/relatorio/exportar', '/api/logout', '/api/usuarios/registrar', '/api/clientes/{id}/arquivar', '/api/tasks/{id}/check'];
+const CHAMA = ['/api/clientes', '/api/clientes/{id}', '/api/contas/pagar', '/api/contas-a-pagar', '/api/orders/open', '/api/store/products', '/api/store/{id}', '/api/pedidos/{id}/itens', '/api/health', '/api/health/check', '/api/health-check', '/api/sync/status', '/api/importacoes', '/api/imports/{id}', '/api/updates', '/api/relatorios/vendas', '/api/users/me', '/api/new-arrivals', '/api/v1/processos/{processoId}', '/api/downloads', '/api/sessions/{id}', '/api/assinaturas/{id}', '/api/complete?q=a', '/api/settings', '/api/registros', '/api/cadastros/{id}', '/api/geradores', '/api/pagamentos/{id}'];
+for (const c of NAO_CHAMA) igual(api(c), 'acao', `a API não é chamada: ${c}`);
+for (const c of CHAMA) igual(api(c), '', `a API é chamada: ${c}`);
+igual(api('/api/clientes', 'POST'), 'grava', 'o que não é GET continua de fora');
+for (const c of [...NAO_CHAMA, ...CHAMA]) { const u = new URL(O + c.replace(/\{[^}]+\}/g, '7')); igual(T.ageNaApi(u), M.ageNaApi(u), `a mesma conta nos dois, na API: ${c}`); igual(!!M.ageNaApi(u), !!api(c), `com o número no lugar, a resposta é a mesma: ${c}`); }
+
+if (falhas.length) { console.log(falhas.map((f) => `FALHOU ${f}`).join('\n')); console.log(`${falhas.length} de ${n} falharam`); process.exit(1); }
+console.log(`acoes: ${n} conferências, tudo certo`);

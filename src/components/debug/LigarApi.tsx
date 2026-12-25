@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { basesDe, lerDescricao, ligar, porqueNao, soltar } from '../../data/debug/descricao';
 import { vistosDe, type TelaPronta } from '../../data/debug/saude';
-import { ambienteDe, enderecoDigitado, NOME_AMBIENTE } from '../../data/debug/sistema';
+import { ambienteDe, enderecoDigitado, NOME_AMBIENTE, ondeRoda } from '../../data/debug/sistema';
 import type { Ambiente, Descricao, Sistema } from '../../data/debug/tipos';
 import { perguntar } from '../../data/pergunta';
 import { fraseDoErro } from '../../data/voz';
@@ -25,7 +25,7 @@ export function LigarApi({ s, c, telas, onFechar, onLigada }: Props) {
   return (
     <Janela nome="Ligar a API" titulo={<Titulo n={2} tom="codigo" icone="plug">{achada && c.api && !trocando ? 'A API do sistema' : 'Ligar a API'}</Titulo>} classe="dg-form" onFechar={onFechar}>
       {achada ? <Confirmar key={achada.onde} s={s} c={c} telas={telas} achada={achada} nova={trocando || !c.api} onTrocar={() => { setTrocando(true); setAchada(null); }} onFechar={onFechar} onLigada={onLigada} />
-        : <Achar s={s} sabido={trocando ? '' : s.api?.onde ?? ''} sozinho={!trocando && s.ambiente !== 'producao'} onAchou={setAchada} onFechar={onFechar} />}
+        : <Achar s={s} sabido={trocando ? '' : s.api?.onde ?? ''} sozinho={!trocando} onAchou={setAchada} onFechar={onFechar} />}
     </Janela>
   );
 }
@@ -33,7 +33,7 @@ export function LigarApi({ s, c, telas, onFechar, onLigada }: Props) {
 /* ---------- achar a descrição ---------- */
 const MAX_ARQUIVO = 8_000_000;
 const naoDeu = (r: { status?: number; erro?: string }) => (r.status === 401 || r.status === 403 ? 'Este endereço pede entrada. Entre no sistema e tente de novo, ou use o arquivo.' : r.status && r.status >= 400 ? `Não há nada neste endereço (${r.status}). Confira e tente de novo.` : r.erro ? 'Este endereço não respondeu. Confira e tente de novo.' : 'Abriu, mas não é a descrição de uma API. Ela costuma se chamar openapi.json ou swagger.json.');
-/** `sozinho`: começa a procurar sem esperar o clique. No sistema de verdade, só com a palavra da pessoa. */
+/** `sozinho`: começa a procurar sem esperar o clique. Num endereço de verdade, só com o clique e com a palavra da pessoa. */
 function Achar({ s, sabido, sozinho, onAchou, onFechar }: { s: Sistema; /** De onde a descrição veio da outra vez. */ sabido: string; sozinho: boolean; onAchou: (a: Achada) => void; onFechar: () => void }) {
   const [modo, setModo] = useState<'procurar' | 'endereco' | 'arquivo'>(sabido ? 'endereco' : 'procurar'), [texto, setTexto] = useState(sabido), [indo, setIndo] = useState(false), [erro, setErro] = useState(''), vez = useRef(0), arquivo = useRef<HTMLInputElement>(null);
   const le = async (traz: () => Promise<{ texto: string; onde: string } | string>) => {
@@ -41,16 +41,21 @@ function Achar({ s, sabido, sozinho, onAchou, onFechar }: { s: Sistema; /** De o
     try { const r = await traz(); if (!vale()) return; if (typeof r === 'string') { setErro(r); return; } const d = await lerDescricao(r.texto); if (vale()) onAchou({ d, onde: r.onde }); }
     catch (e) { if (vale()) setErro(fraseDoErro(e, 'ler a descrição da API')); } finally { if (vale()) setIndo(false); }
   };
+  const deVerdade = (u: string) => ondeRoda(s, u) === 'producao';
   const procurar = async () => {
-    const palavra = s.ambiente === 'producao'; if (palavra && !await perguntar({ titulo: 'Procurar no sistema de verdade?', detalhe: `O trama pede a “${s.nome}” alguns endereços de costume, como openapi.json. Só lê, e não grava nada.`, botao: 'Pode procurar', icone: 'globe' })) return;
+    const palavra = deVerdade(s.url); if (palavra && !await perguntar({ titulo: 'Procurar no sistema de verdade?', detalhe: `O trama pede a “${s.nome}” alguns endereços de costume, como openapi.json. Só lê, e não grava nada.`, botao: 'Pode procurar', icone: 'globe' })) return;
     await le(async () => { const r = await motorDe(s.id).apiLer(s.id, undefined, { palavra }); return r.texto ? { texto: r.texto, onde: r.url ?? '' } : `Não achei${r.olhei ? ` em ${r.olhei} lugares de costume` : ''}. Peça o endereço ou o arquivo a quem fez o sistema.`; });
   };
-  const doEndereco = async () => { const e = enderecoDigitado(texto); if (!e.url) { setErro(e.porque || 'Escreva o endereço da descrição.'); return; } await le(async () => { const r = await motorDe(s.id).apiLer(s.id, e.url); return r.texto ? { texto: r.texto, onde: r.url ?? e.url } : naoDeu(r); }); };
+  const doEndereco = async () => { const e = enderecoDigitado(texto); if (!e.url) { setErro(e.porque || 'Escreva o endereço da descrição.'); return; }
+    const palavra = deVerdade(e.url); if (palavra && !await perguntar({ titulo: 'Ler num endereço de verdade?', detalhe: `“${new URL(e.url).host}” não parece de teste. O trama lê a descrição da API, e não grava nada.`, botao: 'Pode ler', icone: 'globe' })) return;
+    await le(async () => { const r = await motorDe(s.id).apiLer(s.id, e.url, { palavra }); return r.texto ? { texto: r.texto, onde: r.url ?? e.url } : naoDeu(r); }); };
   const doArquivo = (f?: File) => { if (!f) return; if (f.size > MAX_ARQUIVO) { setErro('Este arquivo é grande demais: o limite é 8 MB.'); return; } void le(async () => ({ texto: await f.text(), onde: f.name })); };
-  const troca = (m: typeof modo) => { vez.current++; setIndo(false); setErro(''); setModo(m); };
-  // procura uma vez, quando a folha abre; fechar no meio deixa de esperar
+  /** Fechou a folha, ou escolheu outro jeito: ninguém mais espera a leitura, e o motor para de pedir. */
+  const para = () => { vez.current++; void motorDe(s.id).apiParar(s.id).catch(() => undefined); };
+  const troca = (m: typeof modo) => { para(); setIndo(false); setErro(''); setModo(m); };
+  // procura uma vez, quando a folha abre
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (sozinho) void (sabido ? doEndereco() : procurar()); return () => { vez.current++; }; }, []);
+  useEffect(() => { if (sozinho && !deVerdade(sabido || s.url)) void (sabido ? doEndereco() : procurar()); return para; }, []);
   return (<>
     <div className="fr-form">
       <p className="fr-dica">A API é de onde as telas tiram os dados. O trama lê a descrição dela e confere cada chamada, mesmo as que nenhuma tela usa. As telas continuam vindo do sistema: a API traz os dados, e não o desenho.</p>
@@ -91,7 +96,7 @@ function Confirmar({ s, c, telas, achada: { d, onde }, nova, onTrocar, onFechar,
         <ul>
           <li className="on"><Icon name="eye" size={15} /><b>{le}</b><span>{le === 1 ? 'busca dados. O trama confere.' : 'buscam dados. O trama confere uma por uma.'}</span></li>
           {grava > 0 && <li><Icon name="hand" size={15} /><b>{grava}</b><span>{grava === 1 ? 'grava ou apaga. Fica na lista, sem ser chamada.' : 'gravam ou apagam. Ficam na lista, sem ser chamadas.'}</span></li>}
-          {acao > 0 && <li><Icon name="download" size={15} /><b>{acao}</b><span>{acao === 1 ? 'parece baixar ou sair. Também fica de fora.' : 'parecem baixar ou sair. Também ficam de fora.'}</span></li>}
+          {acao > 0 && <li><Icon name="download" size={15} /><b>{acao}</b><span>{acao === 1 ? 'parece apagar, enviar, baixar ou sair. Também fica de fora.' : 'parecem apagar, enviar, baixar ou sair. Também ficam de fora.'}</span></li>}
           {!!d.sobrou && <li><Icon name="list" size={15} /><b>{d.sobrou}</b><span>passam do limite do trama e não entram.</span></li>}
         </ul>
       </section>

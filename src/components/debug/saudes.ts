@@ -10,5 +10,5 @@ export const MARCA_SAUDE: Record<Saude, { tom: TomTitulo; icone: IconName }> = {
 /** Uma chamada da API que não foi conferida, e por quê. */
 export const MARCA_NAO: Record<'fila' | 'falta' | 'grava' | 'acao', { icone: IconName; diz: string; porque: string }> = {
   fila: { icone: 'clock', diz: 'Na fila', porque: 'O trama ainda não conferiu esta chamada.' }, falta: { icone: 'dash', diz: 'Falta um valor', porque: 'Falta um valor para chamar, e o trama não inventa um.' },
-  grava: { icone: 'hand', diz: 'Grava dados', porque: 'Esta chamada muda dados: cria, altera ou apaga. O trama só olha, então ela não é feita.' }, acao: { icone: 'download', diz: 'Baixa ou sai', porque: 'Pelo nome, esta chamada baixa um arquivo, encerra a sua entrada ou executa uma ação. O trama só olha, então ela não é feita.' },
+  grava: { icone: 'hand', diz: 'Grava dados', porque: 'Esta chamada muda dados: cria, altera ou apaga. O trama só olha, então ela não é feita.' }, acao: { icone: 'hand', diz: 'Executa uma ação', porque: 'Pelo nome, esta chamada apaga, envia, aprova, baixa um arquivo ou encerra a sua entrada. O trama só olha, então ela não é feita.' },
 };

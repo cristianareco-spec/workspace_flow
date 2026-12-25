@@ -43,6 +43,7 @@ igual([o.memoria, o.apagou, o.esvaziou], [[['chave.bin', 'sistemas.bin'], '{"ok"
 
 /* ---------- servidor com porteiro, produção, projeto deste computador ---------- */
 igual([o.porta1.status, o.porta2, o.porta3.status], [401, [401, true], 200], 'usuário e senha do servidor: sem, errado (sem insistir) e certo');
+igual([o.porta4, o.porta5, o.porta6], [401, 200, 401], 'sair da conta, ou tirar a senha, esquece a que o navegador guardou');
 igual([o.prod, o.semPalavra, o.prodVias, o.prodAbre], ['producao', 'NÃO: Este é o sistema de verdade: a visita só começa com a sua palavra.', 1, true], 'produção: só com a palavra dela, uma janela por vez');
 igual([o.casa, o.casaDeFora], ['persist:trama-local', 'trama-debug-fingida'], 'o projeto deste computador usa a entrada do Editor de telas; um endereço de fora nunca entra nessa sessão');
 igual([o.gravou, o.janelas], [[], 1], 'nada foi gravado nem encerrado, e não sobrou janela aberta');

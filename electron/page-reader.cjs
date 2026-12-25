@@ -20,26 +20,33 @@ function reader(opts) {
     const r = el.getBoundingClientRect();
     return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && r.width > 1 && r.height > 1;
   }
+  // Onde a pessoa escreve ou escolhe. O texto de dentro é o que ela pôs ali, e nunca serve de nome para o campo.
+  const CAMPO = 'input:not([type=button]):not([type=submit]):not([type=reset]):not([type=image]),select,textarea,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role=textbox],[role=searchbox],[role=combobox],[role=spinbutton]';
+  // O texto de um rótulo, sem o do campo que está dentro dele.
+  function rotuloDe(el) {
+    if (!el || el.matches(CAMPO)) return '';
+    if (!el.querySelector(CAMPO)) return limpo(el.innerText);
+    const c = el.cloneNode(true);
+    c.querySelectorAll(CAMPO + ',input,button').forEach((x) => x.remove());
+    return limpo(c.textContent);
+  }
   function nomeAcessivel(el) {
     const aria = el.getAttribute('aria-label');
     if (aria) return limpo(aria);
     const ids = el.getAttribute('aria-labelledby');
     if (ids) {
-      const t = limpo(ids.split(/\s+/).map((id) => (document.getElementById(id) || {}).innerText || '').join(' '));
+      const t = limpo(ids.split(/\s+/).map((id) => rotuloDe(document.getElementById(id))).join(' '));
       if (t) return t;
     }
     if (el.id) {
       try {
         const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-        if (l) return limpo(l.innerText);
+        if (l) return rotuloDe(l).slice(0, 120);
       } catch { /* id estranho */ }
     }
     const lab = el.closest('label');
     if (lab && lab !== el) {
-      // Só o texto do rótulo, sem as opções do campo que está dentro dele.
-      const c = lab.cloneNode(true);
-      c.querySelectorAll('select,input,textarea,button').forEach((x) => x.remove());
-      const t = limpo(c.textContent);
+      const t = rotuloDe(lab);
       if (t) return t.slice(0, 120);
     }
     if (el.matches('input,select,textarea')) {
@@ -47,8 +54,12 @@ function reader(opts) {
       if (leg) return limpo(leg.innerText);
       if (el.placeholder) return limpo(el.placeholder);
     }
+    // Sem rótulo, vale a dica do campo, ou o nome que o programa deu a ele ("ctl00$corpo$txtNome" é "txtNome").
+    if (el.matches(CAMPO)) return limpo(el.title || el.getAttribute('aria-placeholder') || el.getAttribute('data-placeholder') || String(el.getAttribute('name') || '').split(/[^\w-]+/).filter(Boolean).pop() || '').slice(0, 120);
     return limpo(el.innerText || el.value || el.title || el.getAttribute('alt') || '').slice(0, 120);
   }
+  // O nome, ou o texto que está à vista. O de um campo não conta.
+  const nomeOuTexto = (el) => nomeAcessivel(el) || (el.matches(CAMPO) ? '' : limpo(el.innerText).slice(0, 80));
   function papelDe(el) {
     const r = el.getAttribute('role');
     if (r) return r;
@@ -264,7 +275,7 @@ function reader(opts) {
           const t = ev.target instanceof Element ? ev.target : null;
           if (!t) return;
           const el = t.closest(CONTROLES) || t.closest('h1,h2,h3,h4,label,th,li,td') || t;
-          const nome = nomeAcessivel(el) || limpo(el.innerText).slice(0, 80);
+          const nome = nomeOuTexto(el);
           if (!nome || nome.length > 80) return;
           const r = el.getBoundingClientRect();
           const tag = el.tagName;
@@ -293,19 +304,19 @@ function reader(opts) {
         }
       }
     }
-    const nome = nomeAcessivel(el) || limpo(el.innerText).slice(0, 80);
+    const nome = nomeOuTexto(el);
     return { rotulo: nome.length <= 80 ? nome : '', ...caixa(el) };
   }
   if (o.alvos) {
     // Também diz o que está em foco (o último botão/campo clicado), para a explicação acompanhar o clique.
     const a = document.activeElement;
-    const foco = a && a !== document.body && a !== document.documentElement ? (nomeAcessivel(a) || limpo(a.innerText).slice(0, 80)) : '';
+    const foco = a && a !== document.body && a !== document.documentElement ? nomeOuTexto(a) : '';
     return { largura: innerWidth, altura: innerHeight, caixas: o.alvos.map((t) => achar(t)), foco, url: location.href };
   }
   if (o.conferir) {
     // Conferência do manual: o nome real do elemento de cada alvo ('' = não existe hoje) e os nomes de tudo que é clicável.
     o.elemento = true;
-    const achados = o.conferir.map((t) => { const el = achar(t); return el ? (nomeAcessivel(el) || limpo(el.innerText)).slice(0, 80) : ''; });
+    const achados = o.conferir.map((t) => { const el = achar(t); return el ? nomeOuTexto(el).slice(0, 80) : ''; });
     o.elemento = false;
     const vistos = new Set(); const nomes = [];
     for (const el of [...document.querySelectorAll(CONTROLES + ',h1,h2,h3,h4,legend,[role=heading]')].filter(visivel).slice(0, 600)) {

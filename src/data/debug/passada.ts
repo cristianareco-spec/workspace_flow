@@ -18,7 +18,7 @@ export type Fim = '' | 'completa' | 'limite' | 'parada' | 'entrar' | 'caiu';
 export type Passada = {
   telas: TelaDebug[]; /** Endereços que dão numa tela que já está na lista. */ apelidos: Record<string, string>;
   casa: string; limite: number; comecou: number; acabou?: number; fim: Fim;
-  /** O que parece sair, apagar ou baixar: nunca é aberto, e a pessoa fica sabendo. */ pulados: { nome: string; href: string }[];
+  /** O que parece apagar, enviar, baixar ou sair: nunca é aberto, e a pessoa fica sabendo. */ pulados: { nome: string; href: string }[];
   /** A pessoa disse que o sistema não pede entrada, ou que é para seguir de fora. */ deFora?: boolean;
   /** Uma visita caiu na entrada. Antes de seguir, a primeira tela é aberta de novo: ou a sessão acabou, ou é só esta. */ duvida?: { chaves: string[]; conferindo: boolean };
   /** Visitas seguidas em que nada respondeu. */ mudas: number;

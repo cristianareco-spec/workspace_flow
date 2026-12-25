@@ -97,6 +97,7 @@ export type MotorDebug = {
   resultado: (id: string) => Promise<string | null>;
   /** `fotos`: as que ficam. Sem a lista, nenhuma é apagada. */ guardarResultado: (id: string, json: string, fotos?: string[]) => Promise<{ onde: 'disco' | 'memoria'; visto: number }>;
   /** Procura a descrição da API: no endereço dado (serve a página de documentação), ou nos lugares de costume do sistema. */ apiLer: (id: string, url?: string, o?: { palavra?: boolean }) => Promise<{ url?: string; texto?: string; status?: number; erro?: string; /** Abriu, mas é outra coisa. */ outra?: boolean; /** Quantos lugares foram olhados. */ olhei?: number }>;
+  /** A pessoa fechou a folha: a leitura em curso para, e nada mais é pedido. */ apiParar: (id: string) => Promise<void>;
   /** Guarda (ou esquece) a chave da API. Ela não volta para a tela. */ apiChave: (id: string, c: { tipo: 'bearer' | 'chave'; cabecalho?: string; valor: string } | null) => Promise<'disco' | 'memoria' | ''>;
   /** Uma chamada que só lê, com o tíquete de `comecar`. */ apiChamar: (vez: string, o: { url: string; forma?: Forma; pagina?: boolean; fechada?: boolean }) => Promise<VeioApi>;
 };

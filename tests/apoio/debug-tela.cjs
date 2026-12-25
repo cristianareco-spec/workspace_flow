@@ -30,6 +30,7 @@ function motorDeMentira(F, cfg) {
     },
     // a API: a descrição que a loja publica e o que cada chamada respondeu ao motor de verdade. `semApi`: ela não publica nada. `naApi`: toda chamada responde isto
     apiLer: async (id, url, o) => { F.reg('debug.apiLer', id, url ?? '', copia(o)); await dorme(D.lendo); if (D.semApi) return { olhei: 24 }; const { api } = await provas, dela = `${new URL(acha(id).url).origin}/api/openapi.json`; return !url || url === dela ? { url: dela, texto: api.texto, olhei: 3 } : { url, status: 404, olhei: 1 }; },
+    apiParar: async (id) => { F.reg('debug.apiParar', id); },
     apiChave: async (id, c) => { F.reg('debug.apiChave', id, copia(c)); D.temChave = !!c; return c ? 'disco' : ''; },
     apiChamar: async (vez, o) => { F.reg('debug.apiChamar', o.url); await dorme(D.chamada); if (!valendo.has(vez)) throw new Error('A visita parou.'); if (D.naApi) return copia(D.naApi); const { api } = await provas, c = new URL(o.url).pathname; return copia((D.depois.includes(c) && api.depois[c]) || api.antes[c] || { ms: 30, status: 404 }); },
     parar: async (vez) => { valendo.delete(vez); }, foto: async (_id, k, qual) => foto(k, qual === 'mini'), resultado: async (id) => D.resultados[id] ?? null,

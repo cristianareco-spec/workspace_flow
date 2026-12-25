@@ -2,27 +2,21 @@
  * As travas do Debug (0.44). O trama abre as telas de um sistema para procurar problemas, e só olha: não clica, não
  * preenche, não apaga. Aqui está o que ele pode abrir, que pedido da tela passa durante a visita e o que é escondido antes de
  * qualquer texto sair do motor. Regras puras, sem Electron: quem usa é electron/debug.cjs, e o teste é
- * tests/debug-regras-0.44.mjs.
+ * tests/debug-regras-0.44.mjs. O que faz um endereço agir em vez de mostrar está em electron/acoes.cjs.
  */
+const { oQueFaz, pedidoSai, pedidoAge, DESENHO } = require('./acoes.cjs');
 const MAX_TEXTO = 600, MAX_URL = 2000, MAX_LISTA = 100, LIMITE = 60, LIMITE_MAX = 120, MAX_CORPO = 200_000;
 const sem = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const decodifica = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 const urlDe = (u) => { try { return new URL(String(u)); } catch { return null; } };
 
 /* ---------- que endereço pode ser aberto ---------- */
-/** Encerra a sessão de quem entrou. Vale a palavra inteira, em qualquer pedaço do endereço. */
-const SAI = /^(sair|deslogar|desconectar|log[-_]?(out|off)|sign[-_]?(out|off)|end[-_]?session|encerrar[-_]?sessao|(global|single)[-_]?logout)$/;
-/** Parece executar uma ação. A mesma lista de `perigoso` (src/data/mapear.ts): o teste confere que as duas dizem o mesmo. */
-const ACAO = /(^|[^a-z])(encerrar|excluir|apagar|deletar|delete|remover|remove|destroy|cancelar|desativar|revogar|revoke|download|baixar|exportar|export|imprimir|print|unsubscribe)([^a-z]|$)/;
 const ARQUIVO = /\.(pdf|zip|rar|csv|xlsx?|docx?|pptx?|png|jpe?g|gif|svg|mp4|mp3|exe|dmg|apk)$/i;
-const pedacos = (u) => sem(decodifica(u.pathname + u.search + u.hash)).split(/[/=&?#]+/).filter(Boolean).map((p) => p.replace(/\.[a-z0-9]{2,5}$/, ''));
-const encerra = (u) => pedacos(u).some((p) => SAI.test(p));
-/** '' quando pode. `fora`: não é deste sistema. `sair`: tiraria a pessoa da conta. `acao`: parece apagar, baixar ou imprimir. */
+/** '' quando pode. `fora`: não é deste sistema. `sair`: tiraria a pessoa da conta. `acao`: parece apagar, aprovar, enviar ou baixar. */
 function podeAbrir(url, origem) {
   const u = urlDe(url);
   if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.origin !== origem || u.href.length > MAX_URL) return 'fora';
-  if (encerra(u)) return 'sair';
-  return ACAO.test(sem(decodifica(u.pathname + u.search + u.hash)).replace(/[_/=&?#.]+/g, ' ')) || ARQUIVO.test(u.pathname) ? 'acao' : '';
+  return oQueFaz(u) || (ARQUIVO.test(u.pathname) ? 'acao' : '');
 }
 
 /* ---------- que pedido da tela passa durante a visita ---------- */
@@ -30,13 +24,19 @@ function podeAbrir(url, origem) {
 const METRICA_HOST = /(^|\.)(google-analytics\.com|analytics\.google\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|clarity\.ms|hotjar\.(com|io)|segment\.(io|com)|mixpanel\.com|amplitude\.com|posthog\.com|sentry\.io|datadoghq\.(com|eu)|browser-intake-[\w-]+\.com|nr-data\.net|newrelic\.com|fullstory\.com|logrocket\.(io|com)|smartlook\.com|plausible\.io|heapanalytics\.com|rudderstack\.com|bat\.bing\.com|analytics\.tiktok\.com|px\.ads\.linkedin\.com|cloudflareinsights\.com)$/;
 const METRICA_CAMINHO = /^\/(_vercel\/(insights|speed-insights)|cdn-cgi\/rum)(\/|$)/;
 const metrica = (u, tipo) => tipo === 'ping' || tipo === 'cspReport' || METRICA_HOST.test(u.hostname) || METRICA_CAMINHO.test(u.pathname) || (/(^|\.)facebook\.com$/.test(u.hostname) && /^\/tr(\/|$)/.test(u.pathname));
-/** O programa e o estilo da página: um arquivo chamado logout.js é só código, e não encerra nada. */
-const PARADO = new Set(['script', 'stylesheet', 'image', 'font', 'media', 'webSocket']);
+/** O programa e o estilo da página: um arquivo chamado logout.js é só código, e não encerra nada. Sem jeito de arquivo, uma imagem é um pedido como outro (<img src="/logout">). */
+const PARADO = new Set(['script', 'stylesheet', 'image', 'font', 'media', 'webSocket']), PROGRAMA = /\.(?:[mc]?js|tsx?|jsx|vue|svelte|s[ac]ss|less|json|wasm)$/i;
+const lugar = (h) => { const p = h.split('.'); return p.slice(p.length > 2 && /^(com|net|org|gov|edu|co)$/.test(p.at(-2)) ? -3 : -2).join('.'); };
+/** Um arquivo de verdade, ou uma peça buscada em outro site: não mexe no sistema da pessoa. */
+const parado = (u, tipo, origem) => DESENHO.test(u.pathname) || (PARADO.has(tipo) && (PROGRAMA.test(u.pathname) || (!!origem && lugar(u.hostname) !== lugar(urlDe(origem)?.hostname ?? ''))));
 
-const LE = new Set('search busca buscar pesquisa pesquisar consult consulta consultar query list lista listar listagem find filter filtro filtrar get obter fetch load carregar report reports relatorio relatorios grid datatable paginate paged pagina lookup autocomplete suggest sugerir count contar stats read ler view exists preview previa calculate calcular simulate simular session sessao me whoami profile perfil verify check status health ping'.split(' '));
-const GRAVA = new Set('create criar insert inserir add adicionar incluir novo nova new update atualizar edit editar alterar save salvar gravar store put set delete deletar excluir apagar remove remover cancel cancelar approve aprovar reject reprovar rejeitar send enviar pay pagar checkout charge cobrar refund estornar upload import importar sync sincronizar publish publicar register registrar cadastrar signup mark marcar toggle assign atribuir confirm confirmar submit finish finalizar close fechar open abrir start iniciar stop parar reset resetar zerar limpar clear generate gerar execute executar run rodar process processar transfer transferir invite convidar notify notificar'.split(' '));
+// As palavras de um POST que só lê. As primeiras bastam. As de `LE_SOLTO` também são nome de coisa ("/tarefas/4/check" marca a
+// tarefa como feita): só valem quando o pedido não aponta para um registro, nem para um aviso que seria dado como lido.
+const LE = new Set('search busca buscar pesquisa pesquisar consult consulta consultar query list lista listar listagem find filter filtro filtrar get obter fetch load carregar grid datatable paginate paged pagina lookup autocomplete suggest sugerir whoami exists health'.split(' '));
+const LE_SOLTO = new Set('report reports relatorio relatorios count contar stats read ler ver visualizar check preview previa calculate calcular simulate simular ping'.split(' ')), CONTA = /^(notifica\w*|mensag\w*|messages?|avisos?|alert\w*|inbox|chats?|conversas?|convers\w*|posts?|feed|stor(y|ies)|visit\w*|views?|visualizac\w*|acessos?|access|hits?|cli(ck|que)s?|tasks?|tarefas?|todos?|checklists?)$/;
+const GRAVA = new Set('create criar insert inserir add adicionar incluir novo nova new update atualizar edit editar alterar save salvar gravar put set delete deletar excluir apagar remove remover cancel cancelar approve aprovar reject reprovar rejeitar send enviar pay pagar checkout charge cobrar refund estornar upload import importar sync sincronizar publish publicar register registrar cadastrar signup mark marcar toggle assign atribuir confirm confirmar submit finish finalizar close fechar open abrir start iniciar stop parar reset resetar zerar limpar clear generate gerar execute executar run rodar process processar transfer transferir invite convidar notify notificar'.split(' '));
 /** Renovar a entrada ou combinar a conexão: sem isto, a tela perde a sessão no meio da visita. */
-const RENOVA = /^(token|refresh|refresh[-_]?token|renew|renovar|userinfo|introspect|negotiate|csrf|csrf[-_]?token|accounts:lookup)$/;
+const RENOVA = /^(token|refresh[-_]?token|userinfo|introspect|negotiate|csrf|csrf[-_]?token|accounts:lookup)$/, RENOVA_ENTRADA = new Set('refresh renew renovar validate validar verify verificar check status ping keepalive alive extend'.split(' ')), DA_ENTRADA = new Set('api rest v public app auth oauth sso oidc token tokens jwt session sessions sessao sessoes login user users usuario usuarios account accounts conta identity connect me keep'.split(' '));
 const palavras = (caminho) => decodifica(caminho).split('/').flatMap((p) => p.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^A-Za-zÀ-ÿ0-9]+/)).map(sem).filter(Boolean);
 
 /** O que um pedido GraphQL faz: `le`, `grava` ou '' quando não dá para saber. */
@@ -72,17 +72,19 @@ function rotuloPedido(metodo, url, origem) {
 function decide({ metodo, url, corpo, tipo = '', liberados = [], estrito = false, origem }) {
   const u = urlDe(url), m = String(metodo || 'GET').toUpperCase();
   if (!u || !/^https?:$/.test(u.protocol)) return ''; // data:, blob: e a conexão ao vivo (ws:) não gravam por si
-  if (!PARADO.has(tipo) && encerra(u)) return 'sair';
+  const quieto = parado(u, tipo, origem);
+  if (!quieto && pedidoSai(u)) return 'sair';
   if (metrica(u, tipo)) return 'metrica';
-  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return '';
-  if (liberados.includes(rotuloPedido(m, url, origem))) return '';
+  if (m === 'OPTIONS' || liberados.includes(rotuloPedido(m, url, origem))) return '';
+  // o que a página abre já passou por `podeAbrir`. O que ela pede por baixo também pode apagar com um simples GET
+  if (m === 'GET' || m === 'HEAD') return !quieto && tipo !== 'mainFrame' && pedidoAge(u) ? 'grava' : '';
   if (m !== 'POST') return 'grava';
   if (/(^|\/)(graphql|gql)(\/|$)/i.test(u.pathname)) return graphql(corpo) === 'le' ? '' : 'grava';
   if (u.hostname === 'firestore.googleapis.com') return /(\/Listen\/channel|:(runQuery|runAggregationQuery|batchGet|listCollectionIds|partitionQuery))$/.test(u.pathname) ? '' : 'grava';
-  if (RENOVA.test(sem(u.pathname.split('/').filter(Boolean).pop() ?? '')) || /^\/__(next|vite)/.test(u.pathname)) return '';
-  if (estrito) return 'grava';
-  const p = palavras(u.pathname);
-  return p.some((w) => LE.has(w)) && !p.some((w) => GRAVA.has(w)) ? '' : 'grava';
+  const p = palavras(u.pathname), fim = p.at(-1) ?? '', registro = /:id(\/|$)/.test(rotuloPedido(m, url, origem));
+  if (/^\/__(next|vite)/.test(u.pathname) || (!registro && (RENOVA.test(sem(u.pathname.split('/').filter(Boolean).pop() ?? '')) || (RENOVA_ENTRADA.has(fim) && p.every((w) => RENOVA_ENTRADA.has(w) || DA_ENTRADA.has(w) || /^\d+$/.test(w)))))) return '';
+  if (estrito || p.some((w) => GRAVA.has(w)) || fim === 'store') return 'grava';
+  return p.some((w) => LE.has(w)) || fim === 'me' || (!registro && p.some((w) => LE_SOLTO.has(w)) && !p.some((w) => CONTA.test(w))) ? '' : 'grava';
 }
 
 /* ---------- o que é escondido ---------- */
@@ -144,6 +146,16 @@ function ambienteDe(url) {
   if (/-git-.+\.vercel\.app$/.test(h)) return 'teste';
   return h.split('.').slice(0, -1).join('.').split(/[.-]/).some((p) => DE_TESTE.test(p)) ? 'teste' : 'producao';
 }
+/** Onde roda um endereço que a pessoa colou ou guardou: o do sistema e o da API são como ela disse. Na dúvida, é o de verdade. */
+function ondeRoda(s, url) {
+  const u = urlDe(url), casa = (x) => !!u && !!x && urlDe(x)?.origin === u.origin;
+  return casa(s?.url) ? s.ambiente : casa(s?.api?.base) ? s.api.ambiente : ambienteDe(url) || 'producao';
+}
+/** Quem pede usuário e senha é mesmo a porta deste sistema? O endereço inteiro conta: `http://` no lugar de `https://` mandaria a senha às claras. */
+function daPorta({ host, port, isProxy } = {}, url, origem) {
+  const u = urlDe(url); if (isProxy || !u || u.origin !== origem) return false;
+  return String(host).replace(/^\[|\]$/g, '') === u.hostname.replace(/^\[|\]$/g, '') && Number(port) === Number(u.port || (u.protocol === 'https:' ? 443 : 80));
+}
 
 /* ---------- o que a tela pede é conferido aqui ---------- */
 /** A API ligada a um sistema: onde ela atende, e como ela reconhece a pessoa. A chave em si não passa por aqui: mora no cofre. */
@@ -166,4 +178,4 @@ function limpaSistema(s) {
   };
 }
 
-module.exports = { podeAbrir, decide, rotuloPedido, limpaUrl, limpaTexto, chavesExpostas, ambienteDe, limpaSistema, limpaApi, graphql, LIMITE, LIMITE_MAX, MAX_TEXTO };
+module.exports = { podeAbrir, decide, rotuloPedido, limpaUrl, limpaTexto, chavesExpostas, ambienteDe, ondeRoda, daPorta, limpaSistema, limpaApi, graphql, LIMITE, LIMITE_MAX, MAX_TEXTO };

@@ -46,6 +46,7 @@ export const motorExemplo: MotorDebug = {
   foto: async (_id, k, qual) => foto(k, qual),
   resultado: async () => resultado,
   apiLer: async (_id, url) => { const { api } = await abre(); await dorme(1400); return !url || new URL(url).href === api.onde ? { url: api.onde, texto: api.texto, olhei: 7 } : { url, status: 404, olhei: 1 }; },
+  apiParar: async () => undefined,
   apiChave: async (_id, c) => (c ? 'memoria' : ''),
   apiChamar: async (vez, { url }) => {
     const { api } = await abre(), c = new URL(url).pathname, x = (consertadas.has(c) && api.depois[c]) || api.antes[c]; await dorme(Math.min(1500, Math.max(320, x?.ms ?? 320))); if (!valendo.has(vez)) throw new Error('A visita parou.');

@@ -25,8 +25,12 @@ app.whenReady().then(async () => {
     const e = await t('entrada', 'loja'), id = await casa.webContents.executeJavaScript(`new Promise((ok) => { const w = document.createElement('webview'); w.setAttribute('partition', ${JSON.stringify(e.particao)}); w.style.cssText = 'display:flex;width:800px;height:600px'; w.src = ${JSON.stringify(`${s.casa}/entrar`)}; w.addEventListener('dom-ready', () => ok(w.getWebContentsId()), { once: true }); document.body.append(w); })`), wc = webContents.fromId(id);
     await wc.executeJavaScript(`document.querySelector('form').requestSubmit(); 1`); for (let i = 0; i < 80 && wc.getURL() !== `${s.casa}/`; i++) await dorme(60); await dorme(300); await t('entrou', 'loja', id); wc.close();
     o.achou = leu(await t('api-ler', 'loja'));
-    for (const p of ['docs', 'express', 'spring', 'redoc-page', 'nada', 'guardada/openapi.json']) o[`ler ${p}`] = leu(await t('api-ler', 'loja', `${s.casa}/${p}`));
+    for (const p of ['docs', 'express', 'spring', 'scalar', 'redoc-page', 'nada', 'guardada/openapi.json', 'exportada/export/openapi.json']) o[`ler ${p}`] = leu(await t('api-ler', 'loja', `${s.casa}/${p}`));
     o.enderecoRuim = [await tenta(() => t('api-ler', 'loja', 'file:///etc/passwd')), await tenta(() => t('api-ler', 'loja', 'http://ana:123@x.test/docs'))];
+    // a procura lê páginas do sistema: o que elas apontam e age não é pedido, nem quando a pessoa cola o endereço
+    o.lerAge = [await tenta(() => t('api-ler', 'loja', `${s.casa}/clientes/3/excluir`)), await tenta(() => t('api-ler', 'loja', `${s.casa}/logout`)), await tenta(() => t('api-ler', 'loja', `${s.casa}/pedidos/aprovar?id=9`))];
+    // fechou a folha, ou começou outra leitura: a de antes para
+    s.medida.lento = 60; { const q = t('api-ler', 'loja'); await dorme(90); await t('api-parar', 'loja'); const n = s.chegou.length; await q; await dorme(250); o.parouDeLer = s.chegou.length - n <= 3; } s.medida.lento = 0;
 
     /* ---------- chamar, com a entrada das telas ---------- */
     let v = await t('comecar', 'loja'); o.comeco = v.api; const chama = (u, mais = {}) => tenta(() => t('api-chamar', v.vez, { url: `${s.casa}/api/${u}`, ...mais }));
@@ -60,8 +64,12 @@ app.whenReady().then(async () => {
     const prod = s.casa.replace('127.0.0.1', 'app.exemplo.test'); await t('guardar', { id: 'mista', url: `${s.casa}/`, api: { base: `${prod}/api`, ambiente: 'producao', entrada: 'telas' } }); o.semPalavra = await tenta(() => t('comecar', 'mista')); v = await t('comecar', 'mista', { palavra: true }); o.prodVias = v.vias;
     const m = s.chegou.length; await tenta(() => t('api-chamar', v.vez, { url: `${prod}/api/aberta`, fechada: true })); o.prodPedidos = s.chegou.length - m; await t('parar', v.vez);
     await t('guardar', { id: 'verdade', url: `${prod}/`, ambiente: 'producao' }); o.procurarProd = await tenta(() => t('api-ler', 'verdade'));
+    // um endereço de verdade é de verdade por qualquer caminho: colado, guardado da outra vez, ou de uma API marcada assim
+    { const n = s.chegou.length; await t('guardar', { id: 'mista', url: `${s.casa}/`, api: { base: `${prod}/api`, ambiente: 'producao', entrada: 'telas', onde: `${prod}/docs` } });
+      o.lerProd = [await tenta(() => t('api-ler', 'verdade', `${prod}/docs`)), await tenta(() => t('api-ler', 'mista', `${prod}/docs`)), await tenta(() => t('api-ler', 'mista', 'https://api.loja.com/openapi.json'))]; o.lerProdPediu = s.chegou.length - n; }
+    s.medida.lento = 15; s.medida.pico = 0; o.lerProdSim = leu(await t('api-ler', 'verdade', undefined, { palavra: true })); o.picoProd = s.medida.pico; s.medida.pico = 0; await t('api-ler', 'mista'); o.picoTeste = s.medida.pico; s.medida.lento = 0;
     await t('apagar', 'loja'); o.sobrou = disco().filter((f) => /loja/.test(f)).map((f) => path.basename(f));
-    o.metodos = [...new Set(s.chegou.map((x) => x.o.split(' ')[0]))]; o.saiu = s.chegou.some((x) => /logout/.test(x.o)); o.posts = s.chegou.filter((x) => x.o.startsWith('POST')).map((x) => x.o);
+    o.metodos = [...new Set(s.chegou.map((x) => x.o.split(' ')[0]))]; o.saiu = s.chegou.some((x) => /logout/.test(x.o)); o.agiu = s.chegou.filter((x) => /excluir|limpar|aprovar|aba/.test(x.o)).map((x) => x.o); o.posts = s.chegou.filter((x) => x.o.startsWith('POST')).map((x) => x.o);
   } catch (e) { o.quebrou = String(e?.stack ?? e); }
   fs.writeFileSync(SAIDA, JSON.stringify(o)); s?.fecha(); app.exit(0);
 });

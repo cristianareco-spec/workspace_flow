@@ -4,7 +4,7 @@
  * O arquivo vem de fora: é lido como dado, com limite em tudo (quantas chamadas, quão fundo vai um tipo). Uma coleção do Postman
  * costuma levar a chave de quem a exportou: dela só saem nomes, endereços e exemplos que não parecem segredo.
  */
-import { perigoso } from '../mapear.ts';
+import { ageNaApi } from '../acoes.ts';
 import { ambienteDe } from './sistema.ts';
 import type { ApiLigada, ChamadaApi, DadoApi, Descricao, EntradaApi, Forma } from './tipos.ts';
 
@@ -141,8 +141,15 @@ export function chamadaDe(api: Pick<ApiLigada, 'base' | 'chamadas'>, metodo: str
   const k = `${api.base} ${metodo} ${url}`; if (p.ja.has(k)) return p.ja.get(k);
   const u = urlDe(url), c = !u || u.origin !== urlDe(api.base)?.origin || u.pathname.length > 2000 ? undefined : p.l.find((x) => x.c.metodo === metodo && x.re.test(u.pathname))?.c; p.ja.set(k, c); return c;
 }
-/** Por que esta chamada não é feita. `grava`: mudaria alguma coisa. `acao`: parece sair, apagar ou baixar. */
-export const porqueNao = (c: ChamadaApi): '' | 'grava' | 'acao' => (c.metodo !== 'GET' ? 'grava' : perigoso('', `http://x${c.caminho.replace(/%/g, '')}`) ? 'acao' : '');
+/** Por que esta chamada não é feita. `grava`: mudaria alguma coisa. `acao`: parece apagar, enviar, baixar ou sair. */
+export const porqueNao = (c: Pick<ChamadaApi, 'metodo' | 'caminho'>): '' | 'grava' | 'acao' => (c.metodo !== 'GET' ? 'grava' : age(c.caminho) ? 'acao' : '');
+const jaVistos = new Map<string, boolean>();
+/** O caminho da descrição, com "{id}" no lugar do registro. A tela pergunta isto a cada resposta que chega: cada caminho é olhado uma vez. */
+function age(caminho: string): boolean {
+  let r = jaVistos.get(caminho); if (r !== undefined) return r;
+  try { const [c, b = ''] = caminho.split(/\?(.*)/s); r = !!ageNaApi({ pathname: c, search: b, hash: '' }); } catch { r = true; }
+  if (jaVistos.size > 5000) jaVistos.clear(); jaVistos.set(caminho, r); return r;
+}
 
 /* ---------- com que valor chamar ---------- */
 /** `vistos`: endereços que as telas pediram. `ids`: o primeiro registro que cada lista mostrou, pelo caminho dela. */

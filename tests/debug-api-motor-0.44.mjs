@@ -27,6 +27,9 @@ igual(o.achou, { url: '/swagger/v1/swagger.json', titulo: 'API do ensaio' }, 'de
 igual([o['ler docs'], o['ler guardada/openapi.json']], [{ url: '/guardada/openapi.json', titulo: 'API do ensaio' }, { url: '/guardada/openapi.json', titulo: 'API do ensaio' }], 'pela página de documentação ou direto, com a entrada da pessoa');
 igual([o['ler express'], o['ler spring']], [{ url: '/swagger-ui-init.js', titulo: 'Com "aspas" e { chave }' }, { url: '/escondida', titulo: 'API do ensaio' }], 'escrita dentro do programa da página, ou atrás de um arquivo de configuração');
 igual([o['ler redoc-page'], o['ler nada']], [{ status: 200, outra: true }, { status: 404 }], 'uma página que aponta para outro endereço não leva o trama para lá');
+igual([o['ler scalar'], o['ler exportada/export/openapi.json']], [{ url: '/guardada/openapi.json', titulo: 'API do ensaio' }, { url: '/exportada/export/openapi.json', titulo: 'API do ensaio' }], 'outra página de documentação, e uma descrição que se baixa: ler é só ler');
+igual(o.lerAge, Array(3).fill('NÃO: Este endereço parece executar uma ação: não é aberto.'), 'um endereço que apaga, aprova ou encerra a sessão não é lido, nem colado pela pessoa');
+igual([o.agiu, o.parouDeLer], [[], true], 'a procura não segue os botões da página, e para quando a folha fecha');
 igual(o.enderecoRuim.map((x) => x.split('. ')[0]), Array(2).fill('NÃO: Este endereço de API não serve'), 'arquivo do computador e endereço com senha não são abertos');
 
 /* ---------- chamar ---------- */
@@ -51,6 +54,8 @@ igual([o.legivel, o.chaveDisco, o.esqueceu], [[], true, [false, false]], 'nada l
 /* ---------- a de verdade ---------- */
 igual([o.semPalavra, o.prodVias, o.prodPedidos], ['NÃO: Esta API é a de verdade: a visita só começa com a sua palavra.', 1, 1], 'tela de teste com a API de verdade: só com a palavra, um pedido por vez, e nenhum sem entrada');
 igual(o.procurarProd, 'NÃO: Este é o sistema de verdade: procurar nele só com a sua palavra.', 'procurar no de verdade também pede a palavra');
+igual([o.lerProd, o.lerProdPediu], [Array(3).fill('NÃO: Este é um endereço de verdade: ler nele só com a sua palavra.'), 0], 'e ler num endereço de verdade também, colado ou guardado da outra vez: sem a palavra, nenhum pedido sai');
+igual([typeof o.lerProdSim.olhei, o.picoProd, o.picoTeste > 1], ['number', 1, true], 'com a palavra, um pedido por vez; no de teste, alguns ao mesmo tempo');
 igual([o.metodos.sort(), o.posts, o.saiu, o.sobrou], [['GET', 'POST'], ['POST /entrar'], false, []], 'de tudo o que chegou, só a pessoa gravou, ao entrar; ninguém saiu da conta; e tirar o sistema da lista não deixa nada');
 
 if (erros.length) { console.error(`debug-api-motor: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}`); process.exit(1); }

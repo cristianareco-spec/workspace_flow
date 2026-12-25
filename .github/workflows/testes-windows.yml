@@ -160,6 +160,9 @@ jobs:
       - run: npm ci
       # O que pode sair e o que fica preso, e as conclusões. Sem navegador.
       - run: node tests/debug-regras-0.44.mjs
+      # O endereço que mostra e o que age: o motor e a tela dizem o mesmo de cada um.
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/acoes-0.44.mjs
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings tests/debug-cerebro-0.44.mjs
       - if: ${{ !cancelled() }}

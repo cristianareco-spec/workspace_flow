@@ -26,7 +26,19 @@ for (const u of [`${O}/api/clientes`, `${O}/api/clientes/3`, 'https://api.exempl
 for (const m of ['PUT', 'PATCH', 'DELETE']) igual(pede(m, `${O}/api/clientes/3`), 'grava', `${m} fica segurado`);
 for (const u of ['/api/clientes', '/api/pedidos/3/aprovar', '/api/usuarios/novo', '/api/enviar-email', '/api/visto', '/api/pagamento/confirmar', '/clientes', '/rest/v1/rpc/zerar_estoque']) igual(pede('POST', O + u), 'grava', `POST ${u} fica segurado`);
 // o POST que só lê passa: muito sistema de empresa consulta assim
-for (const u of ['/api/clientes/buscar', '/api/clientes/search', '/api/relatorios/vendas/consultar', '/api/report/query', '/pedidos/listar', '/api/grid/list', '/api/auth/refresh', '/oauth2/token', '/api/session', '/signalr/negotiate', '/_blazor/negotiate', '/rest/v1/rpc/buscar_pedidos', '/api/produtos/autocomplete']) igual(pede('POST', O + u), '', `POST ${u} só lê, passa`);
+for (const u of ['/api/clientes/buscar', '/api/clientes/search', '/api/relatorios/vendas/consultar', '/api/report/query', '/pedidos/listar', '/api/grid/list', '/api/auth/refresh', '/oauth2/token', '/signalr/negotiate', '/_blazor/negotiate', '/rest/v1/rpc/buscar_pedidos', '/api/produtos/autocomplete']) igual(pede('POST', O + u), '', `POST ${u} só lê, passa`);
+// renovar ou conferir a entrada passa; abrir e fechar uma sessão, não
+for (const u of ['/api/session/refresh', '/api/session/check', '/api/auth/session/status', '/api/auth/verify', '/api/token/validate', '/api/auth/me', '/refresh', '/api/ping', '/api/v1/auth/refresh-token']) igual(pede('POST', O + u), '', `POST ${u} só confere a entrada, passa`);
+for (const u of ['/api/session', '/api/sessoes', '/api/profile', '/api/perfil', '/api/subscriptions/3/renew', '/api/assinaturas/3/renovar', '/api/emprestimos/renovar', '/api/verify-email', '/api/me/password']) igual(pede('POST', O + u), 'grava', `POST ${u} muda alguma coisa, fica segurado`);
+// a mesma palavra lê uma lista e marca um registro: com o registro no endereço, é marcar
+for (const u of ['/Grid/Orders_Read', '/Home/Clientes_Read', '/api/relatorios/vendas', '/api/clientes/count', '/api/permissoes/check', '/api/notas/preview', '/api/frete/calcular', '/api/clientes/3/carregar', '/api/store/products/search', '/api/dataset/query']) igual(pede('POST', O + u), '', `POST ${u} só lê, passa`);
+for (const u of ['/api/notificacoes/read', '/api/notifications/read', '/api/mensagens/ler', '/api/posts/1/view', '/api/posts/count', '/api/tasks/4/check', '/api/tasks/check', '/api/orders/1/status', '/api/orders/status', '/api/mark-as-read', '/api/pedidos/9/calcular', '/api/posts/3/report', '/clientes/store', '/api/visitas/contar']) igual(pede('POST', O + u), 'grava', `POST ${u} deixa marca, fica segurado`);
+// um GET que age também fica: sistema antigo apaga e aprova assim
+for (const u of ['/clientes/3/excluir', '/index.php?acao=excluir&id=3', '/pedidos/9/aprovar', '/api/cache/clear', '/avisos/3/marcar-lida', '/pedidos/aprovar?id=9']) for (const m of ['GET', 'HEAD']) igual(pede(m, O + u), 'grava', `${m} ${u} age, fica segurado`);
+igual(R.decide({ metodo: 'GET', url: `${O}/clientes/3/excluir`, tipo: 'subFrame', origem: O }), 'grava', 'dentro de uma moldura também'); igual(R.decide({ metodo: 'GET', url: `${O}/clientes/3/excluir`, tipo: 'image', origem: O }), 'grava', 'e disfarçado de imagem');
+igual(pede('OPTIONS', `${O}/api/pedidos/9/aprovar`), '', 'a pergunta do navegador antes do pedido passa'); igual(pede('GET', `${O}/pedidos/9/aprovar`, undefined, { liberados: ['GET /pedidos/:id/aprovar'] }), '', 'a pessoa pode liberar um GET que só lê');
+// e o que a tela pede para se desenhar continua chegando
+for (const u of ['/api/contas/pagar', '/api/pedidos?status=aprovar', '/api/logs?tipo=excluir&campos=id,cancelar', '/api/pedidos/9/pagamentos', '/api/relatorios/exportacoes', '/api/users?select=id,lastLogoutAt', '/api/orders/open', '/api/imports/3', '/api/sync/status', '/locales/pt/sair.svg', '/api/pedidos/9/itens?ordem=enviar', '/api/exportar/modelos', '/api/v2/processos/12']) igual(pede('GET', O + u, undefined, { origem: O }), '', `GET ${u} é dado da tela, passa`);
 // a palavra de gravar manda na de ler
 for (const u of ['/api/busca/salvar', '/api/list/create', '/api/relatorio/enviar', '/api/consulta/excluir']) igual(pede('POST', O + u), 'grava', `POST ${u}: gravar vence`);
 // GraphQL: o que vale é o que está escrito no pedido
@@ -52,6 +64,11 @@ igual(pede('POST', 'https://securetoken.googleapis.com/v1/token?key=x'), '', 're
 for (const m of ['GET', 'POST', 'DELETE']) igual(pede(m, `${O}/api/logout`), 'sair', `${m} /api/logout nunca sai daqui`);
 igual(pede('POST', `${O}/auth/v1/logout?scope=local`), 'sair', 'sair do Supabase');
 igual(pede('GET', `${O}/oidc/endsession`), 'sair', 'fim de sessão');
+for (const u of ['/logoutUser', '/api/auth/logoutAll', '/doLogout', '/index.php?page=logout', '/auditoria?tipo=logout', '/sessions/7/destroy']) igual(pede('GET', O + u), 'sair', `sair, escrito de outro jeito: ${u}`);
+// uma imagem ou um programa que na verdade é a saída (truque antigo), e os que são só arquivo
+const como = (tipo, url) => R.decide({ metodo: 'GET', url: url.startsWith('/') ? O + url : url, tipo, origem: O });
+for (const [t, u] of [['image', '/logout'], ['image', '/index.php?acao=logout'], ['script', '/logout.php'], ['stylesheet', '/sair'], ['image', 'https://sso.exemplo.com/logout']]) igual(como(t, u), 'sair', `${t} ${u} encerraria a sessão`);
+for (const [t, u] of [['image', '/icones/logout.svg'], ['image', '/_next/image?url=%2Ficones%2Flogout.png&w=64'], ['script', '/src/telas/Logout.tsx?t=1'], ['script', '/assets/logout-3f2a.js'], ['stylesheet', 'https://fonts.googleapis.com/css2?family=Material+Symbols&icon_names=home,logout,delete'], ['image', 'https://img.icons8.com/ios/50/logout'], ['xhr', '/icones/logout.svg'], ['xhr', 'https://api.iconify.design/mdi.json?icons=home,logout,delete'], ['font', '/fontes/sair.woff2']]) igual(como(t, u), '', `${t} ${u} é só um desenho ou um programa`);
 // as métricas do sistema não contam a visita do trama
 for (const u of ['https://www.google-analytics.com/g/collect?v=2', 'https://o1.ingest.sentry.io/api/1/envelope/', 'https://region1.analytics.google.com/g/collect', `${O}/_vercel/insights/view`, 'https://www.facebook.com/tr/?id=1', 'https://app.posthog.com/e/']) for (const m of ['GET', 'POST']) igual(pede(m, u), 'metrica', `métrica não recebe a visita: ${u}`);
 igual(R.decide({ metodo: 'POST', url: `${O}/coleta`, tipo: 'ping' }), 'metrica', 'aviso em segundo plano (beacon)');
@@ -100,6 +117,14 @@ for (const h of ['http://localhost:3000', 'http://127.0.0.1:8080', 'http://loja.
 for (const h of ['https://staging.exemplo.com', 'https://homolog.exemplo.com.br', 'https://app-hml.exemplo.com', 'https://dev.exemplo.com', 'https://exemplo-git-ramo.vercel.app', 'https://teste.exemplo.com', 'https://qa1.exemplo.com', 'http://192.168.0.12:8080', 'http://10.1.2.3', 'https://sandbox.exemplo.com', 'http://servidor.local', 'https://exemplo-preview.pages.dev']) igual(R.ambienteDe(h), 'teste', h);
 for (const h of ['https://app.exemplo.com', 'https://exemplo.com.br', 'https://www.desenvolve.com', 'https://latest.exemplo.com', 'https://contestes.com']) igual(R.ambienteDe(h), 'producao', `na dúvida, é o de verdade: ${h}`);
 igual(R.ambienteDe('nada'), '');
+// onde roda um endereço que não é o do sistema: o que a pessoa disse vale, e na dúvida é o de verdade
+{ const s = { url: 'https://staging.loja.com/', ambiente: 'teste', api: { base: 'https://api.loja.com/v1', ambiente: 'producao' } }, dito = { url: 'https://app.loja.com/', ambiente: 'teste', api: { base: 'https://api.loja.com/v1', ambiente: 'teste' } };
+  igual(['https://staging.loja.com/x', 'https://api.loja.com/openapi.json', 'https://www.loja.com/', 'http://localhost:3000/docs', 'https://dev.loja.com/'].map((u) => R.ondeRoda(s, u)), ['teste', 'producao', 'producao', 'maquina', 'teste']);
+  igual(['https://app.loja.com/docs', 'https://api.loja.com/docs', 'https://outra.com/docs', 'nada'].map((u) => R.ondeRoda(dito, u)), ['teste', 'teste', 'producao', 'producao']); }
+// quem pede a senha é a porta do endereço, inteira: outra porta, outro nome ou a versão sem cadeado não recebem
+{ const o = 'https://staging.loja.com', q = (url, info = {}, casa = o) => R.daPorta({ host: 'staging.loja.com', port: 443, ...info }, url, casa);
+  igual([q(`${o}/a`), q('http://staging.loja.com/a', { port: 80 }), q(`${o}/a`, { isProxy: true }), q('https://outra.loja.com/a', { host: 'outra.loja.com' }), q(`${o}:8443/a`, { port: 8443 }), q(`${o}/a`, { port: 8443 }), q('nada')], [true, false, false, false, false, false, false]);
+  igual([q('http://127.0.0.1:3000/x', { host: '127.0.0.1', port: 3000 }, 'http://127.0.0.1:3000'), q('http://loja.test/', { host: 'loja.test', port: 80 }, 'http://loja.test'), q('http://[::1]:3000/', { host: '::1', port: 3000 }, 'http://[::1]:3000')], [true, true, true]); }
 
 /* ---------- o que a tela pede é conferido aqui ---------- */
 const bom = R.limpaSistema({ id: 'abc', nome: ' Minha loja ', url: `${O}/painel?x=1#y`, ambiente: 'teste', liberados: ['POST /api/x', 7, 'x'.repeat(900)], limite: 9999, lembrar: 'sim', senha: 'oi' });

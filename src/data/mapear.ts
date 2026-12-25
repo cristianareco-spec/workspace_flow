@@ -6,18 +6,18 @@
  * nunca clica em botão, nunca preenche campo, e pula qualquer endereço que pareça sair, apagar ou baixar.
  * Regras puras, sem tela.
  */
+import { oQueFaz, textoAge } from './acoes.ts';
 import type { MapaItem, MapaTela, TelaSis } from './types';
 
 export type ItemLido = { rotulo: string; tipo: MapaItem['tipo']; regiao: string; x: number; y: number; w: number; h: number; dica?: string; href?: string; obrigatorio?: boolean; desativado?: boolean };
 export type Leitura = { titulo: string; nomeDoc?: string; url: string; docW: number; docH: number; resumo?: string; itens: ItemLido[]; links: { nome: string; href: string; regiao: string }[]; foto: { file: string; width: number; height: number; cortada?: boolean } };
 
 const sem = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-/** Endereços e nomes que parecem executar uma ação: nunca são visitados. */
-const PERIGO = /(^|[^a-z])(sair|logout|log[- ]?out|sign[- ]?out|deslogar|encerrar|excluir|apagar|deletar|delete|remover|remove|destroy|cancelar|desativar|revogar|revoke|download|baixar|exportar|export|imprimir|print|unsubscribe)([^a-z]|$)/;
-const ARQUIVO = /\.(pdf|zip|rar|csv|xlsx?|docx?|pptx?|png|jpe?g|gif|svg|mp4|mp3|exe|dmg|apk)(\?|#|$)/i;
-export function perigoso(nome: string, href: string) {
+const ARQUIVO = /\.(pdf|zip|rar|csv|xlsx?|docx?|pptx?|png|jpe?g|gif|svg|mp4|mp3|exe|dmg|apk)$/i;
+/** Endereços e nomes que parecem executar uma ação: nunca são visitados. A regra está em acoes.ts, e é a mesma do motor. */
+export function perigoso(nome: string, href: string): boolean {
   let u: URL; try { u = new URL(href); } catch { return true; }
-  return PERIGO.test(sem(nome)) || PERIGO.test(sem(decodeURIComponent(u.pathname + u.search + u.hash).replace(/[_/=&?#.]+/g, ' '))) || ARQUIVO.test(u.pathname);
+  return !/^https?:$/.test(u.protocol) || !!u.username || !!u.password || u.href.length > 2000 || ARQUIVO.test(u.pathname) || oQueFaz(u) !== '' || textoAge(nome, u);
 }
 const GUARDA = new Set(['tab', 'aba', 'view', 'secao', 'section', 'modulo', 'module', 'tela', 'page_id', 'menu']);
 /**

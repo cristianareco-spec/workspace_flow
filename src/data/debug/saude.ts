@@ -139,7 +139,7 @@ export function limitesDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | nul
   const l: string[] = [], seg_ = new Set(telas.flatMap((t) => (t.prova?.segurados ?? []).filter((s) => s.porque === 'grava').map((s) => s.pedido))), fila = naFila(p);
   if (p.fim === 'limite') l.push(`Sobraram ${n(fila, 'tela', 'telas')}: a passada parou no limite de ${p.limite}.`); else if (p.fim && p.fim !== 'completa' && fila && vistas(p)) l.push(`Sobraram ${n(fila, 'tela', 'telas')} sem abrir.`);
   if (seg_.size) l.push(`${n(seg_.size, 'pedido que parece gravar ficou segurado', 'pedidos que parecem gravar ficaram segurados')}.`);
-  if (p.pulados.length) l.push(`${n(p.pulados.length, 'endereço que parece sair, apagar ou baixar não foi aberto', 'endereços que parecem sair, apagar ou baixar não foram abertos')}.`);
+  if (p.pulados.length) l.push(`${n(p.pulados.length, 'endereço que parece apagar, enviar, baixar ou sair não foi aberto', 'endereços que parecem apagar, enviar, baixar ou sair não foram abertos')}.`);
   if (api && Object.keys(api.respostas).length) {
     const daqui = juntarApis(telas, api), k = contasApi(daqui), fora = k.grava + k.acao, resta = daqui.filter((x) => x.resta).length;
     if (resta) l.push(`${resta === 1 ? 'Falta 1 chamada' : `Faltam ${resta} chamadas`} da API: a conferência parou antes do fim.`);

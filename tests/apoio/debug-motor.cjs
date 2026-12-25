@@ -55,6 +55,8 @@ app.whenReady().then(async () => {
     /* o servidor que pede usuário e senha antes de tudo */
     const p = await site.sobe({ porteiro: 'ana:123' }); fecham.push(p); await t('guardar', { id: 'porta', url: p.url }); v = await t('comecar', 'porta'); o.porta1 = cru(await t('visitar', v.vez, `${p.url}/entrar`, { primeira: true }));
     await t('porteiro', 'porta', 'ana', 'errada'); const n = p.chegou.length; o.porta2 = [cru(await t('visitar', v.vez, `${p.url}/entrar`)).status, p.chegou.length - n <= 2]; await t('porteiro', 'porta', 'ana', '123'); o.porta3 = cru(await t('visitar', v.vez, `${p.url}/entrar`)); await t('parar', v.vez);
+    // sair da conta esquece também esta senha: o navegador guarda a que deu certo, e continuaria mandando
+    { await t('sair', 'porta'); v = await t('comecar', 'porta'); o.porta4 = cru(await t('visitar', v.vez, `${p.url}/entrar`, { primeira: true })).status; await t('porteiro', 'porta', 'ana', '123'); o.porta5 = cru(await t('visitar', v.vez, `${p.url}/entrar`)).status; await t('porteiro', 'porta', ''); o.porta6 = cru(await t('visitar', v.vez, `${p.url}/entrar`)).status; await t('parar', v.vez); }
     /* o sistema de verdade só com a palavra da pessoa, e mais travado */
     const prod = await t('guardar', { id: 'prod', url: s.url.replace('127.0.0.1', 'app.exemplo.test'), ambiente: 'producao' }); o.prod = prod.ambiente; o.semPalavra = await tenta(() => t('comecar', 'prod')); v = await t('comecar', 'prod', { palavra: true }); o.prodVias = v.vias; o.prodAbre = cru(await t('visitar', v.vez, prod.url, { primeira: true })).senha; await t('parar', v.vez);
     /* o projeto deste computador usa a sessão das páginas do projeto; trocar de endereço esquece a entrada */

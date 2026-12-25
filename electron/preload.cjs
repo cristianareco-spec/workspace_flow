@@ -156,6 +156,7 @@ contextBridge.exposeInMainWorld('trama', {
     resultado: (id) => ipcRenderer.invoke('debug:resultado', id),
     guardarResultado: (id, json, fotos) => ipcRenderer.invoke('debug:resultado-guardar', id, json, fotos),
     apiLer: (id, url, o) => ipcRenderer.invoke('debug:api-ler', id, url, o),
+    apiParar: (id) => ipcRenderer.invoke('debug:api-parar', id),
     apiChave: (id, c) => ipcRenderer.invoke('debug:api-chave', id, c),
     apiChamar: (vez, o) => ipcRenderer.invoke('debug:api-chamar', vez, o),
   },

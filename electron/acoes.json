@@ -1,0 +1,24 @@
+{
+  "leia": [
+    "As palavras que dizem que um endereço age em vez de mostrar. O motor (electron/acoes.cjs) e a tela (src/data/acoes.ts) leem esta mesma lista, e tests/acoes-0.44.mjs confere os dois.",
+    "Cada item é um pedaço de expressão regular. `comeco`: a palavra começa assim (excluir, excluircliente). `inteira`: só a palavra sozinha (cancel, e não cancelamentos)."
+  ],
+  "arquivo": { "comeco": [], "inteira": ["download", "baixar", "exportar", "export", "imprimir", "print"] },
+  "sempre": {
+    "comeco": ["encerrar", "excluir", "apagar", "deletar", "eliminar", "descartar", "remover(?!ias? )", "cancelar", "desativar", "inativar", "revogar", "limpar", "zerar", "esvaziar", "expurgar", "resetar", "reiniciar", "desligar", "executar", "processar", "reprocessar", "sincronizar", "desinscrever", "descadastrar", "desinstalar", "delete(?!d |r |rs )", "remove(?!d|r|s )", "destroy(?!ed |er)", "disable(?!d )", "revoke(?!d )", "deactivate(?!d )", "erase(?!d |r)", "purge(?!d )", "uninstall(?!ed )", "unsubscribe(?!d )", "cancel(?!a|l|e)"],
+    "inteira": ["cancelall", "discard", "clear", "clear(?:all|cache|cart|logs?|data|queue)", "flush", "wipe", "truncate", "reset", "restart", "reboot", "shutdown", "exec", "execute", "disconnect", "borrar", "empty (?:trash|cart|bin|basket|cache|queue|lixeira)"]
+  },
+  "sozinha": ["seed", "migrate", "cleanup", "reindex", "rebuild"],
+  "registro": {
+    "comeco": ["aprovar", "reprovar", "desaprovar", "rejeitar", "recusar", "aceitar", "autorizar", "pagar", "cobrar", "estornar", "reembolsar", "devolver", "enviar", "reenviar", "disparar", "encaminhar", "despachar", "confirmar", "concluir", "finalizar", "fechar", "reabrir", "iniciar", "parar", "pausar", "retomar", "avancar", "retroceder", "ativar", "reativar", "bloquear", "desbloquear", "liberar", "travar", "destravar", "suspender", "banir", "arquivar", "desarquivar", "restaurar", "reverter", "desfazer", "duplicar", "clonar", "copiar", "gerar", "emitir", "faturar", "quitar", "liquidar", "conciliar", "compensar", "transferir", "mover", "marcar", "desmarcar", "alternar", "favoritar", "curtir", "publicar", "despublicar", "atribuir", "vincular", "desvincular", "notificar", "assinar", "renovar", "promover", "rebaixar", "anular", "invalidar", "salvar", "gravar", "votar", "trocar", "selecionar", "assumir", "personificar", "tornar"],
+    "inteira": ["approve", "disapprove", "reject", "decline", "accept", "refund", "pay", "send", "resend", "confirm", "finish", "reopen", "resume", "activate", "reactivate", "enable", "unblock", "unlock", "suspend", "ban", "unban", "unarchive", "restore", "revert", "rollback", "undo", "duplicate", "clone", "generate", "publish", "unpublish", "assign", "unassign", "unlink", "detach", "notify", "promote", "demote", "toggle", "acknowledge", "dismiss", "mark", "unmark", "move", "save", "upvote", "downvote", "retry", "rerun", "enroll", "unfollow", "unlike", "impersonate", "terminate", "kill", "expire", "invalidate", "baixa", "(?:alterar|mudar|atualizar|change|set|update) (?:o |de )?(?:status|estado|situacao|state)", "definir (?:como )?(?:padrao|principal)", "(?:set|make) (?:as )?(?:default|primary|admin)"]
+  },
+  "ambigua": ["archive", "block", "charge", "check", "uncheck", "close", "complete", "copy", "deploy", "dispatch", "drop", "follow", "leave", "like", "lock", "merge", "pause", "pin", "process", "run", "sign", "star", "start", "stop", "submit", "switch", "sync", "transfer", "trash", "trigger", "vote", "withdraw"],
+  "junta": { "comeco": ["adicionar", "incluir", "inserir", "importar", "convidar"], "inteira": ["add", "insert", "import", "invite"] },
+  "cria": { "comeco": ["criar", "cadastrar", "registrar", "atualizar", "alterar"], "inteira": ["create", "register", "signup", "update", "upsert", "upload", "persist"] },
+  "roda": ["cron", "run", "start", "stop", "pause", "submit", "sync", "trigger", "dispatch", "process"],
+  "abre": ["open", "abrir"],
+  "assunto": ["status", "history", "historico", "logs?", "queue", "settings", "config", "options", "types?", "templates?", "rules?", "reasons?"],
+  "texto": ["encerrar", "excluir", "apagar", "deletar", "delete", "remover", "remove", "destroy", "cancelar", "desativar", "revogar", "revoke", "download", "baixar", "exportar", "export", "imprimir", "print", "unsubscribe"],
+  "fim": ["encerrar", "finalizar", "terminar", "fechar", "excluir", "apagar", "remover", "revogar", "invalidar", "expirar", "limpar", "end", "kill", "destroy", "close", "expire", "invalidate", "revoke", "delete", "remove", "clear", "terminate"]
+}
