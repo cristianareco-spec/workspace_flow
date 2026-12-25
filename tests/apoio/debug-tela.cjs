@@ -35,7 +35,7 @@ function motorDeMentira(F, cfg) {
     apiParar: async (id) => { F.reg('debug.apiParar', id); },
     apiChave: async (id, c) => { F.reg('debug.apiChave', id, copia(c)); D.temChave = !!c; return c ? 'disco' : ''; },
     apiChamar: async (vez, o) => { F.reg('debug.apiChamar', o.url); await dorme(D.chamada); if (!valendo.has(vez)) throw new Error('A visita parou.'); if (D.naApi) return copia(D.naApi); const { api } = await provas, c = new URL(o.url).pathname; return copia((D.depois.includes(c) && api.depois[c]) || api.antes[c] || { ms: 30, status: 404 }); },
-    parar: async (vez) => { valendo.delete(vez); }, foto: async (_id, k, qual) => foto(k, qual === 'mini'), resultado: async (id) => D.resultados[id] ?? null,
+    parar: async (vez) => { F.reg('debug.parar', vez); valendo.delete(vez); }, foto: async (_id, k, qual) => foto(k, qual === 'mini'), resultado: async (id) => D.resultados[id] ?? null,
     guardarResultado: async (id, json, fotos) => { F.reg('debug.resultado', id, json.length, fotos?.length); D.resultados[id] = json; const visto = Date.now(), s = D.sistemas.find((y) => y.id === id); if (s) s.visto = visto; return { onde: D.config.guardar === 'memoria' ? 'memoria' : 'disco', visto }; },
   };
   // a janela do sistema que pergunta se a IA pode ver: o teste responde por `libera`

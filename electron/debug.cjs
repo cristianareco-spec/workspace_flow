@@ -6,6 +6,8 @@
  *
  * Quem entra é a pessoa, na página do próprio sistema. O trama não lê nem guarda a senha. Cada sistema tem a sua sessão, longe
  * das contas do navegador do trama, e ela some quando o app fecha. Lembrar a entrada é escolha dela, e fica no cofre.
+ * O projeto deste computador é diferente: ele usa a sessão das páginas do projeto, a mesma do Editor de telas, que o navegador
+ * guarda. Em "só até fechar", ou sem um lugar seguro para a chave, ele também ganha uma sessão só na memória.
  *
  * Nada aqui grava no sistema visitado. No sistema de verdade (produção) cada visita pede a palavra da pessoa.
  */
@@ -68,7 +70,9 @@ function setup({ getMain, DATA, electron = require('electron') }) {
   const gravarLista = () => cofre.gravar('sistemas', { config, sistemas }, { sempre: true });
   const pega = async (id) => { const s = (await carregar()).find((x) => x.id === String(id)); if (!s) throw new Error('Este sistema não está mais na lista.'); return s; };
   const daMaquina = (s) => !!s.root && s.ambiente === 'maquina';
-  const particaoDe = (s) => (daMaquina(s) ? LOCAL : `trama-debug-${s.id}`);
+  /** A pessoa deixou o Debug gravar, e este computador guarda bem a chave? Sem isso, nada vai para o disco, nem pelo navegador. */
+  const noDisco = () => config.guardar === 'cifrado' && cofre.protegido();
+  const particaoDe = (s) => (daMaquina(s) && noDisco() ? LOCAL : `trama-debug-${s.id}`);
 
   /* ---------- a sessão em que a pessoa entra ---------- */
   function sessaoDe(s) {
@@ -77,7 +81,7 @@ function setup({ getMain, DATA, electron = require('electron') }) {
       require('./identity.cjs').apply(ses); // o mesmo navegador comum das outras abas do trama
       ses.setPermissionRequestHandler((_wc, _pede, cb) => cb(false)); ses.setPermissionCheckHandler(() => false);
       ses.on('will-download', (e) => e.preventDefault());
-      prontas.set(p, s.lembrar ? repor(s, ses).catch(() => undefined) : Promise.resolve());
+      prontas.set(p, s.lembrar && !daMaquina(s) ? repor(s, ses).catch(() => undefined) : Promise.resolve());
     }
     return { ses, p, pronta: prontas.get(p) ?? Promise.resolve() };
   }
@@ -88,7 +92,13 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     if (e.origem) guardado.set(s.id, { origem: String(e.origem), sessao: texto(e.sessao), local: texto(e.local), reposto: true });
     if (!fichas.has(s.id)) fichas.set(s.id, new Map(Object.entries(e.fichas ?? {}).map(([o, h]) => [o, A.daTela(texto(h))])));
   }
-  const esquecer = async (s) => { guardado.delete(s.id); fichas.delete(s.id); viu.delete(s.id); porteiros.delete(particaoDe(s)); await cofre.apagar(`entrada-${s.id}`); const ses = session.fromPartition(particaoDe(s)); await ses.clearAuthCache().catch(() => undefined); if (!daMaquina(s)) await ses.clearStorageData().catch(() => undefined); };
+  /** `tudo`: a pessoa pediu para sair. Num projeto deste computador, isso tira a entrada dele também do Editor de telas. */
+  async function esquecer(s, { p = particaoDe(s), tudo = false } = {}) {
+    guardado.delete(s.id); fichas.delete(s.id); viu.delete(s.id); porteiros.delete(p); await cofre.apagar(`entrada-${s.id}`);
+    const ses = session.fromPartition(p), limpa = (o) => ses.clearStorageData(o).catch(() => undefined); await ses.clearAuthCache().catch(() => undefined);
+    if (p !== LOCAL) { await limpa(); return; } if (!tudo) return;
+    for (const origin of new Set([new URL(s.url).origin, s.casa ?? new URL(s.url).origin])) await limpa({ origin }); await ses.clearCache().catch(() => undefined);
+  }
   /** O servidor pede usuário e senha antes de qualquer página (comum em endereço de teste). Só na memória, e só para ele. */
   app.on('login', (e, wc, d, info, cb) => {
     if (!wc) return; const p = [...entradas].find((x) => session.fromPartition(x) === wc.session), dele = p && porteiros.get(p); if (!dele || !R.daPorta(info, d.url, dele.origem)) return;
@@ -99,7 +109,11 @@ function setup({ getMain, DATA, electron = require('electron') }) {
   /* ---------- a visita ---------- */
   const anotaGuardado = (s, g, origem) => { if (g && g.origem === origem) guardado.set(s.id, { origem, sessao: texto(g.sessao), local: texto(g.local) }); };
   const pararDe = (id) => { if (id) lendo.delete(id); else lendo.clear(); for (const [vez, c] of corridas) if (!id || c.s.id === id) parar(vez); };
-  function parar(vez) { const c = corridas.get(vez); if (!c) return; corridas.delete(vez); c.vale = false; for (const j of c.janelas) j.janela.fechar(); }
+  function parar(vez) {
+    const c = corridas.get(vez); if (!c) return; corridas.delete(vez); c.vale = false; for (const j of c.janelas) j.janela.fechar();
+    // na sessão que o navegador guarda, a cópia das páginas e das respostas não fica no disco depois da visita
+    if (c.ses === session.fromPartition(LOCAL)) void c.ses.clearCache().catch(() => undefined);
+  }
   /** O endereço que a pessoa escreveu leva a outro (https, www): depois da primeira visita, cada tela abre direto nele. */
   const escrito = (c, url) => url === c.escrito || url.startsWith(`${c.escrito}/`), naCasa = (c, url) => (c.origem !== c.escrito && escrito(c, url) ? c.origem + url.slice(c.escrito.length) : url);
   const vigiadas = new WeakSet(), comAJanela = () => { const w = getMain(); if (!w || vigiadas.has(w)) return; vigiadas.add(w); w.once('closed', () => pararDe()); };
@@ -108,7 +122,9 @@ function setup({ getMain, DATA, electron = require('electron') }) {
   const ouve = (nome, f) => ipcMain.handle(`debug:${nome}`, async (e, ...a) => { trusted(e); await carregar(); return f(...a); });
   ouve('estado', () => ({ protegido: cofre.protegido(), config, sistemas }));
   ouve('config', async (c) => {
-    const antes = config.guardar; config = { guardar: c?.guardar === 'memoria' ? 'memoria' : 'cifrado', fotos: c?.fotos !== false };
+    const antes = config.guardar, onde = sistemas.map(particaoDe); config = { guardar: c?.guardar === 'memoria' ? 'memoria' : 'cifrado', fotos: c?.fotos !== false };
+    // o projeto deste computador troca de sessão junto com a escolha: a visita em pé para, e a sessão que era só na memória some
+    for (const [i, s] of sistemas.entries()) if (onde[i] !== particaoDe(s)) { pararDe(s.id); await esquecer(s, { p: onde[i] }); }
     if (antes !== config.guardar && config.guardar === 'memoria') await cofre.tirarDoDisco(['sistemas']);
     await gravarLista(); return config;
   });
@@ -128,7 +144,7 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     const s = await pega(id); pararDe(s.id); await esquecer(s); sistemas = sistemas.filter((x) => x !== s);
     for (const n of [`r-${s.id}`, `chave-${s.id}`, `f-${s.id}/`]) await cofre.apagar(n); await gravarLista();
   });
-  ouve('esvaziar', async () => { pararDe(); for (const s of sistemas) await esquecer(s); sistemas = []; config = { guardar: 'cifrado', fotos: true }; await cofre.esvaziar(); });
+  ouve('esvaziar', async () => { pararDe(); for (const s of sistemas) await esquecer(s, { tudo: true }); sistemas = []; config = { guardar: 'cifrado', fotos: true }; await cofre.esvaziar(); });
 
   /** Prepara a sessão e diz à tela qual usar na página de entrada. */
   ouve('entrada', async (id) => { const s = await pega(id), x = sessaoDe(s); await x.pronta; return { particao: x.p, url: s.url }; });
@@ -143,7 +159,7 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     await wc.session.cookies.flushStore().catch(() => undefined); if (s.lembrar && !daMaquina(s)) await lembrar(s, wc.session);
   });
   ouve('porteiro', async (id, usuario, senha) => { const s = await pega(id), p = particaoDe(s); await session.fromPartition(p).clearAuthCache().catch(() => undefined); if (!usuario) { porteiros.delete(p); return; } porteiros.set(p, { origem: new URL(s.url).origin, usuario: String(usuario).slice(0, 200), senha: String(senha ?? '').slice(0, 500) }); tentou.clear(); });
-  ouve('sair', async (id) => { const s = await pega(id); pararDe(s.id); await esquecer(s); });
+  ouve('sair', async (id) => { const s = await pega(id); pararDe(s.id); await esquecer(s, { tudo: true }); });
 
   ouve('comecar', async (id, o = {}) => {
     // a tela de teste que conversa com a API de verdade pede o mesmo cuidado que o sistema de verdade

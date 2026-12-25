@@ -109,6 +109,19 @@ try {
     eq(await t.p.evaluate(() => window.__f.debug.visitas.length), 6, 'as telas abriram pelo endereço inteiro'); await t.fecha();
   }
 
+  if (caso('conversa')) {
+    console.log('\nO que fica guardado da conversa');
+    const t = await abre({ debug: { sistemas: [S], visita: 15 }, onde: '/debug?s=loja' }), { p } = t; await iaDe(p)('conferir_debug', { tudo: true });
+    await p.evaluate(async () => {
+      const diz = (text, input) => ({ text, calls: input ? [{ id: `c${window.__foi.length}`, name: 'ver_debug', input }] : [], note: '', raw: null, model: 'x', usage: {} }), falas = [() => diz('Vou olhar.', {}), () => diz('', { tela: '/nada' }), () => diz('Pronto, olhei.'), () => diz('De novo, pronto.')];
+      window.__foi = []; window.trama.ai.chat = async (r) => { window.__foi.push(JSON.stringify(r.messages)); return falas[window.__foi.length - 1](); }; const { useChatUI } = await import('/src/components/ChatDock.tsx'); useChatUI.getState().ask('o que está quebrado?', true);
+    });
+    const dock = p.locator('.chat-dock'); await dock.getByText('Pronto, olhei.').waitFor(); ok(/Viu 8 problemas em Loja da Ana/.test(await dock.innerText()), 'a pessoa vê o que a IA olhou', (await dock.innerText()).slice(-400)); await foto(t, 'ia-conversa');
+    await p.waitForFunction(() => window.trama.state.load().includes('Pronto, olhei.')); const visto = /api\/relatorio|T5 |\/relatorios|sk_live/, { foi, disco } = await p.evaluate(() => ({ foi: window.__foi, disco: window.trama.state.load() }));
+    ok(visto.test(foi[1]) && visto.test(foi[2]), 'enquanto responde, a IA tem o resultado inteiro', foi[1].slice(0, 300)); ok(!visto.test(disco) && /Viu 8 problemas em Loja da Ana/.test(disco) && /Não achei a tela \\"\/nada\\"\."/.test(disco), 'no disco fica só a frase do que foi feito, até na de erro', disco.match(/.{80}(api\/relatorio|T5 |\/relatorios|sk_live).{80}/)?.[0] ?? disco.match(/"chats":.{0,1800}/)?.[0]);
+    await dock.locator('textarea').fill('e agora?'); await dock.locator('textarea').press('Enter'); await dock.getByText('De novo, pronto.').waitFor(); const depois = await p.evaluate(() => window.__foi[3]); ok(!visto.test(depois) && /chame ver_debug/.test(depois), 'na pergunta seguinte ela sabe que precisa olhar de novo', depois.slice(0, 500)); await t.fecha();
+  }
+
   /* ---------- a API que a pessoa ligou ---------- */
   if (caso('api')) {
     console.log('\nA API do sistema');

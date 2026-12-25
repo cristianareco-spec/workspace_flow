@@ -1,5 +1,5 @@
 /** O sistema que a pessoa quer olhar: o endereço que ela escreveu, onde ele roda e o que isso muda. */
-import type { Ambiente, Sistema } from './tipos.ts';
+import type { Ambiente, ConfigDebug, Sistema } from './tipos.ts';
 
 export const NOME_AMBIENTE: Record<Ambiente, string> = { maquina: 'Neste computador', teste: 'De teste', producao: 'De verdade' };
 export const DIZ_AMBIENTE: Record<Ambiente, string> = {
@@ -53,6 +53,11 @@ export function nomeDoEndereco(url: string): string {
   const fora = new Set(['www', 'com', 'net', 'org', 'br', 'io', 'app', 'dev', 'co', 'gov', 'edu', 'cloud', 'online', 'site']), p = u.hostname.split('.').filter((x, i, l) => !(fora.has(x) && (i || l.length > 2)));
   const n = (p.length ? p : [u.hostname]).join(' ').replace(/[-_]+/g, ' ').trim(); return n.charAt(0).toUpperCase() + n.slice(1);
 }
+/**
+ * O projeto deste computador usa a entrada do Editor de telas, que o navegador do trama guarda: sair num é sair no outro. Em "só
+ * até fechar", ou sem um lugar seguro para a chave, ele tem a entrada dele, só na memória (electron/debug.cjs → particaoDe).
+ */
+export const entradaDoEditor = (s: Pick<Sistema, 'root' | 'ambiente'>, d: { protegido: boolean; config: ConfigDebug }) => !!s.root && s.ambiente === 'maquina' && d.protegido && d.config.guardar === 'cifrado';
 /** O mesmo formato que o motor aceita num id. */
 export const novoId = () => `s${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
 export const LIMITES = [20, 60, 120] as const;

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
 import { create } from 'zustand';
 import { useTrama } from '../data/store';
+import { doDebug, paraGuardar, primeiraFrase } from '../data/conversaGuardada';
 import { desktop, type AgentId, type AgentInfo, type ChatMsg, type Provider, type ToolCall } from '../platform';
 import { runTool } from '../ai/tools';
 import { live } from '../ai/live';
@@ -161,7 +162,7 @@ export function ChatDock() {
     const st = useTrama.getState();
     const sc = scope;
     let convo: ChatMsg[] = [...(st.chats[sc] ?? []), { role: 'user', text: `${contextLine()}\n\n${t}`, shown: t, at: Date.now() }];
-    const commit = () => useTrama.getState().setChat(sc, convo);
+    const commit = () => useTrama.getState().setChat(sc, paraGuardar(convo)); // a conversa vai para o disco: do Debug, só a frase do que foi feito
     commit();
     setText('');
     setError('');
@@ -195,7 +196,7 @@ export function ChatDock() {
             const r = await runTool(c.name, c.input, 'app', { quem: provider });
             results.push({ id: c.id, name: c.name, ok: true, output: typeof r.output === 'string' ? r.output : JSON.stringify(r.output), summary: r.summary });
           } catch (e) {
-            results.push({ id: c.id, name: c.name, ok: false, output: `Erro: ${clean(e)}`, summary: fraseDoErro(e) });
+            results.push({ id: c.id, name: c.name, ok: false, output: `Erro: ${clean(e)}`, summary: fraseDoErro(doDebug(c.name) ? primeiraFrase(clean(e)) : e) });
           }
           setRunning((r) => r.filter((x) => x.id !== c.id));
         }

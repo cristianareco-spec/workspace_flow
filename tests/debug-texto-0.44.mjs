@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { chaveTela } from '../src/data/mapear.ts';
 import { normPropostas } from '../src/data/frotaIA.ts';
 import { MAX_PEDIDO } from '../src/data/frota.ts';
+import { paraGuardar } from '../src/data/conversaGuardada.ts';
 import { limpaTexto, limpaUrl, textoIA, tudoLimpo, urlIA } from '../src/data/debug/limpeza.ts';
 import { problemas, juntarApis, telasProntas } from '../src/data/debug/saude.ts';
 import { acharApi, acharSistema, acharTela, alvosIA, apiIA, conferidoApiIA, conferidoIA, DO_SISTEMA, numerar, pedidoConserto, pedidoResumo, problemasIA, refDaTela, refDoProblema, sistemaIA, sistemasIA, telaIA } from '../src/data/debug/texto.ts';
@@ -109,6 +110,11 @@ for (const [q, porTela] of [[1, 1], [3, 1], [6, 6], [10, 4], [55, 1], [60, 3]]) 
 
 /* ---------- a IA chama pelo nome que leu ---------- */
 igual([acharSistema([SUJO], sistemasIA([SUJO], 1)[0].sistema).length, acharApi(juntarApis(telasProntas(passada(tudo), 'teste')), `GET /api/chaves/:id`)?.nome], [1, `GET /api/chaves/${CODIGO}`], 'mesmo quando um pedaço dele saiu antes');
+
+/* ---------- o que fica guardado da conversa ---------- */
+{ const cheia = [{ role: 'user', text: 'o que quebrou?', at: 1 }, { role: 'assistant', text: 'Vou ver.', calls: [{ id: 'a', name: 'ver_debug', input: { tela: 'T2' } }], at: 2 }, { role: 'tool', results: [{ id: 'a', name: 'ver_debug', ok: true, output: JSON.stringify({ problemas: ['P1 GET /api/relatorio'] }), summary: 'Viu 8 problemas em Loja da Ana' }, { id: 'b', name: 'ler_espaco', ok: true, output: 'tudo do espaço', summary: 'Leu o espaço' }, { id: 'c', name: 'conferir_debug', ok: false, output: 'Erro: Não achei a tela "/x". Há: T1 /segredo.', summary: 'Não achei a tela "/x". Há: T1 /segredo.' }], at: 3 }], g = paraGuardar(cheia), r = g[2].results;
+  igual([r.map((x) => [x.id, x.name, x.ok, x.summary]), /relatorio|segredo/.test(JSON.stringify(g))], [[['a', 'ver_debug', true, 'Viu 8 problemas em Loja da Ana'], ['b', 'ler_espaco', true, 'Leu o espaço'], ['c', 'conferir_debug', false, 'Não achei a tela "/x".']], false], 'do que o Debug mostrou, fica só a frase do que foi feito');
+  sim(/ver_debug/.test(r[0].output) && r[1].output === 'tudo do espaço' && g[0] === cheia[0] && g[1] === cheia[1], 'com o aviso de olhar de novo, e o resto da conversa como estava'); igual(cheia[2].results[0].output.includes('relatorio'), true, 'a conversa que está andando não muda'); igual(paraGuardar(g), g, 'guardar de novo dá no mesmo'); }
 
 if (erros.length) { console.error(`debug-texto: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}`); process.exit(1); }
 console.log(`debug-texto: ${n} conferências, tudo certo`);

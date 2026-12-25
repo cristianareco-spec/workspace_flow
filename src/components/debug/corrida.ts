@@ -13,7 +13,7 @@ import type { FimConferir } from '../../data/debug/andar';
 import { abertas, daPorta, novaPassada, parar, seguir, type Passada } from '../../data/debug/passada';
 import { avisoDe, juntarApis, paraComparar, resumoDe, telasProntas, vistosDe, type Antes, type TelaPronta } from '../../data/debug/saude';
 import type { QuemIA } from '../../data/debug/quem';
-import { deVerdade } from '../../data/debug/sistema';
+import { deVerdade, entradaDoEditor } from '../../data/debug/sistema';
 import type { ApiDoSistema, ApiLigada, ConfigDebug, MotorDebug, Prova, Sistema } from '../../data/debug/tipos';
 import type { XY } from '../../data/telasProjeto';
 import { fraseDoErro } from '../../data/voz';
@@ -71,7 +71,11 @@ export async function esvaziarDebug() {
   try { await desktop.debug.esvaziar(); } catch (e) { notifyErro(e, 'apagar o que o Debug guardou'); return; }
   for (const c of Object.values(useDebug.getState().corridas)) soltaFotos(c); inteiras.clear(); registros.clear(); lendo = null; useDebug.setState({ corridas: {} }); await abrirDebug();
 }
-export async function configurar(c: ConfigDebug) { try { useDebug.setState({ config: await (desktop?.debug ?? motorExemplo).config(c) }); } catch (e) { notifyErro(e, 'mudar a segurança'); } }
+export async function configurar(c: ConfigDebug) {
+  // o projeto deste computador troca de entrada junto com esta escolha: a caçada dele para antes
+  const d = useDebug.getState(), nova = { protegido: d.protegido, config: c }; for (const s of d.sistemas) if (entradaDoEditor(s, d) !== entradaDoEditor(s, nova)) pararCaca(s.id);
+  try { useDebug.setState({ config: await (desktop?.debug ?? motorExemplo).config(c) }); } catch (e) { notifyErro(e, 'mudar a segurança'); }
+}
 
 /* ---------- as fotos ---------- */
 const inteiras = new Map<string, Promise<string>>();
