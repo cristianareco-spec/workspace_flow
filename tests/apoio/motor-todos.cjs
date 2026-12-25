@@ -1,11 +1,11 @@
-// Roda todas as partes dos testes do motor da Frota, quatro por vez, cada uma no seu processo, e mostra só o que falhou.
+// Roda todas as partes dos testes do motor da Frota e do Conserto automático, quatro por vez, cada uma no seu processo, e mostra só o que falhou.
 //   node tests/apoio/motor-todos.cjs [frota-motor frota-fila …]
 // No Windows de verdade quem chama é o .github/workflows/frota-windows.yml.
 const { spawn } = require('node:child_process'); const fs = require('node:fs'); const path = require('node:path');
 const TESTES = path.join(__dirname, '..'), pedidos = process.argv.slice(2);
-const quais = pedidos.length ? pedidos : ['frota-motor', 'frota-conversa-motor', 'frota-guarda', 'frota-revisao', 'frota-juntar', 'frota-fila', ...(process.platform === 'win32' ? [] : ['frota-olhar'])];
+const quais = pedidos.length ? pedidos : ['frota-motor', 'frota-conversa-motor', 'frota-guarda', 'frota-revisao', 'frota-juntar', 'frota-fila', 'conserto-motor', 'conserto-sala', 'conserto-instantes', ...(process.platform === 'win32' ? [] : ['frota-olhar'])];
 const fila = quais.flatMap((t) => {
-  const f = path.join(TESTES, `${t}-0.41.cjs`), partes = new Set([...fs.readFileSync(f, 'utf8').matchAll(/^ {2}(?:async ([a-zA-Z_]+)\(|([a-zA-Z_]+)\(\) \{)/gm)].map((m) => m[1] || m[2]));
+  const f = ['0.41', '0.45'].map((v) => path.join(TESTES, `${t}-${v}.cjs`)).find((x) => fs.existsSync(x)), partes = new Set([...fs.readFileSync(f, 'utf8').matchAll(/^ {2}(?:async ([a-zA-Z_]+)\(|([a-zA-Z_]+)\(\) \{)/gm)].map((m) => m[1] || m[2]));
   return partes.size ? [...partes].map((p) => [f, t, p]) : [[f, t, '']];
 });
 const total = fila.length, ruins = [], inicio = Date.now();

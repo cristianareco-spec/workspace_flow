@@ -17,10 +17,14 @@ function sinal(ev, d = {}) {
 }
 if (process.env.NAO_COMECA) process.exit(1);
 let atual = null;
+// "guardar escrever a.js 1;;escrever b.js 2": o que ele faz quando o trama devolver uma falha (a primeira guardada, depois a segunda…)
+const guardadas = [];
 async function vez(prompt) {
+  let fala = 'Terminei.';
   await sinal('UserPromptSubmit', { prompt });
   const arq = (/arquivo (\S+)\. Leia e faça o que ele pede\.$/.exec(prompt) || [])[1];
-  for (const l of (arq ? fs.readFileSync(arq, 'utf8') : prompt).split('\n')) { // sem arquivo, é a pessoa digitando no terminal
+  const cru = arq ? fs.readFileSync(arq, 'utf8') : prompt, devolvido = /^O trama rodou a conferência/.test(cru);
+  for (const l of devolvido ? (guardadas.shift() ?? '').split(';;') : cru.split('\n')) { // sem arquivo, é a pessoa digitando no terminal
     const [, v, r] = /^(\w+) ?(.*)$/.exec(l) || []; if (!v) continue;
     if (v === 'escrever') { const [f, ...c] = r.split(' '); await sinal('PreToolUse', { tool_name: claude ? 'Write' : 'apply_patch', tool_input: { file_path: process.cwd() + '/' + f } }); fs.mkdirSync(require('path').dirname(f), { recursive: true }); fs.writeFileSync(f, c.join(' ').replace(/\|/g, '\n') + '\n'); await sinal('PostToolUse', { tool_name: claude ? 'Write' : 'apply_patch', tool_input: { file_path: process.cwd() + '/' + f } }); }
     if (v === 'comando') { const d = { tool_name: 'Bash', tool_input: { command: r } }; await sinal('PreToolUse', d); const x = await sinal('PermissionRequest', d); fs.appendFileSync((process.env.LOG_AGENTE || require('os').devNull), JSON.stringify({ cmd: r, r: x.hookSpecificOutput?.decision?.behavior ?? 'nada' }) + '\n');
@@ -29,12 +33,14 @@ async function vez(prompt) {
     if (v === 'noterminal') { const d = { tool_name: 'Bash', tool_input: { command: r } }; sinal('PermissionRequest', d); await new Promise((z) => setTimeout(z, 700)); atual.destroy(); await new Promise((z) => setTimeout(z, 500)); }
     if (v === 'ler') { const d = { tool_name: 'Read', tool_input: { file_path: process.cwd() + '/' + r } }; await sinal('PreToolUse', d); await sinal('PostToolUse', d); }
     if (v === 'falhar' || v === 'passar') { const d = { tool_name: 'Bash', tool_input: { command: r } }; await sinal('PreToolUse', d); await new Promise((z) => setTimeout(z, 250)); await sinal(v === 'falhar' ? 'PostToolUseFailure' : 'PostToolUse', { ...d, ...(v === 'falhar' ? { error: 'Command exited with non-zero status code 1\n1 teste falhou em Campo' } : {}) }); }
+    if (v === 'guardar') guardadas.push(r);
+    if (v === 'dizer') fala = r;
     if (v === 'esperar') await new Promise((z) => setTimeout(z, Number(r)));
     if (v === 'morrer') process.exit(3);
     if (v === 'cair') { await sinal('StopFailure', { error: 'rate_limit' }); return; } // o limite do plano acabou
     if (v === 'Resolva') for (const f of fs.readFileSync(arq, 'utf8').split('\n').filter((x) => x.startsWith('- ')).map((x) => x.slice(2))) if (!process.env.NAO_RESOLVE) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').filter((x) => !/^(<{7}|={7}|>{7})/.test(x)).join('\n'));
   }
-  await sinal('Stop', { last_assistant_message: 'Terminei.' });
+  await sinal('Stop', { last_assistant_message: fala });
 }
 if (process.env.PERGUNTA_CONFIANCA) process.stdout.write('\x1b[1mTrust\x1b[1Cthis\x1b[1Crepository?\r\n');
 process.stdin.setRawMode(true);

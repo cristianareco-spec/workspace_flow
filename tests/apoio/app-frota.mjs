@@ -44,7 +44,8 @@ export async function responderPerguntas(app, page) {
   await page.addInitScript(vigia); await page.evaluate(vigia);
 }
 
-export async function abrirFrota(pasta, { varios = false } = {}) {
+/** `arquivos` = o que mais o projeto da pessoa tem, antes de abrir o app. */
+export async function abrirFrota(pasta, { varios = false, arquivos = {} } = {}) {
   const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-app-')); const bin = path.join(T, 'bin'), proj = path.join(T, 'loja'), ud = path.join(T, 'dados');
   fs.mkdirSync(bin); fs.mkdirSync(proj);
@@ -56,7 +57,7 @@ export async function abrirFrota(pasta, { varios = false } = {}) {
     fs.writeFileSync(path.join(bin, p), `#!/bin/sh\ncase "$1" in --version) echo '${p === 'cursor-agent' ? '2026.12.15-abc' : p === 'copilot' ? 'GitHub Copilot CLI 1.0.130' : '1.1.9'}'; exit;; ${ordem}) if [ "$(cat "${T}/conta-${p}")" = sim ]; then echo '${com}'; else echo '${sem}'; ${p === 'agy' ? 'exit 1;' : ''} fi; exit;; login) echo sim > "${T}/conta-${p}"; echo entrou; exit;; esac\nexec "${process.execPath}" "${raiz}/tests/apoio/agente-falso.cjs" "$@"\n`, { mode: 0o755 });
   }
   const g = (...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@exemplo.com', ...a], { cwd: proj, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(proj, 'preco.txt'), 'um\ndois\ntres\n');
+  fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(proj, 'preco.txt'), 'um\ndois\ntres\n'); for (const [f, t] of Object.entries(arquivos)) { fs.mkdirSync(path.dirname(path.join(proj, f)), { recursive: true }); fs.writeFileSync(path.join(proj, f), t); }
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'inicio');
 
   const app = await _electron.launch({ executablePath: req('electron'), args: [process.env.APP_ASAR || raiz, '--no-sandbox', '--user-data-dir=' + ud, ...(process.env.ESCALA ? [`--force-device-scale-factor=${Number(process.env.ESCALA) || 1}`] : [])], timeout: 40000, env: ambiente(T) });

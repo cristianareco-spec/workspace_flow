@@ -226,7 +226,7 @@ function passosDe(t, evento, d, agora) {
 }
 
 /** O que o agente fez desde a última mensagem, para a conversa guardada: sem os marcos, e no máximo 40. */
-const MARCO = /^(?:voce|segue|terminou|falhou|interrompeu|caiu|passou)$/;
+const MARCO = /^(?:voce|conserta|segue|terminou|falhou|interrompeu|caiu|passou)$/;
 function vezDe(t) {
   if (t.atividade === 'abrindo') return []; // ele ainda não começou
   const l = t.passos ?? [], ate = MARCO.test(l.at(-1)?.tipo) ? l.length - 1 : l.length, i = l.slice(0, ate).findLastIndex((p) => MARCO.test(p.tipo));

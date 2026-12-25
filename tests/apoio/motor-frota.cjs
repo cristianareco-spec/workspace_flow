@@ -24,15 +24,15 @@ function projetoNovo() {
 }
 /** `extra` = ambiente do agente e do Git · `opcoes` = o que vai direto para o motor. */
 function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
-  const m = { DATA, sim: true, perguntas: [], log: path.join(T, `log-${++seq}`), mudancas: 0, ambientes: [], terminais: {}, naoMorre: false };
+  const m = { DATA, sim: true, perguntas: [], licencas: [], log: path.join(T, `log-${++seq}`), mudancas: 0, ambientes: [], terminais: {}, naoMorre: false };
   fs.writeFileSync(m.log, '');
   m.f = criarFrota({
     DATA, win: WIN, achar: (a) => (m.sem === a ? null : process.execPath),
     env: () => ({ ...process.env, HOME: T, USERPROFILE: T, ...(WIN ? {} : { GIT_CONFIG_NOSYSTEM: '1' }), // no Windows vale o Git como ele se instala: é ele que troca o fim de linha (autocrlf)
       LOG_AGENTE: m.log, ...extra }),
-    confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
+    confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.responde ? m.responde(p) : m.sim; }, licenciar: async (p) => { m.licencas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
     abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); abertos.add(p); p.onData(o.aoTexto); p.onExit((e) => { abertos.delete(p); o.aoSair(e.exitCode); }); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
-    ...opcoes,
+    folgaSala: 0, ...opcoes,
   });
   m.t = (id) => m.f.lista().find((x) => x.id === id);
   m.ate = async (id, fn, oque, ms = 9000) => { const fim = Date.now() + ms * (WIN ? 3 : 1); while (Date.now() < fim) { const t = m.t(id); if (t && fn(t)) return t; await dorme(40); } erros.push(`tempo esgotado: ${oque} → ${JSON.stringify(m.t(id))}`); return m.t(id); };
