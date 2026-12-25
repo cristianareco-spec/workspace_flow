@@ -15,6 +15,7 @@ export const PRONTO_DEV: GrupoDev[] = [
     { icone: 'chave', texto: 'As suas assinaturas', nota: 'Cinco agentes, cada um na conta dele.', guia: 'varias-assinaturas' },
     { icone: 'automacao', texto: 'Agentes em dia', nota: 'Versão nova, um clique e pronto.', guia: 'agentes-em-dia' },
     { icone: 'pacote', texto: 'Uma cópia para cada tarefa', nota: 'Um não mexe no trabalho do outro.', guia: 'frota' },
+    { icone: 'automacao', texto: 'Conserto automático', nota: 'Quebrou um teste, o agente arruma.', guia: 'conserto-automatico', destaque: true },
     { icone: 'cadeado', texto: 'Só entra o que você aprova', nota: 'Comando perigoso também pergunta.', guia: 'frota', destaque: true },
     { icone: 'cadeado-aberto', texto: 'Permissão do seu jeito', nota: 'Cada projeto lembra o que você deixa.', guia: 'permissao-projeto' },
     { icone: 'rede', texto: 'A teia ao vivo', nota: 'Quem mexe em qual arquivo, na hora.', guia: 'frota-workspace', destaque: true },
@@ -25,6 +26,7 @@ export const PRONTO_DEV: GrupoDev[] = [
     { icone: 'automacao', texto: 'Editor de telas', nota: 'Mexa na tela, o código muda junto.', guia: 'editor-telas', destaque: true },
     { icone: 'rede', texto: 'Telas do projeto', nota: 'Importou, cada tela vira um cartão.', guia: 'telas-projeto' },
     { icone: 'debug', texto: 'Debug do sistema', nota: 'Abre cada tela e acha o que quebrou.', guia: 'debug', destaque: true },
+    { icone: 'teste', texto: 'Conserto conferido', nota: 'Juntou, e ele vê se o erro sumiu.', guia: 'debug-conserto' },
     { icone: 'pipes', texto: 'Saúde da API', nota: 'Cada chamada conferida, só lendo.', guia: 'debug-api' },
     { icone: 'dev', texto: 'Editor de código', nota: 'Busca, definição e depurador.', guia: 'oficina-codigo', destaque: true },
     { icone: 'terminal', texto: 'Terminal de verdade', nota: 'No quadro, ao lado do plano.', guia: 'terminal' },
@@ -46,7 +48,7 @@ export const PRONTO_DEV: GrupoDev[] = [
 
 /** Ainda não funciona. Fica separado e com o nome certo: quem assina sabe o que recebe hoje e o que vem. */
 export const EM_CONSTRUCAO: ItemDev[] = [
-  { icone: 'automacao', texto: 'Conserto automático', nota: 'Falhou no teste, o agente arruma.' },
+  { icone: 'automacao', texto: 'Conserto pelo GitHub', nota: 'Falhou lá, o erro volta ao agente.' },
   { icone: 'rede', texto: 'Um chefe para a equipe', nota: 'Um divide o trabalho, outro revisa.' },
   { icone: 'cadeado', texto: 'Aprovar vendo a tela', nota: 'O antes e o depois, lado a lado.' },
   { icone: 'pacote', texto: 'Peças prontas no editor', nota: 'Cartões, botões e opções da IA.' },

@@ -11,8 +11,8 @@ import { GUIA } from '../docs/guia';
 import { abrirBoasvindas } from './boasvindasLoja';
 import { abrirPreparo } from '../data/preparoStore';
 
-/** Versões cujos tópicos aparecem como novidade no topo da lista. */
-const NOVAS = ['0.37', '0.38', '0.39', '0.40', '0.41', '0.42'];
+/** Versões cujos tópicos aparecem como novidade no topo da lista: da 0.37 em diante. */
+const NOVAS = [...new Set(GUIA.map((x) => x.version))].filter((v) => Number(v.split('.')[1]) >= 37).sort();
 /** Novidades no topo, da versão mais nova para a mais antiga; o resto na ordem do guia (0.29.1). */
 const ORDEM = [
   ...GUIA.filter((x) => NOVAS.includes(x.version)).sort((a, b) => NOVAS.indexOf(b.version) - NOVAS.indexOf(a.version)),
