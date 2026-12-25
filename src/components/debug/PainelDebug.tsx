@@ -9,7 +9,10 @@ import { abertas, type Passada } from '../../data/debug/passada';
 import { apisDe, conferido, limitesDe, NOME_SAUDE, problemas, resumoDe, rotaDe, type Problema, type TelaPronta } from '../../data/debug/saude';
 import { pedidoResumo } from '../../data/debug/texto';
 import type { Achado, Peso, Sistema } from '../../data/debug/tipos';
+import { useFrotaIA } from '../../data/frotaIA';
 import { AgenteVivo } from '../AgenteVivo';
+import type { Rascunho } from '../frota/acoes';
+import { CartaoProposta } from '../frota/Proposta';
 import type { IconName } from '../icons';
 import { Titulo, type TomTitulo } from '../Titulo';
 import { Icon } from '../ui';
@@ -23,7 +26,7 @@ import { ResumoIA } from './ResumoIA';
 import { MARCA_SAUDE } from './saudes';
 
 const PESOS: Record<Peso, { tom: TomTitulo; icone: IconName; nome: string }> = { quebra: { tom: 'erro', icone: 'alert', nome: 'Quebrado' }, atencao: { tom: 'atencao', icone: 'eye', nome: 'Atenção' }, dica: { tom: 'neutro', icone: 'spark', nome: 'Pode melhorar' } };
-type Props = { s: Sistema; c: Corrida; telas: TelaPronta[]; alvo: string; agora: number; /** Abre uma tela no painel, ou volta ao sistema (vazio). */ ver: (chave: string) => void; conferir: (chaves: string[]) => void; consertar: (quais: Problema[]) => void; foto: (chave: string, n?: number) => void; /** Abre a tela de verdade, com a entrada da pessoa. */ aoVivo?: (url: string) => void };
+type Props = { s: Sistema; c: Corrida; telas: TelaPronta[]; alvo: string; agora: number; /** Abre uma tela no painel, ou volta ao sistema (vazio). */ ver: (chave: string) => void; conferir: (chaves: string[]) => void; consertar: (quais: Problema[]) => void; foto: (chave: string, n?: number) => void; /** Abre a tarefa que a IA propôs, para a pessoa ler e começar. */ proposta: (r: Rascunho) => void; /** Abre a tela de verdade, com a entrada da pessoa. */ aoVivo?: (url: string) => void };
 
 export function PainelDebug(p: Props) {
   const t = p.telas.find((x) => x.chave === p.alvo);
@@ -32,12 +35,12 @@ export function PainelDebug(p: Props) {
 
 /* ---------- o sistema inteiro ---------- */
 type Aba = 'problemas' | 'telas' | 'apis';
-function Geral({ s, c, telas, ver, consertar }: Props) {
+function Geral({ s, c, telas, ver, consertar, proposta }: Props) {
   const passada = c.passada!, cacando = c.andando === 'passada', r = useMemo(() => resumoDe(passada, telas), [passada, telas]), pr = useMemo(() => problemas(telas), [telas]), apis = useMemo(() => apisDe(telas), [telas]), limites = useMemo(() => limitesDe(passada, telas), [passada, telas]);
-  const [aba, setAba] = useState<Aba>('problemas'), [marca, setMarca] = useState<Record<string, boolean>>({}), [ia, setIa] = useState<{ n: number; de: Passada } | null>(null), consertos = useConsertos(s.id);
+  const [aba, setAba] = useState<Aba>('problemas'), [marca, setMarca] = useState<Record<string, boolean>>({}), [ia, setIa] = useState<{ n: number; de: Passada } | null>(null), consertos = useConsertos(s.id), todas = useFrotaIA((e) => e.propostas), propostas = useMemo(() => todas.filter((x) => x.debug?.sistema === s.id), [todas, s.id]), propostos = useMemo(() => new Set(propostas.flatMap((x) => x.debug!.quais)), [propostas]);
   const graves = pr.filter((x) => x.achado.peso !== 'dica'), dicas = pr.filter((x) => x.achado.peso === 'dica'), mandou = consertos.problemas.size > 0, padrao: Peso | '' = graves.some((x) => x.achado.peso === 'quebra' && !consertos.problemas.has(x.id)) ? 'quebra' : mandou ? '' : 'atencao';
-  const marcado = (x: Problema) => !consertos.problemas.has(x.id) && (marca[x.id] ?? x.achado.peso === padrao), escolhidos = pr.filter(marcado), pior = telas.some((t) => t.saude === 'quebrada') ? 'quebrada' : telas.some((t) => t.saude === 'atencao') ? 'atencao' : 'boa', nome = new Map(telas.map((t) => [t.chave, t.nome]));
-  const pedirIa = () => setIa((x) => ({ n: (x?.n ?? 0) + 1, de: passada })), vistas = telas.filter((t) => t.estado === 'vista').length, /** Só a porta foi vista, ou nada respondeu: não há número que ajude. */ nada = !cacando && !abertas(passada), linha = (x: Problema) => <UmProblema key={x.id} x={x} conserto={consertos.problemas.get(x.id)} marcado={marcado(x)} onMarca={(v) => setMarca((m) => ({ ...m, [x.id]: v }))} onVer={() => ver(x.telas[0])} telas={x.telas.map((k) => nome.get(k) ?? '')} />;
+  const marcado = (x: Problema) => !consertos.problemas.has(x.id) && (marca[x.id] ?? (x.achado.peso === padrao && !propostos.has(x.id))), escolhidos = pr.filter(marcado), pior = telas.some((t) => t.saude === 'quebrada') ? 'quebrada' : telas.some((t) => t.saude === 'atencao') ? 'atencao' : 'boa', nome = new Map(telas.map((t) => [t.chave, t.nome]));
+  const pedirIa = () => setIa((x) => ({ n: (x?.n ?? 0) + 1, de: passada })), vistas = telas.filter((t) => t.estado === 'vista').length, /** Só a porta foi vista, ou nada respondeu: não há número que ajude. */ nada = !cacando && !abertas(passada), linha = (x: Problema) => <UmProblema key={x.id} x={x} conserto={consertos.problemas.get(x.id)} proposto={propostos.has(x.id)} marcado={marcado(x)} onMarca={(v) => setMarca((m) => ({ ...m, [x.id]: v }))} onVer={() => ver(x.telas[0])} telas={x.telas.map((k) => nome.get(k) ?? '')} />;
   return (<>
     <header className="dg-painel-hd">
       {cacando ? <Titulo n={2} grande tom="ia" marca={<Bicho size={22} vivo />}>Caçando problemas</Titulo> : <Titulo n={2} grande {...MARCA_SAUDE[nada ? (passada.fim === 'entrar' ? 'entrada' : passada.fim === 'caiu' ? 'quebrada' : 'fila') : r.titulo === 'Tudo funcionando' ? 'boa' : pior]}>{r.titulo}</Titulo>}
@@ -48,6 +51,7 @@ function Geral({ s, c, telas, ver, consertar }: Props) {
     {!nada && <>
     <div className="dg-corre">
       {ia && <ResumoIA key={ia.n} pedido={pedidoResumo(s, passada, telas)} velho={ia.de !== passada} onOutro={pedirIa} onFechar={() => setIa(null)} />}
+      {propostas.length > 0 && <section className="dg-bloco dg-propostas"><Titulo tom="ia" icone="spark">{propostas.length === 1 ? 'A IA propôs um conserto' : `A IA propôs ${propostas.length} consertos`}</Titulo>{propostas.map((x) => <CartaoProposta key={x.id} p={x} onAjustar={proposta} />)}</section>}
       <div className="seg dg-abas" role="tablist" aria-label="O que ver">{([['problemas', 'Problemas', graves.length], ['telas', 'Telas', telas.length], ['apis', 'APIs', apis.length]] as const).map(([v, n, q]) => <button key={v} role="tab" aria-selected={aba === v} className={aba === v ? 'on' : ''} onClick={() => setAba(v)}>{n}<b>{q}</b></button>)}</div>
       <div role="tabpanel" aria-label={aba === 'problemas' ? 'Problemas' : aba === 'telas' ? 'Telas' : 'APIs'}>
         {aba === 'problemas' && <>
@@ -67,13 +71,13 @@ function Geral({ s, c, telas, ver, consertar }: Props) {
   </>);
 }
 
-function UmProblema({ x, telas, conserto, marcado, onMarca, onVer }: { x: Problema; telas: string[]; conserto?: EstadoConserto; marcado: boolean; onMarca: (v: boolean) => void; onVer: () => void }) {
+function UmProblema({ x, telas, conserto, proposto, marcado, onMarca, onVer }: { x: Problema; telas: string[]; conserto?: EstadoConserto; /** Está numa proposta da IA que a pessoa ainda não começou. */ proposto: boolean; marcado: boolean; onMarca: (v: boolean) => void; onVer: () => void }) {
   const a = x.achado, m = PESOS[a.peso];
   return (
     <li className={`dg-pb p-${a.peso}`}>
       {conserto ? <span className="dg-ck"><AgenteVivo a={conserto.agente} size={17} /></span> : <label className="dg-ck" title="Mandar consertar"><input type="checkbox" checked={marcado} onChange={(e) => onMarca(e.target.checked)} aria-label={`Mandar consertar: ${a.titulo}`} /><i aria-hidden><Icon name="ok" size={12} /></i></label>}
       <button className="dg-li" onClick={onVer}>
-        <span><b><Icon name={m.icone} size={13} />{a.titulo}{x.novo && <span className="tag">novo</span>}</b><small className="ell">{telas[0]}{telas.length > 1 ? ` e mais ${telas.length - 1}` : ''}{conserto ? ` · ${conserto.estado === 'consertando' ? 'consertando' : conserto.estado === 'espera' ? 'espera você na Frota' : 'falta conferir'}` : ''}</small></span><Icon name="chev-r" size={14} />
+        <span><b><Icon name={m.icone} size={13} />{a.titulo}{x.novo && <span className="tag">novo</span>}</b><small className="ell">{telas[0]}{telas.length > 1 ? ` e mais ${telas.length - 1}` : ''}{conserto ? ` · ${conserto.estado === 'consertando' ? 'consertando' : conserto.estado === 'espera' ? 'espera você na Frota' : 'falta conferir'}` : proposto ? ' · a IA propôs o conserto' : ''}</small></span><Icon name="chev-r" size={14} />
       </button>
     </li>
   );

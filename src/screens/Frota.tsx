@@ -28,7 +28,7 @@ import { NovaTarefa } from '../components/frota/NovaTarefa';
 import { PainelTarefa } from '../components/frota/PainelTarefa';
 import { CartaoProposta } from '../components/frota/Proposta';
 import { useCoberto } from '../components/frota/useCoberto';
-import type { Rascunho } from '../components/frota/acoes';
+import { propostaVirou, type Rascunho } from '../components/frota/acoes';
 import '../styles/frota.css';
 
 /** A cor de cada coluna diz de quem é a vez: âmbar é a pessoa, verde já entrou no projeto. */
@@ -45,7 +45,7 @@ export default function Frota() {
   const projeto = params.get('projeto') ?? '', pediram = !!projeto || params.has('nova'), navigate = useNavigate();
   const [nova, setNova] = useState<Rascunho | null>(pediram && frotaReal && temAcesso('dev') ? { root: projeto, pedido: '' } : null);
   const modo = useModoFrota((s) => s.modo), projetos = useProjetosFrota();
-  const propostas = useFrotaIA((s) => s.propostas), { limpar, dispensar } = useFrotaIA.getState();
+  const propostas = useFrotaIA((s) => s.propostas), { limpar } = useFrotaIA.getState();
   const aberta = lista.find((t) => t.id === params.get('tarefa'));
   const abrir = useCallback((id: string | null, arquivo?: string) => setParams(id ? { tarefa: id, ...(arquivo ? { arquivo } : {}) } : {}, { replace: true }), [setParams]);
   // no Workspace, por dentro de uma tarefa ou de um projeto (o botão voltar do sistema também volta). `olhar`: o que se vê do projeto
@@ -112,7 +112,7 @@ export default function Frota() {
         </>)}
       </div>
       <AnimatePresence>{aberta && !teia && <PainelTarefa key={aberta.id} t={aberta} agora={agora} arquivo={params.get('arquivo') ?? ''} onFechar={() => abrir(null)} />}</AnimatePresence>
-      <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova} onFechar={() => { setNova(null); if (pediram) setParams({}, { replace: true }); }} onCriada={(id) => { if (nova.proposta) dispensar(nova.proposta); setNova(null); abrir(id); }} />}</AnimatePresence>
+      <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova} onFechar={() => { setNova(null); if (pediram) setParams({}, { replace: true }); }} onCriada={(id) => { if (nova.proposta) propostaVirou(nova.proposta, id); setNova(null); abrir(id); }} />}</AnimatePresence>
     </Shell>
   );
 }

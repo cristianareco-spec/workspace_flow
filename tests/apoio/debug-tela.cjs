@@ -31,11 +31,13 @@ function motorDeMentira(F, cfg) {
     parar: async (vez) => { valendo.delete(vez); }, foto: async (_id, k, qual) => foto(k, qual === 'mini'), resultado: async (id) => D.resultados[id] ?? null,
     guardarResultado: async (id, json, fotos) => { F.reg('debug.resultado', id, json.length, fotos?.length); D.resultados[id] = json; const visto = Date.now(), s = D.sistemas.find((y) => y.id === id); if (s) s.visto = visto; return { onde: D.config.guardar === 'memoria' ? 'memoria' : 'disco', visto }; },
   };
+  // a janela do sistema que pergunta se a IA pode ver: o teste responde por `libera`
+  window.trama.agente.permitir = async (root, acao, via) => { F.reg('agente.permitir', root, acao, via); return D.libera !== false; };
   // a IA conectada responde o que o teste disser (`ia`), depois de `iaMs`
   if (D.ia !== undefined) window.trama.agents.run = async (r) => { F.reg('agents.run', r.agent, r.prompt); await dorme(D.iaMs ?? 400); if (D.iaErro) throw new Error(D.iaErro); return { text: D.ia }; };
   // a página do sistema: os avisos que o webview do app dá, na mesma ordem
   const liga = (w) => {
-    if (w.dataset.falso) return; w.dataset.falso = '1'; const da = (n, e = {}) => w.dispatchEvent(Object.assign(new Event(n), e)); w.getURL = () => D.onde ?? w.getAttribute('src'); w.getWebContentsId = () => 7;
+    if (w.dataset.falso) return; w.dataset.falso = '1'; const da = (n, e = {}) => w.dispatchEvent(Object.assign(new Event(n), e)); w.getURL = () => D.onde ?? w.getAttribute('src'); w.getWebContentsId = () => 7; w.canGoBack = w.canGoForward = () => false; w.getTitle = () => 'Página';
     const abre = async () => { da('did-start-loading'); await dorme(D.webCarrega); if (D.webErro) { da('did-fail-load', { errorCode: -102, isMainFrame: true, errorDescription: D.webErro }); da('did-stop-loading'); return; } da('dom-ready'); da('did-navigate', { httpResponseCode: D.status }); da('did-stop-loading'); w.innerHTML = D.pagina ?? ''; };
     w.reload = () => void abre(); w.loadURL = async () => { await abre(); }; void abre();
   };

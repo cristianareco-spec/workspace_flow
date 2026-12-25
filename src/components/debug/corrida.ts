@@ -155,7 +155,10 @@ function avisar(s: Sistema, telas: TelaPronta[]) {
 
 /** Abre só estas telas de novo e mostra o que mudou: é assim que se prova um conserto. */
 export async function conferir(id: string, chaves: string[], { palavra = false }: { palavra?: boolean } = {}) {
-  const s = sistemaDe(id), c0 = corridaDe(id); if (!s || !c0.passada || vivas.has(id) || !chaves.length) return; const v: Viva = { vez: '', vale: true }; vivas.set(id, v);
+  const s = sistemaDe(id), c0 = corridaDe(id); if (!s || !c0.passada || vivas.has(id) || !chaves.length) return;
+  // nunca passou da primeira tela: abrir só ela não diria nada do resto. A passada segue dali
+  if (!uteis(c0.passada)) return cacar(id, { palavra, mais: 0 });
+  const v: Viva = { vez: '', vale: true }; vivas.set(id, v);
   const motor = motorDe(id); mexe(id, { andando: 'conferindo', refazendo: chaves, aviso: null }); let fim: '' | 'entrar' | 'parou' = '';
   const passou = (chave: string) => mexe(id, (c) => ({ refazendo: c.refazendo.filter((x) => x !== chave) }));
   try {

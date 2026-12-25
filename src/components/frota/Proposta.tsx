@@ -5,7 +5,7 @@ import { NOME_FROTA } from '../../data/agentesFrota';
 import { useQuemFaz } from '../../data/quemFaz';
 import { Icon } from '../ui';
 import { MotorLogo } from '../NoveloUI';
-import { comecar, type Rascunho } from './acoes';
+import { comecar, propostaVirou, type Rascunho } from './acoes';
 
 export function CartaoProposta({ p, onAjustar }: { p: PropostaFrota; onAjustar: (r: Rascunho) => void }) {
   const { dispensar, comecando } = useFrotaIA.getState();
@@ -15,7 +15,7 @@ export function CartaoProposta({ p, onAjustar }: { p: PropostaFrota; onAjustar: 
   const ajustar = () => onAjustar({ root: p.root, pedido: p.pedido, sugerido: p.agente, proposta: p.id, escolher: !p.root });
   const cabe = pedidoCabe(p.pedido);
   // sem projeto conhecido, ou com pedido comprido, a pessoa escolhe e lê na janela da tarefa
-  const ir = async () => { if (indo) return; if (!p.root || !cabe) return ajustar(); comecando(p.id, true); if (await comecar({ root: p.root, pedido: p.pedido, agente: quem, sugerido: p.agente })) dispensar(p.id); comecando(p.id, false); };
+  const ir = async () => { if (indo) return; if (!p.root || !cabe) return ajustar(); comecando(p.id, true); const id = await comecar({ root: p.root, pedido: p.pedido, agente: quem, sugerido: p.agente }); if (id) propostaVirou(p.id, id); comecando(p.id, false); };
   return (
     <article className="fr-cartao fr-proposta">
       <span className="fr-origem"><Icon name="spark" size={12} />Proposta da IA</span>

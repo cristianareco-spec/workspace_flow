@@ -10,6 +10,15 @@ const ACOES = {
 };
 const QUEM = { app: 'A IA do chat do trama', mcp: 'Uma IA de fora do trama (Claude Desktop ou outro agente conectado)' };
 
+/** Um sistema do Debug (0.44). Só há uma coisa a permitir nele: ver o que foi achado e abrir as telas de novo, só olhando. */
+const DO_DEBUG = /^debug:([a-z0-9-]{1,40})$/i;
+const perguntaDebug = (s, quem) => ({
+  titulo: 'Deixar a IA ver este sistema?',
+  mensagem: `${QUEM[quem] ?? QUEM.mcp} quer ver o que o Debug achou${s.ambiente === 'producao' ? '' : ', e abrir as telas de novo para conferir,'} em:`,
+  detalhe: `${s.nome}\n${new URL(s.url).origin}\n\nEla recebe os problemas e o nome das telas, dos botões e dos links. Senha, chave, e-mail, telefone e documento saem antes. As fotos não vão. Um nome escrito na tela pode ir.\nEla não entra na sua conta, não aperta botão e não grava nada.\n\nVale só para este sistema, até você fechar o trama.`,
+  botao: 'Permitir',
+});
+
 function valida(root) {
   const r = String(root ?? '');
   if (/^github:[\w.-]+\/[\w.-]+@[\w./-]+$/.test(r)) return r;
@@ -21,20 +30,23 @@ function valida(root) {
   return n;
 }
 
-/** Versão pura (testável): `confirm({ titulo, mensagem, detalhe, botao })` devolve true ou false. */
-function create({ confirm, agora = () => Date.now() }) {
+/** Versão pura (testável): `confirm({ titulo, mensagem, detalhe, botao })` devolve true ou false. `sistema(id)`: o do Debug, lido do motor. */
+function create({ confirm, agora = () => Date.now(), sistema = async () => null }) {
   const dados = new Map(); // root → Set de ações liberadas
   const negado = new Map(); // `${acao}\n${root}` → quando
   const cobre = (root, acao) => { const s = dados.get(root); return !!s && (s.has(acao) || (acao === 'ler' && s.has('editar'))); };
   async function permitir(root, acao, quem) {
-    const a = ACOES[acao];
-    if (!a) throw new Error('Ação desconhecida.');
-    const r = valida(root);
+    const a = ACOES[acao], id = String(root ?? '').startsWith('debug:') ? DO_DEBUG.exec(String(root))?.[1] : null;
+    if (!a || (id !== null && acao !== 'ler')) throw new Error('Ação desconhecida.');
+    const s = id ? await sistema(id) : null;
+    if (id !== null && !s) throw new Error(id ? 'Este sistema não está mais no Debug.' : 'Sistema inválido.');
+    // trocou o endereço, é outro sistema: a licença dada antes não vale para ele
+    const r = s ? `debug:${id} ${new URL(s.url).origin}` : valida(root);
     if (cobre(r, acao)) return true;
     const k = `${acao}\n${r}`;
     // Depois de um "não", o agente não consegue ficar perguntando: dois minutos de silêncio.
     if (agora() - (negado.get(k) ?? -Infinity) < 120000) return false;
-    const ok = await confirm({
+    const ok = await confirm(s ? perguntaDebug(s, quem) : {
       titulo: a.titulo,
       mensagem: `${QUEM[quem] ?? QUEM.mcp} quer ${a.oque} em:`,
       detalhe: `${r}\n\nVale só para esta pasta, até você fechar o trama.\nArquivos de chaves e senhas (.env, certificados) ficam sempre de fora.${acao === 'editar' ? '\nAntes da primeira alteração o trama cria um ponto de restauração.' : ''}`,
@@ -50,10 +62,11 @@ function create({ confirm, agora = () => Date.now() }) {
   return { permitir, lista, revogar };
 }
 
-function setup({ getMain }) {
+function setup({ getMain, sistema }) {
   const { ipcMain, dialog } = require('electron');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const api = create({
+    sistema,
     confirm: async ({ titulo, mensagem, detalhe, botao }) => {
       const win = getMain();
       const opt = { type: 'warning', title: 'trama', message: titulo, detail: `${mensagem}\n${detalhe}`, buttons: ['Recusar', botao], defaultId: 0, cancelId: 0, noLink: true };

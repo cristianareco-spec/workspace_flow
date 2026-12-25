@@ -1133,7 +1133,7 @@ const conta = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : 
 const elementos = (n: number) => conta(n, 'elemento', 'elementos');
 
 /** O que a IA pode fazer por quem só lê o espaço. */
-const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela', 'dicas_de_uso', 'ver_frota', 'ler_mudancas_frota', 'ver_editor_de_telas', 'ver_telas_do_projeto', 'abrir_tela_no_editor']);
+const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela', 'dicas_de_uso', 'ver_frota', 'ler_mudancas_frota', 'ver_editor_de_telas', 'ver_telas_do_projeto', 'abrir_tela_no_editor', 'ver_debug', 'conferir_debug']);
 const podeMudar = () => canEdit(roleOf(useTrama.getState().me));
 /** As histórias do quadro para a IA. `curto`: leu só um pedaço do quadro, então vai só o nome de cada uma. */
 const historiasDe = (l: Historia[] | undefined, curto: boolean) => (l?.length ? { historias: l.map((h) => ({ id: h.id, nome: h.nome, passos: curto ? h.passos.length : h.passos.map((p) => ({ elemento_id: p.alvo, titulo: p.titulo || undefined, texto: p.texto })) })) } : {});
@@ -1431,6 +1431,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const r = await abrirTelaIA(raiz, nome, pedida, args.exemplo, () => { if (naFrota() && useModoFrota.getState().modo === 'workspace') return; verFrota('workspace'); live.navigate?.(`/frota?dentro=${encodeURIComponent(`p:${raiz}`)}&ver=telas`); });
       return { output: r.output, summary: r.resumo ?? (r.aberta ? `Abriu a tela ${r.tela} no editor` : `Abriu o editor de telas: ${nome} está parado`) };
     }
+    case 'ver_debug': case 'consertar_debug': case 'conferir_debug': return (await import('../components/debug/debugIA')).debugIA(name, args, via);
     case 'ver_frota': {
       const { lista } = useFrota.getState(), { propostas, pareceres } = useFrotaIA.getState();
       return { output: { ...resumoParaIA(lista, { propostas, pareceres, agora: Date.now(), prontos: await prontosAgora() }), aviso: DE_AGENTE }, summary: lista.length === 1 ? 'Viu 1 tarefa na Frota' : `Viu ${lista.length} tarefas na Frota` };

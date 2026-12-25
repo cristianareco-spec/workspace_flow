@@ -5,11 +5,13 @@
  */
 import '../../styles/telas-projeto.css';
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { desktop, type Retrato, type TarefaFrota } from '../../platform';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { abrirTelas, useAbertos } from '../../data/frotaAbertos';
 import { comPedido, desdeDe, fimDoTexto, pedidoAqui, quemMexe, type NaPeca, type Olhar } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
+import { comPlano } from '../../data/planos';
 import { guardarRascunho } from '../../data/rascunhos';
 import { comecoDe, contagem, encerraSessao, enderecoDaTela, enderecoDe, exemploServe, exemplosDe, LARG_TELA, moldesDe, montarTelas, rodadaDevida, rotaDe, semComeco, telasDe, type ParaFoto, type TelaProj, type XY } from '../../data/telasProjeto';
 import { abrirEditor, abrirTerminal, copiaDe } from '../frota/Abertos';
@@ -18,6 +20,7 @@ import { Pontas } from '../frota/Nos';
 import { Palco, type FioPalco, type NoPalco } from '../frota/Palco';
 import { Estado } from '../MarcaMotion';
 import { MotorLogo } from '../NoveloUI';
+import { notifyErro } from '../Notice';
 import { CarregandoTrama } from '../plano/Cobranca';
 import { situacaoDe } from '../pordentro/leituras';
 import { Titulo } from '../Titulo';
@@ -130,7 +133,9 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
   const [movidos, setMovidos] = useState<Record<string, XY>>(() => soPontos(ler<Record<string, XY>>(LUGARES)[root]));
   const arrastar = useCallback((id: string, p: XY, fim: boolean) => setMovidos((a) => { const n = { ...a, [id]: p }; if (fim) guardar(LUGARES, root, n); return n; }), [root]);
   const montar = useCallback((alturas: Map<string, number>) => montarTelas(m?.telas ?? [], { alturas, movidos }) as unknown as { nos: NoPalco[]; fios: FioPalco[] }, [m, movidos]);
-  const raiz = useRef<HTMLDivElement>(null);
+  const raiz = useRef<HTMLDivElement>(null), navigate = useNavigate();
+  /** Caçar problemas em todas as telas deste projeto. Na versão web, o Debug mostra a loja de exemplo dele. */
+  const cacar = () => { if (demo) { navigate('/debug'); return; } comPlano('dev', () => void import('../debug/ir').then((d) => d.doProjeto(root, nome, enderecoDaTela(r.url, '/', {}, comeco))).then((onde) => { if (onde) navigate(onde); }, (x) => notifyErro(x, 'abrir o Debug'))); };
 
   // a pessoa pediu uma tela com o projeto parado: o editor abre pedindo para rodar, e vai para a tela quando o projeto entra no ar
   const pedida = useRef('');
@@ -172,7 +177,7 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
     <div className="tq" ref={raiz}>
       <TelasCtx.Provider value={ctx}>
         <Palco montar={montar} tipos={TIPOS as never} larguras={largura} doAlto onArrastar={arrastar} movidos={Object.keys(movidos).length > 0} onArrumar={() => { setMovidos({}); guardar(LUGARES, root, undefined); }}>
-          <Faixa conta={contagem(m)} demo={demo} r={r} noAr={noAr} rodada={rodada} parou={parou} leve={leve} fotos={itens.filter((x) => fotos[x.id]?.foto).length} podem={itens.length} copia={!!lente} atualizar={atualizar} abrirEditor={() => abrirTelas(root, nome)} terminal={() => abrirTerminal(root, nome)} />
+          <Faixa conta={contagem(m)} demo={demo} r={r} noAr={noAr} rodada={rodada} parou={parou} leve={leve} fotos={itens.filter((x) => fotos[x.id]?.foto).length} podem={itens.length} copia={!!lente} atualizar={atualizar} abrirEditor={() => abrirTelas(root, nome)} terminal={() => abrirTerminal(root, nome)} cacar={cacar} />
           {children}
         </Palco>
       </TelasCtx.Provider>
@@ -182,8 +187,8 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
 const largura = () => LARG_TELA;
 
 /* ---------- a faixa do alto: em que pé está o projeto e os retratos ---------- */
-type FaixaProps = { conta: string; demo: boolean; r: ReturnType<typeof useRodar>; noAr: boolean; rodada: { total: number; feitos: number } | null; parou: '' | 'calado' | 'recusou'; leve: boolean; fotos: number; podem: number; copia: boolean; atualizar: () => void; abrirEditor: () => void; terminal: () => void };
-function Faixa({ conta, demo, r, noAr, rodada, parou, leve, fotos, podem, copia, atualizar, abrirEditor, terminal }: FaixaProps) {
+type FaixaProps = { conta: string; demo: boolean; r: ReturnType<typeof useRodar>; noAr: boolean; rodada: { total: number; feitos: number } | null; parou: '' | 'calado' | 'recusou'; leve: boolean; fotos: number; podem: number; copia: boolean; atualizar: () => void; abrirEditor: () => void; terminal: () => void; /** Leva o projeto para o Debug. */ cacar: () => void };
+function Faixa({ conta, demo, r, noAr, rodada, parou, leve, fotos, podem, copia, atualizar, abrirEditor, terminal, cacar }: FaixaProps) {
   const lugar = (() => { try { return new URL(r.url).host; } catch { return ''; } })(), vivo = !demo && r.fase === 'no-ar' && !r.caiu;
   // rodando há um tempo sem o terminal contar o endereço: o projeto pode já estar no ar, e a pessoa escreve onde
   const [demora, setDemora] = useState(false);
@@ -227,6 +232,7 @@ function Faixa({ conta, demo, r, noAr, rodada, parou, leve, fotos, podem, copia,
         {!rodada && podem > 0 && <button className="btn sm" onClick={agir(atualizar)} title={leve ? 'No modo leve, o trama só tira os retratos quando você pede.' : 'Fotografar todas as telas de novo'}><Icon name="reload" size={13} />{leve && !fotos ? 'Tirar os retratos' : 'Atualizar'}</button>}
         {r.temTerminal && <button className="btn sm i" onClick={r.verTerminal} title="Ver o terminal que roda o projeto. Se você fechar o terminal, o projeto para." aria-label="Ver o terminal do projeto"><Icon name="terminal" size={13} /></button>}
       </>}
+      {(demo || vivo) && <button className="btn sm" onClick={cacar} title="Abre cada tela e procura o que está quebrado."><Icon name="debug" size={14} />Debug</button>}
       {copia && noAr && <span className="tq-f-t fraco">Os retratos são do projeto no ar, não da cópia do agente.</span>}
     </div>
   );

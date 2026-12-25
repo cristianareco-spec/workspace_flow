@@ -74,10 +74,28 @@ r.acaoInvalida = /desconhecida/.test(await g.permitir(proj, 'apagar', 'mcp').cat
 r.pastaAmpla = [os.homedir(), path.parse(os.homedir()).root, 'relativo/x', '', 'a\nb'].every((p) => !!lanca(() => valida(p)));
 r.github = valida('github:dono/repo@claude/ramo') === 'github:dono/repo@claude/ramo' && !!lanca(() => valida('github:x'));
 
+// Um sistema do Debug (0.44): a pessoa vê o nome e o endereço dele, lidos do motor, e não do que a tela mandou
+{
+  const vistos = []; let sim = true, sis = { id: 's1', nome: 'Loja da Ana', url: 'https://staging.loja.test/painel?x=1', ambiente: 'teste' };
+  const d = create({ confirm: async (p) => { vistos.push(p); return sim; }, agora: () => relogio, sistema: async (id) => (id === sis.id ? sis : null) });
+  r.debugPergunta = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 1 && /Loja da Ana/.test(vistos[0].detalhe) && vistos[0].detalhe.includes('https://staging.loja.test') && /de fora do trama/.test(vistos[0].mensagem) && /abrir as telas de novo/.test(vistos[0].mensagem);
+  r.debugDizOQueVai = /fotos/i.test(vistos[0].detalhe) && /senha/i.test(vistos[0].detalhe) && !/arquivos de código|\.env/.test(vistos[0].detalhe + vistos[0].mensagem);
+  r.debugUmaVezSo = (await d.permitir('debug:s1', 'ler', 'app')) === true && vistos.length === 1;
+  sis = { ...sis, url: 'https://outro.test/' }; // a pessoa trocou o endereço: o "sim" era para o outro sistema
+  r.debugOutroEndereco = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 2 && vistos[1].detalhe.includes('https://outro.test');
+  sis = { ...sis, id: 's2', url: 'https://www.loja.test/', ambiente: 'producao' };
+  await d.permitir('debug:s2', 'ler', 'mcp'); r.debugProducaoSoLe = !/abrir as telas/.test(vistos[2].mensagem);
+  r.debugSoLer = (await Promise.all(['editar', 'rodar'].map((a) => d.permitir('debug:s2', a, 'mcp').catch((e) => e.message)))).every((x) => /Ação desconhecida/.test(x)) && vistos.length === 3;
+  r.debugSumiu = /não está mais/.test(await d.permitir('debug:s9', 'ler', 'mcp').catch((e) => e.message)) && /inválid/.test(await d.permitir('debug:../x', 'ler', 'mcp').catch((e) => e.message));
+  sim = false; sis = { ...sis, id: 's3' }; r.debugRecusou = (await d.permitir('debug:s3', 'ler', 'mcp')) === false && (await d.permitir('debug:s3', 'ler', 'mcp')) === false && vistos.length === 4;
+  r.debugSemMotor = /inválid|não está mais/.test(await create({ confirm: async () => true }).permitir('debug:s1', 'ler', 'mcp').catch((e) => e.message));
+}
+
 // Ferramentas publicadas para a IA
 const nomes = TOOLS.map((t) => t.name);
 r.ferramentas = ['listar_arquivos', 'ler_codigo', 'buscar_codigo', 'editar_codigo', 'rodar_projeto', 'registrar_investigacao', 'registrar_achado_qa'].every((n) => nomes.includes(n));
 r.semPastaLivre = ['ler_codigo', 'editar_codigo', 'rodar_projeto', 'listar_arquivos', 'buscar_codigo'].every((n) => !('raiz' in TOOLS.find((t) => t.name === n).input_schema.properties) && !('root' in TOOLS.find((t) => t.name === n).input_schema.properties));
+r.ferramentasDoDebug = ['ver_debug', 'consertar_debug', 'conferir_debug'].every((n) => nomes.includes(n)) && !JSON.stringify(TOOLS.filter((t) => /_debug$/.test(t.name)).map((t) => t.input_schema)).match(/"(url|endereco|senha|producao)"/);
 r.esquemasValidos = TOOLS.every((t) => t.input_schema.type === 'object' && t.description.length > 20);
 
 const bad = Object.entries(r).filter(([, v]) => v !== true).map(([k]) => k);

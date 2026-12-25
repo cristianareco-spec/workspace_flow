@@ -4,8 +4,10 @@
  * ou mandar para a janela separada do navegador (como era antes).
  */
 import { createElement, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { create } from 'zustand';
 import { Icon } from './ui';
+import { comPlano } from '../data/planos';
 import { desktop } from '../platform';
 import { EsqueletoNavegador } from './agentes/Esqueleto';
 
@@ -39,7 +41,7 @@ type Wv = HTMLElement & { loadURL: (u: string) => Promise<void>; getURL: () => s
 
 export function NavDentro() {
   const { url, modo, temQuadro, fechar, setModo } = useNavDentro();
-  const wv = useRef<Wv | null>(null);
+  const wv = useRef<Wv | null>(null), navigate = useNavigate();
   const primeira = useRef('');
   const [end, setEnd] = useState('');
   const [st, setSt] = useState({ back: false, fwd: false, load: false, titulo: '' });
@@ -69,6 +71,8 @@ export function NavDentro() {
   const atual = () => { try { return wv.current?.getURL() || url; } catch { return url; } };
   const ir = (raw: string) => { const u = normUrl(raw); if (u) { setEnd(u); wv.current?.loadURL(u).catch(() => {}); } };
   const noQuadro = () => { window.dispatchEvent(new CustomEvent('trama:link-no-quadro', { detail: { url: atual(), titulo: st.titulo } })); fechar(); };
+  /** A página aberta vai para o Debug pelo endereço, sem a busca dela, que pode trazer um código de acesso. A entrada daqui não vai junto. */
+  const noDebug = () => { let u: URL; try { u = new URL(atual()); } catch { return; } comPlano('dev', () => { fechar(); navigate(`/debug?novo=${encodeURIComponent(u.origin + u.pathname)}`); }); };
   return (
     <aside className={`navd ${modo}`} role="dialog" aria-label="Navegador dentro do trama">
       <div className="navd-bar">
@@ -81,6 +85,7 @@ export function NavDentro() {
           {st.load && <span className="esq-carga" role="status" aria-label="Carregando a página" />}
         </form>
         {temQuadro && <button className="btn g sm" onClick={noQuadro} title="Vira uma Tela ao vivo no quadro, com explicações e treinamento"><Icon name="monitor" />No quadro</button>}
+        <button className="btn i g sm" aria-label="Caçar problemas neste sistema" title="Debug: abre cada tela deste sistema e procura o que está quebrado" onClick={noDebug}><Icon name="debug" /></button>
         <button className="btn i g sm" aria-label={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir'} title={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir para a tela toda'} onClick={() => setModo(modo === 'cheio' ? 'lado' : 'cheio')}><Icon name={modo === 'cheio' ? 'panel' : 'fit'} /></button>
         <button className="btn i g sm" aria-label="Abrir em janela separada" title="Abrir em janela separada" onClick={() => { void desktop!.browser.open(atual()); fechar(); }}><Icon name="open" /></button>
         <button className="btn i g sm" aria-label="Fechar navegador" onClick={fechar}><Icon name="x" /></button>

@@ -13,7 +13,7 @@ const NUNCA: [IconName, string, string][] = [
   ['key', 'Não vê a sua senha', 'Você digita na página do sistema. O trama não lê nem guarda.'],
   ['hand', 'Segura o que grava', 'Pedido que parece gravar, apagar ou sair não chega ao sistema.'],
   ['globe', 'Pede a sua palavra', 'O sistema de verdade só é olhado quando você confirma, a cada passada.'],
-  ['spark', 'Protege o que a IA lê', 'Senha, chave e dado de pessoa são tirados antes de qualquer coisa ir para ela.'],
+  ['spark', 'Protege o que a IA lê', 'Senha, chave, e-mail, telefone e documento saem antes. Foto não vai. Um nome escrito na tela pode ir.'],
 ];
 export function Seguranca({ onFechar }: { onFechar: () => void }) {
   const { config, protegido, sistemas } = useDebug(), disco = config.guardar === 'cifrado' && protegido;

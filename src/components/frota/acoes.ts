@@ -7,6 +7,7 @@ import { prepararAgente } from '../../data/preparoStore';
 import { liberado } from '../../data/travas';
 import { quemFazAgora, usouAgente } from '../../data/quemFaz';
 import { entregarFila, paraPassar, temFila } from '../../data/frotaFilaStore';
+import { useFrotaIA } from '../../data/frotaIA';
 
 const f = () => { const x = desktop?.frota; if (!x) throw new Error('Os agentes rodam no app para computador.'); return x; };
 async function tentar(acao: string, fn: () => Promise<unknown>) { try { return (await fn()) !== false; } catch (e) { notifyErro(e, acao); return false; } }
@@ -52,4 +53,9 @@ export async function comecar({ root, pedido, agente, sugerido }: Rascunho) {
     id = (await f().criar({ root, pedido, agente: quem })).id; usouAgente(quem);
   });
   return id;
+}
+/** A proposta da IA virou esta tarefa e sai da lista. Se ela veio do Debug, ele passa a saber quem conserta cada tela. */
+export function propostaVirou(proposta: string, tarefa: string) {
+  const { propostas, dispensar } = useFrotaIA.getState(), d = propostas.find((p) => p.id === proposta)?.debug; dispensar(proposta);
+  if (d) void import('../debug/corrida').then((m) => m.anotarConserto(d.sistema, tarefa, d.telas, d.quais));
 }

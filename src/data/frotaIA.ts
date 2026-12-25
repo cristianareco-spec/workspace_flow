@@ -9,7 +9,7 @@ import { situacao, tempoCurto } from './frota.ts';
 import { recusa } from './agente.ts';
 import { disputas } from './frotaTeia.ts';
 
-export type PropostaFrota = { id: string; root: string; projeto: string; titulo: string; pedido: string; /** Sugestão da IA. Sem ela, ou se ele não está aqui, faz quem estiver pronto. */ agente?: AgenteFrota; em: number; exemplo?: boolean };
+export type PropostaFrota = { id: string; root: string; projeto: string; titulo: string; pedido: string; /** Sugestão da IA. Sem ela, ou se ele não está aqui, faz quem estiver pronto. */ agente?: AgenteFrota; em: number; exemplo?: boolean; /** Veio do Debug: o sistema, as telas e os problemas que ela conserta. O pedido tem o que foi visto no sistema da pessoa, e por isso não fica gravado. */ debug?: { sistema: string; telas: string[]; quais: string[] } };
 export type ParecerFrota = { veredito: 'aprovado' | 'ajustar'; resumo: string; pontos: string[]; /** Ajuste sugerido: só vai para o agente se a pessoa mandar. */ recado?: string; em: number; /** Retrato do trabalho que a IA leu. */ marca: string; /** Quantos arquivos ela leu, de quantos mudaram. */ leu?: [number, number] };
 /** O que a IA leu de uma tarefa, e em que ponto o trabalho estava. Sem leitura não há parecer. */
 export type LeituraFrota = { marca: string; lidos: string[]; total: number };
@@ -132,7 +132,7 @@ export function lerGuardado(cru: string | null): Guardado {
 }
 function abrir(): Guardado { try { return lerGuardado(localStorage.getItem(CHAVE)); } catch { return { propostas: [], pareceres: {} }; } }
 export const useFrotaIA = create<Guardado & { propor: (l: PropostaFrota[]) => void; dispensar: (id: string) => void; parecer: (tarefa: string, p: ParecerFrota) => void; limpar: (vivas: string[]) => void; /** Tarefas que a IA está lendo agora (não fica guardado). */ lendo: Record<string, number>; ler: (id: string, sim: boolean) => void; /** O que ela leu de cada tarefa, nesta sessão. */ leituras: Record<string, LeituraFrota>; leu: (id: string, l: LeituraFrota) => void; /** Propostas virando tarefa agora: o mesmo clique não cria duas. */ indo: Record<string, true>; comecando: (id: string, sim: boolean) => void }>((set, get) => {
-  const por = (x: Partial<Guardado>) => { set(x); try { const { propostas, pareceres } = get(); localStorage.setItem(CHAVE, JSON.stringify({ propostas: propostas.filter((p) => !p.exemplo), pareceres })); } catch { /* sem armazenamento */ } };
+  const por = (x: Partial<Guardado>) => { set(x); try { const { propostas, pareceres } = get(); localStorage.setItem(CHAVE, JSON.stringify({ propostas: propostas.filter((p) => !p.exemplo && !p.debug), pareceres })); } catch { /* sem armazenamento */ } };
   return {
     ...abrir(), lendo: {}, leituras: {}, indo: {},
     leu: (id, l) => set({ leituras: { ...get().leituras, [id]: l } }),

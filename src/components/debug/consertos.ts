@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { situacao } from '../../data/frota';
 import { useFrota } from '../../data/frotaStore';
+import type { TelaDebug } from '../../data/debug/passada';
 import type { AgenteFrota, TarefaFrota } from '../../platform';
 import { useDebug, type Conserto } from './corrida';
 
@@ -25,14 +26,16 @@ export function useConserto(id: string, chave: string): EstadoConserto | null {
   const x = useDebug((s) => s.corridas[id]?.consertos.findLast((y) => y.telas.includes(chave))), viu = useDebug((s) => s.corridas[id]?.passada?.telas.find((t) => t.chave === chave)?.prova?.quando ?? 0), t = useFrota((s) => (x && !doExemplo(x) ? s.lista.find((y) => y.id === x.tarefa) : undefined));
   useBatida(falta(x)); return x ? estadoDe(x, viu, t) : null;
 }
+export type ConsertosDoSistema = { telas: Map<string, EstadoConserto>; problemas: Map<string, EstadoConserto> };
 /** O mesmo, para o sistema inteiro: por tela, e por problema pedido. */
-export function useConsertos(id: string): { telas: Map<string, EstadoConserto>; problemas: Map<string, EstadoConserto> } {
-  const consertos = useDebug((s) => s.corridas[id]?.consertos), telas = useDebug((s) => s.corridas[id]?.passada?.telas), lista = useFrota((s) => s.lista), espera = Math.max(0, ...(consertos ?? []).map(falta)), batida = consertos?.filter((x) => falta(x) > 0).length ?? 0;
-  useBatida(consertos?.map(falta).filter((ms) => ms > 0).sort((a, b) => a - b)[0] ?? espera);
+export function consertosDe(consertos: Conserto[] | undefined, telas: TelaDebug[] | undefined, lista: TarefaFrota[]): ConsertosDoSistema {
+  const r: ConsertosDoSistema = { telas: new Map(), problemas: new Map() }, viu = new Map((telas ?? []).map((t) => [t.chave, t.prova?.quando ?? 0])), por = new Map(lista.map((t) => [t.id, t]));
+  for (const x of consertos ?? []) { const l = x.telas.flatMap((c) => { const e = estadoDe(x, viu.get(c) ?? 0, por.get(x.tarefa)); if (e) r.telas.set(c, e); return e ? [e] : []; }); if (l.length) for (const q of x.quais ?? []) r.problemas.set(q, l[0]); }
+  return r;
+}
+export function useConsertos(id: string): ConsertosDoSistema {
+  const consertos = useDebug((s) => s.corridas[id]?.consertos), telas = useDebug((s) => s.corridas[id]?.passada?.telas), lista = useFrota((s) => s.lista), batida = consertos?.filter((x) => falta(x) > 0).length ?? 0;
+  useBatida(consertos?.map(falta).filter((ms) => ms > 0).sort((a, b) => a - b)[0] ?? 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `batida`: um conserto do exemplo terminou
-  return useMemo(() => {
-    const r = { telas: new Map<string, EstadoConserto>(), problemas: new Map<string, EstadoConserto>() }, viu = new Map((telas ?? []).map((t) => [t.chave, t.prova?.quando ?? 0])), por = new Map(lista.map((t) => [t.id, t]));
-    for (const x of consertos ?? []) { const l = x.telas.flatMap((c) => { const e = estadoDe(x, viu.get(c) ?? 0, por.get(x.tarefa)); if (e) r.telas.set(c, e); return e ? [e] : []; }); if (l.length) for (const q of x.quais ?? []) r.problemas.set(q, l[0]); }
-    return r;
-  }, [consertos, telas, lista, batida]);
+  return useMemo(() => consertosDe(consertos, telas, lista), [consertos, telas, lista, batida]);
 }

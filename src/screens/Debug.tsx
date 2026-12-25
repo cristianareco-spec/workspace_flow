@@ -20,6 +20,7 @@ import { Faixa } from '../components/debug/Faixa';
 import { FotoGrande } from '../components/debug/Foto';
 import { FormSistema } from '../components/debug/FormSistema';
 import { JanelaSistema } from '../components/debug/JanelaSistema';
+import { origemDe } from '../components/debug/ir';
 import { consertarExemplo, EXEMPLO } from '../components/debug/motorExemplo';
 import { PainelDebug } from '../components/debug/PainelDebug';
 import { pedirPalavra } from '../components/debug/partes';
@@ -28,7 +29,7 @@ import { Seguranca } from '../components/debug/Seguranca';
 import { Sistemas } from '../components/debug/Sistemas';
 import { NovaTarefa } from '../components/frota/NovaTarefa';
 import { useCoberto } from '../components/frota/useCoberto';
-import type { Rascunho } from '../components/frota/acoes';
+import { propostaVirou, type Rascunho } from '../components/frota/acoes';
 import { problemas, type Problema } from '../data/debug/saude';
 import { pedidoConserto } from '../data/debug/texto';
 import type { Sistema } from '../data/debug/tipos';
@@ -41,10 +42,12 @@ const comPalavra = async (s: Sistema, f: (palavra: boolean) => void) => { if (aw
 const comecar = (s: Sistema, o: { mais?: number; deFora?: boolean } = {}) => doPlano(s.id, () => void comPalavra(s, (palavra) => void cacar(s.id, { palavra, ...o })));
 
 export default function Debug() {
-  const [params, setParams] = useSearchParams(), id = params.get('s') ?? '', s = useSistema(id), { lida, erro } = useDebug(), navigate = useNavigate();
+  const [params, setParams] = useSearchParams(), id = params.get('s') ?? '', pedido = params.get('novo') ?? '', s = useSistema(id), { lida, erro, sistemas } = useDebug(), navigate = useNavigate();
   const [form, setForm] = useState<{ antes?: Sistema; endereco?: string } | null>(null), [seguranca, setSeguranca] = useState(false);
   useEffect(() => { void abrirDebug(); }, []);
   const abrir = useCallback((x: string, mais: Record<string, string> = {}) => navigate(x ? `/debug?${new URLSearchParams({ s: x, ...mais })}` : '/debug'), [navigate]), novo = (endereco?: string) => doPlano('', () => setForm({ endereco }));
+  // veio do navegador do trama com um endereço: o sistema que já está na lista abre, e um novo começa pelo formulário
+  useEffect(() => { if (!lida || !pedido) return; const ja = debugReal ? sistemas.find((x) => x.id !== EXEMPLO && origemDe(x.url) === origemDe(pedido)) : undefined; navigate(ja ? `/debug?s=${ja.id}` : '/debug', { replace: true }); if (!ja && debugReal && !erro) novo(pedido); }, [lida, pedido]); // eslint-disable-line react-hooks/exhaustive-deps
   const semMais = useCallback(() => setParams((p) => { p.delete('entrar'); return p; }, { replace: true }), [setParams]);
   return (
     <Shell>
@@ -91,11 +94,11 @@ function UmSistema({ s, entrar, semMais, voltar }: { s: Sistema; entrar: boolean
           <Faixa s={s} c={c} telas={telas} agora={agora} prontas={prontas} voltar={voltar} cacar={(o) => comecar(s, o)} parar={() => pararCaca(s.id)} entrar={exemplo ? undefined : pedirEntrada} conferir={conferirTelas} />
           {!telas.length && !c.andando && <div className="dg-meio"><Estado tipo={c.aviso ? 'erro' : 'vazio'} titulo={c.aviso ? c.aviso.diz : 'Nenhuma tela aberta ainda.'} texto={c.aviso ? undefined : 'O trama abre cada tela do sistema e diz o que está quebrado.'} /></div>}
         </Quadro>
-        {telas.length > 0 && <PainelDebug s={s} c={c} telas={telas} alvo={alvo} agora={agora} ver={ver} conferir={conferirTelas} consertar={consertar} foto={(chave, n) => setFoto({ chave, n })} aoVivo={exemplo ? undefined : (url) => setWeb({ modo: 'ver', url })} />}
+        {telas.length > 0 && <PainelDebug s={s} c={c} telas={telas} alvo={alvo} agora={agora} ver={ver} conferir={conferirTelas} consertar={consertar} foto={(chave, n) => setFoto({ chave, n })} proposta={(r) => doPlano(s.id, () => setNova({ r, telas: [], quais: [] }))} aoVivo={exemplo ? undefined : (url) => setWeb({ modo: 'ver', url })} />}
       </div>}
     </div>
     <AnimatePresence>{daFoto && <FotoGrande key="foto" id={s.id} t={daFoto} c={c} n={foto.n} onFechar={() => setFoto(null)} />}</AnimatePresence>
     <AnimatePresence>{web && <JanelaSistema key={web.modo} s={s} modo={web.modo} url={web.url} onFechar={fecharWeb} onEntrou={entrou} onSemEntrar={() => { fecharWeb(); comecar(s, { deFora: true }); }} />}</AnimatePresence>
-    <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova.r} onFechar={() => setNova(null)} onCriada={(t) => { anotarConserto(s.id, t, nova.telas, nova.quais); setNova(null); notify('O agente começou. Acompanhe por aqui ou na Frota.', 'ok'); }} />}</AnimatePresence>
+    <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova.r} onFechar={() => setNova(null)} onCriada={(t) => { if (nova.r.proposta) propostaVirou(nova.r.proposta, t); else anotarConserto(s.id, t, nova.telas, nova.quais); setNova(null); notify('O agente começou. Acompanhe por aqui ou na Frota.', 'ok'); }} />}</AnimatePresence>
   </>);
 }
