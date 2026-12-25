@@ -18,7 +18,10 @@ const filho = spawn(req('electron'), [path.join(aqui, 'apoio', 'debug-motor.cjs'
 let disse = ''; filho.stderr.on('data', (d) => { disse = (disse + d).slice(-4000); });
 const prazo = setTimeout(() => filho.kill(), 200_000), codigo = await new Promise((ok) => filho.on('exit', ok)); clearTimeout(prazo);
 if (!fs.existsSync(saida)) { console.error(`O motor do Debug não respondeu (saída ${codigo}).\n${disse}`); process.exit(1); }
-const o = JSON.parse(fs.readFileSync(saida, 'utf8')); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+const o = JSON.parse(fs.readFileSync(saida, 'utf8')), marcasNoDisco = req('./apoio/marcas-no-disco.cjs');
+// com o app fechado ninguém segura arquivo nenhum: o que o disco guarda aparece inteiro, no Windows também
+let fechado; for (let i = 0; i < 40; i++) { fechado = marcasNoDisco([path.join(tmp, 'perfil'), path.join(tmp, 'dados')]); if (!fechado.presos.length) break; await new Promise((r) => setTimeout(r, 150)); }
+fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 igual(o.quebrou, undefined, 'o ensaio foi até o fim');
 
 /* ---------- a lista e a entrada ---------- */
@@ -54,10 +57,15 @@ igual([o.porta4, o.porta5, o.porta6], [401, 200, 401], 'sair da conta, ou tirar 
 igual([o.prod, o.semPalavra, o.prodVias, o.prodAbre], ['producao', 'NÃO: Este é o sistema de verdade: a visita só começa com a sua palavra.', 1, true], 'produção: só com a palavra dela, uma janela por vez');
 igual([o.casa, o.casaDeFora], ['persist:trama-local', 'trama-debug-fingida'], 'o projeto deste computador usa a entrada do Editor de telas; um endereço de fora nunca entra nessa sessão');
 igual(o.disco?.memoria, [['trama-debug-disco', 200], [], []], '"só até fechar" vale também para um projeto deste computador: nem a entrada, nem a página, nem a resposta da API vão para o disco');
-igual(o.disco?.cifrado, [['persist:trama-local', 200], ['sessao'], ['ABA', 'ENTRADA', 'OUTRO']], 'no outro modo ele usa a entrada do Editor de telas, que fica no navegador do trama. A página e a resposta da API não ficam no disco depois da visita');
+// no Windows, o arquivo dos cookies fica trancado enquanto o app está aberto: ali quem diz se a entrada ficou é a conferência com ele fechado
+const presos = o.disco?.presos ?? [], aberto = (l) => l.filter((x) => !presos.includes('Cookies') || !['ENTRADA', 'OUTRO'].includes(x));
+igual(presos.filter((x) => !/^(Cookies(-journal)?|LOCK|lockfile)$/.test(x)), [], 'com o app aberto, só os cookies e as travas podem estar presos: o resto foi lido');
+igual(o.disco?.cifrado, [['persist:trama-local', 200], ['sessao'], aberto(['ABA', 'ENTRADA', 'OUTRO'])], 'no outro modo ele usa a entrada do Editor de telas, que fica no navegador do trama. A página e a resposta da API não ficam no disco depois da visita');
 igual([o.disco?.tirou, o.disco?.saiu, o.disco?.voltou], [['sessao'], [[], ['outro']], ['sessao']], 'tirar do Debug não mexe na entrada do Editor; sair da conta tira a deste projeto, e só a dele');
-igual(o.disco?.esvaziou, [0, ['OUTRO'], null, []], 'apagar tudo tira a entrada, o que a aba guardava, a página e a resposta. A do outro projeto fica');
+igual(o.disco?.esvaziou, [0, aberto(['OUTRO']), null, []], 'apagar tudo tira a entrada, o que a aba guardava, a página e a resposta. A do outro projeto fica');
+igual([fechado.marcas.filter((x) => x !== 'ABA'), fechado.presos], [['OUTRO'], []], 'com o app fechado, o disco confirma: a entrada deste projeto saiu, e a do outro continua lá');
 igual([o.gravou, o.janelas], [[], 1], 'nada foi gravado nem encerrado, e não sobrou janela aberta');
 
 if (erros.length) { console.error(`debug-motor: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}`); process.exit(1); }
+if (presos.length) console.log(`presos com o app aberto: ${presos.join(', ')}`);
 console.log(`debug-motor: ${n} conferências, tudo certo`);
