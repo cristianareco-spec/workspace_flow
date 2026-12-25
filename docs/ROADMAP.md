@@ -262,6 +262,7 @@ Pedidos do dono em 24/12/2026, ainda sem data:
 - [ ] App para Mac e para Linux. Celular só depois da validação.
 - [ ] Reuniões: levar para o trama o que o agente ouviu numa reunião.
 - [x] Quadro comum com muitos fluxos ficava lento no zoom (relato do dono). O valor do zoom morava na raiz do quadro, e cada passo refazia a aparência de tudo: 2.353 dos 2.358 elementos. Agora mora só na visão geral das fases, a única que usa: 2 por passo. Num quadro com 192 elementos e 356 ligações, de 23 para 54 quadros por segundo. Teste: `tests/zoom-leve-0.43.mjs`.
+- [x] Porta ocupada por outro programa: "Tentar de novo" não rodava nada depois de liberar a porta. Achado na rodada do Windows e consertado. Teste: `tests/terminal-porta-0.43.mjs`.
 - [ ] Outras caixas do Windows que ainda aparecem (confirmações de Novelos, Espaços, Ajustes e cards de código, e os pedidos de permissão dos agentes).
 - [ ] Mover e reordenar partes da tela arrastando, no Editor de telas.
 

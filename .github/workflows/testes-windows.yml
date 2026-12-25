@@ -109,6 +109,9 @@ jobs:
       # O que a IA recebe das telas: a lista, o exemplo que a pessoa digitou (que nunca vai) e como ela acha uma tela pelo nome.
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings tests/telas-para-ia-0.43.mjs
+      # A porta do projeto ocupada por outro programa: liberada a porta, tentar de novo roda. Foi aqui no Windows que apareceu.
+      - if: ${{ !cancelled() }}
+        run: node tests/terminal-porta-0.43.mjs
       # As três sessões web perguntam antes de dar microfone e câmera, e a resposta de uma não vale nas outras.
       - if: ${{ !cancelled() }}
         run: node tests/sessoes-permissao-0.43.cjs

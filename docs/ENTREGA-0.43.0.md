@@ -6,7 +6,8 @@ mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`). A 0.43.0 
 conserto da leitura de projetos do Vite (seção 4), que a 0.42.1 ainda não tem.
 
 A 0.43.0 traz também o **Puxar o fio e a história do quadro**, feitos em outro ramo e já na linha principal. As duas partes
-foram juntadas no commit `d573e36`. O que ele faz e os limites dele estão no `README.md`, na seção com esse nome.
+foram juntadas no commit `d573e36`. O ponto para publicar a 0.43.0 é o commit que fecha este arquivo: o que vier depois dele
+no ramo já é da versão seguinte. O que o Puxar o fio faz e os limites dele estão no `README.md`, na seção com esse nome.
 
 **Como ler:** ✅ pronto e testado · 🟡 funciona, com um limite · ➖ ficou de fora, com o motivo.
 
@@ -38,21 +39,23 @@ foram juntadas no commit `d573e36`. O que ele faz e os limites dele estão no `R
 
 ## 2. Como foi provado
 
-Tudo foi rodado em 24/12/2026. A rodada completa de telas no navegador é do commit `3be77cc`. Os consertos da quarta
-revisão vieram depois dela e mexeram no leitor, na câmera e na aba Telas. Por isso as outras rodadas foram refeitas
-inteiras no código final, e a do navegador foi refeita nos 20 testes dessa área.
+Tudo foi rodado em 24 e 25/12/2026. A rodada completa de telas no navegador é do commit `3be77cc`, e foi repetida no código
+junto (`d573e36`). Depois dela vieram dois consertos: o do zoom (`7864e6a`) e o da porta ocupada (`3b1961f`). Cada linha diz
+em que commit foi rodada.
 
 | Rodada | Resultado |
 |---|---|
-| Regras, sem tela (116 arquivos), no código final | 115 passaram. `novelos-leve-0.41.mjs` é a falha antiga (3 de 206, desde a 0.41.2). |
+| Regras, sem tela (116 arquivos), antes de juntar o "Puxar o fio" | 115 passaram. `novelos-leve-0.41.mjs` é a falha antiga (3 de 206, desde a 0.41.2). |
 | Telas no navegador (125 arquivos), no commit `3be77cc` | 123 passaram: 120 com três de cada vez e os três da Casa 3D um por vez. Os outros dois tinham o teste errado, e não o app: `frota-tela-0.41` media o cartão enquanto ele ainda crescia, e o exemplo de `telas-no-ar-0.43` escrevia o começo do endereço de um jeito que a regra nova recusa. Ajustados, passaram. |
-| Telas desta parte, do Editor e da Frota (20 arquivos), no código final | Os 20 passaram, com aqueles dois. |
-| App de verdade no Linux (41 arquivos), no código final | Os 41 passaram de primeira, um de cada vez. |
+| Telas desta parte, do Editor e da Frota (20 arquivos), depois da quarta revisão | Os 20 passaram, com aqueles dois. |
+| App de verdade no Linux (41 arquivos), no commit `7864e6a` | Os 41 passaram, um de cada vez. |
 | Código junto com o "Puxar o fio" (`d573e36`), regras (117 arquivos) e telas no navegador (123 arquivos) | Passou tudo, fora a falha antiga do `novelos-leve-0.41` e o `desempenho-0.40`, que mede velocidade: com três testes ao mesmo tempo ele deu 20 quadros por segundo, e sozinho passa. |
 | Zoom do quadro cheio, depois do conserto | `zoom-leve-0.43.mjs` (novo, reprovou antes do conserto) e os 12 testes do quadro passaram. `desempenho-0.40` sozinho: zoom a 49 quadros por segundo. |
+| Fechamento, no código final (`3b1961f`): o que usa o terminal, e a Casa 3D | No app: `telas-app-0.42` (70 conferências), `telas-vista-app-0.43` (79), `telas-caminho-app-0.43` (19) e `terminal-porta-0.43` (12, novo). Na tela: `casa-acesso-0.41` (96), `casa-3d-tela-0.41` (29) e `casa-3d-mao-0.41` (34, em partes). Tudo passou. |
 | Leitor com projetos de fora | 112 moldes oficiais do Vite (`create-vite` 4 a 9): lidos, com a entrada achada em todos. 200 mil projetos estragados ao acaso: nenhuma quebra. 50 arquivos feitos para travar: o pior leva 1,2 segundo. |
 | Tipos, regras de escrita e de título | `tsc -b`, `oxlint` nos arquivos tocados, `voz-0.38` (473 arquivos) e `titulos-0.41` sem erros. |
-| Windows de verdade (GitHub), no commit `cc833b4` | Passaram o instalador, a Frota e os testes da aba Telas, da câmera, do leitor e da Casa. Os dois ensaios do caminho inteiro e o da câmera rodaram lá também. |
+| Windows de verdade (GitHub), nos commits `cc833b4` e `d573e36` | Passaram o instalador, a Frota e os testes da aba Telas, da câmera, do leitor e da Casa. Os dois ensaios do caminho inteiro e o da câmera rodaram lá também. |
+| Windows de verdade (GitHub), no commit `7864e6a` | O instalador passou. Um teste do Editor de telas reprovou, e com razão: é o defeito da porta ocupada, contado na seção 3. Consertado em `3b1961f`. A rodada seguinte fica na aba Actions do repositório. |
 
 **O caminho inteiro no app** foi feito com dois projetos React com rotas, postos no ar de verdade: um na raiz
 (`tests/telas-vista-app-0.43.mjs`) e outro servido em `/loja/` (`tests/telas-caminho-app-0.43.mjs`). Cada tela tem uma cor
@@ -61,9 +64,13 @@ só, e a cor do retrato prova que a câmera abriu o endereço certo.
 **A câmera** tem ensaio próprio no Electron (`tests/telas-camera-0.43.mjs`, 63 conferências), contra um servidor que anota
 cada pedido: nenhum chegou ao site de fora, e nenhum à tela de sair.
 
+**`casa-3d-mao-0.41` em partes.** Inteiro, o teste estoura o tempo aqui, porque este computador desenha o 3D sem placa de
+vídeo. Em partes: parede, ponta e gira (13); junto, frente e canto (12); cima e cômodo (7); leitor (2). A do leitor passa no
+servidor de desenvolvimento. No site construído ela esbarra no limite "recarregar dentro de um espaço", que já existia.
+
 ## 3. O que os testes acharam no caminho
 
-Seis defeitos apareceram enquanto as provas eram escritas. Cada um ganhou um teste que falhava antes do conserto.
+Sete defeitos apareceram enquanto as provas eram escritas. Cada um ganhou um teste que falhava antes do conserto.
 
 - **Janela presa em "Tramando…".** Existia desde a 0.42.0. Com o projeto parado e o terminal dele ainda aberto, uma janela
   nova do Editor de telas ficava esperando para sempre. Agora ela diz "O projeto está parado.", com o botão de rodar.
@@ -79,6 +86,10 @@ Seis defeitos apareceram enquanto as provas eram escritas. Cada um ganhou um tes
   redireciona, página de erro e janela que intercepta outra rota viravam cartão, com endereço que não abre. No Vue Router,
   a tela importada no alto do arquivo apontava para o arquivo das rotas. Tudo isso foi consertado em
   `electron/sistema/entradas.cjs`.
+- **"Tentar de novo" que não rodava nada.** Achado na rodada do Windows. Com a porta do projeto ocupada por outro programa, o
+  comando falha, e isso está certo. Mas o trama via a porta atendendo e dava o servidor como sendo deste projeto. A pessoa
+  liberava a porta, clicava em "Tentar de novo", e nada rodava. Agora o terminal lembra que a porta já era de outro, e
+  tentar de novo roda o projeto (`electron/terminal.cjs`, `useRodar.ts` e `tests/terminal-porta-0.43.mjs`).
 - **Endereço inventado em projeto sem rotas.** Num app que troca de tela por dentro (abas, sem roteador), o leitor dava a
   cada arquivo da pasta de telas um endereço tirado do nome dele (`/clientes`), e a tela de entrada nem aparecia. O
   retrato desse endereço mostraria outra tela, ou um erro. Agora a entrada é o cartão `/`, e as telas achadas pela pasta
