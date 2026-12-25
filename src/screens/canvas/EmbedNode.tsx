@@ -19,8 +19,9 @@ import { Ports, Resizer, styleOf, useBorn } from './nodes';
 import { useCanvasActions, useCanvasUI } from './context';
 import { DEVICES, VisualPanel, isLocalUrl, type Device, type FrameEl } from './VisualEdit';
 import { abrirLink } from '../../components/NavDentro';
+import { FaixaNavegador, naRecusa, useNumeroDaPagina } from '../../components/FaixaNavegador';
 
-type WebviewEl = HTMLElement & { getURL: () => string; getTitle: () => string; reload: () => void; goBack: () => void; canGoBack: () => boolean; loadURL: (u: string) => Promise<void> };
+type WebviewEl = HTMLElement & { getURL: () => string; getTitle: () => string; reload: () => void; goBack: () => void; canGoBack: () => boolean; loadURL: (u: string) => Promise<void>; getWebContentsId?: () => number };
 type P = { id: string; data: EmbedData; selected?: boolean; width?: number; height?: number };
 
 export function ServiceGlyph({ s, size = 16 }: { s: Service; size?: number }) {
@@ -126,7 +127,7 @@ export function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url
       t = window.setTimeout(() => {
         try {
           const u = el.getURL();
-          if (/^https?:/i.test(u)) onNav(u, el.getTitle());
+          if (/^https?:/i.test(u) && !naRecusa(el.getWebContentsId?.())) onNav(u, el.getTitle());
         } catch { /* ainda carregando */ }
       }, 400);
     };
@@ -135,6 +136,7 @@ export function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url
     el.addEventListener('page-title-updated', report);
     return () => { window.clearTimeout(t); el.removeEventListener('did-navigate', report); el.removeEventListener('did-navigate-in-page', report); el.removeEventListener('page-title-updated', report); };
   }, [onNav, up]);
+  const num = useNumeroDaPagina(ref, up);
   if (desktop && !up) {
     let porta = ''; try { porta = new URL(url).port || '80'; } catch { /* endereço incompleto */ }
     return <div className="emb-wait"><i />Esperando o servidor em :{porta}…<small>A tela aparece sozinha quando o projeto terminar de subir. Se o terminal mostrar erro, o servidor não vai responder.</small>
@@ -143,10 +145,15 @@ export function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url
     </div>;
   }
   if (desktop) {
-    return createElement('webview', {
-      ref: keep, src: first.current, partition, className: `emb-view${big ? ' big' : ''}`,
-      style: { pointerEvents: live ? 'auto' : 'none' },
-    });
+    return (
+      <>
+        {createElement('webview', {
+          ref: keep, src: first.current, partition, className: `emb-view${big ? ' big' : ''}`,
+          style: { pointerEvents: live ? 'auto' : 'none' },
+        })}
+        <FaixaNavegador id={num} />
+      </>
+    );
   }
   return <iframe ref={hold ? keep : undefined} className="emb-view" src={previewUrl(url)} title="Prévia do arquivo" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" style={{ pointerEvents: live ? 'auto' : 'none' }} />;
 }
@@ -283,7 +290,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
             <span className="t3 ell" style={{ flex: 1 }}>{url}</span>
             <button className="btn sm" onClick={() => setBig(false)}><Icon name="x" />Voltar ao canvas<span className="kbd">Esc</span></button>
           </div>
-          <Frame url={url} live big onNav={onNav} partition={partitionOf(svc)} onRodar={rodarAgora} />
+          <div className="emb-full-corpo"><Frame url={url} live big onNav={onNav} partition={partitionOf(svc)} onRodar={rodarAgora} /></div>
         </div>,
         document.body,
       )}

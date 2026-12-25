@@ -14,6 +14,7 @@ import { Boletim } from './Boletim';
 import { compararSistema, concluir, marcarFora, quemSaiu, referencia, resumoBoletim, vazio, type Conferida } from '../../data/boletim';
 import type { TelaSis } from '../../data/types';
 import { EsqueletoNavegador } from '../../components/agentes/Esqueleto';
+import { FaixaNavegador, linksNaPagina, useFaixas } from '../../components/FaixaNavegador';
 
 /** Nome do sistema para o manual: o nome que a pessoa deu ao elemento ou, se não deu, o endereço do sistema. */
 const nomeSistema = (titulo: string, telas: TelaSis[]) => { if (titulo && titulo !== 'Tela ao vivo') return titulo; try { return new URL(telas[0]?.url ?? '').hostname.replace(/^www\./, ''); } catch { return 'Sistema'; } };
@@ -126,6 +127,9 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const fw = Math.round(vw * zoom), fh = Math.round(vh * zoom);
 
   /* ---------- Webviews: um por aba, todos vivos (trocar de aba não recarrega) ---------- */
+  /** Link que pede outra aba abre na mesma tela, em cada aba daqui. */
+  const soltar = useRef(new Map<string, () => void>());
+  useEffect(() => { const s = soltar.current; return () => { for (const f of s.values()) f(); s.clear(); }; }, []);
   const bind = useCallback((t: WebTab) => (el: HTMLElement | null) => {
     const prev = lives.current.get(t.id);
     if (!el) return;
@@ -139,7 +143,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
       try { st.url = w.getURL(); st.back = w.canGoBack(); st.fwd = w.canGoForward(); } catch { /* ainda carregando */ }
       force((x) => x + 1);
     };
-    w.addEventListener('dom-ready', () => { try { st.wc = w.getWebContentsId(); } catch { /* */ } sync(); });
+    w.addEventListener('dom-ready', () => { try { st.wc = w.getWebContentsId(); soltar.current.get(t.id)?.(); soltar.current.set(t.id, linksNaPagina(st.wc, (u) => { w.loadURL(u).catch(() => {}); })); } catch { /* */ } sync(); });
     w.addEventListener('did-navigate', sync);
     w.addEventListener('did-navigate-in-page', sync);
     w.addEventListener('did-start-loading', () => { st.loading = true; force((x) => x + 1); });
@@ -161,7 +165,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   };
 
   /* ---------- Onde está cada explicação na página (lido ao vivo, ~0,7 s) ---------- */
-  const wc = cur?.wc ?? null;
+  const wc = cur?.wc ?? null, faixa = useFaixas((s) => (wc == null ? undefined : s.faixas[wc]));
   const targets = useMemo(() => notes.map((n) => n.target || ''), [notes]);
   const lastFoco = useRef('');
   useEffect(() => {
@@ -780,7 +784,8 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
             {picking && hover && hover.w > 0 && <div className="live-hover" style={{ left: (hover.x * fw) / pw, top: (hover.y * fw) / pw, width: (hover.w * fw) / pw, height: (hover.h * fw) / pw }} />}
           </div>
           {!desktop && <div className="float live-banner">Abra no app de desktop para navegar no sistema real.</div>}
-          {desktop && away && (
+          <FaixaNavegador id={wc} />
+          {desktop && away && !faixa && (
             <div className="float live-banner">
               {treinar ? 'O sistema foi para outra tela.' : explain ? 'Você saiu da tela explicada.' : 'Navegando fora da tela explicada.'}
               <button className="btn sm" onClick={() => go(tab!.url)}><Icon name="back" />Voltar para a tela</button>

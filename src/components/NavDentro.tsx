@@ -11,6 +11,7 @@ import { levar } from '../data/paginaDentro';
 import { comPlano } from '../data/planos';
 import { desktop } from '../platform';
 import { EsqueletoNavegador } from './agentes/Esqueleto';
+import { FaixaNavegador, linksNaPagina, receberAviso } from './FaixaNavegador';
 
 type Modo = 'lado' | 'cheio';
 const LS = 'trama:nav:modo';
@@ -30,6 +31,8 @@ export function abrirLink(url?: string) {
   if (desktop) useNavDentro.getState().abrir(url);
   else if (url) window.open(url, '_blank', 'noopener');
 }
+// O que cada página de dentro conta: a faixa dela, ou um link que pede outra aba (sem dono, abre aqui na gaveta).
+desktop?.browser?.onPagina?.((a) => receberAviso(a, abrirLink));
 function normUrl(s: string) {
   const t = s.trim();
   if (!t) return '';
@@ -38,7 +41,7 @@ function normUrl(s: string) {
   if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(t)) return `https://${t}`;
   return `https://www.google.com/search?q=${encodeURIComponent(t)}`;
 }
-type Wv = HTMLElement & { loadURL: (u: string) => Promise<void>; getURL: () => string; getTitle: () => string; goBack: () => void; goForward: () => void; reload: () => void; canGoBack: () => boolean; canGoForward: () => boolean };
+type Wv = HTMLElement & { loadURL: (u: string) => Promise<void>; getURL: () => string; getTitle: () => string; goBack: () => void; goForward: () => void; reload: () => void; canGoBack: () => boolean; canGoForward: () => boolean; getWebContentsId: () => number };
 
 export function NavDentro() {
   const { url, modo, temQuadro, fechar, setModo } = useNavDentro();
@@ -48,8 +51,11 @@ export function NavDentro() {
   const [st, setSt] = useState({ back: false, fwd: false, load: false, titulo: '' });
   // A primeira página já apareceu? Até lá, o esqueleto da página cobre o espaço em branco.
   const [abriu, setAbriu] = useState(false);
+  /** O número da página, quando ela nasce: é por ele que os avisos dela chegam. */
+  const [num, setNum] = useState<number | null>(null);
+  useEffect(() => (num == null ? undefined : linksNaPagina(num, (u) => { if (wv.current) levar(wv.current, u); })), [num]);
   useEffect(() => {
-    if (!url) { primeira.current = ''; setAbriu(false); return; }
+    if (!url) { primeira.current = ''; setAbriu(false); setNum(null); return; }
     setEnd(url);
     if (!primeira.current) { primeira.current = url; return; }
     if (wv.current) levar(wv.current, url);
@@ -64,7 +70,7 @@ export function NavDentro() {
   const liga = (el: HTMLElement | null) => {
     if (!el || wv.current === el) return;
     const w = el as Wv; wv.current = w;
-    const sync = () => { try { setEnd(w.getURL()); setSt((s) => ({ ...s, back: w.canGoBack(), fwd: w.canGoForward(), titulo: w.getTitle() })); } catch { /* carregando */ } };
+    const sync = () => { try { setNum(w.getWebContentsId()); setEnd(w.getURL()); setSt((s) => ({ ...s, back: w.canGoBack(), fwd: w.canGoForward(), titulo: w.getTitle() })); } catch { /* carregando */ } };
     w.addEventListener('did-navigate', sync); w.addEventListener('did-navigate-in-page', sync); w.addEventListener('dom-ready', sync);
     w.addEventListener('did-start-loading', () => setSt((s) => ({ ...s, load: true })));
     w.addEventListener('did-stop-loading', () => { setSt((s) => ({ ...s, load: false })); setAbriu(true); sync(); });
@@ -91,8 +97,11 @@ export function NavDentro() {
         <button className="btn i g sm" aria-label="Abrir em janela separada" title="Abrir em janela separada" onClick={() => { void desktop!.browser.open(atual()); fechar(); }}><Icon name="open" /></button>
         <button className="btn i g sm" aria-label="Fechar navegador" onClick={fechar}><Icon name="x" /></button>
       </div>
-      {createElement('webview', { ref: liga, src: primeira.current || url, partition: 'persist:trama-navegador', className: 'navd-web' })}
-      {st.load && !abriu && <EsqueletoNavegador sobre style={{ top: 'var(--navd-bar-h, 47px)' }} />}
+      <div className="navd-corpo">
+        {createElement('webview', { ref: liga, src: primeira.current || url, partition: 'persist:trama-navegador', className: 'navd-web' })}
+        {st.load && !abriu && <EsqueletoNavegador sobre />}
+        <FaixaNavegador id={num} />
+      </div>
     </aside>
   );
 }

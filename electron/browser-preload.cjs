@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('nav', {
   forward: () => ipcRenderer.send('nav:forward'),
   reload: () => ipcRenderer.send('nav:reload'),
   external: () => ipcRenderer.send('nav:external'),
+  site: () => ipcRenderer.send('nav:site'),
+  aviso: (abre) => ipcRenderer.send('nav:aviso', abre),
   newTab: (url) => ipcRenderer.send('nav:new', url),
   close: (id) => ipcRenderer.send('nav:close', id),
   activate: (id) => ipcRenderer.send('nav:activate', id),

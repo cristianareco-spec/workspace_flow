@@ -74,7 +74,7 @@
   /* Localizar na página */
   .find { display: none; height: 40px; align-items: center; gap: 6px; padding: 0 12px; background: var(--bg); border-top: 1px solid var(--border); }
   .find.on { display: flex; }
-  /* o serviço recusou a entrada por aqui: diz o que fazer, em vez de deixar a pessoa parada na recusa */
+  /* o serviço recusou a entrada por aqui, ou o site quis abrir outra janela sozinho: diz o que fazer, em vez de deixar a pessoa parada */
   .recusa { display: none; min-height: 44px; align-items: center; gap: 10px; padding: 6px 12px; background: var(--bg); border-top: 1px solid var(--border); color: var(--text-2); }
   .recusa.on { display: flex; }
   .recusa svg { color: var(--accent); }
@@ -152,8 +152,10 @@
   <div class="favs" id="favs"></div>
   <div class="recusa" id="recusa" role="status">
     <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-    <span><b>O Google não aceitou entrar por aqui.</b> Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.</span>
+    <span><b id="recusat"></b> <span id="recusad"></span></span>
+    <button id="recusavolta">Voltar ao site</button>
     <button class="p" id="recusabt">Abrir no navegador do computador</button>
+    <button id="recusax" title="Fechar aviso" aria-label="Fechar aviso"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
   <div class="find" id="find">
     <input id="findq" placeholder="Localizar na página" aria-label="Localizar na página">
@@ -258,7 +260,15 @@
     $('form').classList.toggle('loading', s.loading);
     $('zoom').textContent = s.zoom + '%';
     $('zoom').classList.toggle('on', s.zoom !== 100);
-    $('recusa').classList.toggle('on', !!s.recusou);
+    // as mesmas frases da faixa das páginas de dentro (src/data/faixas.ts)
+    const av = s.aviso, jan = av?.tipo === 'janela';
+    $('recusa').classList.toggle('on', !!av);
+    if (av) {
+      $('recusat').textContent = jan ? 'Este site quis abrir outra janela.' : 'O Google não aceitou entrar por aqui.';
+      $('recusad').textContent = jan ? `Ela é de ${av.host}.` : av.site ? 'Entre com e-mail ou outra conta, ou use o navegador do computador.' : 'Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.';
+      $('recusavolta').style.display = av.volta ? '' : 'none';
+      $('recusabt').textContent = jan ? 'Abrir a janela' : 'Abrir no navegador do computador';
+    }
     $('star').classList.toggle('on', !!s.starred);
     $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
     const favs = $('favs');
@@ -330,7 +340,9 @@
   $('findup').onclick = () => nav.find(fq.value, { next: true, back: true });
   $('finddown').onclick = () => nav.find(fq.value, { next: true });
   $('findx').onclick = closeFind;
-  $('recusabt').onclick = () => nav.external();
+  $('recusabt').onclick = () => (state?.aviso?.tipo === 'janela' ? nav.aviso(true) : nav.external());
+  $('recusavolta').onclick = () => nav.site();
+  $('recusax').onclick = () => nav.aviso(false);
   nav.onFound((r) => { $('findn').textContent = fq.value ? (r.total ? `${r.n} de ${r.total}` : 'Nenhum resultado') : ''; });
 
   addEventListener('resize', () => state && renderTabs(state));

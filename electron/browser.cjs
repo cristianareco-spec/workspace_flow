@@ -7,14 +7,15 @@ const { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, n
 const { perguntar } = require('./pergunta-segura.cjs');
 const { readerScript } = require('./page-reader.cjs');
 const debug = require('./debug.cjs');
+const janelinhas = require('./janelinhas.cjs'), { recusouEntrada, siteAntes } = janelinhas;
 
 const PARTITION = 'persist:trama-navegador';
 const COM_PARTITION = 'persist:trama-conversas';
 const LOCAL_PARTITION = 'persist:trama-local'; // as páginas do projeto: Editor de telas, janelas da Frota e a câmera dos retratos
 const TABS = 40; // faixa das abas (também a altura dos botões da janela no Windows)
 const BAR = 84; // abas + barra de endereço
-/** O Google recusou a entrada por este navegador ("pode não ser seguro"). O trama não tenta contornar: mostra o caminho. */
-const recusouEntrada = (u) => { try { const { hostname: h, pathname: c } = new URL(u); return h === 'accounts.google.com' && /\/(signin\/)?(rejected|deniedsigninrejected)\b/.test(c); } catch { return false; } };
+/** Sem página do site por trás, a pessoa começa pela entrada de verdade do Google, lá fora. */
+const ENTRADA_GOOGLE = 'https://drive.google.com/';
 
 function setup({ FILES, getMain, overlay, explain }) {
   let win = null;
@@ -49,6 +50,7 @@ function setup({ FILES, getMain, overlay, explain }) {
   };
 
   const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
+  const hostDe = (u) => { try { return new URL(u).host; } catch { return ''; } };
   const paginaParado = (porta) => `<!doctype html><meta charset="utf-8"><title>Servidor parado (:${porta})</title>
 <style>body{margin:0;height:100vh;display:grid;place-items:center;background:#16181d;color:#e6e6e6;font:15px system-ui,sans-serif}
 div{max-width:440px;text-align:center;line-height:1.5}b{display:block;font-size:19px;margin-bottom:8px}small{color:#9aa0aa}
@@ -81,7 +83,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       back: !!wc && wc.navigationHistory.canGoBack(), forward: !!wc && wc.navigationHistory.canGoForward(), loading: !!wc && wc.isLoading(),
       zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
       starred: !!wc && store.favoritos.some((f) => f.url === wc.getURL()),
-      recusou: !!wc && recusouEntrada(wc.getURL()),
+      aviso: t?.aviso ?? null,
       favoritos: store.favoritos,
     });
     if (wc) win.setTitle(wc.getTitle() || 'Navegador');
@@ -112,22 +114,17 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (i >= 0) tabs.splice(i + 1, 0, t); else tabs.push(t);
     win.contentView.addChildView(view);
     const wc = view.webContents;
+    // O que a barra avisa sobre esta aba: o Google recusou a entrada, ou o site quis abrir outra janela sozinho. Vale até a página mudar.
+    const avisa = (aviso) => { t.aviso = aviso; sendState(); };
+    wc.on('did-navigate', (_e, u) => { const antes = recusouEntrada(u) ? siteAntes(wc) : null; t.aviso = recusouEntrada(u) ? { tipo: 'recusa', site: !!antes, volta: !!antes } : null; });
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading', 'audio-state-changed']) wc.on(ev, sendState);
     wc.on('did-navigate', (_e, u) => remember(u, wc.getTitle()));
     wc.on('page-title-updated', (_e, title) => remember(wc.getURL(), title));
     wc.on('page-favicon-updated', (_e, icons) => { t.favicon = (icons || []).find((u) => /^(https?|data):/i.test(u)) || ''; sendState(); });
     wc.on('found-in-page', (_e, r) => { if (t.id === current) win?.webContents.send('nav:found', { n: r.activeMatchOrdinal, total: r.matches }); });
     wc.on('zoom-changed', (_e, dir) => { wc.setZoomFactor(Math.min(3, Math.max(0.3, wc.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)))); sendState(); });
-    // Links que abririam outra janela abrem numa aba nova, ao lado.
-    wc.setWindowOpenHandler(({ url: u, disposition }) => {
-      // Janelinhas de login ("Entrar com Google/Microsoft" em outros sites) precisam continuar ligadas
-      // à página que as abriu: abrem como janela de verdade, na mesma sessão.
-      if (disposition === 'new-window' && /^https:/i.test(u)) {
-        return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, parent: win, autoHideMenuBar: true, backgroundColor: '#FFFFFF', webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } } };
-      }
-      if (/^https?:/i.test(u)) newTab(u, { background: disposition === 'background-tab', after: t.id });
-      return { action: 'deny' };
-    });
+    // Janelinhas ("Entrar com…") abrem de verdade, ligadas à página. Links que abririam outra aba abrem numa aba nova, ao lado.
+    janelinhas.ligar(wc, { mae: () => win, link: (u, jeito) => newTab(u, { background: jeito === 'background-tab', after: t.id }), guardou: (u) => avisa({ tipo: 'janela', host: hostDe(u) }), recusou: () => avisa({ tipo: 'recusa', site: true, volta: false }) });
     wc.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && shortcut(input)) e.preventDefault(); });
     wc.on('context-menu', (_e, p) => contextMenu(t, p));
     t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' };
@@ -442,6 +439,11 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     return shell.openExternal(u);
   });
 
+  /** Leva a página para o navegador do computador. Da recusa do Google não se leva o endereço dela: vai o site de antes, ou a entrada de verdade. */
+  const paraFora = (wc) => { const u = wc?.getURL() ?? '', qual = recusouEntrada(u) ? siteAntes(wc)?.url ?? ENTRADA_GOOGLE : u; if (/^https?:/.test(qual)) void shell.openExternal(qual); };
+  /** Sai da entrada do Google e volta para a página do site, na mesma história de navegação. */
+  const voltarAoSite = (wc) => { const s = wc && siteAntes(wc); if (s && !s.aqui) wc.navigationHistory.goToIndex(s.i); };
+
   // Barra do navegador (só a janela do navegador fala por estes canais)
   const fromBar = (e) => !!win && e.sender === win.webContents;
   ipcMain.on('nav:go', (e, url) => { if (fromBar(e)) active()?.loadURL(normalize(url)).catch(() => {}); });
@@ -449,9 +451,12 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.on('nav:forward', (e) => { if (fromBar(e)) active()?.navigationHistory.goForward(); });
   ipcMain.on('nav:reload', (e) => { if (fromBar(e)) { const wc = active(); if (wc?.isLoading()) wc.stop(); else wc?.reload(); } });
   ipcMain.on('nav:external', (e) => {
-    if (!fromBar(e)) return; const u = active()?.getURL();
-    // da página de recusa não se leva o endereço dela: lá fora a pessoa começa pela entrada de verdade
-    if (u && /^https?:/.test(u)) shell.openExternal(recusouEntrada(u) ? 'https://drive.google.com/' : u);
+    if (fromBar(e)) paraFora(active());
+  });
+  ipcMain.on('nav:site', (e) => { if (fromBar(e)) voltarAoSite(active()); });
+  ipcMain.on('nav:aviso', (e, abre) => {
+    const t = fromBar(e) && tabs.find((x) => x.id === current); if (!t) return;
+    t.aviso = null; sendState(); if (abre) void janelinhas.abrirGuardada(t.view.webContents).catch(() => {});
   });
   ipcMain.on('nav:new', (e, url) => { if (fromBar(e)) newTab(url ? normalize(url) : 'https://www.google.com'); });
   ipcMain.on('nav:close', (e, id) => { if (fromBar(e)) closeTab(Number(id)); });
@@ -570,6 +575,8 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       prefs.contextIsolation = true;
       prefs.sandbox = true;
       prefs.webSecurity = true;
+      // Sem isto a página de dentro não abre nada: nem a janelinha de "Entrar com…", nem link que pede outra aba. Quem decide é o trama, logo abaixo.
+      prefs.disablePopups = false;
       // Só estas sessões: a do navegador, a isolada das conversas, a das páginas do projeto e a de cada sistema do Debug, que ele
       // mesmo preparou. Qualquer outra vira a do navegador.
       // Quem vale é `prefs.partition`: o Electron lê o pedido antes deste aviso, e mudar só `params.partition` não troca a sessão.
@@ -582,19 +589,23 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     win.webContents.on('did-attach-webview', (_e, wc) => {
       guests.add(wc.id);
       wc.once('destroyed', () => guests.delete(wc.id));
-      // Links que abririam outra janela abrem na mesma tela. Nas conversas (WhatsApp, Slack…),
-      // um link de outro site abre no navegador do trama, para não tirar a pessoa da conversa.
-      const isCom = wc.session === session.fromPartition(COM_PARTITION);
-      // Na entrada de um sistema do Debug, "Entrar com o Google" e parecidos abrem uma janela que conversa com a página:
-      // ela precisa existir de verdade, na mesma sessão, ou a entrada não termina.
-      if (debug.paginaDeEntrada(wc)) debug.janelaDeEntrada(wc, win);
-      else wc.setWindowOpenHandler(({ url }) => {
-        if (!/^https?:/i.test(url)) return { action: 'deny' };
-        let same = false;
-        try { same = new URL(url).hostname.split('.').slice(-2).join('.') === new URL(wc.getURL()).hostname.split('.').slice(-2).join('.'); } catch { /* endereço inválido */ }
-        if (isCom && !same) open(url); else wc.loadURL(url);
-        return { action: 'deny' };
-      });
+      const { id } = wc, conta = (tipo, mais) => { if (!win.isDestroyed()) win.webContents.send('browser:pagina', { id, tipo, ...mais }); };
+      const contar = { guardou: (url) => conta('janela', { host: hostDe(url) }), recusou: () => conta('recusa', { site: true, volta: false }) };
+      const isCom = wc.session === session.fromPartition(COM_PARTITION), isLocal = wc.session === session.fromPartition(LOCAL_PARTITION);
+      /**
+       * Link que pede outra aba. Na conversa: o do mesmo serviço abre em outra janela, com a mesma conta, e o de fora no navegador do
+       * trama, para ninguém sair da conversa. Na tela do projeto: o do projeto abre ali, e o de fora no navegador do trama. No resto,
+       * quem mostra a página decide.
+       */
+      const link = (url) => {
+        const parte = (u) => { try { const x = new URL(u); return isCom ? x.hostname.split('.').slice(-2).join('.') : x.origin; } catch { return u; } }, mesmo = parte(url) === parte(wc.getURL());
+        if (isCom && mesmo) return 'janela';
+        if (isLocal && mesmo) void wc.loadURL(url).catch(() => {}); else if (isCom || isLocal) open(url); else conta('link', { url });
+      };
+      // Na entrada de um sistema do Debug, a janelinha segue a regra de lá: só endereço protegido, ou deste computador.
+      if (debug.paginaDeEntrada(wc)) debug.janelaDeEntrada(wc, win, contar); else janelinhas.ligar(wc, { mae: () => win, link, fora: open, ...contar });
+      wc.on('did-navigate', (_e2, u) => { const antes = recusouEntrada(u) ? siteAntes(wc) : null; conta(recusouEntrada(u) ? 'recusa' : 'mudou', { site: !!antes, volta: !!antes }); });
+      wc.once('destroyed', () => conta('mudou'));
       wc.on('will-navigate', (ev, url) => { if (!/^(https?|about|data):/i.test(url)) ev.preventDefault(); });
     });
   }
@@ -605,6 +616,12 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (!wc || wc.isDestroyed()) throw new Error('Página fechada.');
     return wc;
   };
+  /** O que a pessoa escolheu na faixa que aparece sobre a página de dentro. */
+  ipcMain.handle('browser:pagina', async (e, id, acao) => {
+    const wc = guest(id, e);
+    if (acao === 'fora') paraFora(wc); else if (acao === 'voltar') voltarAoSite(wc); else if (acao === 'abrir') return janelinhas.abrirGuardada(wc);
+    return true;
+  });
   const run = (wc, opts) => wc.executeJavaScript(readerScript(opts), true);
   ipcMain.handle('live:read', (e, id, opts) => run(guest(id, e), { limite: 120, ...(opts || {}) }));
   ipcMain.handle('live:find', (e, id, alvos) => run(guest(id, e), { alvos: (alvos || []).map(String).slice(0, 60) }));

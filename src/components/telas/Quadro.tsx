@@ -6,6 +6,7 @@ import { createElement, useCallback, useEffect, useLayoutEffect, useRef } from '
 import { desktop } from '../../platform';
 import type { Sessao } from '../../data/telas/sessao';
 import { levar } from '../../data/paginaDentro';
+import { FaixaNavegador, useNumeroDaPagina } from '../FaixaNavegador';
 import { enderecoLocal } from '../../data/telas/gente';
 import { porExemplo } from './sessoes';
 
@@ -64,8 +65,8 @@ export function Quadro({ s, url, largura, altura, escala, puxando, aoTocar, aoFa
     return () => { f.removeEventListener('load', abriu); window.removeEventListener('message', fala); s.ligar(null); };
   }, [s]);
 
-  const estilo = { width: largura, height: altura, transform: escala === 1 ? undefined : `scale(${escala})` };
+  const estilo = { width: largura, height: altura, transform: escala === 1 ? undefined : `scale(${escala})` }, num = useNumeroDaPagina(caixa);
   return desktop
-    ? createElement('webview', { ref: guardar, src: abertura.current, partition: 'persist:trama-local', className: 'tl-web', style: estilo, 'aria-label': 'A tela do projeto' })
+    ? <>{createElement('webview', { ref: guardar, src: abertura.current, partition: 'persist:trama-local', className: 'tl-web', style: estilo, 'aria-label': 'A tela do projeto' })}<FaixaNavegador id={num} /></>
     : <iframe ref={guardar} className="tl-web" src={abertura.current} title="A tela de exemplo" style={estilo} />;
 }

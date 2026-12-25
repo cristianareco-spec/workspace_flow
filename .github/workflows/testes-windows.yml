@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -44,6 +44,15 @@ jobs:
       # A pergunta de licença, no visual do trama, que nem a página nem a IA conseguem responder.
       - if: ${{ !cancelled() }}
         run: node tests/pergunta-segura-0.44.mjs fotos-windows
+      # O navegador do trama (0.45): nada embaixo dos botões da janela, que no Windows são mais largos, e a janelinha de
+      # "Entrar com…" ligada à página, com sites inventados que moram no próprio teste.
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/navegador-janelas-0.45.mjs
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      - if: ${{ !cancelled() }}
+        run: node tests/navegador-app-0.45.mjs todos fotos-windows
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:

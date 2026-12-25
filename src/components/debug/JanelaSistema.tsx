@@ -9,6 +9,7 @@ import { Estado, TextoAnimado } from '../MarcaMotion';
 import { Tecendo } from '../plano/desenhos';
 import { Rotulo, Titulo } from '../Titulo';
 import { Icon } from '../ui';
+import { FaixaNavegador } from '../FaixaNavegador';
 import { motorDe } from './corrida';
 import { Janela } from './Janela';
 import { hostDe } from './partes';
@@ -21,6 +22,7 @@ const OLHA = 1200;
 type Props = { s: Sistema; /** `entrar`: espera a pessoa passar pela tela de entrada. `ver`: só mostra. */ modo: 'entrar' | 'ver'; url?: string; onFechar: () => void; onEntrou?: () => void; onSemEntrar?: () => void };
 export function JanelaSistema({ s, modo, url, onFechar, onEntrou, onSemEntrar }: Props) {
   const [sessao, setSessao] = useState<{ particao: string; url: string } | null>(null), [onde, setOnde] = useState(url ?? s.url), [sit, setSit] = useState<Situacao>('abrindo'), [erro, setErro] = useState(''), [carregando, setCarregando] = useState(true);
+  const [num, setNum] = useState(0);
   const el = useRef<WebviewEl | null>(null), wc = useRef(0), conta = useRef({ viu: false, livres: 0, indo: false }), vale = useRef(true), carrega = useRef(true); carrega.current = carregando;
   useEffect(() => { vale.current = true; void motorDe(s.id).entrada(s.id).then((x) => { if (vale.current) setSessao(x); }, (e) => { if (vale.current) { setErro(fraseDoErro(e, 'preparar a entrada')); setSit('nao-abriu'); } }); return () => { vale.current = false; }; }, [s.id]);
 
@@ -45,7 +47,7 @@ export function JanelaSistema({ s, modo, url, onFechar, onEntrou, onSemEntrar }:
 
   const liga = useCallback((x: HTMLElement | null) => {
     if (!x || el.current === x) return; const w = x as WebviewEl; el.current = w; const lugar = () => { try { setOnde(w.getURL()); } catch { /* ainda abrindo */ } };
-    w.addEventListener('dom-ready', () => { try { wc.current = w.getWebContentsId(); } catch { /* a próxima vez traz */ } });
+    w.addEventListener('dom-ready', () => { try { wc.current = w.getWebContentsId(); setNum(wc.current); } catch { /* a próxima vez traz */ } });
     w.addEventListener('did-start-loading', () => setCarregando(true)); w.addEventListener('did-stop-loading', () => { setCarregando(false); lugar(); setSit((k) => (k === 'abrindo' && modo === 'ver' ? 'livre' : k)); });
     w.addEventListener('did-navigate', (e) => { lugar(); const n = (e as Event & { httpResponseCode?: number }).httpResponseCode; setErro(''); setSit((k) => (n === 401 ? 'porteiro' : k === 'porteiro' || k === 'nao-abriu' || k === 'recusou' ? 'abrindo' : k)); });
     w.addEventListener('did-navigate-in-page', lugar);
@@ -59,6 +61,7 @@ export function JanelaSistema({ s, modo, url, onFechar, onEntrou, onSemEntrar }:
       <div className="dg-ender"><button type="button" className="btn g i sm" onClick={() => el.current?.reload()} aria-label="Recarregar"><Icon name="reload" size={13} /></button><span className={`dg-ender-u${seguro ? ' ok' : ''}`} title={seguro ? 'Conexão protegida' : 'Conexão sem proteção: normal em endereço deste computador'}><Icon name={seguro ? 'lock' : 'globe'} size={12} /><b>{hostDe(onde)}</b><span className="ell">{onde.replace(/^https?:\/\/[^/]+/, '').slice(0, 160)}</span></span></div>
       <div className="dg-web">
         {sessao && createElement('webview', { ref: liga, src: url ?? sessao.url, partition: sessao.particao, 'aria-label': `Página de ${s.nome}` })}
+        <FaixaNavegador id={num} aqui />
         {(sit === 'abrindo' || sit === 'entrando') && <div className="dg-web-t"><Tecendo tam={96} /><TextoAnimado as="b" texto={sit === 'entrando' ? 'Você entrou' : 'Tramando'} /></div>}
         {sit === 'nao-abriu' && <div className="dg-web-t"><Estado tipo="erro" titulo="O sistema não abriu." texto={erro} acao={<button className="btn p" onClick={deNovo}><Icon name="reload" size={14} />Tentar de novo</button>} /></div>}
         {sit === 'porteiro' && <Porteiro s={s} pronto={deNovo} />}

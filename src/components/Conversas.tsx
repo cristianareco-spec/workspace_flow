@@ -16,6 +16,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from './ui';
 import { desktop } from '../platform';
 import { COM_SERVICES, partitionOf, serviceOf, type Service } from '../data/services';
+import { FaixaNavegador, useNumeroDaPagina } from './FaixaNavegador';
 import { ServiceGlyph } from '../screens/canvas/EmbedNode';
 import { useChatUI } from './ChatDock';
 import { insertNode } from '../ai/tools';
@@ -122,10 +123,16 @@ function Page({ s, visible, zoom }: { s: Service; visible: boolean; zoom: number
     el.addEventListener('ipc-message', m);
     return () => { window.clearTimeout(espera); useConversas.getState().pedir(s.id, 0); el.removeEventListener('did-start-loading', carregou); el.removeEventListener('page-title-updated', t); el.removeEventListener('ipc-message', m); if (views.get(s.id) === el) views.delete(s.id); };
   }, [s.id, setUnread]);
-  return createElement('webview', {
-    ref, src: s.home, partition: partitionOf(s), className: 'cv-com-view', 'data-svc': s.id,
-    style: { visibility: visible ? 'visible' : 'hidden', zIndex: visible ? 1 : 0 },
-  });
+  const num = useNumeroDaPagina(ref);
+  return (
+    <>
+      {createElement('webview', {
+        ref, src: s.home, partition: partitionOf(s), className: 'cv-com-view', 'data-svc': s.id,
+        style: { visibility: visible ? 'visible' : 'hidden', zIndex: visible ? 1 : 0 },
+      })}
+      {visible && <FaixaNavegador id={num} />}
+    </>
+  );
 }
 
 /** No navegador comum (sem o app de desktop): explica como fica e como entrar. */

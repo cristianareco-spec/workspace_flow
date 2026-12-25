@@ -23,12 +23,8 @@ const FRESCA = 10 * 60_000;
 const entradas = new Set(), daEntrada = (particao) => entradas.has(particao);
 /** Esta página embutida é a de entrada de um sistema com sessão própria? */
 const paginaDeEntrada = (wc) => { const { session } = require('electron'); return [...entradas].some((p) => p !== LOCAL && session.fromPartition(p) === wc.session); };
-/** A janela de "Entrar com…" que a página de entrada abre: comum, sem poder nenhum, e uma só (dela não sai outra). */
-function janelaDeEntrada(wc, mae) {
-  const pode = (u) => /^https:/i.test(u) || u === 'about:blank' || R.ambienteDe(u) === 'maquina';
-  wc.setWindowOpenHandler(({ url }) => (pode(url) ? { action: 'allow', overrideBrowserWindowOptions: { parent: mae, width: 520, height: 700, minWidth: 360, minHeight: 420, autoHideMenuBar: true, title: 'Entrar', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true } } } : { action: 'deny' }));
-  wc.on('did-create-window', (w) => { w.setMenu(null); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e, u) => { if (!pode(u)) e.preventDefault(); }); wc.once('destroyed', () => { if (!w.isDestroyed()) w.close(); }); });
-}
+/** A janelinha de "Entrar com…" que a página de entrada abre: as regras são as de todo o trama. Aqui, link que pede outra aba também vira janelinha. */
+const janelaDeEntrada = (wc, mae, contar) => require('./janelinhas.cjs').ligar(wc, { ...contar, mae: () => mae, pode: (u) => /^https:/i.test(u) || u === 'about:blank' || R.ambienteDe(u) === 'maquina' });
 
 /**
  * A página de entrada ainda pede alguma coisa? Depois da senha pode vir um código, um aviso no celular ou a escolha da empresa.

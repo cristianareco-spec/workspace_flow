@@ -1,5 +1,6 @@
 /** Recursos do app de desktop (Electron). No navegador, `desktop` é undefined e o app usa o armazenamento do navegador. */
 import type { MotorDebug } from './data/debug/tipos';
+import type { AcaoDaFaixa, AvisoDePagina } from './data/faixas';
 import type { Clone, ProjetoConhecido, RepoAchado } from './data/comecar';
 import type { Andamento, Leitura } from './data/porDentro';
 import type { Programa, ProgramaId } from './data/preparo';
@@ -55,6 +56,10 @@ type Bridge = {
     external: (url: string) => Promise<void>;
     /** Abre a tela do sistema para escolher o trama como navegador padrão (Windows) ou registra direto (macOS/Linux). */
     makeDefault: () => Promise<'settings' | 'ok' | 'fail'>;
+    /** O que uma página de dentro do trama quer contar (0.45). O `id` é o número dela (`getWebContentsId`). */
+    onPagina?: (cb: (aviso: AvisoDePagina) => void) => () => void;
+    /** `fora`: abre no navegador do computador. `voltar`: sai da entrada do Google e volta ao site. `abrir`: a janela que o site quis abrir sozinho. */
+    pagina?: (webContentsId: number, acao: AcaoDaFaixa) => Promise<boolean>;
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
     onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
     read: (req: { url: string; width?: number; height?: number; texto?: number }) => Promise<PageRead & { file: string; width: number; height: number }>;

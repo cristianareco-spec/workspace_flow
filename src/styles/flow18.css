@@ -1054,10 +1054,24 @@ pre.ag-diff { flex: 1; min-height: 0; max-height: none; margin: 0 0 8px; }
 /* 0.32: navegador dentro do Trama */
 .navd { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 52vw); z-index: 900; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -12px 0 40px rgb(0 0 0 / .18); }
 .navd.cheio { left: 0; width: auto; border-left: 0; }
-.navd-bar { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--border); flex: none; }
+.navd-bar { display: flex; align-items: center; gap: 4px; padding: 8px calc(10px + var(--wco-r)) 8px 10px; border-bottom: 1px solid var(--border); flex: none; }
 .navd-end { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; background: var(--surface-2); font-size: 12.5px; }
 .navd-end svg { width: 13px; height: 13px; flex: none; color: var(--text-3); } .navd-end input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--text); } .navd-end span { font-size: 11px; white-space: nowrap; }
-.navd-web { flex: 1; min-height: 0; display: flex; border: 0; background: #fff; }
+.navd-corpo { position: relative; flex: 1; min-height: 0; display: flex; }
+.navd-web { flex: 1; min-width: 0; border: 0; background: #fff; display: flex; }
+/* Aberta de dentro de um cartão em tela cheia, a gaveta fica por cima dele. */
+body:has(.emb-full) .navd { z-index: 1001; }
+/* Tela ao vivo, cartão em tela cheia e gaveta chegam até o canto da janela (0.45): a barra delas arrasta a janela e deixa livre o
+   espaço dos botões de minimizar, maximizar e fechar. O resto não arrasta, ou o topo do quadro, que está por baixo, roubaria o clique. */
+.desktop :is(.live[role='dialog'], .emb-full, .navd) { -webkit-app-region: no-drag; }
+.desktop :is(.live-hd, .emb-full-bar, .navd-bar) { -webkit-app-region: drag; }
+.desktop :is(.live-hd, .emb-full-bar, .navd-bar) :is(button, input, .seg, [role='tab'], .navd-end) { -webkit-app-region: no-drag; }
+.os-darwin :is(.live-hd, .emb-full-bar, .navd.cheio .navd-bar) { padding-left: 84px; }
+/* A faixa por cima de uma página de dentro (0.45): não empurra a página, e no cartão estreito quebra em linhas. */
+.nav-faixa { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: calc(100% - 20px); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 8px 8px 14px; border-radius: 12px; font: 400 13px/1.4 var(--font); color: var(--text-2); cursor: default; }
+.nav-faixa > svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.nav-faixa > span { flex: 1 1 200px; min-width: 0; margin-right: 4px; }
+.nav-faixa b { color: var(--text); font-weight: 600; }
 
 .nov-box { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-bg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; line-height: 1.4; }
 .nov-box > b { display: flex; align-items: center; gap: 6px; font-size: 13px; } .nov-box > b svg { width: 14px; height: 14px; color: var(--accent); } .nov-box > .btn { align-self: flex-start; }
