@@ -76,7 +76,8 @@ function difere(a, b) {
 
 /* ---------- a página parou de mexer? ---------- */
 // Roda dentro da página. Espera as letras, depois um instante sem pedido novo e sem pedaço novo na tela, e por fim as
-// animações de entrada que têm fim. Tudo com limite: uma página que não para nunca também ganha foto.
+// animações de entrada que têm fim. Tudo com limite: uma página que não para nunca também ganha foto, e a que espera para
+// sempre um programa de fora (um chat que não responde) nunca dá as letras por prontas.
 const ASSENTOU = `new Promise((ok) => {
   let ult = performance.now(); const t0 = ult, toca = () => { ult = performance.now(); };
   try { new PerformanceObserver(toca).observe({ type: 'resource' }); } catch (e) {}
@@ -88,7 +89,7 @@ const ASSENTOU = `new Promise((ok) => {
   const fim = () => { let foi = false; const vai = () => { if (!foi) { foi = true; ok(true); } }; anima().then(() => { try { requestAnimationFrame(() => requestAnimationFrame(vai)); } catch (e) {} setTimeout(vai, 260); }, vai); };
   const olha = () => { const a = performance.now(); if (a - ult > 520 || a - t0 > 4500) fim(); else setTimeout(olha, 90); };
   const comeca = () => setTimeout(olha, 180);
-  try { document.fonts.ready.then(comeca, comeca); } catch (e) { comeca(); }
+  try { Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2000))]).then(comeca, comeca); } catch (e) { comeca(); }
 })`;
 
 /* ---------- a câmera de verdade: uma janela do Electron que ninguém vê ---------- */

@@ -9,7 +9,7 @@ import { NOME_FROTA } from '../../data/agentesFrota';
 import type { AgenteFrota } from '../../platform';
 import { seg } from '../../data/debug/achados';
 import { marcasDe, montarDebug } from '../../data/debug/quadro';
-import { NOME_SAUDE, rotaDe, type Saude, type TelaPronta } from '../../data/debug/saude';
+import { nomeSaude, rotaDe, type Saude, type TelaPronta } from '../../data/debug/saude';
 import type { Sistema } from '../../data/debug/tipos';
 import { LARG_TELA, type XY } from '../../data/telasProjeto';
 import { AgenteVivo } from '../AgenteVivo';
@@ -53,11 +53,11 @@ const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
   const vendo = t.estado === 'vendo' || refaz, saude: Saude = vendo ? 'vendo' : t.saude, m = MARCA_SAUDE[saude], rota = rotaDe(t), graves = t.achados.filter((a) => a.peso !== 'dica'), p = t.prova;
   const frase = t.estado === 'fila' ? (c.andando ? 'Entra assim que uma janela ficar livre.' : 'Falta abrir esta tela.') : t.estado === 'vendo' ? 'Abrindo a tela e olhando por dentro.' : t.recusa ? t.recusa : saude === 'entrada' ? 'O sistema pede para entrar antes dela.' : t.achados[0]?.titulo ?? (saude === 'fora' ? `Leva para ${hostDe(p?.fora) || 'outro endereço'}.` : saude === 'pulada' ? 'O endereço baixa um arquivo.' : 'Abre, responde e aparece inteira.');
   return (
-    <section className={`dg-aba s-${saude}${c.alvo === t.chave || c.usam.includes(t.chave) ? ' on' : ''}`} aria-label={`Tela ${t.nome}: ${NOME_SAUDE[saude]}`}>
+    <section className={`dg-aba s-${saude}${c.alvo === t.chave || c.usam.includes(t.chave) ? ' on' : ''}`} aria-label={`Tela ${t.nome}: ${nomeSaude({ saude, recusa: t.recusa })}`}>
       <Pontas />
       <header className="dg-aba-t">
         <Titulo tom={m.tom} icone={m.icone} title={t.nome}>{t.nome}</Titulo>
-        <span className="dg-estado">{NOME_SAUDE[saude]}</span>
+        <span className="dg-estado">{nomeSaude({ saude, recusa: t.recusa })}</span>
       </header>
       <div className="dg-janela">
         <div className="dg-barra"><Icon name={c.seguro ? 'lock' : 'globe'} size={11} /><code title={t.url}>{rota}</code>{p?.maior ? <span title="Tempo até o principal aparecer">{seg(p.maior)}</span> : null}</div>

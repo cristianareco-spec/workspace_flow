@@ -41,6 +41,13 @@ igual([o.voltou.titulo, o.voltou.senha, o.voltouAba, JSON.parse(o.local)], ['Cli
 igual([o.saiuDisco, o.saiu.senha], [false, true], 'sair apaga a entrada da memória e do cofre');
 igual([o.memoria, o.apagou, o.esvaziou], [[['chave.bin', 'sistemas.bin'], '{"ok":1}'], [['porta', 'prod', 'casa', 'fingida'], 'NÃO: Este sistema não está mais na lista.'], [[], []]], 'só na memória tira do disco; apagar um não mexe nos outros; apagar tudo não deixa nada');
 
+/* ---------- o endereço que leva a outro, a porta trocada, a pasta, a entrada em dois passos ---------- */
+igual(o.leva, [true, [200, 'www/'], [200, 'www/clientes'], [200, 'www/'], [200, 'www/pedidos'], [200, 'www/'], [200, 'www/'], [200, 'www/clientes'], true, true], 'o endereço leva para www: a primeira visita aprende, e conferir de novo, continuar e abrir o app outra vez já vão direto para lá');
+igual(o.duasFotos, [true, true, true, false, true], 'cada visita tem a sua foto: a de antes só sai quando ninguém mais usa');
+igual(o.trocou, [null, false, undefined, undefined, []], 'trocar o endereço, nem que seja a porta, esquece o que era do outro, no cofre também');
+igual(o.pasta, [200, 'NÃO: Só telas deste sistema.', 'NÃO: Só telas deste sistema.'], 'o sistema de teste numa pasta do endereço de verdade: a visita não sai da pasta');
+igual(o.passos, { '/entrar': ['senha', false], '/passo/codigo': ['codigo', false], '/passo/caixinhas': ['codigo', false], '/passo/empresa': ['', false], '/passo/celular': ['', false], '/passo/token': ['codigo', false], '/passo/otc': ['codigo', false], '/': ['', true], '/clientes': ['', true], fora: ['', false] }, 'depois da senha pode vir um código, ou uma escolha: só a tela com o menu do sistema diz que a pessoa passou');
+
 /* ---------- servidor com porteiro, produção, projeto deste computador ---------- */
 igual([o.porta1.status, o.porta2, o.porta3.status], [401, [401, true], 200], 'usuário e senha do servidor: sem, errado (sem insistir) e certo');
 igual([o.porta4, o.porta5, o.porta6], [401, 200, 401], 'sair da conta, ou tirar a senha, esquece a que o navegador guardou');

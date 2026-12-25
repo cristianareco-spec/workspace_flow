@@ -8,7 +8,7 @@ import { haQuanto } from '../../data/central';
 import { seg } from '../../data/debug/achados';
 import { chamadaDe } from '../../data/debug/descricao';
 import { abertas, type Passada } from '../../data/debug/passada';
-import { conferido, contas, limitesDe, NOME_SAUDE, problemas, problemasDaTela, resumoDe, rotaDe, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
+import { conferido, contas, limitesDe, NOME_SAUDE, nomeSaude, problemas, problemasDaTela, resumoDe, rotaDe, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
 import { pedidoResumo } from '../../data/debug/texto';
 import type { Achado, ApiLigada, Peso, Sistema } from '../../data/debug/tipos';
 import { useFrotaIA } from '../../data/frotaIA';
@@ -76,7 +76,7 @@ function Geral({ s, c, telas, linhas, agora, ver, verApi, consertar, proposta, l
           {graves.length ? <ul className="dg-ls">{graves.map(linha)}</ul> : <p className="fr-dica">{cacando ? 'Nenhum problema até agora.' : vistas ? 'Nenhum problema nas telas que abri.' : 'Ainda não abri nenhuma tela.'}</p>}
           {dicas.length > 0 && <details className="dg-mais-l"><summary>{vezes(dicas.length, 'coisa que pode melhorar', 'coisas que podem melhorar')}</summary><ul className="dg-ls">{dicas.map(linha)}</ul></details>}
         </>}
-        {aba === 'telas' && <ul className="dg-ls">{telas.map((t) => <li key={t.chave}><button className="dg-li" onClick={() => ver(t.chave)} disabled={t.estado !== 'vista'}><i className={`dg-mk s-${t.saude}`} aria-hidden><Icon name={MARCA_SAUDE[t.saude].icone} size={13} /></i><span><b className="ell">{t.nome}</b><code className="ell">{rotaDe(t)}</code></span><em>{NOME_SAUDE[t.saude]}</em></button></li>)}</ul>}
+        {aba === 'telas' && <ul className="dg-ls">{telas.map((t) => <li key={t.chave}><button className="dg-li" onClick={() => ver(t.chave)} disabled={t.estado !== 'vista'}><i className={`dg-mk s-${t.saude}`} aria-hidden><Icon name={MARCA_SAUDE[t.saude].icone} size={13} /></i><span><b className="ell">{t.nome}</b><code className="ell">{rotaDe(t)}</code></span><em>{nomeSaude(t)}</em></button></li>)}</ul>}
         {aba === 'apis' && <AbaApis s={s} c={c} linhas={linhas} agora={agora} verApi={verApi} ligar={ligar} conferirApi={conferirApi} entrar={entrar} />}
       </div>
       {vistas > 0 && !cacando && <details className="dg-mais-l"><summary>O que esta passada não viu</summary><ul className="dg-limites">{limites.map((l) => <li key={l}>{l}</li>)}</ul></details>}
@@ -109,7 +109,7 @@ function UmaTela({ s, c, t, telas, agora, ver, verApi, conferir, consertar, foto
   return (<>
     <header className="dg-painel-hd">
       <button className="btn g sm dg-volta" onClick={() => ver('')}><Icon name="back" size={13} />Todas as telas</button>
-      <Titulo n={2} grande tom={refaz ? 'ia' : MARCA_SAUDE[t.saude].tom} icone={MARCA_SAUDE[t.saude].icone} marca={refaz ? <Bicho size={22} vivo /> : undefined} title={t.nome} lado={<span className={`dg-estado s-${t.saude}`}>{refaz ? 'Conferindo' : NOME_SAUDE[t.saude]}</span>}>{t.nome}</Titulo>
+      <Titulo n={2} grande tom={refaz ? 'ia' : MARCA_SAUDE[t.saude].tom} icone={MARCA_SAUDE[t.saude].icone} marca={refaz ? <Bicho size={22} vivo /> : undefined} title={t.nome} lado={<span className={`dg-estado s-${t.saude}`}>{refaz ? 'Conferindo' : nomeSaude(t)}</span>}>{t.nome}</Titulo>
       <p className="dg-onde"><code className="ell" title={t.url}>{rotaDe(t)}</code><span>{[p?.maior ? `abriu em ${seg(p.maior)}` : '', p ? `vista ${haQuanto(p.quando, agora)}` : ''].filter(Boolean).join(' · ')}</span></p>
     </header>
     <div className="dg-corre">

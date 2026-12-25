@@ -21,10 +21,20 @@ export function ambienteDe(url: string): Ambiente | '' {
 
 const casaDe = (u?: string) => { try { return new URL(u ?? '').origin; } catch { return ''; } };
 /** Onde roda um endereço que a pessoa colou ou guardou (a mesma conta do motor): o do sistema e o da API são como ela disse. Na dúvida, é o de verdade. */
-export function ondeRoda(s: Pick<Sistema, 'url' | 'ambiente' | 'api'>, url: string): Ambiente {
-  const o = casaDe(url); if (o && o === casaDe(s.url)) return s.ambiente;
+export function ondeRoda(s: Pick<Sistema, 'url' | 'casa' | 'ambiente' | 'api'>, url: string): Ambiente {
+  const o = casaDe(url); if (o && (o === casaDe(s.url) || o === casaDe(s.casa))) return s.ambiente;
   return s.api && o && o === casaDe(s.api.base) ? s.api.ambiente : ambienteDe(url) || 'producao';
 }
+
+/**
+ * A pasta de um sistema de teste que mora no endereço de verdade ("loja.com.br/homolog/", ao lado de "/producao/"): o Debug não
+ * sai dela. Vazio quando o endereço inteiro é do sistema. A mesma conta do motor (electron/debug-regras.cjs → pastaDe).
+ */
+export function pastaDe(s: Pick<Sistema, 'url' | 'ambiente'>): string {
+  let u: URL; try { u = new URL(s.url); } catch { return ''; } if (s.ambiente !== 'teste' || ambienteDe(u.href) !== 'producao') return '';
+  const p = u.pathname.split('/'), i = p.findIndex((x) => DE_TESTE.test(x.toLowerCase())); return i < 0 ? '' : p.slice(0, i + 1).join('/');
+}
+export const dentroDaPasta = (url: string, pasta: string): boolean => { try { return `${new URL(url).pathname}/`.toLowerCase().startsWith(`${pasta}/`.toLowerCase()); } catch { return false; } };
 
 /** O que a pessoa escreveu vira um endereço que abre. Vazio: não serve, e `porque` diz o motivo. */
 export function enderecoDigitado(texto: string): { url: string; porque: string } {

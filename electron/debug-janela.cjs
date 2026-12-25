@@ -7,7 +7,8 @@
  * do sistema, nunca na tela de sair. E cada pedido que a tela faz passa antes por `decide` (electron/debug-regras.cjs): o que
  * gravaria, apagaria, encerraria a sessão ou contaria a visita nas métricas fica segurado, e a prova diz que ficou.
  *
- * O que vem da página é dado, nunca comando. Tudo sai daqui curto, sem credencial e sem dado de pessoa (`limpaTexto`).
+ * O que vem da página é dado, nunca comando. Tudo sai daqui curto, sem credencial e sem dado de pessoa (`limpaTexto`). E nada
+ * do que ela escreve, por maior que seja, segura o trama: cada texto é cortado antes de ser lido.
  */
 const path = require('node:path');
 const { ASSENTOU, calar } = require('./retratos.cjs');
@@ -17,17 +18,25 @@ const R = require('./debug-regras.cjs');
 
 const LARG = 1280, ALT = 800, ALT_MAX = 3600, MUNDO = 1717;
 // ESPERA: até a tela montar. SOBRA: montada, quanto ainda se espera um arquivo que não termina. PEDIDO: quanto se espera uma
-// resposta que a tela pediu. GIRA: quanto se dá a mais para quem ainda mostra "Carregando".
-const ESPERA = 20000, SOBRA = 5000, QUIETA = 7500, PEDIDO = 9000, GIRA = 7000;
+// resposta que a tela pediu. GIRA: quanto se dá a mais para quem ainda mostra "Carregando", ou ainda não mostra nada. FOLGA:
+// quanto a trava ainda fica depois que a janela fecha, porque o que a página mandou no último instante chega depois dela. PARADA: a
+// partir de quanto tempo sem responder a nada a tela é dita parada.
+const ESPERA = 20000, SOBRA = 5000, QUIETA = 7500, PEDIDO = 9000, GIRA = 7000, FOLGA = 1500, TROCAS = 5, PARADA = 4000, MAX_PROGRAMA = 6e6;
 const MAX_ERROS = 20, MAX_PEDIDOS = 80, MAX_FALHAS = 40;
 /** O que a página guardou no navegador, do endereço dela. Roda num mundo separado do programa dela. Só o processo principal vê. */
 const LE_GUARDADO = `(() => { const pega = (g) => { const o = {}; let n = 0; try { for (let i = 0; i < g.length; i++) { const k = g.key(i), v = g.getItem(k); n += k.length + v.length; if (n > 1e6) break; o[k] = v; } } catch (e) {} return o; }; return { origem: location.origin, sessao: pega(sessionStorage), local: pega(localStorage) }; })()`;
-/** Conversa que fica aberta de propósito: não é um pedido sem resposta. */
-const FICA_ABERTO = /(^|\/)(listen|channel|events?|stream|sse|poll(ing)?|long-?poll|signalr|socket\.io|hub|_blazor|__webpack_hmr|_next\/webpack-hmr)(\/|$)|\/Listen\/|EventSource/i;
+/** Conversa que fica aberta de propósito: não é um pedido sem resposta. A que chega aos poucos se diz no próprio pedido ou na resposta (`FLUXO`). */
+const FICA_ABERTO = /(^|\/)(poll(ing)?|long-?poll|subscribe|signalr|socket\.io|sockjs|cometd?|hubs?|\.lp|_blazor|__webpack_hmr|_next\/webpack-hmr)(\/|\?|$)|\/Listen\/|[?&]((wait|espera|longpoll|long_poll|lp)=|feed=longpoll)/i;
+const FLUXO = /event-stream|ndjson|jsonl|json-seq|x-json-stream|stream\+json|x-mixed-replace|grpc-web/i;
+/** O programa de fundo que imita a API de um projeto em construção (MSW). Sem ele, toda chamada da tela falharia. */
+const IMITA = /\/mockServiceWorker\.js$/;
+/** O pedido sem o relógio que alguns põem no fim ("?_=1735100000000"): o painel que pergunta de novo faz o mesmo pedido. */
+const semRelogio = (u) => u.replace(/([?&])(?:_|_t|ts?|cb|rnd|nocache|time|now|timestamp)=[\d.]{6,20}(?=&|$)/g, '$1');
+/** A primeira linha de um erro, sem o caminho dele no programa. */
+const primeiraLinha = (x) => { const t = String(x).slice(0, 8000), i = t.search(/\n[ \t]{1,40}at /); return (i < 0 ? t : t.slice(0, i)).trimEnd(); };
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const comPrazo = (p, ms, frase) => { let t; return Promise.race([p, new Promise((_, falha) => { t = setTimeout(() => falha(new Error(frase)), ms); })]).finally(() => clearTimeout(t)); };
 const num = (v, max = 1e7) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(-max, Math.min(max, n)) : 0; };
-const mesmaCasa = (a, b) => { try { const x = new URL(a), y = new URL(b), h = (u) => u.hostname.replace(/^www\./, ''); return h(x) === h(y) && x.port === y.port && (y.protocol === 'https:' || y.protocol === x.protocol); } catch { return false; } };
 
 /* ---------- a escuta dos pedidos, uma por sessão ---------- */
 // O Electron aceita um ouvinte por sessão. Ele entra quando a primeira janela do Debug abre e sai com a última: fora da
@@ -39,19 +48,22 @@ function posto(ses) {
   const liga = () => {
     ses.webRequest.onBeforeRequest((d, cb) => {
       const j = janelas.get(d.webContentsId); if (j) return cb(j.antes(d) ? { cancel: true } : {});
-      // sem janela é um trabalho de fundo do sistema (service worker): vale a mesma trava enquanto a visita dura
+      // sem janela é um trabalho de fundo do sistema (service worker): vale a mesma trava enquanto a visita dura. Com duas
+      // telas abertas não dá para saber de qual ele é: fica segurado do mesmo jeito, e nenhuma das duas leva a culpa
       const uma = d.webContentsId === undefined || d.webContentsId < 0 ? janelas.values().next().value : null;
-      cb(uma && uma.trava(d) ? { cancel: true } : {});
+      cb(uma && uma.fundo(d, janelas.size === 1) ? { cancel: true } : {});
     });
     ses.webRequest.onSendHeaders((d) => { janelas.get(d.webContentsId)?.saiu(d); });
+    ses.webRequest.onResponseStarted((d) => { janelas.get(d.webContentsId)?.veio(d); });
     ses.webRequest.onCompleted((d) => { janelas.get(d.webContentsId)?.depois(d); });
     ses.webRequest.onErrorOccurred((d) => { janelas.get(d.webContentsId)?.depois(d); });
   };
-  const desliga = () => { try { ses.webRequest.onBeforeRequest(null); ses.webRequest.onSendHeaders(null); ses.webRequest.onCompleted(null); ses.webRequest.onErrorOccurred(null); } catch { /* a sessão já foi embora */ } };
+  const desliga = () => { try { ses.webRequest.onBeforeRequest(null); ses.webRequest.onSendHeaders(null); ses.webRequest.onResponseStarted(null); ses.webRequest.onCompleted(null); ses.webRequest.onErrorOccurred(null); } catch { /* a sessão já foi embora */ } };
   p = { entra(id, j) { if (!janelas.size) liga(); janelas.set(id, j); }, sai(id) { if (janelas.delete(id) && !janelas.size) desliga(); } };
   postos.set(ses, p); return p;
 }
-const corpoDe = (d) => { try { const b = (d.uploadData ?? []).map((x) => x.bytes).filter(Boolean); return b.length ? Buffer.concat(b.slice(0, 20)).toString('utf8') : undefined; } catch { return undefined; } };
+/** O que vai escrito no pedido. Grande demais não é lido, e a regra trata como quem não viu. */
+const corpoDe = (d) => { try { const b = (d.uploadData ?? []).map((x) => x.bytes).filter(Boolean); return b.length && b.length <= 20 && b.reduce((n, x) => n + x.length, 0) <= R.MAX_CORPO ? Buffer.concat(b).toString('utf8') : undefined; } catch { return undefined; } };
 
 /* ---------- abrir ---------- */
 function carregar(wc, url, v) {
@@ -66,7 +78,7 @@ function carregar(wc, url, v) {
     const prazo = setTimeout(() => { if (!dom) v.demorou = true; acaba(true); }, ESPERA);
     liga('did-start-loading', () => clearTimeout(quieto));
     liga('did-stop-loading', () => { clearTimeout(quieto); quieto = setTimeout(() => { if (wc.isDestroyed() || !wc.isLoading()) acaba(); }, 160); });
-    liga('did-navigate', (_e, _u, codigo) => { aqui = true; dom = false; clearTimeout(sobra); v.status = codigo > 0 ? codigo : undefined; });
+    liga('did-navigate', () => { aqui = true; dom = false; clearTimeout(sobra); });
     liga('dom-ready', () => { if (!aqui) return; dom = true; clearTimeout(sobra); sobra = setTimeout(() => { v.presa = true; acaba(true); }, SOBRA); });
     // -3 é "desisti": acompanha a troca de endereço pela própria página e o arquivo que ia baixar
     liga('did-fail-load', (_e, codigo, nome, _onde, principal) => { if (principal && codigo !== -3) v.falhou = String(nome || codigo).slice(0, 60); });
@@ -76,37 +88,54 @@ function carregar(wc, url, v) {
 }
 
 /**
- * `ses`: a sessão em que a pessoa entrou no sistema. `origem`: o endereço do sistema; a janela não sai dele.
+ * `ses`: a sessão em que a pessoa entrou no sistema. `origem`: o endereço do sistema; a janela não sai dele. `pasta`: nem dela,
+ * quando o sistema de teste mora numa pasta do endereço de verdade.
  * `regras()`: o que vale agora para os pedidos (`liberados`, `estrito`). `semente`: programa que roda antes do da página, em
  * toda página. `umaVez`: só na primeira visita. `aprende(origem, cabecalhos)`: com que cabeçalhos a tela pediu os dados dela.
  */
-function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '', umaVez = '', aprende = () => undefined }) {
-  let win = null, soltar = () => undefined, vez = null, casa = origem, primeiro = ''; // `vez`: a visita em curso
-  const lidos = new Set(), chaves = []; // os arquivos de programa já olhados, e o que havia neles
-  const fechar = () => { const w = win; win = null; soltar(); soltar = () => undefined; if (w && !w.isDestroyed()) w.destroy(); };
+function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}), semente = '', umaVez = '', aprende = () => undefined }) {
+  let win = null, soltar = () => undefined, vez = null, casa = origem, primeiro = '', imita = false; // `vez`: a visita em curso
+  const lidos = new Set(), lendo = new Set(), chaves = []; // os arquivos de programa já olhados, o que está sendo lido, e o que havia neles
+  const fundos = new Set(); // os programas de fundo (service workers) do sistema que estão rodando
+  /** A janela foi embora. A trava dela só sai depois: solta antes, a página que grava sem parar aproveitaria o último instante. */
+  const larga = () => { const f = soltar; soltar = () => undefined; win = null; setTimeout(f, FOLGA).unref?.(); };
+  const fechar = () => {
+    const w = win; larga(); if (!w || w.isDestroyed()) return;
+    // o programa de fundo sobrevive à janela, e mandaria de novo o que ficou segurado: para junto com ela. A próxima página o acorda
+    try { if (!imita) for (const versionId of fundos) w.webContents.debugger.sendCommand('ServiceWorker.stopWorker', { versionId }).catch(() => undefined); } catch { /* a escuta já caiu */ }
+    fundos.clear(); w.destroy();
+  };
 
   const segura = (v, d, porque) => { const k = `${porque}\n${R.rotuloPedido(d.method, d.url, casa)}`, x = v.segurados.get(k); if (x) x.n++; else if (v.segurados.size < MAX_FALHAS) v.segurados.set(k, { porque, pedido: R.rotuloPedido(d.method, d.url, casa), n: 1 }); if (porque === 'grava') v.segurou ||= Date.now(); };
   const trava = (d) => R.decide({ metodo: d.method, url: d.url, corpo: corpoDe(d), tipo: d.resourceType, origem: casa, ...regras() });
   /** A tela quer trocar de endereço. Verdadeiro barra, e a prova diz por quê. */
   const barraIda = (v, url) => {
-    const p = R.podeAbrir(url, casa); if (!p) return false;
+    let p = R.podeAbrir(url, casa, pasta);
     // o endereço que a pessoa deu pode levar ao mesmo lugar com https ou www: a partir daí a casa é aquela
-    if (p === 'fora' && v.primeira && mesmaCasa(casa, url)) { casa = new URL(url).origin; return false; }
+    if (p === 'fora' && v.primeira && R.mesmaCasa(casa, url)) { const nova = new URL(url).origin, q = R.podeAbrir(url, nova, pasta); if (!q) casa = nova; p = q; }
+    if (!p) return false;
     if (p === 'fora') v.fora = R.limpaUrl(url).slice(0, 200); else if (p === 'sair') v.sairia = true; else v.acao = true;
     return true;
   };
   const vigia = {
-    trava,
+    /** O pedido de um programa de fundo. Verdadeiro barra. `sozinha`: é desta tela, e a prova dela conta. */
+    fundo(d, sozinha) { if (lendo.has(d.url)) return false; const porque = trava(d); if (porque && sozinha && vez) segura(vez, d, porque); return !!porque; },
     /** Antes de o pedido sair. Verdadeiro barra. */
     antes(d) {
       if (/^(about|data|blob|devtools|chrome):/.test(d.url)) return false;
       const v = vez; if (!v) return true; // entre uma tela e outra nada mais sai
       if (d.resourceType === 'mainFrame' && barraIda(v, d.url)) return true;
       const porque = trava(d); if (porque) { segura(v, d, porque); return true; }
-      if (v.vivos.size < 500) v.vivos.set(d.id, { t0: d.timestamp, tipo: d.resourceType, url: d.url, metodo: d.method });
+      if (v.vivos.size < 500) { const url = d.url.slice(0, 2000); v.vivos.set(d.id, { t0: d.timestamp, tipo: d.resourceType, url, metodo: d.method, chave: `${d.method} ${semRelogio(url)}` }); }
       return false;
     },
-    saiu(d) { if (vez && d.resourceType === 'xhr' && /^https?:/.test(d.url)) aprende(new URL(d.url).origin, d.requestHeaders); },
+    saiu(d) {
+      if (!vez || d.resourceType !== 'xhr' || !/^https?:/.test(d.url)) return;
+      const a = vez.vivos.get(d.id); if (a && /event-stream/i.test(d.requestHeaders?.Accept ?? '')) a.fluxo = true;
+      aprende(new URL(d.url).origin, d.requestHeaders);
+    },
+    /** A resposta começou a chegar. A que vem aos poucos, sem fim, não é esperada. */
+    veio(d) { const a = vez?.vivos.get(d.id); if (!a) return; a.comecou = true; if (Object.entries(d.responseHeaders ?? {}).some(([k, x]) => /^content-type$/i.test(k) && FLUXO.test(String(x)))) a.fluxo = true; },
     depois(d) {
       const v = vez, a = v?.vivos.get(d.id); if (!a) return;
       v.vivos.delete(d.id);
@@ -114,6 +143,8 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
       const largou = d.error === 'net::ERR_ABORTED' && d.statusCode >= 400, erro = d.error && d.error !== 'net::OK' && !largou ? String(d.error).replace(/^net::/, '').slice(0, 60) : '', dados = a.tipo === 'xhr';
       // desistiu, fomos nós, ou o navegador só olhou na memória dele: a letra de um site é procurada lá primeiro, e o pedido de verdade vem em seguida
       if (/ERR_ABORTED|ERR_BLOCKED_BY_CLIENT|ERR_CACHE_MISS/.test(erro)) return;
+      if (a.dito) v.pedidos.splice(v.pedidos.indexOf(a.dito), 1); // dado como sem resposta, respondeu: vale a resposta, com a demora dela
+      if (dados && !erro && v.respondeu.size < 500) v.respondeu.add(a.chave);
       const falhou = !!erro || d.statusCode >= 400;
       if (a.tipo === 'script' && !falhou && v.programas.length < 300) v.programas.push(d.url);
       if (a.tipo === 'mainFrame' || (!dados && !falhou)) return;
@@ -126,22 +157,31 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
   const lugar = (f) => ({ arquivo: R.limpaUrl(f.url).slice(0, 300), linha: num(f.lineNumber) + 1, coluna: num(f.columnNumber) + 1, ...(f.functionName ? { em: String(f.functionName).slice(0, 80) } : {}) });
   const anota = (mapa, v, texto, quadros, extra) => {
     const t = R.limpaTexto(texto); if (!t) return;
-    const k = `${t}\n${quadros?.[0]?.url ?? ''}:${quadros?.[0]?.lineNumber ?? ''}`, x = mapa.get(k); if (x) { x.n++; return; } if (mapa.size >= MAX_ERROS) return;
+    const k = `${t}\n${String(quadros?.[0]?.url ?? '').slice(0, 300)}:${quadros?.[0]?.lineNumber ?? ''}`, x = mapa.get(k); if (x) { x.n++; return; } if (mapa.size >= MAX_ERROS) return;
     mapa.set(k, { t, n: 1, pilha: (quadros ?? []).filter((f) => /^https?:/.test(f.url)).slice(0, 12).map(lugar), ...(v.segurou ? { depois: true } : {}), ...extra });
   };
   const ouve = (_e, metodo, p) => {
+    if (metodo.startsWith('Network.')) return; // a escuta dos pedidos é outra (`posto`)
+    if (metodo === 'ServiceWorker.workerVersionUpdated') {
+      for (const x of (p.versions ?? []).slice(0, 50)) {
+        let u; try { u = new URL(x.scriptURL); } catch { continue; } if (u.origin !== casa) continue;
+        if (x.runningStatus === 'running' || x.runningStatus === 'starting') fundos.add(x.versionId); else fundos.delete(x.versionId);
+        if (IMITA.test(u.pathname) && !imita) { imita = true; win?.webContents.debugger.sendCommand('Network.setBypassServiceWorker', { bypass: false }).catch(() => undefined); }
+      }
+      return;
+    }
     const v = vez; if (!v) return;
     if (metodo === 'Runtime.exceptionThrown') {
       const d = p.exceptionDetails ?? {}, ex = d.exception ?? {}, promessa = /in promise/.test(d.text ?? '');
-      const texto = ex.description ? String(ex.description).split(/\n\s+at /)[0] : ex.value !== undefined ? String(ex.value) : ex.preview?.properties?.map((q) => `${q.name}: ${q.value}`).join(', ') || d.text;
+      const texto = ex.description ? primeiraLinha(ex.description) : ex.value !== undefined ? String(ex.value) : ex.preview?.properties?.slice(0, 10).map((q) => `${q.name}: ${String(q.value).slice(0, 200)}`).join(', ') || d.text;
       const quadros = d.stackTrace?.callFrames?.length ? d.stackTrace.callFrames : d.url ? [{ url: d.url, lineNumber: d.lineNumber, columnNumber: d.columnNumber }] : [];
       anota(v.erros, v, texto, quadros, { id: p.exceptionDetails?.exceptionId, ...(promessa ? { promessa: true } : {}) });
     } else if (metodo === 'Runtime.exceptionRevoked') { for (const [k, x] of v.erros) if (x.id === p.exceptionId) v.erros.delete(k); } // a promessa foi tratada depois
     else if (metodo === 'Runtime.consoleAPICalled' && (p.type === 'error' || p.type === 'assert')) {
       // o programa escreve com moldes ("%s"): cada molde recebe o valor que vem depois
-      const a = (p.args ?? []).map((x) => (x.type === 'string' ? x.value : x.description ? String(x.description).split(/\n\s+at /)[0] : x.value !== undefined ? String(x.value) : x.type)); let t = String(a.shift() ?? '');
+      const a = (p.args ?? []).slice(0, 20).map((x) => (x.type === 'string' ? String(x.value) : x.description ? primeiraLinha(x.description) : x.value !== undefined ? String(x.value) : String(x.type)).slice(0, 1000)); let t = a.shift() ?? '';
       t = t.replace(/%[sdifoOc]/g, (m) => (m === '%c' ? (a.shift(), '') : a.length ? String(a.shift()) : m)); if (a.length) t += ` ${a.join(' ')}`;
-      anota(v.avisos, v, t.split(/\n\s+at /)[0], p.stackTrace?.callFrames);
+      anota(v.avisos, v, primeiraLinha(t), p.stackTrace?.callFrames);
     } else if (metodo === 'Log.entryAdded' && p.entry?.level === 'error' && p.entry.source !== 'network') anota(v.avisos, v, p.entry.text, p.entry.url ? [{ url: p.entry.url, lineNumber: p.entry.lineNumber ?? 0, columnNumber: 0 }] : [], { regra: String(p.entry.source ?? '').slice(0, 20) });
   };
 
@@ -150,10 +190,11 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
     // desenha fora da tela: numa janela só escondida a página quase para. O `preload` é o da câmera dos retratos: tira da
     // página a caixa de imprimir e o poder de fechar a janela, e segura a troca de endereço até a resposta
     const w = win = new BrowserWindow({ show: false, width: LARG, height: ALT, useContentSize: true, skipTaskbar: true, focusable: false, webPreferences: { session: ses, offscreen: { deviceScaleFactor: 1 }, contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, webSecurity: true, disableDialogs: true, backgroundThrottling: false, spellcheck: false, autoplayPolicy: 'document-user-activation-required', preload: path.join(__dirname, 'retratos-preload.cjs') } });
-    const wc = w.webContents, id = wc.id, p = posto(ses); calar(wc); p.entra(id, vigia);
+    const wc = w.webContents, id = wc.id, p = posto(ses); calar(wc);
+    p.entra(id, { ...vigia, antes: (d) => win !== w || vigia.antes(d) }); // desta janela, depois de fechada, nada mais sai
     const baixar = (e, _item, quem) => { if (quem === wc) { e.preventDefault(); if (vez) vez.baixa = true; } };
     ses.on('will-download', baixar); soltar = () => { p.sai(id); ses.removeListener('will-download', baixar); };
-    w.on('closed', () => { p.sai(id); if (win === w) { win = null; soltar(); soltar = () => undefined; } });
+    w.on('closed', () => { if (win === w) larga(); });
     wc.setAudioMuted(true); try { wc.setFrameRate(30); } catch { /* ritmo padrão */ }
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-prevent-unload', (e) => e.preventDefault());
@@ -165,30 +206,62 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
     const barra = (u) => { if (R.podeAbrir(u, casa) !== 'sair') return false; if (vez && win === w) vez.sairia = true; setImmediate(() => { if (win === w) fechar(); else if (!w.isDestroyed()) w.destroy(); }); return true; };
     wc.ipc.on('trama:retrato-vai', (e, u) => { if (!barra(u)) e.returnValue = 0; });
     wc.on('did-navigate-in-page', (_e, u, principal) => { if (principal) barra(u); });
-    wc.on('did-navigate', (_e, u) => { if (/^https?:/i.test(u) && new URL(u).origin !== casa) { if (vez) vez.fora = R.limpaUrl(u).slice(0, 200); fechar(); return; } try { wc.navigationHistory.clear(); } catch { /* vale o que a tela mostrar */ } });
+    wc.on('did-navigate', (_e, u, codigo) => { if (vez) vez.status = codigo > 0 ? codigo : undefined; if (/^https?:/i.test(u) && new URL(u).origin !== casa) { if (vez) vez.fora = R.limpaUrl(u).slice(0, 200); fechar(); return; } try { wc.navigationHistory.clear(); } catch { /* vale o que a tela mostrar */ } });
     await wc.loadURL('about:blank').catch(() => undefined);
+    // o que a tela pede não passa pelo programa de fundo do sistema: ele esconderia a API que falhou, e guardaria o que ficou
+    // segurado para mandar mais tarde. A exceção é o que imita a API de um projeto em construção
     const dbg = wc.debugger; dbg.attach('1.3'); dbg.on('message', ouve);
-    for (const [c, a] of [['Runtime.enable'], ['Log.enable'], ['Page.enable'], ['Emulation.setScrollbarsHidden', { hidden: true }], ...(semente ? [['Page.addScriptToEvaluateOnNewDocument', { source: semente }]] : [])]) await comPrazo(dbg.sendCommand(c, a), 4000, 'escuta').catch(() => undefined);
+    for (const [c, a] of [['ServiceWorker.enable'], ['Runtime.enable'], ['Log.enable'], ['Page.enable'], ['Network.enable', { maxTotalBufferSize: 1e6, maxResourceBufferSize: 1e5 }], ['Network.setBypassServiceWorker', { bypass: !imita }], ['Emulation.setScrollbarsHidden', { hidden: true }], ...(semente ? [['Page.addScriptToEvaluateOnNewDocument', { source: semente }]] : [])]) await comPrazo(dbg.sendCommand(c, a), 4000, 'escuta').catch(() => undefined);
     if (umaVez) { primeiro = (await comPrazo(dbg.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: umaVez }), 4000, 'escuta').catch(() => null))?.identifier ?? ''; umaVez = ''; }
     return w;
   }
   const roda = (wc, code, ms, frase) => comPrazo(wc.executeJavaScriptInIsolatedWorld(MUNDO, [{ code }], false), ms, frase);
 
-  /** A tela parou de mexer, e o que ela pediu respondeu. */
+  /** A tela ainda faz uma conta boba? A que travou não faz nenhuma. A que está trocando de endereço responde com um erro, e não travou. */
+  const responde = (wc) => comPrazo(wc.debugger.sendCommand('Runtime.evaluate', { expression: '1' }), 2500, 'mudo').then(() => true, (e) => e?.message !== 'mudo');
+  /** O que ainda falta para dar para olhar: os dados, e o pedaço do programa que a tela foi buscar. Não conta o que fica aberto de propósito, nem o painel que pergunta de novo o que já respondeu. */
+  const falta = (v) => [...v.vivos.values()].filter((x) => !x.fluxo && !x.dito && (x.tipo === 'xhr' ? !FICA_ABERTO.test(x.url) && !v.respondeu.has(x.chave) : x.tipo === 'script' && x.url.startsWith(`${casa}/`) && Date.now() - x.t0 < SOBRA));
+  /** Espera a tela parar de mexer, e o que ela pediu responder. Falso: ela travou, ou não para de trocar de endereço. */
   async function assenta(wc, v) {
     const t0 = Date.now();
     for (;;) {
-      if (!await comPrazo(wc.executeJavaScript(ASSENTOU, false), QUIETA, 'espera').then(() => true, () => false)) return false;
-      const pendentes = [...v.vivos.values()].filter((x) => x.tipo === 'xhr' && !FICA_ABERTO.test(x.url));
-      if (!pendentes.length || wc.isDestroyed()) return true;
-      if (Date.now() - t0 > PEDIDO) { for (const x of pendentes.slice(0, 10)) v.pedidos.push({ metodo: x.metodo, url: R.limpaUrl(x.url), nome: R.rotuloPedido(x.metodo, x.url, casa), erro: 'SEM_RESPOSTA', ms: Date.now() - t0 }); return true; }
+      const viu = await comPrazo(wc.executeJavaScript(ASSENTOU, false), QUIETA, 'espera').then(() => 'ok', (e) => (e?.message === 'espera' ? 'preso' : 'trocou'));
+      if (wc.isDestroyed() || v.caiu) return true;
+      // a tela trocou de endereço no meio da conta (a entrada que venceu, o idioma que se acerta): espera a nova
+      if (viu === 'trocou') {
+        if (++v.trocas > TROCAS || Date.now() - t0 > ESPERA) { v.recarrega = true; return false; }
+        await dorme(250); while (!wc.isDestroyed() && wc.isLoadingMainFrame() && Date.now() - t0 < ESPERA) await dorme(150);
+        continue;
+      }
+      if (viu === 'preso' && !await responde(wc)) { if (!v.caiu) v.travou = true; return false; }
+      const agora = Date.now(), l = falta(v); if (!l.length || wc.isDestroyed()) return true;
+      // passou do prazo: só leva a culpa quem está calado há esse tempo, e não quem acabou de sair ou já começou a responder
+      if (agora - t0 > PEDIDO) { for (const x of l.filter((y) => y.tipo === 'xhr' && !y.comecou && agora - y.t0 > PEDIDO - 1500).slice(0, 10)) v.pedidos.push(x.dito = { metodo: x.metodo, url: R.limpaUrl(x.url), nome: R.rotuloPedido(x.metodo, x.url, casa), erro: 'SEM_RESPOSTA', ms: num(agora - x.t0) }); return true; }
       await dorme(150);
     }
+  }
+  /** Olha a tela. Se ela trocar de endereço bem na hora, olha a nova. */
+  async function olha(wc, v) {
+    for (let n = 0; n < 4; n++) {
+      const o = await roda(wc, olharScript({}), 9000, 'mudo').catch((e) => (e?.message === 'mudo' ? 'mudo' : null)); if (o && o !== 'mudo') return o;
+      if (wc.isDestroyed() || v.caiu) return null; if (o === 'mudo' && !await responde(wc)) { v.travou = true; return null; }
+      if (!await assenta(wc, v)) return null;
+    }
+    return null;
   }
   async function fotografar(wc, alt) {
     const tira = async (height, scale, quality) => { const r = await comPrazo(wc.debugger.sendCommand('Page.captureScreenshot', { format: 'jpeg', quality, captureBeyondViewport: true, clip: { x: 0, y: 0, width: LARG, height, scale } }), 9000, 'A foto demorou demais.'); return Buffer.from(r.data, 'base64'); };
     const alta = Math.min(ALT_MAX, Math.max(ALT, num(alt, 1e6)));
     return { mini: await tira(ALT, 0.4, 70), inteira: await tira(alta, 0.75, 68), altura: alta };
+  }
+  /** O texto de um arquivo de programa, até o limite. O que não para de vir é largado ali. */
+  async function leArquivo(u) {
+    const c = new AbortController(), prazo = setTimeout(() => c.abort(), 1500), partes = []; let n = 0; lendo.add(u);
+    try {
+      const r = await ses.fetch(u, { cache: 'force-cache', signal: c.signal }); if (!r.ok || !r.body) return '';
+      for await (const b of r.body) { partes.push(b); n += b.length; if (n >= MAX_PROGRAMA) break; }
+      return Buffer.concat(partes).subarray(0, MAX_PROGRAMA).toString('utf8');
+    } finally { clearTimeout(prazo); c.abort(); lendo.delete(u); }
   }
   /** Os arquivos de programa que chegaram ao navegador têm alguma chave secreta escrita? Cada arquivo é olhado uma vez. */
   async function procuraChaves(v, soltos) {
@@ -197,7 +270,7 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
     const ate = Date.now() + 2500;
     for (const u of v.programas) {
       if (Date.now() > ate || lidos.size > 600) break; if (lidos.has(u) || /\/node_modules\/|\/@vite\/|\/@react-refresh/.test(u)) continue; lidos.add(u);
-      try { const r = await comPrazo(ses.fetch(u, { cache: 'force-cache' }), 1500, 'x'); if (!r.ok || Number(r.headers.get('content-length')) > 6e6) continue; poe(R.chavesExpostas((await comPrazo(r.text(), 1500, 'x')).slice(0, 6e6)), R.limpaUrl(u)); } catch { /* o arquivo não veio: fica para outra vez */ lidos.delete(u); }
+      try { poe(R.chavesExpostas(await leArquivo(u)), R.limpaUrl(u)); } catch { /* o arquivo não veio: fica para outra vez */ lidos.delete(u); }
     }
   }
 
@@ -205,7 +278,7 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
   const limpos = (l, f, max = 20) => (Array.isArray(l) ? l : []).slice(0, max).map((x) => ({ ...f(x), ...posicao(x) }));
   /** O que o olhar trouxe, conferido campo a campo: veio de dentro da página. */
   const doOlhar = (o) => ({
-    letras: num(o.letras), vazia: o.vazia === true, senha: o.senha === true, larg: num(o.larg), alt: num(o.alt), resposta: num(o.resposta), montou: num(o.montou), ...(o.cortado ? { cortado: true } : {}),
+    letras: num(o.letras), vazia: o.vazia === true, senha: o.senha === true, larg: num(o.larg), alt: num(o.alt), resposta: num(o.resposta), montou: num(o.montou), ...(o.cortado ? { cortado: true } : {}), ...(num(o.molduras) > 0 ? { molduras: num(o.molduras, 99) } : {}),
     ...(o.erroNaTela ? { erroNaTela: { tipo: ['quebrou', 'nao-achada', 'negado', 'servidor'].includes(o.erroNaTela.tipo) ? o.erroNaTela.tipo : 'quebrou', t: R.limpaTexto(o.erroNaTela.t, 300) } } : {}),
     ...(o.carregando ? { carregando: { t: R.limpaTexto(o.carregando.t, 60), ...posicao(o.carregando) } } : {}), ...(o.passa ? { passa: { sobra: num(o.passa.sobra), t: R.limpaTexto(o.passa.t, 60), ...posicao(o.passa) } } : {}),
     cortados: limpos(o.cortados, (x) => ({ t: R.limpaTexto(x.t, 90), lado: x.lado === 'baixo' ? 'baixo' : 'direita' })), vazando: limpos(o.vazando, (x) => ({ t: R.limpaTexto(x.t, 90) })), porCima: limpos(o.porCima, (x) => ({ t: R.limpaTexto(x.t, 60), em: R.limpaTexto(x.em, 60) }), 12),
@@ -222,21 +295,20 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
      * que não abre também é uma resposta. Só dá erro quando o endereço não pode ser aberto.
      */
     async visitar(url, { primeira = false, foto = true, guarda = false } = {}) {
-      const nao = R.podeAbrir(url, casa); if (nao) throw new Error(nao === 'fora' ? 'Só telas deste sistema.' : nao === 'sair' ? 'Esta tela encerra a sessão: não é visitada.' : 'Este endereço parece executar uma ação: não é visitado.');
+      const nao = R.podeAbrir(url, casa, pasta); if (nao) throw new Error(nao === 'fora' ? 'Só telas deste sistema.' : nao === 'sair' ? 'Esta tela encerra a sessão: não é visitada.' : 'Este endereço parece executar uma ação: não é visitado.');
       if (vez) throw new Error('Esta janela já está numa visita.');
-      const v = vez = { primeira, erros: new Map(), avisos: new Map(), pedidos: [], arquivos: [], segurados: new Map(), vivos: new Map(), programas: [], chaves: [] };
+      const v = vez = { primeira, erros: new Map(), avisos: new Map(), pedidos: [], arquivos: [], segurados: new Map(), vivos: new Map(), respondeu: new Set(), trocas: 0, programas: [], chaves: [] };
       const p = { url: R.limpaUrl(url), quando: Date.now() }; let presa = false, wc;
       try {
         wc = (await abre()).webContents;
         const abriu = await carregar(wc, url, v);
         if (abriu) {
-          if (!await assenta(wc, v)) v.travou = true;
-          if (!v.travou && !wc.isDestroyed()) {
-            let o = await roda(wc, olharScript({}), 9000, 'travou').catch((e) => { if (/travou/.test(e?.message)) v.travou = true; return null; });
-            // ainda gira: dá mais um tempo antes de dizer que não termina
-            for (const ate = Date.now() + GIRA; o?.carregando && Date.now() < ate && !wc.isDestroyed();) { await dorme(700); await assenta(wc, v); o = await roda(wc, olharScript({}), 9000, 'travou').catch(() => null) ?? o; }
-            if (o) {
-              p.olhar = doOlhar(o); p.maior = num(await roda(wc, MAIOR, 1500, 'x').catch(() => 0));
+          if (await assenta(wc, v) && !wc.isDestroyed()) {
+            let o = await olha(wc, v);
+            // ainda gira, ou ainda não mostrou nada: dá mais um tempo antes de dizer que não termina, ou que ficou em branco
+            for (const ate = Date.now() + GIRA; (o?.carregando || (o?.vazia && !(v.status >= 400))) && Date.now() < ate && !wc.isDestroyed();) { await dorme(700); if (!await assenta(wc, v)) break; o = await olha(wc, v) ?? o; }
+            if (o && !v.travou && !v.recarrega && !wc.isDestroyed()) {
+              p.olhar = doOlhar(o); const [maior, parou] = (await roda(wc, MAIOR, 1500, 'x').catch(() => null)) ?? []; p.maior = num(maior); if (num(parou) >= PARADA) p.parou = num(parou);
               const l = await roda(wc, readerScript({ mapa: true, limite: 160 }), 6000, 'x').catch(() => null);
               if (l) { p.titulo = R.limpaTexto(l.titulo, 80); p.nomeDoc = R.limpaTexto(l.nomeDoc, 80); p.pecas = pecas(l); p.links = (Array.isArray(l.links) ? l.links : []).slice(0, 500).map((x) => ({ nome: R.limpaTexto(x.nome, 80), href: String(x.href).slice(0, 500), regiao: String(x.regiao).slice(0, 12) })); }
               await procuraChaves(v, o.soltos);
@@ -246,9 +318,9 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
           }
           const fim = wc.isDestroyed() ? '' : wc.getURL(); if (/^https?:/.test(fim)) { p.foi = fim.slice(0, 2000); if (primeira && casa !== origem) p.casa = casa; }
         }
-      } finally { vez = null; presa = !!(v.travou || v.demorou || v.caiu || v.sairia); }
+      } finally { vez = null; presa = !!(v.travou || v.demorou || v.recarrega || v.caiu || v.sairia); }
       for (const k of ['status', 'fora', 'falhou', 'caiu']) if (v[k]) p[k] = v[k];
-      for (const k of ['demorou', 'travou', 'sairia', 'acao', 'baixa']) if (v[k]) p[k] = true;
+      for (const k of ['demorou', 'travou', 'recarrega', 'sairia', 'acao', 'baixa']) if (v[k]) p[k] = true;
       p.erros = [...v.erros.values()].map(({ id: _i, ...x }) => x); p.avisos = [...v.avisos.values()]; p.pedidos = v.pedidos; p.arquivos = v.arquivos; p.segurados = [...v.segurados.values()]; p.chaves = v.chaves; p.ms = Date.now() - p.quando;
       // a janela de uma tela que travou vai embora: fechar é o que solta o programa dela
       if (primeiro && win && !win.isDestroyed()) { const id = primeiro; primeiro = ''; await comPrazo(win.webContents.debugger.sendCommand('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }), 2000, 'x').catch(() => undefined); }
@@ -259,4 +331,4 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
   };
 }
 
-module.exports = { janelaDe, LARG, ALT, ALT_MAX, mesmaCasa, LE_GUARDADO };
+module.exports = { janelaDe, LARG, ALT, ALT_MAX, LE_GUARDADO };

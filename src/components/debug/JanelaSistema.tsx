@@ -14,7 +14,8 @@ import { Janela } from './Janela';
 import { hostDe } from './partes';
 
 type WebviewEl = HTMLElement & { getURL: () => string; getWebContentsId: () => number; reload: () => void; loadURL: (u: string) => Promise<void> };
-type Situacao = 'abrindo' | 'senha' | 'codigo' | 'livre' | 'recusou' | 'porteiro' | 'nao-abriu' | 'entrando';
+/** `passo`: a senha passou, e a página ainda não é a do sistema. Pode faltar aprovar no celular ou escolher a empresa: quem diz que entrou é a pessoa. */
+type Situacao = 'abrindo' | 'senha' | 'codigo' | 'passo' | 'livre' | 'recusou' | 'porteiro' | 'nao-abriu' | 'entrando';
 const OLHA = 1200;
 
 type Props = { s: Sistema; /** `entrar`: espera a pessoa passar pela tela de entrada. `ver`: só mostra. */ modo: 'entrar' | 'ver'; url?: string; onFechar: () => void; onEntrou?: () => void; onSemEntrar?: () => void };
@@ -36,7 +37,7 @@ export function JanelaSistema({ s, modo, url, onFechar, onEntrou, onSemEntrar }:
         if (!vale.current || c.indo) return; setOnde(r.url || s.url); if (r.recusou) { setSit('recusou'); return; }
         if (r.pede) { c.viu = true; c.livres = 0; setSit(r.pede); return; }
         if (carrega.current) { c.livres = 0; return; } c.livres++;
-        if (c.viu && c.livres >= 2) void entrou(); else if (!c.viu && c.livres >= 2) setSit((x) => (x === 'porteiro' || x === 'nao-abriu' ? x : 'livre'));
+        if (c.livres < 2) return; if (c.viu && r.dentro) void entrou(); else setSit((x) => (x === 'porteiro' || x === 'nao-abriu' ? x : c.viu ? 'passo' : 'livre'));
       }).catch(() => undefined);
     }, OLHA);
     return () => window.clearInterval(h);
@@ -52,7 +53,7 @@ export function JanelaSistema({ s, modo, url, onFechar, onEntrou, onSemEntrar }:
   }, [modo]);
 
   const deNovo = () => { setErro(''); setSit('abrindo'); setCarregando(true); if (el.current) void el.current.loadURL(url ?? s.url).catch(() => undefined); }, seguro = onde.startsWith('https:'), aberta = sit !== 'abrindo' && sit !== 'nao-abriu' && sit !== 'entrando';
-  const frase = { abrindo: 'Abrindo o sistema.', senha: 'Entre com a sua conta de teste. Quando você passar, o trama começa sozinho.', codigo: 'Agora o código que o sistema mandou para você.', livre: 'Esta tela não pede senha. Se você já está dentro do sistema, comece.', recusou: 'O Google não deixa entrar por dentro de outro app. Use e-mail e senha, ou outra conta de teste.', porteiro: 'O servidor pede usuário e senha antes de abrir.', 'nao-abriu': erro, entrando: 'Você entrou. Começando a caçar.' }[sit];
+  const pronta = sit === 'livre' || sit === 'passo', frase = { abrindo: 'Abrindo o sistema.', senha: 'Entre com a sua conta de teste. Quando você passar, o trama começa sozinho.', codigo: 'Agora o código que o sistema mandou para você.', passo: 'Se ainda falta um passo, termine aqui. Já dentro do sistema, comece.', livre: 'Esta tela não pede senha. Se você já está dentro do sistema, comece.', recusou: 'O Google não deixa entrar por dentro de outro app. Use e-mail e senha, ou outra conta de teste.', porteiro: 'O servidor pede usuário e senha antes de abrir.', 'nao-abriu': erro, entrando: 'Você entrou. Começando a caçar.' }[sit];
   return (
     <Janela nome={modo === 'entrar' ? `Entrar em ${s.nome}` : s.nome} titulo={<Titulo n={2} tom={modo === 'entrar' ? 'voce' : 'neutro'} icone={modo === 'entrar' ? 'lock' : 'globe'}>{modo === 'entrar' ? `Entre em ${s.nome}` : s.nome}</Titulo>} classe="dg-entrar" onFechar={onFechar}>
       <div className="dg-ender"><button type="button" className="btn g i sm" onClick={() => el.current?.reload()} aria-label="Recarregar"><Icon name="reload" size={13} /></button><span className={`dg-ender-u${seguro ? ' ok' : ''}`} title={seguro ? 'Conexão protegida' : 'Conexão sem proteção: normal em endereço deste computador'}><Icon name={seguro ? 'lock' : 'globe'} size={12} /><b>{hostDe(onde)}</b><span className="ell">{onde.replace(/^https?:\/\/[^/]+/, '').slice(0, 160)}</span></span></div>
@@ -64,7 +65,7 @@ export function JanelaSistema({ s, modo, url, onFechar, onEntrou, onSemEntrar }:
       </div>
       <footer className="nv-jan-pe fr-pe">
         <p className="dg-seguro">{modo === 'entrar' ? <><Icon name="lock" size={14} /><span role="status">{sit === 'nao-abriu' ? 'O trama não vê a sua senha.' : frase}{sit === 'senha' && ' O trama não vê a sua senha.'}</span></> : <><Icon name="hand" size={14} /><span>Aqui quem mexe é você: o que você clicar vale no sistema.</span></>}</p>
-        {modo === 'entrar' ? <>{onSemEntrar && <button type="button" className="btn" onClick={onSemEntrar}>Seguir sem entrar</button>}<button type="button" className={`btn${sit === 'livre' ? ' p' : ''}`} disabled={!aberta || sit === 'porteiro'} onClick={() => void entrou()}>{sit === 'livre' ? 'Começar a caçar' : 'Já entrei'}</button></> : <button type="button" className="btn p" onClick={onFechar}>Fechar</button>}
+        {modo === 'entrar' ? <>{onSemEntrar && <button type="button" className="btn" onClick={onSemEntrar}>Seguir sem entrar</button>}<button type="button" className={`btn${pronta ? ' p' : ''}`} disabled={!aberta || sit === 'porteiro'} onClick={() => void entrou()}>{pronta ? 'Começar a caçar' : 'Já entrei'}</button></> : <button type="button" className="btn p" onClick={onFechar}>Fechar</button>}
       </footer>
     </Janela>
   );

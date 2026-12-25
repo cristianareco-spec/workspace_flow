@@ -35,7 +35,7 @@ export const motorExemplo: MotorDebug = {
   config: async (c) => (config = c),
   guardar: async (s) => (sistema = { ...s, url: sistema.url, visto: sistema.visto }),
   apagar: async () => { recomecarExemplo(); }, esvaziar: async () => { recomecarExemplo(); },
-  entrada: async () => ({ particao: '', url: sistema.url }), entradaOlhar: async () => ({ pede: '', url: sistema.url, recusou: false }), entrou: async () => undefined, porteiro: async () => undefined, sair: async () => undefined,
+  entrada: async () => ({ particao: '', url: sistema.url }), entradaOlhar: async () => ({ pede: '', dentro: false, url: sistema.url, recusou: false }), entrou: async () => undefined, porteiro: async () => undefined, sair: async () => undefined,
   comecar: async () => { await abre(); const vez = crypto.randomUUID(); valendo.add(vez); return { vez, vias: 2, limite: sistema.limite, ...(sistema.api ? { api: { chave: true, fresca: true } } : {}) }; },
   visitar: async (vez, url) => {
     const p = await abre(), c = rotaDe({ url }), x = (consertadas.has(c) && p.depois[c]) || p.antes[c]; await dorme(Math.min(1500, Math.max(650, x?.ms ?? 700)));

@@ -2,15 +2,17 @@
  * A saúde do sistema: em que pé está cada tela e cada API, o mesmo problema junto quando aparece em várias telas, o que mudou
  * desde a passada anterior e o resumo em palavras. Nada de nota mágica: são contagens, e a pessoa vê de onde cada uma saiu.
  */
-import { achadosDe, falhaDe, PESO, seg, type Conta } from './achados.ts';
+import { achadosDe, falhaDe, montou, PESO, seg, type Conta } from './achados.ts';
 import { achadosApi } from './api.ts';
 import { chamadaDe, enderecoDa, porqueNao } from './descricao.ts';
-import { abertas, vistas, naFila, type Passada, type TelaDebug } from './passada.ts';
+import { abertas, entradaFora, mostrou, vistas, naFila, type Passada, type TelaDebug } from './passada.ts';
 import type { Achado, Ambiente, ApiLigada, ChamadaApi, Pedido, Prova, RespostaApi } from './tipos.ts';
 
 /** `fora`: a tela leva para outro endereço. `entrada`: pede para entrar. `pulada`: não é uma tela (baixa um arquivo). */
 export type Saude = 'quebrada' | 'atencao' | 'boa' | 'fila' | 'vendo' | 'fora' | 'entrada' | 'pulada';
 export const NOME_SAUDE: Record<Saude, string> = { quebrada: 'Quebrada', atencao: 'Atenção', boa: 'Boa', fila: 'Na fila', vendo: 'Tramando', fora: 'Leva para fora', entrada: 'Pede para entrar', pulada: 'Não é uma tela' };
+/** O nome do estado de uma tela. A que o trama não chegou a ver não é "não é uma tela". */
+export const nomeSaude = (t: { saude: Saude; recusa?: string }) => (t.recusa && t.saude === 'pulada' ? 'Não foi vista' : NOME_SAUDE[t.saude]);
 export function saudeDe(t: TelaDebug, achados: Achado[]): Saude {
   if (t.estado !== 'vista') return t.estado; if (t.pedeEntrada) return 'entrada';
   if (achados.some((a) => a.peso === 'quebra')) return 'quebrada'; if (achados.some((a) => a.peso === 'atencao')) return 'atencao';
@@ -19,16 +21,21 @@ export function saudeDe(t: TelaDebug, achados: Achado[]): Saude {
 }
 
 /* ---------- o que já se sabia ---------- */
+/** A tela apareceu como ela é. Só assim o que sumiu dela foi mesmo resolvido: numa tela de erro, em branco ou girando, o texto cortado também não está. */
+export function inteira(t: TelaDebug): boolean {
+  if (!mostrou(t)) return false; const p = t.prova!, o = p.olhar!, s = p.status ?? 0;
+  return !o.vazia && !o.erroNaTela && !o.carregando && (s < 400 || ((s === 404 || s === 410) && montou(p)));
+}
 /** Da passada anterior, só o que serve para comparar: que problemas cada tela tinha. */
 export type Antes = { quando: number; telas: Record<string, { saude: Saude; achados: { marcas: string[]; titulo: string; peso: Achado['peso'] }[] }> };
-export type TelaPronta = TelaDebug & { nome: string; achados: Achado[]; saude: Saude; /** Problemas que não existiam na passada anterior. */ novos: string[]; /** O que a passada anterior viu, e sumiu. */ resolvidos: string[] };
+export type TelaPronta = TelaDebug & { nome: string; achados: Achado[]; saude: Saude; /** Problemas que não existiam na passada anterior. */ novos: string[]; /** O que a passada anterior viu, e sumiu. */ resolvidos: string[]; /** De cada um que sumiu, as marcas: o mesmo problema resolvido em várias telas conta uma vez. */ sumiu: string[]; /** A passada anterior também viu esta tela: só assim dá para dizer o que é novo. */ comparada?: boolean };
 
 const caminhoDe = (u: string) => { try { const x = new URL(u); return (decodeURI(x.pathname) + (/^#!?\//.test(x.hash) ? x.hash : '')) || '/'; } catch { return u; } };
 /** O endereço curto de uma tela, para mostrar: "/clientes/1". */
 export const rotaDe = (t: Pick<TelaDebug, 'url'>) => caminhoDe(t.url);
 /** Um nome para cada tela. O título dela, quando diz alguma coisa; senão o nome do link que levou até lá, ou o endereço. */
 export function nomesDe(telas: TelaDebug[]): Map<string, string> {
-  const bom = (t: TelaDebug) => { const p = t.prova; return !!p && !t.pedeEntrada && (p.status ?? 200) < 400 && !p.olhar?.erroNaTela && !p.olhar?.vazia; }, limpo = (s?: string) => (s ?? '').replace(/\s+/g, ' ').trim();
+  const bom = (t: TelaDebug) => { const p = t.prova; return !!p && !t.pedeEntrada && !t.recusa && (p.status ?? 200) < 400 && !p.olhar?.erroNaTela && !p.olhar?.vazia; }, limpo = (s?: string) => (s ?? '').replace(/\s+/g, ' ').trim();
   const base = telas.map((t, i) => (bom(t) && limpo(t.prova!.titulo)) || (i ? limpo(t.link) : '') || (bom(t) && limpo(t.prova!.nomeDoc)) || (i ? rotaDe(t) : t.link)), n = new Map<string, number>(); for (const b of base) n.set(b, (n.get(b) ?? 0) + 1);
   return new Map(telas.map((t, i) => { const b = base[i], l = limpo(t.link); return [t.chave, ((n.get(b) ?? 0) > 1 && i ? (l && l !== b ? l : `${b} · ${rotaDe(t)}`) : b).slice(0, 60)]; }));
 }
@@ -43,12 +50,20 @@ export function telasProntas(p: Passada, ambiente: Ambiente, antes?: Antes | nul
     const r = tela(t); prontas.set(t, { k, antes, t: r }); return r;
   });
   function tela(t: TelaDebug): TelaPronta {
-    const achados = t.prova && !t.pedeEntrada ? achadosUmaVez(t.prova, conta) : [], v = t.estado === 'vista' ? antes?.telas[t.chave] : undefined;
+    const serve = !t.pedeEntrada && !t.recusa, achados = t.prova && serve ? achadosUmaVez(t.prova, conta) : [], v = t.estado === 'vista' && serve ? antes?.telas[t.chave] : undefined;
     const havia = new Set(v?.achados.flatMap((a) => a.marcas)), ha = new Set(achados.flatMap((a) => a.itens.map((i) => i.marca)));
-    return { ...t, nome: nomes.get(t.chave)!, achados, saude: saudeDe(t, achados), novos: v ? achados.filter((a) => a.itens.every((i) => !havia.has(i.marca))).map((a) => a.id) : [], resolvidos: v ? v.achados.filter((a) => a.peso !== 'dica' && a.marcas.every((m) => !ha.has(m))).map((a) => a.titulo) : [] };
+    const foram = v && inteira(t) ? v.achados.filter((a) => a.peso !== 'dica' && a.marcas.every((m) => !ha.has(m))) : [];
+    return { ...t, nome: nomes.get(t.chave)!, achados, saude: saudeDe(t, achados), novos: v ? achados.filter((a) => a.itens.every((i) => !havia.has(i.marca))).map((a) => a.id) : [], resolvidos: foram.map((a) => a.titulo), sumiu: foram.map((a) => a.marcas.join('\n')), ...(v ? { comparada: true } : {}) };
   }
 }
-export const paraComparar = (telas: TelaPronta[], quando: number): Antes => ({ quando, telas: Object.fromEntries(telas.filter((t) => t.estado === 'vista').map((t) => [t.chave, { saude: t.saude, achados: t.achados.map((a) => ({ marcas: a.itens.map((i) => i.marca), titulo: a.titulo, peso: a.peso })) }])) });
+/** O que se sabe agora vira a comparação da próxima vez. De uma tela que não apareceu inteira, o que já se sabia (`antes`) continua valendo. */
+export function paraComparar(telas: TelaPronta[], quando: number, antes?: Antes | null): Antes {
+  const de = (t: TelaPronta) => {
+    const achados = t.achados.map((a) => ({ marcas: a.itens.map((i) => i.marca), titulo: a.titulo, peso: a.peso })), ha = new Set(achados.flatMap((a) => a.marcas));
+    return { saude: t.saude, achados: inteira(t) ? achados : [...achados, ...(antes?.telas[t.chave]?.achados ?? []).filter((a) => !a.marcas.some((m) => ha.has(m)))] };
+  };
+  return { quando, telas: { ...antes?.telas, ...Object.fromEntries(telas.filter((t) => t.estado === 'vista' && !t.pedeEntrada && !t.recusa).map((t) => [t.chave, de(t)])) } };
+}
 
 /* ---------- contas ---------- */
 export type Contas = { boa: number; atencao: number; quebrada: number; outras: number; vistas: number; fila: number };
@@ -63,11 +78,12 @@ export function contas(telas: TelaPronta[]): Contas {
  */
 export type Problema = { id: string; achado: Achado; telas: string[]; novo: boolean; api?: string; soApi?: boolean };
 export function problemas(telas: TelaPronta[], api?: ApiLigada | null): Problema[] {
-  const m = new Map<string, Problema>();
+  const m = new Map<string, Problema>(), velhos = new Set<string>();
   for (const t of telas) for (const a of t.achados) {
-    const k = `${a.regra}\n${a.itens.map((i) => i.marca).sort().join('\n')}`, x = m.get(k), novo = t.novos.includes(a.id); if (x) { x.telas.push(t.chave); x.novo ||= novo; continue; }
+    const k = `${a.regra}\n${a.itens.map((i) => i.marca).sort().join('\n')}`, x = m.get(k), novo = t.novos.includes(a.id); if (t.comparada && !novo) velhos.add(k); if (x) { x.telas.push(t.chave); x.novo ||= novo; continue; }
     const p = api && a.api ? t.prova?.pedidos.find((y) => y.nome === a.api) : undefined, c = p && chamadaDe(api!, p.metodo, p.url); m.set(k, { id: k, achado: a, telas: [t.chave], novo, ...(c ? { api: c.nome } : {}) });
   }
+  for (const k of velhos) m.get(k)!.novo = false; // já havia em outra tela: apareceu em mais uma, e não é um problema novo
   // o que só a conferência da API viu. O erro que uma tela também mostrou é o mesmo problema, contado uma vez
   const ja = new Set([...m.values()].map((x) => `${x.achado.regra}\n${x.api}`));
   for (const c of api?.chamadas ?? []) { const r = api!.respostas[c.nome]; if (r) for (const a of achadosApi(c, r)) if (!ja.has(`${a.regra}\n${c.nome}`)) m.set(a.id, { id: a.id, achado: a, telas: telasQuePedem(telas, api!, c), novo: !!r.novos?.includes(a.id), api: c.nome, soApi: true }); }
@@ -112,32 +128,47 @@ export type ContasApi = { boa: number; atencao: number; quebrada: number; grava:
 export function contasApi(l: LinhaApi[]): ContasApi { const c: ContasApi = { boa: 0, atencao: 0, quebrada: 0, grava: 0, acao: 0, falta: 0, fila: 0 }; for (const x of l) { if (x.saude !== 'nao') c[x.saude]++; else c[x.nao!]++; } return c; }
 
 /* ---------- em palavras ---------- */
-const n = (q: number, um: string, mais: string) => `${q} ${q === 1 ? um : mais}`;
+const n = (q: number, um: string, mais: string) => `${q} ${q === 1 ? um : mais}`, hostDe = (u?: string) => { try { return new URL(u ?? '').host; } catch { return ''; } };
+/** "Falta 1 tela", "Faltam 4 telas". */
+export const falta = (q: number) => (q === 1 ? 'Falta 1 tela' : `Faltam ${q} telas`);
 /** Numa tela sem problema, o que foi conferido. "Está boa" sem dizer por quê não convence ninguém. */
 export function conferido(p: Prova): string[] {
   const o = p.olhar, l: string[] = []; if (!o) return l; const ok = p.pedidos.filter((x) => !falhaDe(x) && x.metodo !== 'OPTIONS').length, c = p.pecas ?? [], bot = c.filter((x) => x.tipo === 'botao').length, cam = c.filter((x) => x.tipo === 'campo' || x.tipo === 'filtro').length;
   l.push(p.maior ? `Abriu em ${seg(p.maior)}.` : 'Abriu.'); if (ok) l.push(`${n(ok, 'pedido à API respondeu bem', 'pedidos à API responderam bem')}.`); if (!p.erros.length) l.push('O programa rodou sem erro.');
-  l.push(`${bot || cam ? `${[bot && n(bot, 'botão', 'botões'), cam && n(cam, 'campo', 'campos')].filter(Boolean).join(' e ')} no lugar, e nada` : 'Nada'} cortado nem por cima de outro.`); return l;
+  l.push(`${bot || cam ? `${[bot && n(bot, 'botão', 'botões'), cam && n(cam, 'campo', 'campos')].filter(Boolean).join(' e ')} no lugar, e nada` : 'Nada'} cortado nem por cima de outro.`);
+  if (o.molduras) l.push(o.molduras === 1 ? 'Um pedaço dela é outra página, e não foi olhado.' : `${o.molduras} pedaços dela são outras páginas, e não foram olhados.`); if (o.cortado) l.push('A página é grande demais: só o começo dela foi olhado.'); return l;
 }
 export type Resumo = { titulo: string; linhas: string[]; /** A tela por onde começar. Quando o pior é de uma chamada que nenhuma tela mostra, `api` é ela, e `chave` fica vazia. */ comece?: { chave: string; nome: string; porque: string; api?: string } };
 /** O resumo do próprio trama, sem IA. `limites`: o que esta passada não viu, dito com todas as letras. */
 export function resumoDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | null): Resumo {
   const c = contas(telas), pr = problemas(telas, api).filter((x) => x.achado.peso !== 'dica'), daApi = pr.filter((x) => x.soApi).length, feitas = c.boa + c.atencao + c.quebrada, linhas: string[] = [];
-  if (p.fim === 'caiu' && !abertas(p)) return { titulo: 'O sistema não respondeu', linhas: [telas[0]?.achados[0]?.diz ?? 'Confira se ele está no ar e veja de novo.'] };
-  if (p.fim === 'entrar' && !feitas) return { titulo: 'O sistema pede para entrar', linhas: ['Entre com a sua conta de teste. O trama não vê a sua senha.'] };
+  const casa = telas[0], la = hostDe(casa?.prova?.fora);
+  if (p.fim === 'caiu' && !abertas(p)) { const a = casa?.achados[0]; return { titulo: a && a.regra !== 'nao-abriu' ? a.titulo : 'O sistema não respondeu', linhas: [a?.diz ?? 'Confira se ele está no ar e veja de novo.'] }; }
+  if (p.fim === 'entrar' && !feitas) return { titulo: 'O sistema pede para entrar', linhas: ['Entre com a sua conta de teste. O trama não vê a sua senha.', ...(la && !entradaFora(casa.prova!.fora) ? [`A primeira tela leva para ${la}. Se for a página de entrada, entre por ela. Se for o próprio sistema, troque o endereço dele.`] : [])] };
+  if (la && !feitas && casa.saude === 'fora') return { titulo: 'A primeira tela leva para outro endereço', linhas: [`Ela manda para ${la}. Se for o próprio sistema, troque o endereço dele.`] };
   if (c.quebrada || c.atencao) linhas.push(`Abri ${n(feitas, 'tela', 'telas')}: ${[c.boa && `${c.boa} ${c.boa === 1 ? 'boa' : 'boas'}`, c.atencao && `${c.atencao} com atenção`, c.quebrada && n(c.quebrada, 'quebrada', 'quebradas')].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1')}.`);
   else if (feitas) linhas.push(`Abri ${n(feitas, 'tela', 'telas')} e não achei problema. ${feitas === 1 ? 'Ela abre, responde e aparece inteira.' : 'Todas abrem, respondem e aparecem inteiras.'}`);
   const k = contasApi(api ? juntarApis([], api) : []), feitasApi = k.boa + k.atencao + k.quebrada;
   if (feitasApi) linhas.push(`Conferi ${n(feitasApi, 'chamada', 'chamadas')} da API${daApi ? `: ${n(daApi, 'problema que nenhuma tela mostra', 'problemas que nenhuma tela mostra')}` : k.atencao + k.quebrada ? ': os problemas dela já aparecem nas telas' : ' e não achei problema'}.`);
-  const novos = pr.filter((x) => x.novo).length, resolvidos = telas.reduce((s, t) => s + t.resolvidos.length, 0) + Object.values(api?.respostas ?? {}).reduce((s, r) => s + (r.resolvidos?.length ?? 0), 0);
+  const novos = pr.filter((x) => x.novo).length, ainda = new Set(telas.flatMap((t) => t.achados.flatMap((a) => a.itens.map((i) => i.marca)))), resolvidos = new Set(telas.flatMap((t) => t.sumiu).filter((x) => !x.split('\n').some((y) => ainda.has(y)))).size + Object.values(api?.respostas ?? {}).reduce((s, r) => s + (r.resolvidos?.length ?? 0), 0);
   if (novos || resolvidos) linhas.push(`Desde a passada anterior: ${[resolvidos && n(resolvidos, 'resolvido', 'resolvidos'), novos && n(novos, 'novo', 'novos')].filter(Boolean).join(' e ')}.`);
   const pior = pr[0], onde = pior && !pior.soApi && telas.find((t) => t.chave === pior.telas[0]);
   return { titulo: !feitas ? 'Nenhuma tela aberta ainda' : c.quebrada ? n(c.quebrada, 'tela quebrada', 'telas quebradas') : c.atencao ? n(c.atencao, 'tela pede atenção', 'telas pedem atenção') : daApi ? n(daApi, 'problema na API', 'problemas na API') : 'Tudo funcionando', linhas, ...(onde ? { comece: { chave: onde.chave, nome: onde.nome, porque: pior.achado.titulo } } : pior?.soApi ? { comece: { chave: '', nome: pior.api!, porque: pior.achado.titulo, api: pior.api } } : {}) };
 }
+/** O aviso no canto, para quem está em outra parte do trama. Só diz que tudo funciona quando tudo foi visto. */
+export function avisoDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | null): { texto: string; tom: 'ok' | 'erro' } {
+  const c = contas(telas), k = contasApi(api ? juntarApis(telas, api) : []), feitas = c.boa + c.atencao + c.quebrada, daApi = k.boa + k.atencao + k.quebrada, q = problemas(telas, api).filter((x) => x.achado.peso !== 'dica').length, fila = naFila(p);
+  const onde = `${n(feitas, 'tela', 'telas')}${daApi ? ` e ${n(daApi, 'chamada', 'chamadas')} da API` : ''}`, parou = p.fim === 'entrar' ? ' Parei: o sistema pede para entrar.' : p.fim === 'caiu' ? ' Parei: o sistema deixou de responder.' : fila && p.fim !== 'completa' ? ` ${falta(fila)}.` : '';
+  return { texto: `${q ? `${n(q, 'problema', 'problemas')} em ${onde}.` : parou ? `${onde} sem problema.` : daApi ? `Tudo funciona: ${onde}.` : feitas === 1 ? 'A tela funciona.' : `As ${onde} funcionam.`}${parou}`, tom: c.quebrada || k.quebrada || p.fim === 'entrar' || p.fim === 'caiu' ? 'erro' : 'ok' };
+}
 /** O que a passada não cobre. Dizer que está tudo certo sem dizer o que não foi visto seria mentira. */
 export function limitesDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | null): string[] {
   const l: string[] = [], seg_ = new Set(telas.flatMap((t) => (t.prova?.segurados ?? []).filter((s) => s.porque === 'grava').map((s) => s.pedido))), fila = naFila(p);
-  if (p.fim === 'limite') l.push(`Sobraram ${n(fila, 'tela', 'telas')}: a passada parou no limite de ${p.limite}.`); else if (p.fim && p.fim !== 'completa' && fila && vistas(p)) l.push(`Sobraram ${n(fila, 'tela', 'telas')} sem abrir.`);
+  const sobrou = fila === 1 ? 'Sobrou 1 tela' : `Sobraram ${fila} telas`, grandes = telas.filter((t) => t.prova?.olhar?.cortado).length, quadros = telas.filter((t) => t.prova?.olhar?.molduras).length, alheios = p.alheios?.length ?? 0;
+  if (p.fim === 'limite') l.push(`${sobrou}: a passada parou no limite de ${p.limite}.`); else if (p.fim && p.fim !== 'completa' && fila && vistas(p)) l.push(`${sobrou} sem abrir.`);
+  if (grandes) l.push(grandes === 1 ? '1 tela é grande demais: só o começo dela foi olhado.' : `${grandes} telas são grandes demais: só o começo de cada uma foi olhado.`);
+  if (quadros) l.push(quadros === 1 ? '1 tela mostra outra página dentro dela: essa parte não foi olhada.' : `${quadros} telas mostram outra página dentro delas: essa parte não foi olhada.`);
+  if (alheios) l.push(`${n(alheios, 'endereço', 'endereços')} fora da pasta ${p.pasta}/ ${alheios === 1 ? 'não foi aberto: pode' : 'não foram abertos: podem'} ser do sistema de verdade.`);
   if (seg_.size) l.push(`${n(seg_.size, 'pedido que parece gravar ficou segurado', 'pedidos que parecem gravar ficaram segurados')}.`);
   if (p.pulados.length) l.push(`${n(p.pulados.length, 'endereço que parece apagar, enviar, baixar ou sair não foi aberto', 'endereços que parecem apagar, enviar, baixar ou sair não foram abertos')}.`);
   if (api && Object.keys(api.respostas).length) {

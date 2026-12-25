@@ -23,10 +23,19 @@ const hostDe = (u: string) => { try { return new URL(u).host; } catch { return '
 export const arquivoCurto = (u: string) => { try { return new URL(u).pathname; } catch { return u; } };
 export const lugarCurto = (l: Lugar) => `${arquivoCurto(l.arquivo)}:${l.linha}${l.em ? ` (${l.em})` : ''}`;
 const DE_FORA = /\/(node_modules|@vite|@react-refresh|vendor[^/]*|chunk-[^/]*)(\/|$)|\/vendor[-.]/;
+/** Lugares em que cada endereço é de um dono diferente: "loja.vercel.app" e "outra.vercel.app" não têm nada em comum. */
+const HOSPEDA = /(^|\.)(vercel\.app|netlify\.app|github\.io|gitlab\.io|herokuapp\.com|web\.app|firebaseapp\.com|pages\.dev|workers\.dev|azurewebsites\.net|onrender\.com|fly\.dev|railway\.app|cloudfront\.net|amazonaws\.com|ngrok\.io|ngrok-free\.app|trycloudflare\.com)$/;
+/** De quem é este endereço. O programa do sistema pode vir de "cdn.loja.com.br", ou de outra porta deste computador, e continua sendo dele. */
+export function donoDe(u: string): string {
+  let h = ''; try { h = new URL(u).hostname.toLowerCase(); } catch { return ''; }
+  if (/^(([a-z0-9-]+\.)*localhost|127(\.\d{1,3}){3}|\[::1\])$/.test(h)) return 'aqui'; if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.startsWith('[')) return h;
+  const p = h.split('.'); return p.slice(HOSPEDA.test(h) || (p.length > 2 && /^(com|net|org|gov|edu|co)$/.test(p[p.length - 2])) ? -3 : -2).join('.');
+}
+const nosso = (u: string, casa: string) => donoDe(u) === donoDe(casa);
 /** De toda a pilha, a primeira linha que é do sistema, e não de uma biblioteca. */
-const nossoLugar = (p: Lugar[], casa: string) => p.find((l) => origemDe(l.arquivo) === casa && !DE_FORA.test(l.arquivo)) ?? p.find((l) => origemDe(l.arquivo) === casa) ?? p[0];
-/** O programa é de outro endereço (anúncio, chat, medidor): o defeito não é deste sistema. */
-const programaDeFora = (q: Queixa, casa: string) => q.pilha.length > 0 && q.pilha.every((l) => origemDe(l.arquivo) !== casa);
+const nossoLugar = (p: Lugar[], casa: string) => p.find((l) => nosso(l.arquivo, casa) && !DE_FORA.test(l.arquivo)) ?? p.find((l) => nosso(l.arquivo, casa)) ?? p[0];
+/** O programa é de outro dono (anúncio, chat, medidor): o defeito não é deste sistema. */
+const programaDeFora = (q: Queixa, casa: string) => q.pilha.length > 0 && q.pilha.every((l) => !nosso(l.arquivo, casa));
 
 /* ---------- a tela não abriu ---------- */
 function porqueNaoAbriu(cod: string): string {
@@ -67,12 +76,17 @@ const EFEITO: Record<string, string> = { 'nao-termina': 'A tela fica carregando 
 const CAUSA = new Set(['api-servidor', 'api-sem-resposta', 'api-nao-conectou', 'api-barrada', 'api-recusou', 'programa', 'sem-parar', 'arquivo']);
 
 /* ---------- o que o programa disse ---------- */
-/** Barulho conhecido: não atrapalha ninguém, ou é a página desistindo de um pedido de propósito. */
-const BARULHO = /ResizeObserver loop|AbortError|The (user )?aborted a request|signal is aborted|^Script error\.?$|The above error occurred in|React will try to recreate this component tree/i;
+/** Barulho conhecido: não atrapalha ninguém, é a página desistindo de um pedido de propósito, ou é a permissão que o trama não dá (lugar, câmera, aviso). */
+const BARULHO = /GeolocationPositionError|User denied Geolocation|NotAllowedError|Notifications? permission (was |is |has been )?(denied|blocked)|ResizeObserver loop|AbortError|The (user )?aborted a request|signal is aborted|^Script error\.?$|The above error occurred in|React will try to recreate this component tree/i;
 const DE_BIBLIOTECA = /^(Warning:|\[?(Vue warn|vite|HMR|React|i18next|Deprecat))|\bkey["”']? prop\b|validateDOMNesting|cannot be a descendant of|DevTools/i;
 const CORS = /blocked by CORS policy/i, POLITICA = /Refused to (load|execute|connect|apply|frame|run)|violates the following Content Security Policy/i;
 /** "Failed to fetch": é a API que falhou contada de novo pelo programa. */
 const DA_REDE = /failed to fetch|network ?error|load failed|request failed with status code|networkerror when attempting/i;
+/** O programa pegou o próprio defeito e só anotou: é assim que o Angular faz, e muito `catch` também. */
+const DEFEITO = /^(\[[^\]]{1,40}\]:? )?(ERROR )?(Error: )?(Type|Reference|Range)Error\b/;
+
+/** Mesmo com o servidor dizendo que ela não existe, a tela montou: é um sistema de página única. */
+export const montou = (p: Prova) => { const o = p.olhar; return !!o && !o.vazia && !o.erroNaTela && o.letras > 40 && (p.pecas?.length ?? 0) > 3; };
 
 export function achadosDe(p: Prova, { ambiente, casa }: Conta): Achado[] {
   const out: Achado[] = [], o = p.olhar;
@@ -85,6 +99,8 @@ export function achadosDe(p: Prova, { ambiente, casa }: Conta): Achado[] {
   if (p.demorou) { poe('demorou', 'quebra', 'A tela não abriu em 20 segundos', 'O trama esperou, e ela não ficou pronta. O servidor pode estar sobrecarregado ou preso num pedido.', um('demorou')); return out; }
   if (p.caiu) poe('caiu', 'quebra', 'A tela derrubou a aba do navegador', 'O programa dela gastou toda a memória, ou quebrou por dentro.', um('caiu'), { prova: [`O navegador disse: ${p.caiu}`] });
   if (p.travou) poe('travou', 'quebra', 'A tela travou o navegador', 'O programa dela entrou num trabalho que não termina, e nada mais responde.', um('travou'));
+  if (p.recarrega) poe('recarrega', 'quebra', 'A tela recarrega sem parar', 'Ela troca de endereço, ou se abre de novo, antes de a pessoa conseguir usar.', um('recarrega'));
+  if (p.parou) poe('parada', 'atencao', `A tela ficou parada por ${seg(p.parou)}`, 'Enquanto isso, nada responde a um clique nem ao teclado. O programa dela faz um trabalho pesado demais de uma vez.', um('parada'));
   if (p.sairia) poe('sai-sozinha', 'atencao', 'Esta tela tenta encerrar a sessão', 'Só de abrir, ela manda para a saída. O trama não deixou.', um('sai-sozinha'));
 
   // o trama segurou um pedido que pode ser só uma consulta: o que faltar na tela pode ser culpa dele
@@ -92,15 +108,15 @@ export function achadosDe(p: Prova, { ambiente, casa }: Conta): Achado[] {
   if (culpaNossa) poe('segurou', 'atencao', 'Não deu para ver esta tela inteira', `O trama segurou ${qtd(presos.length, 'um pedido que parece gravar', 'pedidos que parecem gravar')}. Se ${presos.length === 1 ? 'ele só lê, libere e veja' : 'eles só leem, libere e veja'} de novo.`, presos.map((s) => ({ marca: marca('segurou', s.pedido), t: s.pedido })));
 
   /* ---------- o que a tela mostra ---------- */
-  const s = p.status ?? 0, montou = !!o && !o.vazia && !o.erroNaTela && o.letras > 40 && (p.pecas?.length ?? 0) > 3;
+  const s = p.status ?? 0;
   if (s >= 500) poe('servidor', 'quebra', `O servidor deu erro ${s}`, 'Ele quebrou ao montar esta tela. O motivo está no registro do servidor.', um('servidor'), { prova: [`GET ${p.url} respondeu ${s}`, ...(o?.erroNaTela?.t ? [`Na tela: ${o.erroNaTela.t}`] : [])] });
-  else if ((s === 404 || s === 410) && montou) poe('recarregar', 'atencao', `Recarregar esta tela dá erro ${s}`, 'Pelo menu ela abre. Com o endereço direto, ou atualizando a página, o servidor diz que ela não existe.', um('recarregar'), { prova: [`GET ${p.url} respondeu ${s}, e a tela montou mesmo assim`, 'Num sistema de página única, o servidor precisa entregar a página inicial para todos os endereços das telas.'] });
+  else if ((s === 404 || s === 410) && montou(p)) poe('recarregar', 'atencao', `Recarregar esta tela dá erro ${s}`, 'Pelo menu ela abre. Com o endereço direto, ou atualizando a página, o servidor diz que ela não existe.', um('recarregar'), { prova: [`GET ${p.url} respondeu ${s}, e a tela montou mesmo assim`, 'Num sistema de página única, o servidor precisa entregar a página inicial para todos os endereços das telas.'] });
   else if (s === 404 || s === 410) poe('nao-existe', 'quebra', `Esta tela não existe (${s})`, 'Há um caminho que traz até aqui, mas o servidor não acha nada neste endereço.', um('nao-existe'), { prova: [`GET ${p.url} respondeu ${s}`] });
   else if (s === 401 || s === 403) poe('negado', 'atencao', NA_TELA.negado[0], NA_TELA.negado[1], um('negado'), { prova: [`GET ${p.url} respondeu ${s}`] });
   else if (s >= 400) poe('erro-http', 'quebra', `O servidor recusou a tela (${s})`, 'O endereço existe, mas o servidor não aceitou abrir.', um('erro-http'), { prova: [`GET ${p.url} respondeu ${s}`] });
   else if (o?.erroNaTela && !culpaNossa) { const [t, d, peso] = NA_TELA[o.erroNaTela.tipo]; poe(o.erroNaTela.tipo === 'negado' ? 'negado' : o.erroNaTela.tipo === 'nao-achada' ? 'nao-existe' : 'erro-na-tela', peso, t, d, um(o.erroNaTela.tipo === 'negado' ? 'negado' : o.erroNaTela.tipo === 'nao-achada' ? 'nao-existe' : 'erro-na-tela', o.erroNaTela.tipo === 'negado' || o.erroNaTela.tipo === 'nao-achada' ? '' : o.erroNaTela.t), { prova: o.erroNaTela.t ? [`Na tela: ${o.erroNaTela.t}`] : [] }); }
-  else if (o?.vazia && !culpaNossa && !p.travou && !p.caiu && !p.baixa) poe('em-branco', 'quebra', 'A tela abriu em branco', 'Ela carregou, mas não mostra nada. Quase sempre é um erro no programa dela.', um('em-branco'));
-  else if (o?.carregando && !culpaNossa) poe('nao-termina', 'quebra', 'Fica carregando e não termina', 'O trama esperou mais de 7 segundos, e o aviso de carregamento continuou.', [{ marca: marca('nao-termina', ''), t: o.carregando.t, onde: caixa(o.carregando) }]);
+  else if (o?.vazia && !culpaNossa && !p.travou && !p.recarrega && !p.caiu && !p.baixa) poe('em-branco', 'quebra', 'A tela abriu em branco', 'Ela carregou, mas não mostra nada. Quase sempre é um erro no programa dela.', um('em-branco'));
+  else if (o?.carregando && !culpaNossa && !p.recarrega) poe('nao-termina', 'quebra', 'Fica carregando e não termina', 'O trama esperou mais de 7 segundos, e o aviso de carregamento continuou.', [{ marca: marca('nao-termina', ''), t: o.carregando.t, onde: caixa(o.carregando) }]);
 
   /* ---------- as APIs ---------- */
   const barradas = p.avisos.filter((a) => CORS.test(a.t)), grupos = new Map<string, { p: Pedido; que: string; n: number }>();
@@ -116,7 +132,7 @@ export function achadosDe(p: Prova, { ambiente, casa }: Conta): Achado[] {
   /* ---------- o programa ---------- */
   const daVez = (l: Queixa[]) => l.filter((q) => !q.depois && !BARULHO.test(q.t)), contou = new Set<string>();
   for (const q of daVez(p.erros)) {
-    if (DA_REDE.test(q.t) && grupos.size) continue; // a API que falhou já está na lista
+    if (DA_REDE.test(q.t) && (grupos.size || p.segurados.length)) continue; // a API que falhou já está na lista, e o que o trama segurou não é defeito dela
     const fora = programaDeFora(q, casa), l = nossoLugar(q.pilha, casa), quando = q.n > 1 ? ` Aconteceu ${q.n} vezes.` : ''; contou.add(q.t.replace(/^Uncaught (\(in promise\) )?/, ''));
     const defeito = !q.promessa || /^(Uncaught )?(\(in promise\) )?(Type|Reference|Syntax|Range)Error/.test(q.t);
     poe(fora ? 'programa-de-fora' : 'programa', fora ? 'dica' : defeito ? 'quebra' : 'atencao', fora ? `Erro num programa de fora (${hostDe(q.pilha[0].arquivo)})` : 'Erro no programa da tela', `${fora ? 'Não é do seu sistema: é de um serviço que ele carrega.' : 'Alguma coisa nesta tela para de funcionar quando isto acontece.'}${quando}`, um('programa', q.t).map((i) => ({ ...i, t: q.t })), { ...(l ? { lugar: l } : {}), prova: [q.t, ...q.pilha.slice(0, 5).map((x) => `em ${lugarCurto(x)}`)] });
@@ -125,21 +141,23 @@ export function achadosDe(p: Prova, { ambiente, casa }: Conta): Achado[] {
   const contaDaApi = (t: string) => [...grupos.values()].some(({ p: x }) => (x.status && new RegExp(`\\b${x.status}\\b`).test(t)) || t.includes(arquivoCurto(x.url)));
   const politica: Queixa[] = [];
   for (const q of daVez(p.avisos)) {
-    if (CORS.test(q.t) || [...contou].some((t) => t && q.t.includes(t.slice(0, 120))) || (grupos.size && (DA_REDE.test(q.t) || contaDaApi(q.t)))) continue;
+    if (CORS.test(q.t) || [...contou].some((t) => t && q.t.includes(t.slice(0, 120))) || (DA_REDE.test(q.t) && (grupos.size || p.segurados.length)) || (grupos.size && contaDaApi(q.t))) continue;
     if (POLITICA.test(q.t)) { politica.push(q); continue; }
     const l = nossoLugar(q.pilha, casa), onde = { ...(l ? { lugar: l } : {}), prova: [q.t, ...(l ? [`em ${lugarCurto(l)}`] : [])] }, itens = (r: string) => um(r, q.t).map((i) => ({ ...i, t: q.t }));
     if (/hydrat|did not match|didn't match the client/i.test(q.t)) poe('hidratacao', 'atencao', 'O servidor e o navegador montaram telas diferentes', 'A tela é refeita na frente da pessoa, e pode piscar ou perder o que ela digitou.', itens('hidratacao'), onde);
     else if (/Maximum update depth/i.test(q.t)) poe('sem-parar', 'quebra', 'A tela se refaz sem parar', 'Uma mudança provoca outra, que provoca a primeira. O computador esquenta e a tela trava.', itens('sem-parar'), onde);
     else if (/Mixed Content/i.test(q.t)) poe('sem-cadeado', 'atencao', 'Uma parte da tela vem sem proteção', 'A tela é segura (https), mas pede alguma coisa por http. O navegador barra ou avisa.', itens('sem-cadeado'), onde);
+    else if (DEFEITO.test(q.t) && !programaDeFora(q, casa)) poe('programa', 'atencao', 'Erro no programa da tela', 'O programa pegou o erro e só anotou. Um pedaço da tela pode ter ficado sem aparecer.', itens('programa'), onde);
     else poe('console', 'dica', DE_BIBLIOTECA.test(q.t) ? 'A biblioteca da tela deixou um aviso' : 'O programa anotou um erro', 'Não aparece para quem usa. Vale olhar: costuma ser o começo de um problema.', itens('console'), onde);
   }
   if (politica.length) poe('barrado', 'atencao', 'A regra de segurança do site barrou um pedaço da tela', 'O próprio sistema diz de onde aceita arquivos, e este não está na lista.', politica.map((q) => ({ marca: marca('barrado', q.t), t: q.t })), { prova: politica.slice(0, 4).map((q) => q.t) });
 
   /* ---------- os arquivos ---------- */
   const imgs = new Set((o?.imagens ?? []).map((i) => i.url)), faltou = p.arquivos.filter((a) => falhaDe(a) && !/\/favicon[^/]*\.(ico|png|svg)$/i.test(a.url.split('?')[0]) && !imgs.has(a.url));
-  const prog = faltou.filter((a) => (a.tipo === 'script' || a.tipo === 'stylesheet') && origemDe(a.url) === casa), resto = faltou.filter((a) => !prog.includes(a) && a.tipo !== 'image');
+  const prog = faltou.filter((a) => (a.tipo === 'script' || a.tipo === 'stylesheet') && nosso(a.url, casa)), vivo = faltou.filter((a) => a.tipo === 'webSocket'), resto = faltou.filter((a) => !prog.includes(a) && !vivo.includes(a) && a.tipo !== 'image');
   const dosArquivos = (r: string, l: Pedido[]): Item[] => [...new Map(l.map((a) => [arquivoCurto(a.url), { marca: marca(r, arquivoCurto(a.url)), t: arquivoCurto(a.url) }])).values()], doArquivo = (l: Pedido[]) => l.slice(0, 6).map((a) => `${a.url} ${a.status ? `respondeu ${a.status}` : `falhou: ${a.erro}`}`);
   if (prog.length) poe('arquivo', 'quebra', qtd(prog.length, 'Um arquivo do programa não veio', 'arquivos do programa não vieram'), 'Sem ele, uma parte da tela não funciona ou aparece sem estilo.', dosArquivos('arquivo', prog), { prova: doArquivo(prog) });
+  if (vivo.length) poe('ao-vivo', 'atencao', 'A conexão ao vivo não abriu', 'O que a tela atualiza sozinha (avisos, conversa, números ao vivo) fica parado.', dosArquivos('ao-vivo', vivo), { prova: doArquivo(vivo) });
   if (resto.length) poe('arquivo-de-apoio', 'atencao', qtd(resto.length, 'Um arquivo de apoio não veio', 'arquivos de apoio não vieram'), 'Uma letra, um som ou um serviço de fora que a tela pede e não recebe.', dosArquivos('arquivo-de-apoio', resto), { prova: doArquivo(resto) });
 
   /* ---------- o que se vê ---------- */

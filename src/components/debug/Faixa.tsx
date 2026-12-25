@@ -1,7 +1,7 @@
 /** A faixa no alto do quadro: de que sistema é, em que pé está a caça e o botão do próximo passo. Um só, e sempre no mesmo lugar. */
 import { haQuanto } from '../../data/central';
-import { naFila, vistas } from '../../data/debug/passada';
-import type { LinhaApi, TelaPronta } from '../../data/debug/saude';
+import { abertas, naFila, vistas } from '../../data/debug/passada';
+import { falta as faltam, type LinhaApi, type TelaPronta } from '../../data/debug/saude';
 import type { Sistema } from '../../data/debug/tipos';
 import type { IconName } from '../icons';
 import { Icon } from '../ui';
@@ -24,11 +24,12 @@ function passoDe({ s, c, telas, linhas, agora, prontas, cacar, parar, entrar, li
   const naApi = `${q ? `${q} confere` : 'Conferindo'} a API`;
   if (c.andando === 'api') return c.daApi ? { frase: `${naApi}: ${c.daApi.foram} de ${q ? c.daApi.de : vezes(c.daApi.de, 'chamada', 'chamadas')}`, botao: para, foi: c.daApi.foram / Math.max(1, c.daApi.de) } : { frase: naApi, botao: para };
   if (a?.tipo === 'entrar') return { frase: a.diz, tom: 'atencao', botao: entrar && { t: 'Entrar', i: 'lock', f: entrar } };
-  if (a && a.tipo !== 'api') return { frase: a.diz, tom: 'erro', botao: { t: 'Tentar de novo', i: 'reload', f: () => cacar() } };
+  // tentar de novo é pedir a mesma coisa: a conferência que não deu, o que faltou da passada, ou tudo quando nada tinha sido visto
+  if (a && a.tipo !== 'api') return { frase: a.diz, tom: 'erro', botao: { t: 'Tentar de novo', i: 'reload', f: () => (a.outra ? conferir(a.outra.telas, a.outra.apis) : cacar(a.tipo === 'caiu' && p?.fim === 'caiu' && fila && abertas(p) ? { mais: 0 } : undefined)) } };
   if (prontas.telas.length || prontas.apis.length) return { frase: `${junta(prontas.telas.length, prontas.apis.length)} para conferir`, tom: 'atencao', botao: { t: 'Conferir de novo', i: 'reload', f: () => conferir(prontas.telas, prontas.apis) } };
   if (!p) return { frase: 'Pronto para caçar', botao: { t: 'Caçar problemas', i: 'debug', f: () => cacar() } };
   if (p.fim === 'limite' && fila) return { frase: `Parei em ${vezes(v, 'tela', 'telas')}. Faltam ${fila}.`, botao: { t: `Ver mais ${Math.min(fila, s.limite)}`, i: 'plus', f: () => cacar({ mais: s.limite }) } };
-  if (p.fim !== 'completa' && fila) return { frase: `Parei antes do fim. ${fila === 1 ? 'Falta 1 tela' : `Faltam ${fila} telas`}.`, botao: { t: 'Continuar', i: 'play', f: () => cacar({ mais: 0 }) } };
+  if (p.fim !== 'completa' && fila) return { frase: `Parei antes do fim. ${faltam(fila)}.`, botao: { t: 'Continuar', i: 'play', f: () => cacar({ mais: 0 }) } };
   const falta = linhas.flatMap((l) => (l.resta ? [l.nome] : [])), feitas = Object.values(c.api?.respostas ?? {}).filter((r) => !r.recusa).length;
   if (a) {
     return { frase: a.curto, dica: a.diz, tom: 'atencao', mais: true, botao: a.faz === 'ligar' ? { t: 'Ver a entrada', i: 'key', f: ligar } : a.faz === 'entrar' ? entrar && { t: 'Entrar', i: 'lock', f: entrar } : { t: 'Continuar', i: 'play', f: () => conferir([], falta.length ? falta : 'todas') } };

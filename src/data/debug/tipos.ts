@@ -13,6 +13,7 @@ export type Sistema = {
   /** A pasta do projeto, quando ele está neste computador: é onde um agente conserta. */ root?: string;
   /** A API dele, quando a pessoa ligou uma. A descrição e o que se viu dela ficam com o resultado. */ api?: ApiDoSistema;
   /** Quando foi a última passada. */ visto?: number;
+  /** Onde ele atende de verdade, quando o endereço que a pessoa escreveu leva a outro (https, www). Quem anota é o motor. */ casa?: string;
 };
 /** `entrada`: a API reconhece a pessoa pelo que as telas já mandam, ou por uma chave, que fica no cofre. `onde`: o endereço da descrição, para ler de novo. */
 export type ApiDoSistema = { base: string; ambiente: Ambiente; entrada: 'telas' | 'chave'; cabecalho?: string; onde?: string };
@@ -29,6 +30,7 @@ export type OlharTela = {
   cortados: ({ t: string; lado: 'direita' | 'baixo' } & Caixa)[]; vazando: ({ t: string } & Caixa)[]; porCima: ({ t: string; em: string } & Caixa)[];
   imagens: ({ url: string; t: string } & Caixa)[]; estranhos: ({ qual: string; t: string } & Caixa)[]; semNome: ({ tipo: string } & Caixa)[]; nSemNome: number; apagados: ({ t: string; k: number } & Caixa)[]; nApagados: number;
   /** A página é grande demais: só o começo foi olhado. */ cortado?: boolean;
+  /** Quantas partes da tela são outras páginas (iframe): o que há dentro delas não é olhado por aqui. */ molduras?: number;
 };
 /** O que a visita a uma tela trouxe. */
 export type Prova = {
@@ -39,7 +41,8 @@ export type Prova = {
   /** Os pedidos que o trama não deixou sair. */ segurados: { porque: 'grava' | 'sair' | 'metrica'; pedido: string; n: number }[];
   chaves: { tipo: string; comeco: string; arquivo: string }[];
   /** Quis ir para outro endereço, não abriu, derrubou a aba. */ fora?: string; falhou?: string; caiu?: string;
-  demorou?: boolean; travou?: boolean; /** Quis encerrar a sessão, executar uma ação ou baixar um arquivo. */ sairia?: boolean; acao?: boolean; baixa?: boolean;
+  demorou?: boolean; travou?: boolean; /** Não para de trocar de endereço, ou de se abrir de novo. */ recarrega?: boolean; /** O maior tempo seguido sem responder a nada (ms), quando passou do razoável. */ parou?: number;
+  /** Quis encerrar a sessão, executar uma ação ou baixar um arquivo. */ sairia?: boolean; acao?: boolean; baixa?: boolean;
 };
 
 /** `quebra`: não funciona. `atencao`: funciona, mas aparece errado ou devagar. `dica`: dá para melhorar. */
@@ -86,7 +89,7 @@ export type MotorDebug = {
   apagar: (id: string) => Promise<void>;
   /** Apaga tudo o que o Debug guardou: sistemas, entradas, fotos e resultados. */ esvaziar: () => Promise<void>;
   /** A sessão deste sistema, para a página de entrada. */ entrada: (id: string) => Promise<{ particao: string; url: string }>;
-  /** A página de entrada ainda pede alguma coisa? `recusou`: o serviço não aceita este navegador. */ entradaOlhar: (id: string, pagina: number) => Promise<{ pede: '' | 'senha' | 'codigo'; url: string; recusou: boolean }>;
+  /** A página de entrada ainda pede alguma coisa? `dentro`: já é uma tela do sistema, com o menu dele. `recusou`: o serviço não aceita este navegador. */ entradaOlhar: (id: string, pagina: number) => Promise<{ pede: '' | 'senha' | 'codigo'; dentro: boolean; url: string; recusou: boolean }>;
   /** A pessoa entrou: a visita passa a usar esta mesma entrada. */ entrou: (id: string, pagina: number) => Promise<void>;
   /** O servidor pede usuário e senha antes de qualquer página. Fica só na memória. */ porteiro: (id: string, usuario: string, senha: string) => Promise<void>;
   /** Esquece a entrada neste sistema. */ sair: (id: string) => Promise<void>;
@@ -95,7 +98,7 @@ export type MotorDebug = {
   parar: (vez: string) => Promise<void>;
   foto: (id: string, k: string, qual: 'mini' | 'inteira') => Promise<Uint8Array | null>;
   resultado: (id: string) => Promise<string | null>;
-  /** `fotos`: as que ficam. Sem a lista, nenhuma é apagada. */ guardarResultado: (id: string, json: string, fotos?: string[]) => Promise<{ onde: 'disco' | 'memoria'; visto: number }>;
+  /** `fotos`: as que ficam. Sem a lista, nenhuma é apagada. */ guardarResultado: (id: string, json: string, fotos?: string[]) => Promise<{ onde: 'disco' | 'memoria'; visto: number; casa?: string }>;
   /** Procura a descrição da API: no endereço dado (serve a página de documentação), ou nos lugares de costume do sistema. */ apiLer: (id: string, url?: string, o?: { palavra?: boolean }) => Promise<{ url?: string; texto?: string; status?: number; erro?: string; /** Abriu, mas é outra coisa. */ outra?: boolean; /** Quantos lugares foram olhados. */ olhei?: number }>;
   /** A pessoa fechou a folha: a leitura em curso para, e nada mais é pedido. */ apiParar: (id: string) => Promise<void>;
   /** Guarda (ou esquece) a chave da API. Ela não volta para a tela. */ apiChave: (id: string, c: { tipo: 'bearer' | 'chave'; cabecalho?: string; valor: string } | null) => Promise<'disco' | 'memoria' | ''>;

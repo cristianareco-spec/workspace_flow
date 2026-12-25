@@ -2,6 +2,7 @@
  * O Debug do app com um motor de mentira: responde como electron/debug.cjs, com o que a loja de exemplo trouxe
  * (public/debug-exemplo), e o teste manda no resto por `window.__f.debug`. A página de entrar também é de mentira: o
  * `webview` só existe no app, então aqui ele ganha os mesmos avisos e métodos que a tela usa.
+ * `pedeEntrada`: true para o sistema inteiro, ou a lista dos caminhos que pedem. `responde`: a prova de um caminho, no lugar da do exemplo.
  */
 const { abrirTela } = require('./ponte-tela.cjs');
 
@@ -17,13 +18,14 @@ function motorDeMentira(F, cfg) {
     guardar: async (s) => { F.reg('debug.guardar', copia(s)); const i = D.sistemas.findIndex((y) => y.id === s.id), novo = { ...s, ...(D.sistemas[i]?.visto ? { visto: D.sistemas[i].visto } : {}) }; if (i < 0) D.sistemas.push(novo); else D.sistemas[i] = novo; return copia(novo); },
     apagar: async (id) => { F.reg('debug.apagar', id); D.sistemas = D.sistemas.filter((s) => s.id !== id); }, esvaziar: async () => { F.reg('debug.esvaziar'); D.sistemas = []; D.resultados = {}; },
     entrada: async (id) => { F.reg('debug.entrada', id); return { particao: `trama-debug-${id}`, url: acha(id).url }; },
-    entradaOlhar: async (id) => ({ pede: D.pede, url: D.onde ?? acha(id).url, recusou: D.recusou }), entrou: async (id) => { F.reg('debug.entrou', id); D.pedeEntrada = false; if (D.negaEntrou) throw new Error(D.negaEntrou); },
+    entradaOlhar: async (id) => ({ pede: D.pede, dentro: !D.pede && D.dentro !== false, url: D.onde ?? acha(id).url, recusou: D.recusou }), entrou: async (id) => { F.reg('debug.entrou', id); D.pedeEntrada = false; if (D.negaEntrou) throw new Error(D.negaEntrou); },
     porteiro: async (id, u) => { F.reg('debug.porteiro', id, u); D.status = 200; }, sair: async (id) => { F.reg('debug.sair', id); },
     comecar: async (id, o) => { F.reg('debug.comecar', id, copia(o)); await dorme(10); if (D.negaComecar) throw new Error(D.negaComecar); const vez = `v${++n}`; valendo.set(vez, id); const a = acha(id).api; return { vez, vias: 2, limite: acha(id).limite, ...(a ? { api: { chave: a.entrada !== 'chave' || D.temChave, fresca: D.fresca } } : {}) }; },
     visitar: async (vez, url) => {
       const p = await provas, c = new URL(url).pathname; D.visitas.push(c); await dorme(typeof D.visita === 'number' ? D.visita : D.visita[c] ?? 60); if (!valendo.has(vez)) throw new Error('A visita parou.');
       const base = acha(valendo.get(vez)).url, casa = new URL(base).origin;
-      if (D.pedeEntrada) return { url, quando: Date.now(), ms: 100, status: 200, foi: `${casa}/entrar`, olhar: { letras: 30, vazia: false, senha: true, larg: 1280, alt: 800, resposta: 20, montou: 40, cortados: [], vazando: [], porCima: [], imagens: [], estranhos: [], semNome: [], nSemNome: 0, apagados: [], nApagados: 0 }, links: [], erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [] };
+      if (D.pedeEntrada === true || D.pedeEntrada?.includes?.(c)) return { url, quando: Date.now(), ms: 100, status: 200, foi: `${casa}/entrar`, olhar: { letras: 30, vazia: false, senha: true, larg: 1280, alt: 800, resposta: 20, montou: 40, cortados: [], vazando: [], porCima: [], imagens: [], estranhos: [], semNome: [], nSemNome: 0, apagados: [], nApagados: 0 }, links: [], erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [] };
+      if (D.responde?.[c]) return { url, quando: Date.now(), ms: 100, status: 200, foi: url, links: [], erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [], ...copia(D.responde[c]) };
       if (D.falha) return { url, quando: Date.now(), ms: 100, falhou: D.falha, erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [] };
       const t = (D.depois.includes(c) && p.depois[c]) || p.antes[c]; if (!t) return { url, quando: Date.now(), ms: 100, status: 404, foi: url, links: [], erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [] };
       return { ...JSON.parse(JSON.stringify(t).replaceAll(p.casa, casa)), url, foi: url, quando: Date.now(), ...(t.foto && D.config.fotos ? { mini: await foto(t.foto, true) } : { foto: undefined }) };

@@ -10,9 +10,17 @@ function reader(opts) {
   const norm = (s) => limpo(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9%]+/g, ' ').trim();
   const CONTROLES = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=combobox],[role=textbox],[role=searchbox],[role=checkbox],[role=switch],[role=menuitem],[role=option],[contenteditable=""],[contenteditable="true"]';
 
+  // No levantamento de uma tela inteira, os componentes dela (shadow DOM aberto) também são lidos por dentro.
+  const raizes = [document];
+  if (o.mapa) for (let i = 0, n = 0; i < raizes.length && raizes.length < 400; i += 1) for (const el of raizes[i].querySelectorAll('*')) { n += 1; if (n > 30000) break; if (el.shadowRoot) raizes.push(el.shadowRoot); }
+  const todos = (sel) => (raizes.length === 1 ? [...document.querySelectorAll(sel)] : raizes.flatMap((r) => [...r.querySelectorAll(sel)]));
+  // O mais próximo acima dele, saindo do componente quando ele acaba.
+  const acima = (el, sel) => { for (let n = el; n; n = (n.getRootNode() || {}).host) { const a = n.closest(sel); if (a) return a; } return null; };
+  const raizDe = (el) => { const r = el.getRootNode(); return r.getElementById ? r : document; };
+
   function visivel(el) {
     if (!el || !el.isConnected || !el.getClientRects().length) return false;
-    if (el.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+    if (acima(el, '[hidden],[inert],[aria-hidden="true"]')) return false;
     const st = getComputedStyle(el);
     return st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) !== 0;
   }
@@ -30,17 +38,19 @@ function reader(opts) {
     c.querySelectorAll(CAMPO + ',input,button').forEach((x) => x.remove());
     return limpo(c.textContent);
   }
+  // O texto do botão de um componente vem de fora dele (<slot>).
+  const doSlot = (el) => limpo([...el.querySelectorAll('slot')].slice(0, 10).flatMap((s) => s.assignedNodes({ flatten: true })).map((x) => (x.nodeType === 1 ? rotuloDe(x) : x.nodeValue)).join(' '));
   function nomeAcessivel(el) {
     const aria = el.getAttribute('aria-label');
     if (aria) return limpo(aria);
     const ids = el.getAttribute('aria-labelledby');
     if (ids) {
-      const t = limpo(ids.split(/\s+/).map((id) => rotuloDe(document.getElementById(id))).join(' '));
+      const t = limpo(ids.split(/\s+/).map((id) => rotuloDe(raizDe(el).getElementById(id))).join(' '));
       if (t) return t;
     }
     if (el.id) {
       try {
-        const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+        const l = raizDe(el).querySelector(`label[for="${CSS.escape(el.id)}"]`);
         if (l) return rotuloDe(l).slice(0, 120);
       } catch { /* id estranho */ }
     }
@@ -56,7 +66,7 @@ function reader(opts) {
     }
     // Sem rótulo, vale a dica do campo, ou o nome que o programa deu a ele ("ctl00$corpo$txtNome" é "txtNome").
     if (el.matches(CAMPO)) return limpo(el.title || el.getAttribute('aria-placeholder') || el.getAttribute('data-placeholder') || String(el.getAttribute('name') || '').split(/[^\w-]+/).filter(Boolean).pop() || '').slice(0, 120);
-    return limpo(el.innerText || el.value || el.title || el.getAttribute('alt') || '').slice(0, 120);
+    return limpo(el.innerText || el.value || (raizes.length > 1 ? doSlot(el) : '') || el.title || el.getAttribute('alt') || '').slice(0, 120);
   }
   // O nome, ou o texto que está à vista. O de um campo não conta.
   const nomeOuTexto = (el) => nomeAcessivel(el) || (el.matches(CAMPO) ? '' : limpo(el.innerText).slice(0, 80));
@@ -109,7 +119,7 @@ function reader(opts) {
   };
   // Onde fica: menu lateral, topo, conteúdo...
   function regiao(el) {
-    const a = el.closest('nav,aside,header,footer,[role=navigation],[role=banner],[role=tablist],[role=dialog],form,main');
+    const a = acima(el, 'nav,aside,header,footer,[role=navigation],[role=banner],[role=tablist],[role=dialog],form,main');
     if (!a) return 'conteudo';
     const t = a.tagName.toLowerCase();
     const role = a.getAttribute('role') || '';
@@ -134,8 +144,8 @@ function reader(opts) {
       if (o.mapa) { cx.x += Math.round(scrollX); cx.y += Math.round(scrollY); if (cx.w < 2 || cx.h < 2) return; }
       itens.push({ rotulo, tipo, regiao: regiao(el), ...cx, ...(extra || {}) });
     };
-    const h1 = document.querySelector('h1,[role=heading][aria-level="1"]') || document.querySelector('h2');
-    for (const cab of [...document.querySelectorAll('h1,h2,h3,h4,legend,dt,[role=heading]')].filter(visivel).slice(0, 60)) {
+    const h1 = todos('h1,[role=heading][aria-level="1"]')[0] || todos('h2')[0];
+    for (const cab of todos('h1,h2,h3,h4,legend,dt,[role=heading]').filter(visivel).slice(0, 60)) {
       const rotulo = limpo(cab.innerText);
       const cartao = cartaoDe(cab);
       const resto = limpo(cartao.innerText).replace(rotulo, '');
@@ -143,7 +153,7 @@ function reader(opts) {
       const ehIndicador = cartao !== cab && num && resto.length < 80;
       incluir(ehIndicador ? cartao : cab, rotulo, cab.tagName === 'LEGEND' ? 'filtro' : ehIndicador ? 'indicador' : 'secao', ehIndicador ? { valor: num[0].trim() } : undefined);
     }
-    const ctrls = [...document.querySelectorAll(CONTROLES)].filter(visivel).filter((el) => o.mapa || naTela(el)).slice(0, o.limite || 120);
+    const ctrls = todos(CONTROLES).filter(visivel).filter((el) => o.mapa || naTela(el)).slice(0, o.limite || 120);
     for (const el of ctrls) {
       const papel = papelDe(el);
       const tipo = ['textbox', 'searchbox', 'combobox'].includes(papel) ? 'campo' : papel === 'tab' ? 'aba' : papel === 'link' ? 'link' : ['checkbox', 'radio', 'switch'].includes(papel) ? 'opcao' : 'botao';
@@ -169,11 +179,14 @@ function reader(opts) {
       ...(o.mapa ? (() => {
         const de = document.documentElement, b = document.body || de;
         const links = []; const ja = new Set();
-        for (const el of [...document.querySelectorAll('a[href]')].filter(visivel).slice(0, 500)) {
-          const href = String(el.href || '');
-          if (!/^https?:/i.test(href) || ja.has(href)) continue;
-          ja.add(href);
-          links.push({ nome: nomeAcessivel(el).slice(0, 80), href: href.slice(0, 500), regiao: regiao(el) });
+        const poe = (href, nome, onde) => { if (!/^https?:/i.test(href) || ja.has(href) || links.length >= 500) return; ja.add(href); links.push({ nome: limpo(nome).slice(0, 80), href: href.slice(0, 500), regiao: onde }); };
+        for (const el of todos('a[href]').filter(visivel).slice(0, 500)) poe(String(el.href || ''), nomeAcessivel(el), regiao(el));
+        // A página que mora dentro desta (moldura) também é uma tela do sistema: ela e o que ela aponta entram na lista.
+        for (const f of todos('iframe[src],frame[src]').slice(0, 20)) {
+          let u; try { u = new URL(f.src); } catch { continue; }
+          const r = f.getBoundingClientRect(); if (u.origin !== location.origin || (f.tagName === 'IFRAME' && (r.width < 120 || r.height < 80 || !visivel(f)))) continue;
+          poe(u.href, f.title || f.name || '', 'conteudo');
+          try { for (const a of [...f.contentDocument.querySelectorAll('a[href]')].filter(visivel).slice(0, 200)) poe(String(a.href || ''), nomeAcessivel(a), regiao(a)); } catch { /* ainda não abriu */ }
         }
         const p = [...document.querySelectorAll('main p, [role=main] p, p')].filter(visivel).map((x) => limpo(x.innerText)).find((t) => t.length > 40);
         const meta = document.querySelector('meta[name=description]');

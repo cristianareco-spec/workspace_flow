@@ -4,7 +4,7 @@
  * erro, "undefined" onde devia ter um valor, botão sem nome, texto apagado demais.
  *
  * A regra é errar para menos: cada verificação sai de cena quando há uma explicação boa para o que viu (reticências,
- * carrossel, lista que rola, menu aberto por cima). Aviso falso faz a pessoa parar de ler os verdadeiros.
+ * carrossel, "ler mais", lista que rola, menu aberto por cima). Aviso falso faz a pessoa parar de ler os verdadeiros.
  * Cada achado leva a posição na página inteira, para aparecer marcado na foto.
  */
 
@@ -17,16 +17,44 @@ function olhar(o) {
   const caixa = (r) => ({ x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), w: Math.round(r.right - r.left), h: Math.round(r.bottom - r.top) });
   const estilos = new Map(), st = (el) => { let s = estilos.get(el); if (!s) { s = getComputedStyle(el); estilos.set(el, s); } return s; };
   const aVista = (el) => { try { return el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }); } catch (e) { const s = st(el); return !!el.getClientRects().length && s.visibility !== 'hidden' && Number(s.opacity) !== 0; } };
+  // a tela e, por dentro, os componentes dela (shadow DOM aberto): para a pessoa, tudo é uma tela só
+  const raizes = [corpo]; for (let i = 0, k = 0; i < raizes.length && raizes.length < 400; i++) for (const el of raizes[i].querySelectorAll('*')) { if (++k > 30000) break; if (el.shadowRoot) raizes.push(el.shadowRoot); }
+  const todos = (sel) => (raizes.length === 1 ? [...corpo.querySelectorAll(sel)] : raizes.flatMap((r) => [...r.querySelectorAll(sel)]));
+  /** Quem contém este elemento, também quando ele está dentro de um componente. */
+  const pai = (n) => n.assignedSlot || n.parentElement || (n.getRootNode() || {}).host || null;
+  const acima = (el, sel) => { for (let n = el; n; n = (n.getRootNode() || {}).host) { const a = n.closest(sel); if (a) return a; } return null; };
   // o que é feito só para o leitor de tela (uma caixa de um ponto, ou jogada para fora) não é texto à vista
-  const escondido = (el) => { for (let n = el, i = 0; n && n !== corpo && i < 5; n = n.parentElement, i++) { if ((n.offsetWidth <= 2 || n.offsetHeight <= 2) && st(n).overflow !== 'visible') return true; if (/rect\(0|inset\((50%|100%)/.test(`${st(n).clip} ${st(n).clipPath}`)) return true; } return false; };
+  const escondido = (el) => { for (let n = el, i = 0; n && n !== corpo && i < 5; n = pai(n), i++) { if ((n.offsetWidth <= 2 || n.offsetHeight <= 2) && st(n).overflow !== 'visible') return true; if (/rect\(0|inset\((50%|100%)/.test(`${st(n).clip} ${st(n).clipPath}`)) return true; } return false; };
   const PASSA = /carousel|swiper|slider|slick|marquee|ticker|embla|splide|glide|keen-|letreiro|carrossel/i;
-  const passaDeLado = (el) => { for (let n = el, i = 0; n && n !== corpo && i < 14; n = n.parentElement, i++) if (PASSA.test(`${n.className && n.className.baseVal === undefined ? n.className : ''} ${n.getAttribute('aria-roledescription') || ''}`) || (st(n).scrollSnapType && st(n).scrollSnapType !== 'none')) return true; return false; };
+  const passaDeLado = (el) => { for (let n = el, i = 0; n && n !== corpo && i < 14; n = pai(n), i++) if (PASSA.test(`${n.className && n.className.baseVal === undefined ? n.className : ''} ${n.getAttribute('aria-roledescription') || ''}`) || (st(n).scrollSnapType && st(n).scrollSnapType !== 'none')) return true; return false; };
+  /**
+   * O texto cortado na borda de `n` faz parte de algo que passa: um letreiro que anda sozinho, ou uma fileira de cartões iguais
+   * que continua para fora (carrossel), com o nome que tiver. Numa fileira que devia caber, os cartões encolhem; na que passa, não.
+   */
+  const passaAqui = (el, n, d) => {
+    for (let k = el, i = 0; k && k !== n && i < 14; k = pai(k), i++) {
+      if (k.getAnimations && k.getAnimations().some((a) => a.playState === 'running' && !Number.isFinite(a.effect && a.effect.getComputedTiming().endTime))) return true;
+      const fila = pai(k); if (!fila || fila.childElementCount < 3 || fila.childElementCount > 400) continue;
+      const b = k.getBoundingClientRect(), f = st(fila); if (b.width < 100 || !(st(k).flexShrink === '0' && /flex/.test(f.display)) && f.transform === 'none' && !/transform/.test(`${f.willChange} ${f.transitionProperty}`)) continue;
+      const iguais = [...fila.children].map((c) => c.getBoundingClientRect()).filter((c) => Math.abs(c.width - b.width) < 3 && Math.abs(c.top - b.top) < 6);
+      if (iguais.length >= 3 && iguais.some((c) => c.left >= d.right - 4 || c.right <= d.left + 4)) return true;
+    }
+    return false;
+  };
+  const MAIS = /(^|\s)(ler|leia|ver|veja|mostrar|exibir|saiba) (o )?(mais|tudo|todos|todas|resto|completo)(\s|$)|\b(read|show|see|view) (more|all)\b|^expandir$/i;
+  /** A altura é limitada de propósito: o texto some num degradê, ou há um "ler mais" logo ali. */
+  const temMais = (n) => {
+    if (/gradient/.test(`${st(n).maskImage} ${st(n).webkitMaskImage}`) || ['::before', '::after'].some((q) => /gradient/.test(getComputedStyle(n, q).backgroundImage))) return true;
+    if ([...n.querySelectorAll('*')].slice(0, 200).some((e) => st(e).position === 'absolute' && /gradient/.test(st(e).backgroundImage))) return true;
+    const p = pai(n); return !!p && [...p.querySelectorAll('button,a,[role=button],summary')].slice(0, 40).some((b) => MAIS.test(limpo(b.innerText)));
+  };
   const rgba = (c) => { const m = /^rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null; const p = m[1].split(/[,/ ]+/).filter(Boolean).map(Number); return p.length < 3 || p.some(Number.isNaN) ? null : { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
 
   /* ---------- os textos à vista ---------- */
-  // `miolo`: o que não é menu, topo nem rodapé. É por ele que se sabe se a tela mostra só um recado de erro
-  const textos = [], anda = document.createTreeWalker(corpo, NodeFilter.SHOW_TEXT), miolo = []; let letras = 0, letrasMiolo = 0, cortado = false;
-  for (let n = anda.nextNode(); n; n = anda.nextNode()) {
+  // `miolo`: o que não é menu, topo nem rodapé. É por ele que se sabe se a tela mostra só um recado de erro. `recados`: o mesmo,
+  // vazio onde o texto é um dado ou um caminho: a linha "Não autorizada" de uma tabela de notas é a situação da nota
+  const textos = [], miolo = [], recados = []; let letras = 0, letrasMiolo = 0, cortado = false;
+  for (const raiz of raizes) for (let anda = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), n = anda.nextNode(); n && !cortado; n = anda.nextNode()) {
     const t = limpo(n.nodeValue), el = n.parentElement;
     if (!t || !el || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA|OPTION|TITLE)$/.test(el.tagName) || el.closest('svg')) continue;
     if (textos.length >= MAX_TXT || passou()) { cortado = true; break; }
@@ -36,7 +64,11 @@ function olhar(o) {
     const r = { left: Math.min(...linhas.map((x) => x.left)), top: Math.min(...linhas.map((x) => x.top)), right: Math.max(...linhas.map((x) => x.right)), bottom: Math.max(...linhas.map((x) => x.bottom)) };
     if (r.right + sx < 0 || r.bottom + sy < 0 || escondido(el)) continue;
     textos.push({ el, t, linhas, r }); const n1 = t.replace(/\s/g, '').length; letras += n1;
-    if (!el.closest('nav,aside,header,footer,[role=navigation],[role=banner],[role=contentinfo]')) { letrasMiolo += n1; if (miolo.length < 80) miolo.push(t.slice(0, 400)); }
+    if (!acima(el, 'nav,aside,header,footer,[role=navigation],[role=banner],[role=contentinfo]')) {
+      letrasMiolo += n1; if (miolo.length >= 80) continue;
+      const dado = acima(el, 'td,th,a,button,label,option,[role=cell],[role=gridcell]') || (acima(el, 'li') && !acima(el, '[role=alert],[data-sonner-toast]'));
+      miolo.push(t.slice(0, 400)); recados.push(dado ? '' : t.slice(0, 400));
+    }
   }
 
   /* ---------- texto cortado, ou para fora da caixa dele ---------- */
@@ -46,7 +78,7 @@ function olhar(o) {
     if (passou() || cortados.length + vazando.length >= 40) break;
     if (x.t.length < 2 || x.el.closest('pre,code,[contenteditable=true]')) continue;
     let solto = false, caixaDele = null, fim = false;
-    for (let n = x.el, i = 0; n && n !== corpo && n !== de && i < 14 && !fim; n = n.parentElement, i++) {
+    for (let n = x.el, i = 0; n && n !== corpo && n !== de && i < 14 && !fim; n = pai(n), i++) {
       const s = st(n);
       if (s.display === 'inline' || s.display === 'contents') continue;
       const rola = /auto|scroll/, corta = /hidden|clip/;
@@ -57,7 +89,7 @@ function olhar(o) {
           const lado = corta.test(s.overflowX) && s.textOverflow !== 'ellipsis' && x.r.right > d.right + 3 && x.r.left < d.right - 8 && x.r.top < d.bottom - 2 && x.r.bottom > d.top + 2;
           // no alto e embaixo só conta a linha fatiada ao meio: as que ficam inteiras para fora podem ser um "ver mais"
           const meio = corta.test(s.overflowY) && (!s.webkitLineClamp || s.webkitLineClamp === 'none') && x.linhas.some((l) => l.top < d.bottom - 4 && l.bottom > d.bottom + Math.max(4, l.height * 0.3) && l.left < d.right && l.right > d.left);
-          if ((lado || meio) && !passaDeLado(n)) { cortados.push({ t: curto(x.t), ...caixa({ left: Math.max(x.r.left, d.left), top: x.r.top, right: Math.min(x.r.right, d.right), bottom: Math.min(x.r.bottom, d.bottom) }), lado: lado ? 'direita' : 'baixo' }); fim = true; }
+          if ((lado || meio) && !passaDeLado(n) && !passaAqui(x.el, n, d) && !(meio && !lado && temMais(n))) { cortados.push({ t: curto(x.t), ...caixa({ left: Math.max(x.r.left, d.left), top: x.r.top, right: Math.min(x.r.right, d.right), bottom: Math.min(x.r.bottom, d.bottom) }), lado: lado ? 'direita' : 'baixo' }); fim = true; }
           else if (s.textOverflow === 'ellipsis' && x.r.right > d.right + 3) fim = true;
         }
       }
@@ -107,7 +139,7 @@ function olhar(o) {
 
   /* ---------- imagens que não vieram ---------- */
   const imagens = [];
-  for (const im of document.images) { if (imagens.length >= 20) break; if (!im.complete || im.naturalWidth || !(im.currentSrc || im.src) || !aVista(im)) continue; const r = im.getBoundingClientRect(); if (r.width < 3 || r.height < 3) continue; imagens.push({ url: String(im.currentSrc || im.src).slice(0, 600), t: curto(im.alt, 60), ...caixa(r) }); }
+  for (const im of todos('img')) { if (imagens.length >= 20) break; if (!im.complete || im.naturalWidth || !(im.currentSrc || im.src) || !aVista(im)) continue; const r = im.getBoundingClientRect(); if (r.width < 3 || r.height < 3) continue; imagens.push({ url: String(im.currentSrc || im.src).slice(0, 600), t: curto(im.alt, 60), ...caixa(r) }); }
 
   /* ---------- valor que faltou, à mostra ---------- */
   const ESTRANHO = [[/\bundefined\b/, 'undefined'], [/\bNaN\b/, 'NaN'], [/\[object [A-Z]\w*\]/, '[object Object]'], [/\bInvalid Date\b/, 'Invalid Date'], [/^\W{0,4}(R\$\s*)?null\W{0,2}$/, 'null'], [/\{\{\s*[\w.$[\]'"| ()]{1,60}\}\}/, '{{ }}'], [/lorem ipsum/i, 'lorem ipsum']];
@@ -115,8 +147,10 @@ function olhar(o) {
   for (const x of textos) { if (estranhos.length >= 20) break; if (x.t.length > 400 || x.el.closest('pre,code,kbd,samp,[contenteditable=true]')) continue; const e = ESTRANHO.find(([re]) => re.test(x.t)); if (e) estranhos.push({ qual: e[1], t: curto(x.t), ...caixa(x.r) }); }
 
   /* ---------- tela em branco, tela de erro, tela que não termina de carregar ---------- */
-  const temForma = [...corpo.querySelectorAll('img,canvas,svg,video,iframe,input,select,textarea,button,object,embed')].some((el) => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && aVista(el); });
-  const vazia = letras < 2 && !temForma;
+  const temForma = todos('img,canvas,svg,video,iframe,frame,input,select,textarea,button,object,embed').some((el) => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && aVista(el); });
+  const vazia = letras < 2 && !temForma && !/pdf/.test(document.contentType);
+  // a página que mora dentro desta não é olhada por aqui: quando é do sistema, ela vira uma tela à parte. A prova diz quantas há
+  const molduras = todos('iframe,frame').filter((f) => { const r = f.getBoundingClientRect(); return f.tagName === 'FRAME' || (r.width > 120 && r.height > 80 && aVista(f)); }).length;
   let erroNaTela = null;
   const capa = document.querySelector('vite-error-overlay,#webpack-dev-server-client-overlay,nextjs-portal');
   if (capa) {
@@ -125,15 +159,16 @@ function olhar(o) {
   }
   if (!erroNaTela) {
     // o erro do servidor à mostra conta sempre; as frases de erro só valem numa tela que não tem quase mais nada
-    const curta = letrasMiolo < 420, frase = (re) => { const i = curta ? miolo.findIndex((x) => x.length < 160 && re.test(x)) : -1; return i < 0 ? '' : curto(miolo.slice(i, i + 2).join(' · '), 200); }, t = miolo.join('\n'); let f;
+    const curta = letrasMiolo < 420, frase = (re) => { const i = curta ? recados.findIndex((x) => x && x.length < 160 && re.test(x)) : -1; return i < 0 ? '' : curto(miolo.slice(i, i + 2).join(' · '), 200); }, t = miolo.join('\n'); let f;
     if (/Traceback \(most recent call last\)|\bSQLSTATE\[|Whitelabel Error Page|Server Error in '|\bORA-\d{5}\b|(Fatal error|Parse error|Warning|Notice): .{3,200} on line \d+|at [\w.$]+\([\w.]+\.java:\d+\)|System\.\w+Exception/.test(t)) erroNaTela = { tipo: 'servidor', t: curto(t, 300) };
     else if ((f = frase(/Application error: a (client|server)-side exception|Unexpected Application Error|(algo|alguma coisa) (deu|saiu) errado|something went wrong|ocorreu um erro|an error (has )?occurred|internal server error|erro interno|bad gateway|service unavailable|serviço indisponível/i))) erroNaTela = { tipo: 'quebrou', t: f };
     else if ((f = frase(/(p[áa]gina|tela|endere[çc]o|rota) (que .{1,40} )?n[ãa]o (foi )?(encontrad|existe|localizad)|page (was )?not found|page could not be found|^(error )?404\W*$|\b404\b.{0,30}(not found|n[ãa]o)|^not found\W*$|^cannot get \//i))) erroNaTela = { tipo: 'nao-achada', t: f };
     else if ((f = frase(/acesso negado|sem permiss[ãa]o|n[ãa]o tem (permiss[ãa]o|acesso)|access denied|^(403 )?forbidden\W*$|not authorized|^(401 )?unauthorized\W*$|n[ãa]o autorizad/i))) erroNaTela = { tipo: 'negado', t: f };
   }
   let carregando = null;
-  for (const el of corpo.querySelectorAll('[aria-busy=true],[role=progressbar],[class*=spinner i],[class*=loading i],[class*=loader i],[class*=skeleton i],[class*=shimmer i],[class*=carregando i]')) {
-    const r = el.getBoundingClientRect(); if (r.width < 8 || r.height < 2 || r.top + scrollY > innerHeight || !aVista(el)) continue;
+  for (const el of todos('[aria-busy=true],[role=progressbar],[class*=spinner i],[class*=loading i],[class*=loader i],[class*=skeleton i],[class*=shimmer i],[class*=carregando i]')) {
+    // a barra que mostra um valor ("62% da meta") e o pontinho que pulsa ("ao vivo") não estão carregando nada
+    const r = el.getBoundingClientRect(); if (r.width < 8 || r.height < 2 || (r.width < 14 && r.height < 14) || r.top + scrollY > innerHeight || !aVista(el) || acima(el, '[aria-valuenow]')) continue;
     // só conta o que ainda mexe: um elemento parado que se chama "loader" não está carregando nada
     const mexe = el.getAttribute('aria-busy') === 'true' || el.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && !Number.isFinite(a.effect && a.effect.getComputedTiming().endTime));
     if (mexe) { carregando = { t: curto(el.innerText, 60), ...caixa(r) }; break; }
@@ -143,11 +178,13 @@ function olhar(o) {
   /* ---------- botão e campo sem nome ---------- */
   const semNome = []; let nSemNome = 0;
   const nomeDe = (el) => {
-    const ids = el.getAttribute('aria-labelledby');
+    const ids = el.getAttribute('aria-labelledby'), raiz = el.getRootNode(), dono = raiz.host;
+    // o texto do botão de um componente vem de fora dele (<slot>), e o nome às vezes está no próprio componente
+    const deFora = dono ? [dono.getAttribute('aria-label'), dono.getAttribute('label'), dono.title, ...[...el.querySelectorAll('slot')].flatMap((s) => s.assignedNodes({ flatten: true })).map((x) => x.textContent)].filter(Boolean).join(' ') : '';
     const alt = [...el.querySelectorAll('img[alt],svg title,[aria-label]')].map((x) => x.getAttribute('alt') || x.getAttribute('aria-label') || x.textContent).join(' ');
-    return limpo([el.getAttribute('aria-label'), ids && ids.split(/\s+/).map((i) => (document.getElementById(i) || {}).textContent || '').join(' '), el.title, el.labels && [...el.labels].map((l) => l.textContent).join(' '), el.placeholder, el.innerText, /^(submit|button|reset)$/.test(el.type) ? el.value || (el.type === 'button' ? '' : el.type) : '', el.alt, alt].filter(Boolean).join(' '));
+    return limpo([el.getAttribute('aria-label'), ids && ids.split(/\s+/).map((i) => (raiz.getElementById(i) || {}).textContent || '').join(' '), deFora, el.title, el.labels && [...el.labels].map((l) => l.textContent).join(' '), el.placeholder, el.innerText, /^(submit|button|reset)$/.test(el.type) ? el.value || (el.type === 'button' ? '' : el.type) : '', el.alt, alt].filter(Boolean).join(' '));
   };
-  for (const el of corpo.querySelectorAll('button,a[href],[role=button],input:not([type=hidden]),select,textarea')) { if (passou()) break; if (!aVista(el) || el.closest('[aria-hidden=true]') || escondido(el)) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || nomeDe(el)) continue; nSemNome++; if (semNome.length < 10) semNome.push({ tipo: /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) ? 'campo' : el.tagName === 'A' ? 'link' : 'botão', ...caixa(r) }); }
+  for (const el of todos('button,a[href],[role=button],input:not([type=hidden]),select,textarea')) { if (passou()) break; if (!aVista(el) || acima(el, '[aria-hidden=true]') || escondido(el)) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || nomeDe(el)) continue; nSemNome++; if (semNome.length < 10) semNome.push({ tipo: /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) ? 'campo' : el.tagName === 'A' ? 'link' : 'botão', ...caixa(r) }); }
 
   /* ---------- texto apagado demais para ler ---------- */
   const apagados = []; let nApagados = 0;
@@ -156,23 +193,23 @@ function olhar(o) {
     if (passou()) break; if (x.t.length < 3 || x.el.closest('[disabled],[aria-disabled=true],fieldset:disabled')) continue;
     const s = st(x.el), cor = rgba(s.color); if (!cor || cor.a < 0.05) continue;
     let fundo = null, sabe = true, op = 1;
-    for (let n = x.el; n; n = n.parentElement) { const e = st(n), f = rgba(e.backgroundColor); op *= Number(e.opacity); if ((e.backgroundImage && e.backgroundImage !== 'none') || (e.backdropFilter && e.backdropFilter !== 'none') || e.mixBlendMode !== 'normal' || (e.filter && e.filter !== 'none')) { sabe = false; break; } if (f && f.a >= 0.98) { fundo = f; break; } if (f && f.a > 0.02) { sabe = false; break; } if (/absolute|fixed/.test(e.position)) { sabe = false; break; } }
+    for (let n = x.el; n; n = pai(n)) { const e = st(n), f = rgba(e.backgroundColor); op *= Number(e.opacity); if ((e.backgroundImage && e.backgroundImage !== 'none') || (e.backdropFilter && e.backdropFilter !== 'none') || e.mixBlendMode !== 'normal' || (e.filter && e.filter !== 'none')) { sabe = false; break; } if (f && f.a >= 0.98) { fundo = f; break; } if (f && f.a > 0.02) { sabe = false; break; } if (/absolute|fixed/.test(e.position)) { sabe = false; break; } }
     if (!sabe || op < 0.98) continue; if (!fundo) fundo = { r: 255, g: 255, b: 255 };
     const mix = (a, b) => a * cor.a + b * (1 - cor.a), l1 = luz({ r: mix(cor.r, fundo.r), g: mix(cor.g, fundo.g), b: mix(cor.b, fundo.b) }), l2 = luz(fundo), k = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     if (k < 2.4) { nApagados++; if (apagados.length < 8) apagados.push({ t: curto(x.t, 60), k: Math.round(k * 10) / 10, ...caixa(x.r) }); }
   }
 
   /* ---------- entrada, tempos e o programa escrito na página ---------- */
-  const senha = [...document.querySelectorAll('input[type=password]')].some((el) => aVista(el)), nav = performance.getEntriesByType('navigation')[0] || {};
+  const senha = todos('input[type=password]').some((el) => aVista(el)), nav = performance.getEntriesByType('navigation')[0] || {};
   const soltos = []; let q = 0; for (const s of document.scripts) if (!s.src && !/json/i.test(s.type)) { const t = String(s.textContent || '').slice(0, 200000); if (q + t.length > 400000) break; q += t.length; soltos.push(t); }
   return {
-    url: location.href, letras, vazia, erroNaTela, carregando, senha, larg, alt: Math.max(de.scrollHeight, corpo.scrollHeight),
+    url: location.href, letras, vazia, molduras, erroNaTela, carregando, senha, larg, alt: Math.max(de.scrollHeight, corpo.scrollHeight),
     cortados: cortados.slice(0, 20), vazando: vazando.slice(0, 20), porCima, passa, imagens, estranhos, semNome, nSemNome, apagados, nApagados,
     resposta: Math.round(nav.responseStart || 0), montou: Math.round(nav.domContentLoadedEventEnd || 0), soltos, cortado: cortado || passou(), ms: Math.round(performance.now() - t0),
   };
 }
-/** O maior pedaço da tela já apareceu? Quanto levou, em milissegundos (a medida LCP dos navegadores). */
-const MAIOR = `new Promise((ok) => { let v = 0; try { const p = new PerformanceObserver((l) => { for (const e of l.getEntries()) v = e.startTime; }); p.observe({ type: 'largest-contentful-paint', buffered: true }); } catch (e) {} setTimeout(() => ok(Math.round(v)), 60); })`;
+/** Em milissegundos: quanto levou até o maior pedaço da tela aparecer (a medida LCP dos navegadores), e a vez em que ela ficou mais tempo sem responder a nada. */
+const MAIOR = `new Promise((ok) => { let v = 0, parou = 0; const ve = (type, f) => { try { new PerformanceObserver((l) => { for (const e of l.getEntries()) f(e); }).observe({ type, buffered: true }); } catch (e) {} }; ve('largest-contentful-paint', (e) => { v = e.startTime; }); ve('longtask', (e) => { parou = Math.max(parou, e.duration); }); setTimeout(() => ok([Math.round(v), Math.round(parou)]), 60); })`;
 
 /** Código para rodar dentro da tela, com as opções embutidas. */
 const olharScript = (opts) => `(${olhar.toString()})(${JSON.stringify(opts || {})})`;

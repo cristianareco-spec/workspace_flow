@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import * as mapear from '../src/data/mapear.ts';
 const require = createRequire(import.meta.url);
 const R = require('../electron/debug-regras.cjs');
+const junta = (...p) => p.join('');
 let n = 0; const ok = (v, msg) => { n++; assert.ok(v, msg); }, igual = (a, b, msg) => { n++; assert.deepEqual(a, b, msg); };
 
 /* ---------- que endereço pode ser aberto ---------- */
@@ -17,6 +18,11 @@ for (const u of ['https://outro.com/clientes', 'http://homolog.exemplo.com/clien
 for (const u of [`${O}/saida-de-estoque`, `${O}/entradas-e-saidas`, `${O}/removerias`, `${O}/canceladora`, `${O}/printers`]) igual(R.podeAbrir(u, O), '', `só a palavra inteira barra: ${u}`);
 // a mesma regra da tela (src/data/mapear.ts): as duas listas não podem se separar
 for (const u of [`${O}/clientes`, `${O}/sair`, `${O}/x/excluir`, `${O}/x/exportar`, `${O}/a.pdf`, `${O}/saida-de-estoque`, `${O}/#/logout`, `${O}/config?aba=imprimir`, `${O}/baixar`]) igual(!!R.podeAbrir(u, O), mapear.perigoso('', u), `tela e motor dizem o mesmo de ${u}`);
+
+// o sistema de teste que mora numa pasta, ao lado do de verdade: o Debug não sai dela
+{ const L = 'https://loja.com.br', de = (url, ambiente = 'teste') => R.pastaDe({ url, ambiente });
+  igual([de(`${L}/homolog/painel`), de(`${L}/app/HML/`), de(`${L}/loja2/`), de(`${L}/homolog/`, 'producao'), de('https://staging.loja.com.br/demo/'), de('http://localhost:3000/demo/', 'maquina'), de('nada')], ['/homolog', '/app/HML', '', '', '', '', '']);
+  igual(['/homolog', '/homolog/clientes', '/Homolog/x', '/homologados', '/producao/clientes', '/', '/homolog/sair', '/homolog/x/excluir'].map((u) => R.podeAbrir(L + u, L, '/homolog')), ['', '', '', 'fora', 'fora', 'fora', 'sair', 'acao'], 'só a pasta de teste é aberta'); }
 
 /* ---------- que pedido passa durante a visita ---------- */
 const pede = (metodo, url, corpo, mais) => R.decide({ metodo, url, corpo, tipo: 'xhr', ...mais });
@@ -72,6 +78,10 @@ for (const [t, u] of [['image', '/icones/logout.svg'], ['image', '/_next/image?u
 // as métricas do sistema não contam a visita do trama
 for (const u of ['https://www.google-analytics.com/g/collect?v=2', 'https://o1.ingest.sentry.io/api/1/envelope/', 'https://region1.analytics.google.com/g/collect', `${O}/_vercel/insights/view`, 'https://www.facebook.com/tr/?id=1', 'https://app.posthog.com/e/']) for (const m of ['GET', 'POST']) igual(pede(m, u), 'metrica', `métrica não recebe a visita: ${u}`);
 igual(R.decide({ metodo: 'POST', url: `${O}/coleta`, tipo: 'ping' }), 'metrica', 'aviso em segundo plano (beacon)');
+// o programa do medidor vem, para a tela que o chama não quebrar por nossa causa. O que ele conta é que não sai
+for (const u of ['https://www.googletagmanager.com/gtag/js?id=G-1', 'https://www.googletagmanager.com/gtm.js?id=GTM-1', 'https://cdn.amplitude.com/libs/amplitude-8.5.0-min.gz.js', 'https://cdn.mixpanel.com/libs/mixpanel-2-latest.min.js', 'https://www.clarity.ms/tag/abc123', 'https://static.hotjar.com/c/hotjar-1.js?sv=6', '/_vercel/insights/script.js']) igual(como('script', u), '', `o programa do medidor vem: ${u}`);
+for (const [t, u] of [['script', 'https://api.mixpanel.com/track?callback=x'], ['image', 'https://c.clarity.ms/c.gif'], ['xhr', 'https://api2.amplitude.com/2/httpapi'], ['xhr', 'https://cdn.amplitude.com/libs/a.js'], ['webSocket', 'wss://ws.hotjar.com/api/v2/client/ws']]) igual(como(t, u), 'metrica', `o que ele conta fica: ${t} ${u}`);
+igual(como('webSocket', 'wss://homolog.exemplo.com/ao-vivo'), '', 'a conversa ao vivo do próprio sistema passa');
 // o que a pessoa liberou passa; o de sair, nunca
 igual(pede('POST', `${O}/api/visto/9`, undefined, { liberados: ['POST /api/visto/:id'] }), '', 'liberado pela pessoa');
 igual(pede('POST', `${O}/api/visto/9`, undefined, { liberados: ['POST /api/outra'] }), 'grava', 'só o que ela liberou');
@@ -86,6 +96,7 @@ igual(pede('POST', `${O}/api/auth/refresh`, undefined, { estrito: true }), '', '
 igual(R.rotuloPedido('post', `${O}/api/clientes/123/notas/4f2c1d6e-8a5b-4c3d-9e1f-2a3b4c5d6e7f?x=1`), 'POST /api/clientes/:id/notas/:id');
 igual(R.rotuloPedido('GET', 'https://api.outro.com/v1/pedidos', O), 'GET api.outro.com/v1/pedidos', 'de outro lugar, leva o endereço');
 igual(R.rotuloPedido('GET', `${O}/api/pedidos`, O), 'GET /api/pedidos');
+igual(['/api/clientes/ana%40loja.com/notas', '/api/clientes/ana@loja.com', '/api/clientes/123.456.789-09', '/api/agenda/2026-12-25', '/api/caixa/2026-12', '/api/pedidos/PED-1041', '/api/notas/NF10422', '/api/v2/nfe', '/api/oauth2/iso-9001'].map((u) => R.rotuloPedido('GET', O + u, O).slice(4)), ['/api/clientes/:id/notas', '/api/clientes/:id', '/api/clientes/:id', '/api/agenda/:id', '/api/caixa/:id', '/api/pedidos/:id', '/api/notas/:id', '/api/v2/nfe', '/api/oauth2/:id'], 'e-mail, CPF, data e código também são o lugar de um registro');
 
 /* ---------- o que é escondido ---------- */
 const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'].join('.');
@@ -93,6 +104,9 @@ igual(R.limpaUrl(`${O}/api/x?token=abc123&pagina=2&senha=1`), `${O}/api/x?token=
 igual(R.limpaUrl(`${O}/volta#access_token=segredo&tipo=x`), `${O}/volta#•••`);
 ok(!R.limpaUrl(`${O}/api/x?q=${jwt}`).includes('eyJ'), 'credencial no meio do endereço some');
 igual(R.limpaUrl('https://ana:senha@x.com/a'), 'https://x.com/a', 'usuário e senha do endereço somem');
+igual(R.limpaUrl(`${O}/clientes/ana%40loja.com/notas?q=bia@loja.com&p=2`), `${O}/clientes/•••/notas?q=•••&p=2`, 'e-mail no endereço some, no caminho e na busca');
+igual([`${O}/clientes/123.456.789-09`, `${O}/x?doc=12345678909`, `${O}/pedidos/123456789012?dia=2026-12-24`].map(R.limpaUrl), [`${O}/clientes/•••`, `${O}/x?doc=•••`, `${O}/pedidos/123456789012?dia=2026-12-24`], 'CPF some. Número de pedido e data ficam');
+igual([`${O}/#/volta?token=abc123&aba=dados`, `${O}/#!/clientes/ana@loja.com`, `${O}/app#/pedidos/5`].map(R.limpaUrl), [`${O}/#/volta?token=•••&aba=dados`, `${O}/#!/clientes/•••`, `${O}/app#/pedidos/5`], 'depois do "#" vale a mesma limpeza');
 igual(R.limpaTexto(`Erro para ana.souza@empresa.com.br, CPF 123.456.789-09, tel (11) 91234-5678`), 'Erro para •••@•••, CPF •••, tel •••');
 igual(R.limpaTexto('CNPJ 12.345.678/0001-90 e cartão 4111 1111 1111 1111'), 'CNPJ ••• e cartão •••');
 ok(!R.limpaTexto(`Authorization: Bearer ${jwt}`).includes('eyJ'), 'credencial some do texto');
@@ -100,8 +114,15 @@ igual(R.limpaTexto("Cannot read properties of undefined (reading 'nome')"), "Can
 igual(R.limpaTexto('Pedido 123456789012 falhou em 2026-12-24 às 10:32:11'), 'Pedido 123456789012 falhou em 2026-12-24 às 10:32:11', 'número de pedido, data e hora ficam');
 ok(R.limpaTexto('x'.repeat(9000)).length <= 600, 'texto enorme é cortado');
 
+/* ---------- o que vem da página não segura o trama ---------- */
+// uma página escreve o que quiser no console, no endereço e no programa dela. Nenhuma conta daqui pode crescer sem fim com isso
+{ const ms = (f) => { const t = performance.now(); f(); return performance.now() - t; }, N = 200_000, enche = (t) => t.repeat(Math.ceil(N / t.length));
+  const contas = { limpaTexto: R.limpaTexto, chavesExpostas: R.chavesExpostas, busca: (t) => R.limpaUrl(`${O}/x?f=${t}`), caminho: (t) => R.limpaUrl(`${O}/${t}`), depoisDoJogo: (t) => R.limpaUrl(`${O}/#/${t}`), nome: (t) => R.rotuloPedido('GET', `${O}/${t}`, O), pedido: (t) => pede('POST', `${O}/${t}`, t), imagem: (t) => como('image', `/${t}?${t}`), abre: (t) => R.podeAbrir(`${O}/${t}`, O), graphql: (t) => R.graphql(JSON.stringify({ query: t })) };
+  for (const t of ['eyJ-', 'eyJ', 'eyJaaaaaaaaa.', '\n', ' ', '/', 'a/', '1 ', '1', 'a@', 'a.', 'a@a.', '%40', '%', '&a=', '-----BEGIN ', junta('sk', '_live_'), junta('sk', '-ant-'), 'SG.', 'SG.aaaaaaaaaaaaaaaaa', 'postgres://', 'postgres://a:', junta('gh', 'p_'), 'APP_USR-1111111111-', '$aact_', '(11) ', '+55 ', '123.', '"', '"'.repeat(3), '{', '\\"', '#', '=', '•']) for (const [nome, f] of Object.entries(contas)) { const m = ms(() => f(enche(t))); ok(m < 400, `${nome} com ${JSON.stringify(t)} sem fim levou ${Math.round(m)} ms`); }
+  // e um programa de 6 milhões de letras, num pedaço só: a busca por chaves acaba, e acaba logo
+  for (const t of ['eyJ-', junta('sk', '-ant-'), 'SG.aaaaaaaaaaaaaaaaa', 'postgres://a:', 'a', '-----BEGIN PRIVATE KEY-----\\n']) { const x = t.repeat(Math.ceil(6e6 / t.length)), m = ms(() => R.chavesExpostas(x)); ok(m < 2500, `chaves em 6 MB de ${JSON.stringify(t)} levou ${Math.round(m)} ms`); } }
+
 /* ---------- chave secreta à mostra no navegador ---------- */
-const junta = (...p) => p.join('');
 const papel = (r) => [Buffer.from('{"alg":"HS256"}').toString('base64url'), Buffer.from(JSON.stringify({ role: r, iss: 'supabase' })).toString('base64url'), 'a'.repeat(43)].join('.');
 igual(R.chavesExpostas(`const k = "${junta('sk_', 'live_', 'A1b2C3d4E5f6G7h8I9j0K1l2')}";`).map((x) => x.tipo), ['Stripe (secreta)']);
 igual(R.chavesExpostas(`const k = "${junta('AKIA', 'IOSFODNN7EXAMPLE')}"`).map((x) => x.tipo), ['AWS']);
@@ -121,10 +142,16 @@ igual(R.ambienteDe('nada'), '');
 { const s = { url: 'https://staging.loja.com/', ambiente: 'teste', api: { base: 'https://api.loja.com/v1', ambiente: 'producao' } }, dito = { url: 'https://app.loja.com/', ambiente: 'teste', api: { base: 'https://api.loja.com/v1', ambiente: 'teste' } };
   igual(['https://staging.loja.com/x', 'https://api.loja.com/openapi.json', 'https://www.loja.com/', 'http://localhost:3000/docs', 'https://dev.loja.com/'].map((u) => R.ondeRoda(s, u)), ['teste', 'producao', 'producao', 'maquina', 'teste']);
   igual(['https://app.loja.com/docs', 'https://api.loja.com/docs', 'https://outra.com/docs', 'nada'].map((u) => R.ondeRoda(dito, u)), ['teste', 'teste', 'producao', 'producao']); }
+// o endereço que a pessoa escreveu leva ao mesmo lugar com https ou www: continua sendo a casa dela. Perder o cadeado, trocar de porta ou de nome, não
+igual([['http://loja.com/', 'https://loja.com/x'], ['http://loja.com/', 'https://www.loja.com/'], ['https://www.loja.com/', 'https://loja.com/'], ['http://loja.com/', 'http://www.loja.com/'], ['https://loja.com/', 'https://loja.com/a'], ['https://loja.com/', 'http://loja.com/'], ['http://loja.com:8080/', 'https://loja.com/'], ['http://loja.com/', 'https://app.loja.com/'], ['http://loja.com/', 'https://loja.com.br/'], ['nada', 'https://loja.com/'], ['http://loja.com/', 'ftp://loja.com/']].map(([a, b]) => R.mesmaCasa(a, b)), [true, true, true, true, true, false, false, false, false, false, false]);
+{ const s = { url: 'http://loja.com.br/', ambiente: 'teste', casa: 'https://www.loja.com.br' }; igual(['http://loja.com.br/docs', 'https://www.loja.com.br/api', 'https://loja.com.br/api'].map((u) => R.ondeRoda(s, u)), ['teste', 'teste', 'producao'], 'o endereço aonde ele leva é o mesmo sistema'); }
+{ const l = (o) => R.limpaSistema({ id: 'a', nome: 'x', url: 'http://loja.com.br/painel', ambiente: 'teste', ...o }).casa;
+  igual([l({ casa: 'https://www.loja.com.br' }), l({ casa: 'https://loja.com.br/entrar?x=1' }), l({ casa: 'http://loja.com.br' }), l({ casa: 'https://outra.com' }), l({ casa: 'file:///x' }), l({ casa: 7 }), l({})], ['https://www.loja.com.br', 'https://loja.com.br', undefined, undefined, undefined, undefined, undefined], 'só o mesmo endereço, com https ou www, é guardado como casa'); }
 // quem pede a senha é a porta do endereço, inteira: outra porta, outro nome ou a versão sem cadeado não recebem
 { const o = 'https://staging.loja.com', q = (url, info = {}, casa = o) => R.daPorta({ host: 'staging.loja.com', port: 443, ...info }, url, casa);
   igual([q(`${o}/a`), q('http://staging.loja.com/a', { port: 80 }), q(`${o}/a`, { isProxy: true }), q('https://outra.loja.com/a', { host: 'outra.loja.com' }), q(`${o}:8443/a`, { port: 8443 }), q(`${o}/a`, { port: 8443 }), q('nada')], [true, false, false, false, false, false, false]);
-  igual([q('http://127.0.0.1:3000/x', { host: '127.0.0.1', port: 3000 }, 'http://127.0.0.1:3000'), q('http://loja.test/', { host: 'loja.test', port: 80 }, 'http://loja.test'), q('http://[::1]:3000/', { host: '::1', port: 3000 }, 'http://[::1]:3000')], [true, true, true]); }
+  igual([q('http://127.0.0.1:3000/x', { host: '127.0.0.1', port: 3000 }, 'http://127.0.0.1:3000'), q('http://loja.test/', { host: 'loja.test', port: 80 }, 'http://loja.test'), q('http://[::1]:3000/', { host: '::1', port: 3000 }, 'http://[::1]:3000')], [true, true, true]);
+  igual([q(`${o}/a`, {}, 'http://staging.loja.com'), q('https://www.staging.loja.com/a', { host: 'www.staging.loja.com' }, 'http://staging.loja.com'), q('http://staging.loja.com/a', { port: 80 }, 'https://staging.loja.com')], [true, true, false], 'a pessoa escreveu sem o cadeado e o servidor levou para o com: a senha vai. O contrário não'); }
 
 /* ---------- o que a tela pede é conferido aqui ---------- */
 const bom = R.limpaSistema({ id: 'abc', nome: ' Minha loja ', url: `${O}/painel?x=1#y`, ambiente: 'teste', liberados: ['POST /api/x', 7, 'x'.repeat(900)], limite: 9999, lembrar: 'sim', senha: 'oi' });

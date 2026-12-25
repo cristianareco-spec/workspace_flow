@@ -20,14 +20,18 @@ export function perigoso(nome: string, href: string): boolean {
   return !/^https?:$/.test(u.protocol) || !!u.username || !!u.password || u.href.length > 2000 || ARQUIVO.test(u.pathname) || oQueFaz(u) !== '' || textoAge(nome, u);
 }
 const GUARDA = new Set(['tab', 'aba', 'view', 'secao', 'section', 'modulo', 'module', 'tela', 'page_id', 'menu']);
+/** O sistema que troca de tela pela busca: "?page=clientes", "?r=clientes/lista". Com um número, é só a página da lista. */
+const ROTA = new Set(['page', 'p', 'pagina', 'r', 'route', 'rota', 'action', 'acao', 'controller', 'mod', 'option', 'screen', 'op']), NOME_DE_TELA = /^[a-z][\w./-]{0,80}$/i;
+/** Um pedaço do endereço que aponta para um registro: número, código ("PED-1041"), data, e-mail, CPF. A mesma conta do motor (electron/debug-regras.cjs). */
+const REGISTRO = /^\d+$|^[0-9a-f]{8}-[0-9a-f-]{20,}$|^[0-9a-f]{16,}$|^\d{4}-\d{2}(-\d{2})?$|^[a-z]{1,4}-\d{3,}$|^\d[\d.-]{10,}$|\w(@|%40)\w/i, CODIGO = /^[A-Z]{1,4}\d{3,}$/;
 /**
  * Duas URLs são "a mesma tela" quando só mudam números, códigos ou filtros:
- * /clientes/123 e /clientes/456 são a mesma tela (ficha do cliente). Assim o mapa não visita 500 fichas.
+ * /clientes/123 e /clientes/456 são a mesma tela (ficha do cliente), e /agenda/2026-12-25 é a agenda. Assim o mapa não visita 500 fichas.
  */
 export function chaveTela(href: string): string {
   let u: URL; try { u = new URL(href); } catch { return ''; }
-  const seg = (p: string) => p.split('/').filter(Boolean).map((s) => (/^\d+$/.test(s) || /^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(s) || /^[0-9a-f]{16,}$/i.test(s) || (/\d/.test(s) && s.length > 14) ? ':id' : s.toLowerCase())).join('/');
-  const q = [...u.searchParams].filter(([k]) => GUARDA.has(k.toLowerCase())).map(([k, v]) => `${k.toLowerCase()}=${v.toLowerCase()}`).sort().join('&');
+  const seg = (p: string) => p.split('/').filter(Boolean).map((s) => (REGISTRO.test(s) || CODIGO.test(s) || (/\d/.test(s) && s.length > 14) ? ':id' : s.toLowerCase())).join('/');
+  const q = [...u.searchParams].filter(([k, v]) => GUARDA.has(k.toLowerCase()) || (ROTA.has(k.toLowerCase()) && NOME_DE_TELA.test(v))).map(([k, v]) => `${k.toLowerCase()}=${v.toLowerCase()}`).sort().join('&');
   const h = /^#!?\//.test(u.hash) ? `#/${seg(u.hash.replace(/^#!?\//, '').split('?')[0])}` : '';
   return `${u.origin}/${seg(u.pathname)}${q ? `?${q}` : ''}${h}`;
 }

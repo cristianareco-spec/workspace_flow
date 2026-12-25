@@ -33,6 +33,8 @@ export function achadosApi(c: Pick<ChamadaApi, 'nome' | 'fechada'>, r: RespostaA
   return out;
 }
 
+/** A API respondeu, bem ou mal. Sem rede, sem tempo ou com o porteiro dizendo que não há ninguém atrás, ela não disse nada. */
+export const respondeuApi = (r: Pick<RespostaApi, 'recusa' | 'erro' | 'status'>) => !r.recusa && !r.erro && r.status !== 502 && r.status !== 503 && r.status !== 504;
 /** Numa chamada sem problema, o que foi conferido. */
 export function conferidoApi(c: Pick<ChamadaApi, 'forma'>, r: RespostaApi): string[] {
   return [`Respondeu ${r.status} em ${seg(r.ms)}.`, ...(c.forma && r.tamanho && !r.difere?.length ? ['Os campos batem com a descrição.'] : []), ...(r.aberta === false ? ['Sem entrada nenhuma ela recusa: está fechada, como devia.'] : [])];
