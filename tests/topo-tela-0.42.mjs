@@ -27,7 +27,8 @@ const nav = await chromium.launch();
 const montar = (F) => { F.lista = [F.tarefa('t1', { titulo: 'Relatório de vendas' })]; };
 const foto = async (p, nome, opts = {}) => { if (pasta) { await espera(350); await p.screenshot({ path: `${pasta}/${nome}.png`, ...opts }); } };
 const ROTAS = [['/', 'Espaços'], ['/trilhas', 'Trilhas'], ['/materiais', 'Materiais'], ['/novelos', 'Novelos'], ['/pessoas', 'Pessoas e equipe'], ['/frota', 'Frota'], ['/ajuda', 'Guia de uso'], ['/ajustes', 'Ajustes']];
-const ir = async (p, rota) => { await p.evaluate((u) => { history.pushState({}, '', u); dispatchEvent(new PopStateEvent('popstate')); }, rota); await p.locator('.page-hd .tpo').waitFor(); await espera(450); };
+// `nome`: o título da tela que vem. Sem esperar por ele, numa máquina lenta a conta era feita com a tela anterior: a dos Novelos desenha em 3D, e segura a troca.
+const ir = async (p, rota, nome) => { await p.evaluate((u) => { history.pushState({}, '', u); dispatchEvent(new PopStateEvent('popstate')); }, rota); if (nome) await p.locator('.page-hd h1').getByText(nome, { exact: true }).waitFor({ timeout: 15_000 }).catch(() => {}); await p.locator('.page-hd .tpo').waitFor(); await espera(450); };
 /** Sumiu da tela (a saída é animada: espera até 2,5 s). */
 const sumiu = (alvo) => alvo.waitFor({ state: 'detached', timeout: 2500 }).then(() => true, () => false);
 const NOMES = [/^Conversar com a IA$/, /^Conversas \(WhatsApp, Slack…\)/, /^Comentários desta tela/, /^Notificações/, /^Tema (claro|escuro)$/];
@@ -87,7 +88,7 @@ if (roda('telas')) {
       for (const janela of w <= 1280 ? [0, 138] : [0]) { // 138px: o espaço dos três botões da janela no Windows
         await p.evaluate((px) => { const s = document.documentElement.style; s.setProperty('--wco-r', px + 'px'); s.setProperty('--janela-dir', px + 'px'); }, janela);
         for (const [rota, nome] of ROTAS) {
-          await ir(p, rota);
+          await ir(p, rota, nome);
           const m = await medir(p), onde = `${nome} ${w}x${h}, ${rotulo}${janela ? ', com os botões da janela' : ''}`;
           ok((await p.locator('.page-hd h1').innerText()).trim() === nome, `${onde}: o título da tela devia ser "${nome}"`);
           conferir(m, onde);

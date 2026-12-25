@@ -36,7 +36,23 @@ eles foram consertados junto.
 
 ## 3. Como foi provado
 
-A rodada final entra aqui antes da publicação.
+Tudo foi rodado em 25/12/2026, no código final (`aec79cf`). Depois dele só mudaram documentos e a espera de um teste.
+
+| Rodada | Resultado |
+|---|---|
+| Regras, sem tela (127 arquivos) | Os 127 passaram. |
+| Telas no navegador (128 arquivos) | Todos passaram: 119 com três de cada vez, e nove refeitos sozinhos, porque medem tempo e esta máquina estava cheia. Em um deles, `topo-tela-0.42`, o erro era do teste, que media a página antes de ela chegar. Consertado, são 3784 conferências. |
+| App de verdade no Linux (42 arquivos) | Todos passaram: 41 na rodada, e `processos-app-0.37` sozinho, que tinha estourado o tempo. 14 deles abriram o app empacotado (`APP_ASAR`), que é o que vai no instalador. Os outros abrem a pasta do projeto. |
+| Licenças no visual do trama | `pergunta-segura-0.44`: 22 conferências, no app empacotado. |
+| Contas cifradas no disco | `contas-cifradas-0.44`: 12 conferências. O valor aparece no arquivo antes da trava, some depois dela, e todo cookie continua igual. |
+| Versão web que recarrega | `web-recarregar-0.44`: 26 conferências. |
+| Cards | `cards-certos-0.44`: 56 conferências, com cada card medido antes e depois de escolhido. `estilos-sem-choque-0.44` leu os 2886 nomes de estilo do app. |
+| Debug, terminal e Casa | O motor do Debug (44), a janela dele (80), a API (33), o terminal (12) e a Casa em 3D, em partes: tudo passou. |
+| Blindagem do app empacotado | `blindagem-app`: 9 conferências. Ele abre inteiro, e recusa abrir com porta de depuração. |
+| Windows de verdade (GitHub) | Passaram os quatro trabalhos: o instalador, a Frota, a atualização da versão anterior para esta e os testes do app. |
+| Tipos, regras de escrita e montagem | `tsc -b`, `oxlint` nos arquivos tocados, `voz-0.38` (530 arquivos) e a montagem da versão, sem erros. |
+
+As fotos novas do guia foram olhadas uma por uma antes de entrar.
 
 ## 4. Limites, ditos com clareza
 
