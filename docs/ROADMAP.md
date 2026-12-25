@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.44.0 — Debug: cada tela do sistema, e o que está quebrado nela (pronta no ramo, à espera da publicação)
+## 0.44.0 — Debug: cada tela do sistema, e o que está quebrado nela (publicada)
 
 Pedido do dono em 24/12/2026: entrar num sistema, mapear todas as telas no workspace, caçar o que está quebrado em cada uma e acompanhar a saúde de tela, interface e API, com segurança, para a pessoa e para a IA.
 
@@ -247,7 +247,7 @@ Ficou para depois:
 - [ ] Olhar também na largura de celular (depois da validação do app de celular).
 - [ ] Levar o conserto para produção: hoje segue o caminho que já existe (juntar na Frota e publicar).
 
-## 0.43.0 — Telas do projeto: Editor de telas, parte 2 (pronta no ramo, à espera da publicação)
+## 0.43.0 — Telas do projeto: Editor de telas, parte 2 (publicada com a 0.44.0)
 
 - [x] O leitor do código acha as telas (Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit e sites em HTML simples) e cada uma vira um cartão, na aba Telas do projeto por dentro.
 - [x] Endereço certo em cada tipo de projeto: arquivo de rotas do React Router 7, molduras e pastas de rota do Remix e do TanStack, pedaços paralelos e janelas que interceptam do Next. Redirecionamento e página de erro não viram cartão.
@@ -267,7 +267,7 @@ Ficou para depois:
 - [ ] Fios em páginas Vue e Svelte (os links escritos no modelo da página), e telas de projetos Astro e Angular.
 - [ ] O seletor "Ir para outra tela" do Editor de telas passar a usar o leitor novo (hoje usa o da parte 1).
 
-## 0.42.1 — Ajustes pedidos pelo dono antes da parte 2 (pronta no ramo, à espera da publicação)
+## 0.42.1 — Ajustes pedidos pelo dono antes da parte 2 (publicada com a 0.44.0)
 
 - [x] Pergunta de "Descartar" da Frota e de "Fechar sem salvar" no visual do trama, sem a caixa do Windows e sem texto cortado.
 - [x] Janela "Modelos prontos" com o mesmo visual do "Criar aqui".
@@ -288,7 +288,7 @@ Pedidos do dono em 24/12/2026, ainda sem data:
 - [ ] Outras caixas do Windows que ainda aparecem (confirmações de Novelos, Espaços, Ajustes e cards de código, e os pedidos de permissão dos agentes).
 - [ ] Mover e reordenar partes da tela arrastando, no Editor de telas.
 
-## 0.43.0 — Puxar o fio e história do quadro (pronta no ramo, à espera da publicação)
+## 0.43.0 — Puxar o fio e história do quadro (publicada com a 0.44.0)
 
 Estudo do archify a pedido do dono: trazer a ideia, com acabamento e elementos do trama.
 
@@ -307,7 +307,7 @@ Ficou para depois:
 Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA no meio.
 
 - [x] Parte 1, mexer e salvar (publicada na 0.42.0): clicar num elemento da tela real, esticar, mudar espaço, cor, degradê, sombra, borda e texto. O trama acha a linha do código, mostra a mudança ao lado e grava só ela. Abre como janela solta no workspace da Frota, com o código ao lado ou em outra janela. Detalhes e provas em `docs/ENTREGA-0.42.md`.
-- [x] Parte 2, telas sozinhas (0.43.0, pronta no ramo, à espera da publicação): ao trazer um projeto, o trama acha as telas no código e cada uma vira um cartão do workspace, na aba Telas do projeto por dentro. Com o projeto no ar, uma janela que ninguém vê tira o retrato de cada tela, só em endereços deste computador. Do cartão sai o Editor de telas, o mapa, o código e o pedido a um agente. A IA lista as telas e abre uma no editor, sem rodar nem mudar nada. Detalhes e provas em `docs/ENTREGA-0.43.0.md`.
+- [x] Parte 2, telas sozinhas (0.43.0, publicada com a 0.44.0): ao trazer um projeto, o trama acha as telas no código e cada uma vira um cartão do workspace, na aba Telas do projeto por dentro. Com o projeto no ar, uma janela que ninguém vê tira o retrato de cada tela, só em endereços deste computador. Do cartão sai o Editor de telas, o mapa, o código e o pedido a um agente. A IA lista as telas e abre uma no editor, sem rodar nem mudar nada. Detalhes e provas em `docs/ENTREGA-0.43.0.md`.
 - [ ] Parte 3, peças e IA: cartões, botões e modelos prontos, combinações de cor e sombra, opções da IA ao vivo na tela, os estados (carregando, vazio, erro, pronto) e "Achar erros" (texto em cima de texto, texto cortado, pouco contraste, espaço desigual).
 - [ ] Parte 4, o sistema inteiro: juntar "Mapear sistema" (0.32) e "Tela por tela" dos Ambientes (0.19) no Workspace da Frota, com cada tela ligada ao arquivo que a faz.
 

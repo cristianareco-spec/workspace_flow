@@ -619,7 +619,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Debug: cada tela do sistema, e o que está quebrado nela (0.44.0, pronta no ramo, à espera da publicação)
+## Debug: cada tela do sistema, e o que está quebrado nela (0.44.0, publicada)
 
 A pessoa entra num sistema dela, e o trama abre cada tela, uma por uma. Cada tela vira uma aba no workspace, com foto, saúde e a prova do que está quebrado. O problema vai para um agente da Frota, e a mesma tela é conferida depois.
 
@@ -637,7 +637,7 @@ A pessoa entra num sistema dela, e o trama abre cada tela, uma por uma. Cada tel
 
 Guia de uso: Ajuda → "Debug" e "Debug: ligar a API do sistema". Testes: `tests/debug-*-0.44.mjs`. O exemplo (`public/debug-exemplo`) é feito por `tests/apoio/debug-exemplo.cjs`. Prints: `node tests/guia-debug-0.44.mjs`.
 
-## Telas do projeto: cada tela vira um cartão com retrato (0.43.0, pronta no ramo, à espera da publicação)
+## Telas do projeto: cada tela vira um cartão com retrato (0.43.0, publicada com a 0.44.0)
 
 É a parte 2 do Editor de telas. Você traz um projeto para a Frota e o trama acha as telas no código. Cada uma vira um cartão do workspace, com o retrato da tela de verdade.
 
@@ -663,7 +663,7 @@ Guia de uso: Ajuda → "Debug" e "Debug: ligar a API do sistema". Testes: `tests
 
 Guia de uso: Ajuda → "Telas do projeto". Testes: `tests/telas-projeto-0.43.mjs`, `tests/retratos-0.43.mjs`, `tests/telas-para-ia-0.43.mjs`, `tests/telas-vista-0.43.mjs`, `tests/telas-soltas-0.43.mjs`, `tests/telas-no-ar-0.43.mjs`, `tests/telas-ia-vista-0.43.mjs`, `tests/sessoes-permissao-0.43.cjs`, `tests/telas-camera-0.43.mjs`, `tests/telas-vista-app-0.43.mjs` e `tests/telas-caminho-app-0.43.mjs`. Detalhes e provas em `docs/ENTREGA-0.43.0.md`.
 
-## Ajustes pedidos pelo dono antes da parte 2 do editor (0.42.1, pronta para publicar)
+## Ajustes pedidos pelo dono antes da parte 2 do editor (0.42.1, publicada com a 0.44.0)
 
 - **Perguntas no visual do trama:** "Descartar" da Frota e "Fechar sem salvar" aparecem na tela do app, com o texto inteiro e dois botões. Quem apaga algo abre com o foco em Cancelar.
 - **Modelos prontos:** a janela ganhou o mesmo visual do "Criar aqui": categorias com ícone, busca em todas elas, retratos que carregam com a marca. Um interruptor "Peças / Modelos" liga as duas janelas.
@@ -675,7 +675,7 @@ Guia de uso: Ajuda → "Telas do projeto". Testes: `tests/telas-projeto-0.43.mjs
 
 Guia de uso: Ajuda → "No alto de toda tela", "Falar com o agente" e "Editor de telas". Testes novos: `tests/pergunta-*`, `tests/modelos-tela-0.42.mjs`, `tests/topo-*`, `tests/frota-fala-*` e `tests/telas-esticar-*`, `tests/telas-soltar-*`, `tests/telas-ia-*`.
 
-## Puxar o fio e história do quadro (0.43.0, pronta no ramo, à espera da publicação)
+## Puxar o fio e história do quadro (0.43.0, publicada com a 0.44.0)
 
 Um quadro ligado passa a se explicar. O novelo rola pelas ligações de verdade, desenrolando a lã, e o resto do quadro apaga.
 

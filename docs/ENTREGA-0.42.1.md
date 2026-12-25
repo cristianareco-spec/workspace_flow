@@ -1,7 +1,7 @@
 # Entrega da 0.42.1: ajustes pedidos pelo dono antes da parte 2 do editor
 
 Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão é a 0.42.1,
-**pronta no ramo `claude/amazing-fermat-lrth8q` em 24/12/2026, à espera da palavra do dono para publicar**.
+**publicada em 25/12/2026, dentro da 0.44.0**, com a palavra do dono.
 
 **Como ler:** ✅ pronto e testado · 🟡 funciona, com um limite · ➖ ficou de fora, com o motivo.
 

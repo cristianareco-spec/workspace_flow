@@ -1,13 +1,11 @@
 # Entrega da 0.43.0: Telas do projeto (Editor de telas, parte 2)
 
-Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão é a 0.43.0. Ela está
-**pronta no ramo `claude/amazing-fermat-lrth8q`, à espera da palavra do dono para publicar**. A 0.42.1 vem antes dela, no
-mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`). A 0.43.0 traz tudo o que está na 0.42.1, mais o
-conserto da leitura de projetos do Vite (seção 4), que a 0.42.1 ainda não tem.
+Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão é a 0.43.0,
+**publicada em 25/12/2026, dentro da 0.44.0**, com a palavra do dono. Ela traz tudo o que está na 0.42.1, mais o conserto da
+leitura de projetos do Vite (seção 4).
 
 A 0.43.0 traz também o **Puxar o fio e a história do quadro**, feitos em outro ramo e já na linha principal. As duas partes
-foram juntadas no commit `d573e36`. O ponto para publicar a 0.43.0 é o commit que fecha este arquivo: o que vier depois dele
-no ramo já é da versão seguinte. O que o Puxar o fio faz e os limites dele estão no `README.md`, na seção com esse nome.
+foram juntadas no commit `d573e36`. O que o Puxar o fio faz e os limites dele estão no `README.md`, na seção com esse nome.
 
 **Como ler:** ✅ pronto e testado · 🟡 funciona, com um limite · ➖ ficou de fora, com o motivo.
 

@@ -1,8 +1,7 @@
 # Entrega da 0.44.0: Debug, cada tela do sistema e o que está quebrado nela
 
-Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão é a 0.44.0. Ela está
-**pronta no ramo `claude/amazing-fermat-lrth8q`, à espera da palavra do dono para publicar**. Ela traz tudo o que está na
-0.42.1 e na 0.43.0. O ponto para publicar só até a 0.43.0 é o commit `0904ec6`.
+Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão é a 0.44.0,
+**publicada em 25/12/2026** com a palavra do dono. Ela traz tudo o que está na 0.42.1 e na 0.43.0.
 
 **Em uma frase:** a pessoa entra num sistema dela, o trama abre cada tela, mostra o que está quebrado com a prova, manda
 consertar por um agente e confere de novo. Tudo só leitura.
