@@ -36,6 +36,8 @@ export function chaveTela(href: string): string {
   return `${u.origin}/${seg(u.pathname)}${q ? `?${q}` : ''}${h}`;
 }
 const PESO: Record<string, number> = { menu: 0, topo: 1, abas: 2, conteudo: 3, formulario: 4, janela: 5, rodape: 6 };
+/** Que links de uma tela vêm antes: os do menu, depois os de dentro dela, e os do rodapé por último. */
+export const pesoDaRegiao = (r: string): number => PESO[r] ?? 3;
 /** Próximas telas a visitar: mesmo sistema, sem perigo, sem repetir; menu primeiro. */
 export function escolherLinks(links: Leitura['links'], origem: string, vistas: Set<string>): { nome: string; href: string; chave: string }[] {
   let o = ''; try { o = new URL(origem).origin; } catch { return []; }
@@ -45,7 +47,7 @@ export function escolherLinks(links: Leitura['links'], origem: string, vistas: S
     if (u.origin !== o || !/^https?:$/.test(u.protocol) || perigoso(l.nome, l.href)) continue;
     const chave = chaveTela(l.href);
     if (!chave || vistas.has(chave) || ja.has(chave)) continue;
-    ja.add(chave); out.push({ nome: l.nome, href: l.href, chave, p: PESO[l.regiao] ?? 3 });
+    ja.add(chave); out.push({ nome: l.nome, href: l.href, chave, p: pesoDaRegiao(l.regiao) });
   }
   return out.sort((a, b) => a.p - b.p).map(({ p: _p, ...r }) => r);
 }

@@ -6,7 +6,7 @@ const base = process.env.BASE || 'http://localhost:5199', erros = []; let n = 0;
 const b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1440, height: 900 } });
 page.setDefaultTimeout(+process.env.ESPERA || 12000); page.on('pageerror', (e) => erros.push('app: ' + e.message));
 await page.goto(base + '/'); await page.waitForSelector('.abertura', { state: 'detached', timeout: 8000 }).catch(() => {});
-await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click(); await page.waitForTimeout(900);
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click(); await page.locator('.react-flow__pane').waitFor(); await page.waitForTimeout(900);
 const r = await page.evaluate(async () => {
   const { runTool } = await import('/src/ai/tools.ts');
   const esp = (await runTool('listar_espacos', {})).output.tela_atual.espaco_id, ler = async () => (await runTool('ler_quadro', { espaco_id: esp })).output.elementos.find((e) => e.tipo === 'casa');

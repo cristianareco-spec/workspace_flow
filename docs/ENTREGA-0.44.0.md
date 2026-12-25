@@ -84,6 +84,12 @@ pela porta de verdade; e fechar e abrir. A loja anota tudo o que chega nela: nen
   feita ficava como quebrada. Agora a resposta de quem parou é descartada, e "Continuar" faz só o que falta.
 - **Botões fora do lugar na janela pequena.** A faixa do alto deixava um botão sozinho numa linha, e as abas do painel
   subiam com a rolagem.
+- **O mapa que se embaralhava.** Nas fotos do Windows, um fio vermelho passava por trás dos cartões. A causa: o lugar de cada
+  tela vinha da ordem em que as visitas acabavam, e ela muda a cada passada. Agora cada tela fica perto de quem leva até ela,
+  na ordem dos links, e o mapa é o mesmo toda vez.
+- **O disco conferido pela metade.** No Windows, o arquivo dos cookies fica trancado enquanto o app está aberto, e o ensaio
+  pulava esse arquivo sem avisar. Agora ele diz o que não conseguiu ler e olha o disco de novo com o app fechado
+  (`tests/apoio/marcas-no-disco.cjs`).
 
 ## 5. A revisão independente
 

@@ -1,5 +1,6 @@
-/** As telas do Debug no quadro: um cartão por tela, na ordem em que a passada as achou, e os fios por onde ela andou. */
+/** As telas do Debug no quadro: um cartão por tela, perto de quem leva até ela, e os fios por onde a passada andou. */
 import type { DadosFio } from '../frotaTeia.ts';
+import { pesoDaRegiao } from '../mapear.ts';
 import { montarTelas, type FioTela, type NoTela, type XY } from '../telasProjeto.ts';
 import type { TelaPronta } from './saude.ts';
 import type { Peso } from './tipos.ts';
@@ -12,6 +13,19 @@ const NAO_ABRE = new Set(['nao-abriu', 'nao-existe', 'servidor', 'erro-http', 'd
 /** O caminho até esta tela está arrebentado: quem toca no link não chega em lugar nenhum. */
 export const fioRompido = (t: TelaPronta) => t.estado === 'vista' && t.achados.some((a) => a.peso === 'quebra' && NAO_ABRE.has(a.regra));
 
+/**
+ * A ordem no mapa: a primeira tela, as que ela abre, as que essas abrem, sempre na ordem dos links. A passada olha mais de uma
+ * tela por vez, e qual acaba primeiro muda a cada passada: se o lugar viesse daí, o mapa se embaralhava toda vez.
+ */
+function emOrdem(telas: TelaPronta[]): TelaPronta[] {
+  const ha = new Map(telas.map((t) => [t.chave, t])), pronta = new Set<TelaPronta>();
+  // a primeira puxa as outras. A tela em que nenhum link chega mais entra no fim, com as que ela abre
+  for (const t of telas) {
+    const vez = [t]; for (const x of vez) { if (pronta.has(x)) continue; pronta.add(x); vez.push(...[...x.leva].sort((a, b) => pesoDaRegiao(a.regiao) - pesoDaRegiao(b.regiao)).flatMap((l) => ha.get(l.para) ?? [])); }
+  }
+  return [...pronta];
+}
+
 /** O cartão só se refaz quando a tela dele muda: a mesma tela leva sempre a mesma ficha. */
 const fichas = new WeakMap<TelaPronta, TelaPronta & { id: string }>(), ficha = (t: TelaPronta) => { let f = fichas.get(t); if (!f) fichas.set(t, f = { ...t, id: t.chave }); return f; };
 export function montarDebug(telas: TelaPronta[], { alturas, movidos }: { alturas: Map<string, number>; movidos?: Record<string, XY> }): { nos: NoDebug[]; fios: FioDebug[] } {
@@ -19,7 +33,7 @@ export function montarDebug(telas: TelaPronta[], { alturas, movidos }: { alturas
   for (const t of telas) for (const l of t.leva) chegam.set(l.para, (chegam.get(l.para) ?? 0) + 1);
   const vistas = telas.filter((t) => t.estado === 'vista').length, comum = (c: string) => vistas > 4 && (chegam.get(c) ?? 0) > vistas / 2, filhas = new Map<string, string[]>(), menu = new Set<string>();
   for (const t of telas) if (t.de && ha.has(t.de)) filhas.set(t.de, [...(filhas.get(t.de) ?? []), t.chave]);
-  const l = telas.map((t) => {
+  const l = emOrdem(telas).map((t) => {
     const dentro = t.leva.filter((x) => DE_DENTRO.has(x.regiao) && !comum(x.para) && ha.has(x.para)).slice(0, 6).map((x) => x.para);
     for (const x of t.leva) if (!DE_DENTRO.has(x.regiao) || comum(x.para)) menu.add(`${t.chave}>${x.para}`);
     return { ...t, id: t.chave, leva: [...new Set([...(filhas.get(t.chave) ?? []), ...dentro])].map((para) => ({ para, nome: '', regiao: '' })) };
