@@ -11,10 +11,12 @@ import { andar, conferirDeNovo } from '../../data/debug/andar';
 import { andarApi } from '../../data/debug/api';
 import type { FimConferir } from '../../data/debug/andar';
 import { abertas, daPorta, novaPassada, parar, seguir, type Passada } from '../../data/debug/passada';
+import { dasTarefas, esperam, vereditoDe, type Alvos, type Conserto, type Entrada, type Veredito } from '../../data/debug/conserto';
 import { avisoDe, juntarApis, paraComparar, resumoDe, telasProntas, vistosDe, type Antes, type TelaPronta } from '../../data/debug/saude';
 import type { QuemIA } from '../../data/debug/quem';
 import { deVerdade, entradaDoEditor } from '../../data/debug/sistema';
 import type { ApiDoSistema, ApiLigada, ConfigDebug, MotorDebug, Prova, Sistema } from '../../data/debug/tipos';
+import { useFrota } from '../../data/frotaStore';
 import type { XY } from '../../data/telasProjeto';
 import { fraseDoErro } from '../../data/voz';
 import { useAvisos } from '../Avisos';
@@ -24,17 +26,17 @@ import { EXEMPLO, motorExemplo } from './motorExemplo';
 export const debugReal = !!desktop?.debug;
 export const motorDe = (id: string): MotorDebug => (id === EXEMPLO ? motorExemplo : desktop?.debug ?? motorExemplo);
 
-/** Um conserto pedido daqui: a tarefa da Frota, e as telas e as chamadas da API que ela conserta. */
-export type Conserto = { tarefa: string; telas: string[]; apis?: string[]; /** Os problemas pedidos (o id de cada um em saude.ts). */ quais?: string[]; quando: number };
 /** `entrar`: a passada parou porque o sistema pede a entrada. `caiu`: parou de responder. `erro`: o motor não começou. `api`: a conferência da API parou, e `faz` é o próximo passo. */
-export type AvisoDebug = { tipo: 'entrar' | 'caiu' | 'erro'; diz: string; faz?: undefined; /** O que a pessoa pediu para conferir e não deu: tentar de novo é pedir a mesma coisa. */ outra?: { telas: string[]; apis: string[] | 'todas' } } | { tipo: 'api'; diz: string; /** Para a faixa, onde cabe pouco. */ curto: string; faz: 'entrar' | 'ligar' | 'conferir' };
+export type AvisoParou = { tipo: 'entrar' | 'caiu' | 'erro'; diz: string; faz?: undefined; /** Foi o trama que tentou conferir, e não a pessoa: nenhuma janela se abre por causa disto. */ sozinho?: true; /** O que a pessoa pediu para conferir e não deu: tentar de novo é pedir a mesma coisa. */ outra?: { telas: string[]; apis: string[] | 'todas' } };
+export type AvisoDebug = AvisoParou | { tipo: 'api'; diz: string; /** Para a faixa, onde cabe pouco. */ curto: string; faz: 'entrar' | 'ligar' | 'conferir' };
 export type Corrida = {
   /** O resultado guardado já foi lido. */ lida: boolean; passada: Passada | null; antes: Antes | null;
   andando: '' | 'passada' | 'conferindo' | 'api'; /** A IA que mandou conferir, enquanto confere. Sem ela, quem mandou foi a pessoa. */ quem?: QuemIA; /** Telas sendo abertas de novo agora. */ refazendo: string[]; aviso: AvisoDebug | null;
   /** A API ligada: a descrição e o que cada chamada respondeu. */ api: ApiLigada | null; /** Chamadas da API sendo feitas agora. */ chamando: string[]; /** Quantas chamadas esta conferência tem, e quantas já foram. */ daApi?: { foram: number; de: number };
   /** O nome da foto no cofre → o endereço dela na tela. */ fotos: Record<string, string>;
   /** Como a tela estava antes de ser conferida de novo, para ver o antes e o depois. */ deAntes: Record<string, { mini: string; inteira: string }>;
-  consertos: Conserto[]; /** Os cartões que a pessoa tirou do lugar. */ lugares: Record<string, XY>; /** Onde o último resultado ficou. */ onde?: 'disco' | 'memoria';
+  consertos: Conserto[]; /** Um conserto acabou de entrar no projeto, e o trama vai conferir sozinho: em instantes (1), ou outra vez porque o problema ainda aparecia (2). */ esperando?: 1 | 2; /** O que a última olhada disse dos consertos que esperavam por ela. */ veredito?: Veredito | null;
+  /** Os cartões que a pessoa tirou do lugar. */ lugares: Record<string, XY>; /** Onde o último resultado ficou. */ onde?: 'disco' | 'memoria';
 };
 const NOVA: Corrida = { lida: false, passada: null, antes: null, andando: '', refazendo: [], aviso: null, api: null, chamando: [], fotos: {}, deAntes: {}, consertos: [], lugares: {} };
 type Loja = { lida: boolean; erro: string; protegido: boolean; config: ConfigDebug; sistemas: Sistema[]; corridas: Record<string, Corrida> };
@@ -123,7 +125,19 @@ async function guardar(id: string, arruma: boolean) {
   try { const r = await motorDe(id).guardarResultado(id, JSON.stringify(g), arruma ? c.passada.telas.flatMap((t) => (t.prova?.foto ? [t.prova.foto] : [])) : undefined); mexe(id, { onde: r.onde }); const x = sistemaDe(id); if (x) troca({ ...x, visto: r.visto, ...(r.casa ? { casa: r.casa } : {}) }); if (arruma) soltaSobras(id); }
   catch (e) { if (arruma) notifyErro(e, 'guardar o resultado'); }
 }
-export function anotarConserto(id: string, tarefa: string, telas: string[], quais: string[], apis: string[] = []) { mexe(id, (c) => ({ consertos: [...c.consertos.filter((x) => x.tarefa !== tarefa), { tarefa, telas, quais, ...(apis.length ? { apis } : {}), quando: Date.now() }].slice(-60) })); if (!vivas.has(id)) void guardar(id, false); }
+/** Guarda quem conserta o quê. Lê antes o que estava guardado: a tarefa pode começar pela Frota, sem o Debug aberto. */
+export async function anotarConserto(id: string, tarefa: string, { telas, quais, onde, apis }: Omit<Alvos, 'apis' | 'onde'> & Partial<Alvos>) {
+  await abrirDebug(); await lerCorrida(id); mexe(id, (c) => ({ veredito: null, consertos: [...c.consertos.filter((x) => x.tarefa !== tarefa), { tarefa, telas, quais, ...(onde ? { onde } : {}), ...(apis?.length ? { apis } : {}), quando: Date.now() }].slice(-60) })); if (!vivas.has(id)) void guardar(id, false);
+}
+/** A Frota contou que este conserto entrou no projeto. Fica anotado aqui: a tarefa pode sair da lista dela depois. */
+export function entrouNoProjeto(id: string, tarefa: string, junto: Entrada) { mexe(id, (c) => ({ consertos: c.consertos.map((x) => (x.tarefa === tarefa ? { ...x, junto } : x)) })); if (!vivas.has(id)) void guardar(id, false); }
+/** Este sistema guardou um conserto desta tarefa? Olha sem abrir o resultado inteiro, com as fotos, de quem não tem nada com isso. */
+export async function temConserto(id: string, tarefa: string): Promise<boolean> {
+  const tem = (l: unknown) => Array.isArray(l) && l.some((x) => (x as Conserto)?.tarefa === tarefa); if (corridaDe(id).lida) return tem(corridaDe(id).consertos);
+  try { const t = await motorDe(id).resultado(id); return !!t && t.includes(tarefa) && tem((JSON.parse(t) as Guardado).consertos); } catch { return false; }
+}
+/** Para quem confere sozinho (vigia.ts): em que pé a espera está, e o que ela deu. */
+export const contar = (id: string, x: Pick<Partial<Corrida>, 'esperando' | 'veredito' | 'aviso'>) => { if (sistemaDe(id)) mexe(id, x); };
 
 /** A pessoa arrastou um cartão, ou pediu para arrumar (sem `chave`). */
 export function mover(id: string, chave?: string, p?: XY, fim = true) { mexe(id, (c) => ({ lugares: chave && p ? { ...c.lugares, [chave]: p } : {} })); if (fim && !vivas.has(id)) void guardar(id, false); }
@@ -132,13 +146,13 @@ export function mover(id: string, chave?: string, p?: XY, fim = true) { mexe(id,
 type Viva = { vez: string; vale: boolean; /** Põe de volta o resultado de antes: esta passada parou sem abrir nada que sirva. */ volta?: () => void };
 const vivas = new Map<string, Viva>(), PAUSA = 1200, GUARDA = 20_000;
 const uteis = (p: Passada | null | undefined) => (p ? abertas(p) : 0);
-const naTela = (id: string) => { const h = `${window.location.hash}${window.location.pathname}${window.location.search}`; return h.includes('/debug') && h.includes(id); };
+export const naTela = (id: string) => { const h = `${window.location.hash}${window.location.pathname}${window.location.search}`; return h.includes('/debug') && h.includes(id); };
 const porque = (e: unknown) => fraseDoErro(e);
 const AVISO = { entrar: 'O sistema pede para entrar.', caiu: 'O sistema parou de responder. Confira se ele está no ar.' };
 
 export function pararCaca(id: string) {
   const v = vivas.get(id); if (!v) return; v.vale = false; vivas.delete(id); if (v.vez) void motorDe(id).parar(v.vez).catch(() => undefined);
-  mexe(id, (c) => ({ andando: '', quem: undefined, refazendo: [], chamando: [], daApi: undefined, passada: c.passada && c.andando === 'passada' ? parar(c.passada, Date.now()) : c.passada }));
+  mexe(id, (c) => ({ andando: '', quem: undefined, refazendo: [], chamando: [], daApi: undefined, esperando: undefined, passada: c.passada && c.andando === 'passada' ? parar(c.passada, Date.now()) : c.passada }));
   if (v.volta && !uteis(corridaDe(id).passada)) { v.volta(); return; } void guardar(id, true);
 }
 /** Por que a conferência da API parou, e o que a pessoa pode fazer. */
@@ -188,9 +202,9 @@ export async function cacar(id: string, { palavra = false, deFora = false, mais,
   const motor = motorDe(id), c0 = corridaDe(id), agora = Date.now(), continua = mais !== undefined && !!c0.passada && c0.passada.fim !== 'completa';
   // o que se sabia vira a comparação: "resolvido" e "novo" saem daqui
   const antes = !continua && uteis(c0.passada) ? paraComparar(telasDe(s, c0), agora, c0.antes) : c0.antes;
-  const volta = () => mexe(id, { passada: c0.passada, antes: c0.antes }); if (uteis(c0.passada)) v.volta = volta;
+  const vesp = vespera(s), volta = () => mexe(id, { passada: c0.passada, antes: c0.antes }); if (uteis(c0.passada)) v.volta = volta;
   for (const x of Object.values(c0.deAntes)) for (const u of [x.mini, x.inteira]) if (u.startsWith('blob:')) URL.revokeObjectURL(u);
-  mexe(id, { andando: 'passada', quem, aviso: null, antes, deAntes: {}, passada: continua ? seguir(c0.passada!, mais) : novaPassada(s, agora, deFora || !!c0.passada?.deFora) });
+  mexe(id, { andando: 'passada', quem, aviso: null, esperando: undefined, veredito: null, antes, deAntes: {}, passada: continua ? seguir(c0.passada!, mais) : novaPassada(s, agora, deFora || !!c0.passada?.deFora) });
   const relogio = window.setInterval(() => { if (v.vale && uteis(corridaDe(id).passada)) void guardar(id, false); }, GUARDA);
   try {
     const r = await motor.comecar(id, { palavra }); if (!v.vale) { void motor.parar(r.vez).catch(() => undefined); return; } v.vez = r.vez;
@@ -206,33 +220,48 @@ export async function cacar(id: string, { palavra = false, deFora = false, mais,
   // não passou da porta: o resultado de antes vale mais do que a foto da tela de entrar
   if (!uteis(p) && uteis(c0.passada)) { volta(); return; }
   if (!uteis(p) || !v.vez) return;
-  await guardar(id, true); if (naTela(id)) return;
+  julga(s, vesp); await guardar(id, true); if (naTela(id)) return;
   const c = corridaDe(id), d = avisoDe(c.passada!, telasDe(s, c), c.api); useAvisos.getState().push({ svc: 'debug', title: s.nome, body: d.texto, tone: d.tom, rota: `/debug?s=${id}` });
 }
 
-/** Abre só estas telas, e chama só estas chamadas da API, e mostra o que mudou: é assim que se prova um conserto. */
-export async function conferir(id: string, chaves: string[], { palavra = false, apis = [], quem }: { palavra?: boolean; apis?: string[] | 'todas'; quem?: QuemIA } = {}) {
-  const s = sistemaDe(id), c0 = corridaDe(id), daApi = !!s?.api && !!c0.api && apis.length > 0; if (!s || !c0.passada || vivas.has(id) || (!chaves.length && !daApi)) return;
+export type Vespera = { telas: TelaPronta[]; api: ApiLigada | null; esperam: Conserto[] };
+/** Como as telas, a API e os consertos que esperam estão agora: é com isto que o depois se compara. */
+export const vespera = (s: Sistema): Vespera => { const c = corridaDe(s.id), telas = telasDe(s, c); return { telas, api: c.api, esperam: esperam(c.consertos, telas, c.api, useFrota.getState().lista) }; };
+/** Os consertos destas tarefas que já entraram no projeto, também os que uma caçada olhou no meio do caminho. */
+export const juntados = (id: string, tarefas: ReadonlySet<string>) => dasTarefas(corridaDe(id).consertos, tarefas, useFrota.getState().lista);
+/** Os consertos que esperavam por esta olhada, e já não esperam: deram certo? */
+function julga(s: Sistema, antes: Vespera) { const d = vespera(s), ainda = new Set(d.esperam.map((x) => x.tarefa)), vistos = antes.esperam.filter((x) => !ainda.has(x.tarefa)), v = vereditoDe(vistos, d.telas, d.api, antes); if (v.pedidos) mexe(s.id, { veredito: v }); }
+/** `nada`: não havia o que olhar, já havia uma visita andando, ou a pessoa parou. `aviso`: o que impediu de olhar tudo. */
+export type FimConferencia = { nada?: true; aviso?: AvisoParou };
+/**
+ * Abre só estas telas, e chama só estas chamadas da API, e mostra o que mudou: é assim que se prova um conserto.
+ * `sozinho`: ninguém pediu, foi o conserto que entrou no projeto (vigia.ts), e quem chamou decide o que dizer. `outraVez`: a mesma olhada, repetida: o antes continua sendo o de antes da primeira.
+ */
+export async function conferir(id: string, chaves: string[], { palavra = false, apis = [], quem, sozinho = false, outraVez = false }: { palavra?: boolean; apis?: string[] | 'todas'; quem?: QuemIA; sozinho?: boolean; outraVez?: boolean } = {}): Promise<FimConferencia> {
+  const s = sistemaDe(id), c0 = corridaDe(id), daApi = !!s?.api && !!c0.api && apis.length > 0; if (!s || !c0.passada || vivas.has(id) || (!chaves.length && !daApi)) return { nada: true };
   // nunca passou da primeira tela: abrir só ela não diria nada do resto. A passada segue dali
-  if (!uteis(c0.passada)) return cacar(id, { palavra, mais: 0, quem });
+  if (!uteis(c0.passada)) { if (!sozinho) await cacar(id, { palavra, mais: 0, quem }); return { nada: true }; }
+  const antes = vespera(s);
   const v: Viva = { vez: '', vale: true }; vivas.set(id, v);
-  const motor = motorDe(id); mexe(id, { andando: chaves.length ? 'conferindo' : 'api', quem, refazendo: chaves, aviso: null }); let fim: FimConferir = ''; const outra = { telas: chaves, apis };
+  const motor = motorDe(id); mexe(id, { andando: chaves.length ? 'conferindo' : 'api', quem, refazendo: chaves, aviso: null, esperando: undefined, veredito: null }); let fim: FimConferir = '', deu: AvisoParou | undefined; const outra = { telas: chaves, apis }, diz = (aviso: AvisoParou) => { deu = { ...aviso, ...(sozinho ? { sozinho } : {}) }; if (!sozinho) mexe(id, { aviso: deu }); };
   const passou = (chave: string) => mexe(id, (c) => ({ refazendo: c.refazendo.filter((x) => x !== chave) }));
   try {
-    const r = await motor.comecar(id, { palavra }); if (!v.vale) { void motor.parar(r.vez).catch(() => undefined); return; } v.vez = r.vez;
+    const r = await motor.comecar(id, { palavra }); if (!v.vale) { void motor.parar(r.vez).catch(() => undefined); return { nada: true }; } v.vez = r.vez;
     if (chaves.length) fim = await conferirDeNovo((url, _primeira, sonda) => (sonda ? motor.visitar(r.vez, url, { foto: false }) : motor.visitar(r.vez, url)), () => corridaDe(id).passada!, chaves, { vias: r.vias, pausa: s.ambiente === 'producao' ? PAUSA : 0, vale: () => v.vale, porque }, {
       antesDe: async (chave) => {
-        const c = corridaDe(id), t = telasDe(s, c).find((x) => x.chave === chave), k = t?.prova?.foto; if (!t || t.estado !== 'vista') return; const inteira = k ? await fotoInteira(id, k) : '';
+        if (outraVez) return; const c = corridaDe(id), t = telasDe(s, c).find((x) => x.chave === chave), k = t?.prova?.foto; if (!t || t.estado !== 'vista') return; const inteira = k ? await fotoInteira(id, k) : '';
         mexe(id, (x) => ({ antes: paraComparar([t], Date.now(), x.antes), ...(k ? { deAntes: { ...x.deAntes, [chave]: { mini: x.fotos[k] ?? '', inteira } } } : {}) }));
       },
       poe: (p, chave, veio) => { poeFoto(id, veio); mexe(id, { passada: p }); passou(chave); },
-      falhou: (chave, diz) => { mexe(id, { aviso: { tipo: 'erro', diz } }); passou(chave); },
+      falhou: (chave, porque_) => { diz({ tipo: 'erro', diz: porque_ }); passou(chave); },
     });
     if (v.vale && !fim && daApi) await naApi(s, v, r, chaves.length > 0, apis === 'todas' ? undefined : apis);
-  } catch (e) { if (v.vale) mexe(id, { aviso: { tipo: 'erro', diz: fraseDoErro(e, 'conferir de novo'), outra } }); }
-  if (!v.vale) return; vivas.delete(id); if (v.vez) void motor.parar(v.vez).catch(() => undefined);
-  mexe(id, { andando: '', quem: undefined, refazendo: [], chamando: [], ...(fim === 'entrar' ? { aviso: { tipo: fim, diz: 'A sua entrada neste sistema acabou. Entre de novo para conferir.', outra } } : fim === 'caiu' ? { aviso: { tipo: fim, diz: AVISO.caiu, outra } } : {}) }); await guardar(id, true);
+  } catch (e) { if (v.vale) diz({ tipo: 'erro', diz: fraseDoErro(e, 'conferir de novo'), outra }); }
+  if (!v.vale) return { nada: true }; vivas.delete(id); if (v.vez) void motor.parar(v.vez).catch(() => undefined);
+  mexe(id, { andando: '', quem: undefined, refazendo: [], chamando: [] }); if (fim === 'entrar' || fim === 'caiu') diz({ tipo: fim, diz: fim === 'entrar' ? 'A sua entrada neste sistema acabou. Entre de novo para conferir.' : AVISO.caiu, outra });
+  // quem confere sozinho dá o veredito dele, e segue na mesma hora: esperar o disco deixava a faixa um instante sem dizer nada
+  if (!sozinho) julga(s, antes); const g = guardar(id, true); if (!sozinho) await g; return deu ? { aviso: deu } : {};
 }
 
 /** A pessoa entrou: confere o que ela tinha pedido, continua de onde a passada parou, ou começa. */
-export const depoisDeEntrar = (id: string, palavra: boolean) => { const c = corridaDe(id), outra = c.aviso?.tipo === 'entrar' ? c.aviso.outra : undefined; mexe(id, { aviso: null }); return outra ? conferir(id, outra.telas, { palavra, apis: outra.apis }) : cacar(id, { palavra, ...(c.passada?.fim === 'entrar' && uteis(c.passada) ? { mais: 0 } : {}) }); };
+export const depoisDeEntrar = (id: string, palavra: boolean) => { const c = corridaDe(id), outra = c.aviso?.tipo === 'entrar' ? c.aviso.outra : undefined; mexe(id, { aviso: null }); return outra ? conferir(id, outra.telas, { palavra, apis: outra.apis }).then(() => undefined) : cacar(id, { palavra, ...(c.passada?.fim === 'entrar' && uteis(c.passada) ? { mais: 0 } : {}) }); };

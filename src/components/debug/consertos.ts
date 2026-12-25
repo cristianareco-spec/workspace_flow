@@ -1,38 +1,32 @@
 /** Os consertos que saíram do Debug: quem está mexendo em cada tela, e em que pé está. Quem sabe do trabalho é a Frota. */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { situacao } from '../../data/frota';
 import { useFrota } from '../../data/frotaStore';
 import { respondeu, type TelaDebug } from '../../data/debug/passada';
 import { respondeuApi } from '../../data/debug/api';
-import type { Problema } from '../../data/debug/saude';
+import { entrada, type Conserto } from '../../data/debug/conserto';
 import type { ApiLigada } from '../../data/debug/tipos';
 import type { AgenteFrota, TarefaFrota } from '../../platform';
-import { useDebug, type Conserto } from './corrida';
-
-/** O que um pedido de conserto atinge: as telas e as chamadas que provam, depois, que ele deu certo. O que só a API mostrou se confere pela chamada. */
-export const alvosDoConserto = (quais: Problema[]) => ({ telas: [...new Set(quais.flatMap((x) => (x.soApi ? [] : x.telas)))], apis: [...new Set(quais.flatMap((x) => x.api ?? []))], quais: quais.map((x) => x.id) });
+import { useDebug } from './corrida';
 
 /** `consertando`: o agente trabalha. `espera`: ele precisa da pessoa na Frota. `pronto`: já entrou no projeto, e falta conferir. */
 export type EstadoConserto = { tarefa: string; agente: AgenteFrota; estado: 'consertando' | 'espera' | 'pronto' };
-/** No exemplo não há agente de verdade: o conserto leva alguns segundos e fica pronto. */
-export const TAREFA_EXEMPLO = 'exemplo-', LEVA = 5200;
-const doExemplo = (x: Conserto) => x.tarefa.startsWith(TAREFA_EXEMPLO), falta = (x?: Conserto) => (x && doExemplo(x) ? x.quando + LEVA - Date.now() : 0);
+/** No exemplo não há agente de verdade: o conserto leva alguns segundos e entra no projeto (vigia.ts). */
+export const TAREFA_EXEMPLO = 'exemplo-';
+const doExemplo = (x: Conserto) => x.tarefa.startsWith(TAREFA_EXEMPLO);
 
 /** Quando esta tela respondeu pela última vez. Abrir com o sistema fora do ar, ou cair na página de entrar, não confere conserto nenhum. */
 const viuTela = (t?: TelaDebug) => (t && respondeu(t) ? t.prova?.quando ?? 0 : 0);
 /** `viu`: quando ela foi vista pela última vez. Conferida depois do conserto, ela volta a ser só o que é. */
 function estadoDe(x: Conserto, viu: number, t?: TarefaFrota): EstadoConserto | null {
-  if (doExemplo(x)) return viu > x.quando ? null : { tarefa: x.tarefa, agente: 'claude', estado: falta(x) > 0 ? 'consertando' : 'pronto' };
-  if (!t || (t.juntada && viu > t.juntada.em)) return null; // descartada na Frota, ou já conferida
-  return { tarefa: t.id, agente: t.agente, estado: t.juntada ? 'pronto' : situacao(t).precisa ? 'espera' : 'consertando' };
+  const junto = entrada(x, t ? [t] : []); if (junto ? viu > junto.em : !t && !doExemplo(x)) return null; // já conferida, ou descartada na Frota
+  return { tarefa: x.tarefa, agente: t?.agente ?? 'claude', estado: junto ? 'pronto' : t && situacao(t).precisa ? 'espera' : 'consertando' };
 }
-/** Bate de novo quando o conserto do exemplo termina. */
-function useBatida(ms: number) { const [, bate] = useState(0); useEffect(() => { if (ms <= 0) return; const h = window.setTimeout(() => bate((n) => n + 1), ms + 30); return () => window.clearTimeout(h); }); }
 
 /** O conserto mais novo desta tela, enquanto ninguém a conferiu depois dele. */
 export function useConserto(id: string, chave: string): EstadoConserto | null {
   const x = useDebug((s) => s.corridas[id]?.consertos.findLast((y) => y.telas.includes(chave))), viu = useDebug((s) => viuTela(s.corridas[id]?.passada?.telas.find((t) => t.chave === chave))), t = useFrota((s) => (x && !doExemplo(x) ? s.lista.find((y) => y.id === x.tarefa) : undefined));
-  useBatida(falta(x)); return x ? estadoDe(x, viu, t) : null;
+  return x ? estadoDe(x, viu, t) : null;
 }
 export type ConsertosDoSistema = { telas: Map<string, EstadoConserto>; /** Por chamada da API. */ apis: Map<string, EstadoConserto>; problemas: Map<string, EstadoConserto> };
 /** O mesmo, para o sistema inteiro: por tela, por chamada da API e por problema pedido. */
@@ -45,8 +39,6 @@ export function consertosDe(consertos: Conserto[] | undefined, telas: TelaDebug[
   return r;
 }
 export function useConsertos(id: string): ConsertosDoSistema {
-  const consertos = useDebug((s) => s.corridas[id]?.consertos), telas = useDebug((s) => s.corridas[id]?.passada?.telas), api = useDebug((s) => s.corridas[id]?.api), lista = useFrota((s) => s.lista), batida = consertos?.filter((x) => falta(x) > 0).length ?? 0;
-  useBatida(consertos?.map(falta).filter((ms) => ms > 0).sort((a, b) => a - b)[0] ?? 0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `batida`: um conserto do exemplo terminou
-  return useMemo(() => consertosDe(consertos, telas, lista, api), [consertos, telas, lista, api, batida]);
+  const consertos = useDebug((s) => s.corridas[id]?.consertos), telas = useDebug((s) => s.corridas[id]?.passada?.telas), api = useDebug((s) => s.corridas[id]?.api), lista = useFrota((s) => s.lista);
+  return useMemo(() => consertosDe(consertos, telas, lista, api), [consertos, telas, lista, api]);
 }

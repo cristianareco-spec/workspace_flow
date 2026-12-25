@@ -82,6 +82,16 @@ try {
   }
 
   /* ---------- os números, o sistema fora do ar e o que não pode sair ---------- */
+  /* ---------- o conserto que entra no projeto deste computador (0.45) ---------- */
+  if (caso('sozinho')) {
+    console.log('\nO trama confere sozinho, e a IA acompanha');
+    const t = await abre({ debug: { sistemas: [sistema('loja', { nome: 'Loja da Ana', url: 'http://localhost:3000/', ambiente: 'maquina', root: '/p/loja' })], visita: 20 }, onde: '/debug?s=loja' }), { p } = t, ia = iaDe(p), card = p.locator('.dg-propostas .fr-proposta'), jan = p.locator('.fr-nova'), comeca = async () => { await card.locator('.btn.p').click(); await jan.waitFor(); const x = await jan.locator('textarea').inputValue(); await jan.getByRole('button', { name: /Começar/ }).last().click(); await jan.waitFor({ state: 'detached' }); await espera(400); return x; };
+    let r = await ia('conferir_debug', { tudo: true }); const erro = numero(r, 'Erro no programa'); r = await ia('consertar_debug', { problemas: [erro] }); ok(/o trama confere sozinho: veja em ver_debug/.test(r.proximo_passo ?? ''), 'neste computador, ela não precisa pedir para conferir', r); eq(r.projeto, 'loja', 'e o projeto é o do sistema, sem a pessoa ter de escolher'); let texto = await comeca(); ok(!/não bastou/.test(texto), 'o primeiro pedido não fala de tentativa nenhuma');
+    await t.muda((F) => { const x = F.lista.at(-1); x.juntada = { em: Date.now(), commit: 'abc1234def' }; x.viva = false; x.atividade = 'parado'; }); await espera(300); r = await ia('ver_debug'); ok(/o trama confere sozinho em instantes/.test(r.confere_sozinho ?? ''), 'juntado: ela sabe que o trama vai conferir', r); await foto(t, 'ia-confere-sozinho');
+    await p.locator('.dg-faixa').getByText('O conserto entrou, e o problema continua.').waitFor({ timeout: 40_000 }); r = await ia('ver_debug'); eq([r.continua_depois_do_conserto, r.confere_sozinho, r.falta_conferir], [[`${erro} · 1 conserto`], undefined, undefined], 'e depois, que o conserto não bastou');
+    eq([(await t.chamadas('criar')).length, await card.count()], [1, 0], 'nada foi mandado, nem proposto, sozinho'); r = await ia('consertar_debug', { problemas: [erro] }); eq(r.problemas, [erro], 'ela pode propor de novo'); await card.waitFor(); await espera(400);
+    texto = await comeca(); ok(/^Consertar de novo/.test(texto) && /não bastou/.test(texto) && /git diff abc1234\^1 abc1234/.test(texto), 'o pedido conta o que já foi tentado, e como ver', texto.slice(0, 600)); eq(t.erros, [], 'sem erro no console'); await t.fecha();
+  }
   if (caso('numeros')) {
     console.log('\nOs números não trocam de dono');
     const t = await abre({ debug: { sistemas: [S], visita: 15 }, onde: '/debug?s=loja' }), ia = iaDe(t.p), fora = iaDe(t.p, 'mcp'); let r = await ia('conferir_debug', { tudo: true }); const antes = r.problemas, erro = numero(r, 'Erro no programa'), ultimo = numero({ problemas: [antes.at(-1)] }, ''), telasDe = (l) => l.match(/T\d+/g).join(' '), oUltimo = telasDe(antes.at(-1));

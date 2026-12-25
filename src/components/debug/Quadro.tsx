@@ -49,7 +49,7 @@ const largura = () => LARG_TELA;
 
 /* ---------- a aba de uma tela ---------- */
 const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
-  const c = useContext(DebugCtx)!, k = t.prova?.foto ?? '', foto = useDebug((s) => s.corridas[c.id]?.fotos[k] ?? ''), refaz = useDebug((s) => !!s.corridas[c.id]?.refazendo.includes(t.chave)), quem = useDebug((s) => s.corridas[c.id]?.quem), conserto = useConserto(c.id, t.chave);
+  const c = useContext(DebugCtx)!, k = t.prova?.foto ?? '', foto = useDebug((s) => s.corridas[c.id]?.fotos[k] ?? ''), refaz = useDebug((s) => !!s.corridas[c.id]?.refazendo.includes(t.chave)), quem = useDebug((s) => s.corridas[c.id]?.quem), conserto = useConserto(c.id, t.chave), jaVai = useDebug((s) => !!s.corridas[c.id]?.esperando), falta = conserto?.estado === 'pronto' && !jaVai;
   const vendo = t.estado === 'vendo' || refaz, saude: Saude = vendo ? 'vendo' : t.saude, m = MARCA_SAUDE[saude], rota = rotaDe(t), graves = t.achados.filter((a) => a.peso !== 'dica'), p = t.prova;
   const frase = t.estado === 'fila' ? (c.andando ? 'Entra assim que uma janela ficar livre.' : 'Falta abrir esta tela.') : t.estado === 'vendo' ? 'Abrindo a tela e olhando por dentro.' : t.recusa ? t.recusa : saude === 'entrada' ? 'O sistema pede para entrar antes dela.' : t.achados[0]?.titulo ?? (saude === 'fora' ? `Leva para ${hostDe(p?.fora) || 'outro endereço'}.` : saude === 'pulada' ? 'O endereço baixa um arquivo.' : 'Abre, responde e aparece inteira.');
   return (
@@ -67,12 +67,12 @@ const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
           {vendo ? <span className="dg-tramando"><Tecendo tam={84} /><span className="dg-quem">{quem && <LogoIA q={quem} size={20} />}<TextoAnimado as="b" texto={refaz ? 'Conferindo de novo' : 'Tramando'} /></span></span>
             : !foto && <span className="dg-sem"><Icon name={t.estado === 'fila' ? 'clock' : m.icone} size={18} /><span>{t.estado === 'fila' ? 'Na fila' : 'Sem foto'}</span></span>}
         </button>
-        {conserto && !vendo ? <Conserto c={conserto} /> : <p className="dg-frase" title={frase}>{graves.length > 1 && <b>{graves.length}</b>}<span>{frase}</span></p>}
+        {conserto && !vendo ? <Conserto c={conserto} jaVai={jaVai} /> : <p className="dg-frase" title={frase}>{graves.length > 1 && <b>{graves.length}</b>}<span>{frase}</span></p>}
         <div className="dg-acoes nodrag">
           {t.estado !== 'vista' ? <span className="dg-veio">{t.de ? <><Icon name="arrow" size={12} />Achada pelo caminho</> : 'A primeira tela'}</span> : <>
             {saude === 'entrada' && c.entrar ? <button className="btn sm p" onClick={c.entrar}><Icon name="lock" size={12} />Entrar</button> : <button className="btn sm" onClick={() => c.ver(t.chave)}><Icon name="eye" size={13} />Ver</button>}
             {graves.length > 0 && !conserto && <button className="btn sm" onClick={() => c.consertar(t.chave)}><Icon name="spark" size={13} />Consertar</button>}
-            <button className={`btn sm${conserto?.estado === 'pronto' ? ' p' : ' i'}`} disabled={c.andando} onClick={() => c.conferir(t.chave)} aria-label={`Conferir de novo a tela ${t.nome}`} title="Abrir só esta tela de novo e ver o que mudou."><Icon name="reload" size={13} />{conserto?.estado === 'pronto' && 'Conferir de novo'}</button>
+            <button className={`btn sm${falta ? ' p' : ' i'}`} disabled={c.andando} onClick={() => c.conferir(t.chave)} aria-label={`Conferir de novo a tela ${t.nome}`} title="Abrir só esta tela de novo e ver o que mudou."><Icon name="reload" size={13} />{falta && 'Conferir de novo'}</button>
           </>}
         </div>
       </div>
@@ -82,7 +82,7 @@ const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
 const TIPOS = { tela: Aba };
 
 /** Quem está consertando esta tela, com a logo de verdade se mexendo enquanto trabalha. */
-export function Conserto({ c }: { c: { agente: AgenteFrota; estado: 'consertando' | 'espera' | 'pronto' } }) {
+export function Conserto({ c, jaVai }: { c: { agente: AgenteFrota; estado: 'consertando' | 'espera' | 'pronto' }; /** O trama vai conferir sozinho, em instantes. */ jaVai?: boolean }) {
   const n = NOME_FROTA[c.agente];
-  return <p className={`dg-frase dg-conserto e-${c.estado}`}><AgenteVivo a={c.agente} size={17} /><span>{c.estado === 'consertando' ? `${n} está consertando.` : c.estado === 'espera' ? `${n} espera você na Frota.` : 'Conserto no projeto. Falta conferir.'}</span></p>;
+  return <p className={`dg-frase dg-conserto e-${c.estado}`}><AgenteVivo a={c.agente} size={17} /><span>{c.estado === 'consertando' ? `${n} está consertando.` : c.estado === 'espera' ? `${n} espera você na Frota.` : `Conserto no projeto. ${jaVai ? 'Confiro já' : 'Falta conferir'}.`}</span></p>;
 }

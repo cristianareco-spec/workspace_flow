@@ -6,12 +6,14 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { haQuanto } from '../../data/central';
 import { seg } from '../../data/debug/achados';
+import { naoBastaram } from '../../data/debug/conserto';
 import { chamadaDe } from '../../data/debug/descricao';
 import { abertas, type Passada } from '../../data/debug/passada';
 import { conferido, contas, limitesDe, nomeSaude, problemas, problemasDaTela, resumoDe, rotaDe, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
 import { pedidoResumo } from '../../data/debug/texto';
 import type { Achado, ApiLigada, Peso, Sistema } from '../../data/debug/tipos';
 import { useFrotaIA } from '../../data/frotaIA';
+import { useFrota } from '../../data/frotaStore';
 import { AgenteVivo } from '../AgenteVivo';
 import type { Rascunho } from '../frota/acoes';
 import { CartaoProposta } from '../frota/Proposta';
@@ -50,14 +52,18 @@ function useVolta(raiz: RefObject<HTMLElement | null>, dentro: string) {
   }, [raiz, dentro]);
 }
 
+/** Quantos consertos já entraram no projeto para este problema, e ele continua. */
+function useResistiu(c: Corrida, telas: TelaPronta[]) { const lista = useFrota((e) => e.lista); return (x: Problema) => (c.consertos.length ? naoBastaram(c.consertos, x, telas, c.api, lista).length : 0); }
+const continua = (n: number) => (n === 1 ? 'continua depois do conserto' : `continua depois de ${n} consertos`);
+
 /* ---------- o sistema inteiro ---------- */
 type Aba = 'problemas' | 'telas' | 'apis';
 function Geral({ s, c, telas, linhas, agora, ver, verApi, consertar, proposta, ligar, conferirApi, entrar }: Props) {
-  const passada = c.passada!, api = c.api, cacando = c.andando === 'passada', r = useMemo(() => resumoDe(passada, telas, api), [passada, telas, api]), pr = useMemo(() => problemas(telas, api), [telas, api]), limites = useMemo(() => limitesDe(passada, telas, api), [passada, telas, api]);
+  const passada = c.passada!, api = c.api, resistiu = useResistiu(c, telas), cacando = c.andando === 'passada', r = useMemo(() => resumoDe(passada, telas, api), [passada, telas, api]), pr = useMemo(() => problemas(telas, api), [telas, api]), limites = useMemo(() => limitesDe(passada, telas, api), [passada, telas, api]);
   const [aba, setAba] = useState<Aba>('problemas'), [marca, setMarca] = useState<Record<string, boolean>>({}), [ia, setIa] = useState<{ n: number; de: Passada; api: ApiLigada | null } | null>(null), consertos = useConsertos(s.id), todas = useFrotaIA((e) => e.propostas), propostas = useMemo(() => todas.filter((x) => x.debug?.sistema === s.id), [todas, s.id]), propostos = useMemo(() => new Set(propostas.flatMap((x) => x.debug!.quais)), [propostas]);
   const graves = pr.filter((x) => x.achado.peso !== 'dica'), dicas = pr.filter((x) => x.achado.peso === 'dica'), mandou = consertos.problemas.size > 0, padrao: Peso | '' = graves.some((x) => x.achado.peso === 'quebra' && !consertos.problemas.has(x.id)) ? 'quebra' : mandou ? '' : 'atencao';
   const marcado = (x: Problema) => !consertos.problemas.has(x.id) && (marca[x.id] ?? (x.achado.peso === padrao && !propostos.has(x.id))), escolhidos = pr.filter(marcado), pior = telas.some((t) => t.saude === 'quebrada') ? 'quebrada' : telas.some((t) => t.saude === 'atencao') ? 'atencao' : 'boa', nome = new Map(telas.map((t) => [t.chave, t.nome]));
-  const pedirIa = () => setIa((x) => ({ n: (x?.n ?? 0) + 1, de: passada, api })), vistas = telas.filter((t) => t.estado === 'vista').length, /** Só a porta foi vista, ou nada respondeu: não há número que ajude. */ nada = !cacando && !abertas(passada), linha = (x: Problema) => <UmProblema key={x.id} x={x} conserto={consertos.problemas.get(x.id)} proposto={propostos.has(x.id)} marcado={marcado(x)} onMarca={(v) => setMarca((m) => ({ ...m, [x.id]: v }))} onVer={() => (x.soApi ? verApi(x.api!) : ver(x.telas[0]))} telas={x.telas.map((k) => nome.get(k) ?? '')} />;
+  const pedirIa = () => setIa((x) => ({ n: (x?.n ?? 0) + 1, de: passada, api })), vistas = telas.filter((t) => t.estado === 'vista').length, /** Só a porta foi vista, ou nada respondeu: não há número que ajude. */ nada = !cacando && !abertas(passada), linha = (x: Problema) => <UmProblema key={x.id} x={x} resistiu={resistiu(x)} conserto={consertos.problemas.get(x.id)} proposto={propostos.has(x.id)} marcado={marcado(x)} onMarca={(v) => setMarca((m) => ({ ...m, [x.id]: v }))} onVer={() => (x.soApi ? verApi(x.api!) : ver(x.telas[0]))} telas={x.telas.map((k) => nome.get(k) ?? '')} />;
   return (<>
     {/* numa janela baixa, o alto e a lista rolam juntos: o alto sozinho tomava quase tudo */}
     <div className="dg-rola">
@@ -89,13 +95,13 @@ function Geral({ s, c, telas, linhas, agora, ver, verApi, consertar, proposta, l
   </>);
 }
 
-function UmProblema({ x, telas, conserto, proposto, marcado, onMarca, onVer }: { x: Problema; telas: string[]; conserto?: EstadoConserto; /** Está numa proposta da IA que a pessoa ainda não começou. */ proposto: boolean; marcado: boolean; onMarca: (v: boolean) => void; onVer: () => void }) {
+function UmProblema({ x, telas, resistiu, conserto, proposto, marcado, onMarca, onVer }: { x: Problema; telas: string[]; /** Consertos que já entraram no projeto e não bastaram. */ resistiu: number; conserto?: EstadoConserto; /** Está numa proposta da IA que a pessoa ainda não começou. */ proposto: boolean; marcado: boolean; onMarca: (v: boolean) => void; onVer: () => void }) {
   const a = x.achado, m = PESOS[a.peso];
   return (
     <li className={`dg-pb p-${a.peso}`}>
       {conserto ? <span className="dg-ck"><AgenteVivo a={conserto.agente} size={17} /></span> : <label className="dg-ck" title="Mandar consertar"><input type="checkbox" checked={marcado} onChange={(e) => onMarca(e.target.checked)} aria-label={`Mandar consertar: ${a.titulo}`} /><i aria-hidden><Icon name="ok" size={12} /></i></label>}
       <button className="dg-li" onClick={onVer}>
-        <span><b><Icon name={m.icone} size={13} />{a.titulo}{x.novo && <span className="tag">novo</span>}</b><small className="ell">{x.soApi ? `${x.api}${telas.length ? ` · ${vezes(telas.length, 'tela usa', 'telas usam')}` : ''}` : `${telas[0]}${telas.length > 1 ? ` e mais ${telas.length - 1}` : ''}`}{conserto ? ` · ${conserto.estado === 'consertando' ? 'consertando' : conserto.estado === 'espera' ? 'espera você na Frota' : 'falta conferir'}` : proposto ? ' · a IA propôs o conserto' : ''}</small></span><Icon name="chev-r" size={14} />
+        <span><b><Icon name={m.icone} size={13} />{a.titulo}{x.novo && <span className="tag">novo</span>}</b><small className="ell">{x.soApi ? `${x.api}${telas.length ? ` · ${vezes(telas.length, 'tela usa', 'telas usam')}` : ''}` : `${telas[0]}${telas.length > 1 ? ` e mais ${telas.length - 1}` : ''}`}{conserto ? ` · ${conserto.estado === 'consertando' ? 'consertando' : conserto.estado === 'espera' ? 'espera você na Frota' : 'falta conferir'}` : proposto ? ' · a IA propôs o conserto' : resistiu ? ` · ${continua(resistiu)}` : ''}</small></span><Icon name="chev-r" size={14} />
       </button>
     </li>
   );
@@ -103,9 +109,9 @@ function UmProblema({ x, telas, conserto, proposto, marcado, onMarca, onVer }: {
 
 /* ---------- uma tela ---------- */
 function UmaTela({ s, c, t, telas, agora, ver, verApi, conferir, consertar, foto, aoVivo }: Props & { t: TelaPronta }) {
-  const p = t.prova, refaz = useDebug((e) => !!e.corridas[s.id]?.refazendo.includes(t.chave)), consertos = useConsertos(s.id), conserto = consertos.telas.get(t.chave), graves = t.achados.filter((a) => a.peso !== 'dica'), dicas = t.achados.filter((a) => a.peso === 'dica'), pedidos = p?.pedidos.filter((x) => x.metodo !== 'OPTIONS') ?? [];
+  const p = t.prova, refaz = useDebug((e) => !!e.corridas[s.id]?.refazendo.includes(t.chave)), consertos = useConsertos(s.id), conserto = consertos.telas.get(t.chave), resistiu = useResistiu(c, telas), jaVai = !!c.esperando, falta = conserto?.estado === 'pronto' && !jaVai, graves = t.achados.filter((a) => a.peso !== 'dica'), dicas = t.achados.filter((a) => a.peso === 'dica'), pedidos = p?.pedidos.filter((x) => x.metodo !== 'OPTIONS') ?? [];
   const nome = new Map(telas.map((x) => [x.chave, x])), leva = [...new Map(t.leva.map((l) => [l.para, l])).values()].flatMap((l) => { const x = nome.get(l.para); return x && x.chave !== t.chave ? [x] : []; }).sort((a, b) => ORDEM[a.saude] - ORDEM[b.saude]), vem = telas.filter((x) => x.chave !== t.chave && x.leva.some((l) => l.para === t.chave)).length;
-  const daqui = useMemo(() => problemasDaTela(telas, c.api, t.chave), [telas, c.api, t.chave]), n = (a: Achado) => t.achados.indexOf(a) + 1, achado = (a: Achado) => <UmAchado key={a.id} a={a} n={n(a)} novo={t.novos.includes(a.id)} naFoto={() => foto(t.chave, n(a))} />;
+  const daqui = useMemo(() => problemasDaTela(telas, c.api, t.chave), [telas, c.api, t.chave]), tentou = conserto ? 0 : Math.max(0, ...daqui.map(resistiu)), n = (a: Achado) => t.achados.indexOf(a) + 1, achado = (a: Achado) => <UmAchado key={a.id} a={a} n={n(a)} novo={t.novos.includes(a.id)} naFoto={() => foto(t.chave, n(a))} />;
   return (<>
     <header className="dg-painel-hd">
       <button className="btn g sm dg-volta" onClick={() => ver('')}><Icon name="back" size={13} />Todas as telas</button>
@@ -114,7 +120,8 @@ function UmaTela({ s, c, t, telas, agora, ver, verApi, conferir, consertar, foto
     </header>
     <div className="dg-corre">
       <Foto t={t} c={c} abrir={(k) => foto(t.chave, k)} />
-      {conserto && !refaz && <Conserto c={conserto} />}
+      {conserto && !refaz && <Conserto c={conserto} jaVai={jaVai} />}
+      {tentou > 0 && !refaz && <p className="dg-resiste"><Icon name="alert" size={14} /><span><b>{tentou === 1 ? 'O conserto entrou, e o problema continua.' : `${tentou} consertos entraram, e o problema continua.`}</b> {s.ambiente === 'maquina' ? 'Se o projeto não recarrega sozinho, reinicie e confira de novo.' : 'Aqui ele só chega depois de publicado.'}</span></p>}
       {t.resolvidos.length > 0 && <Bloco tom="ok" icone="ok" titulo={t.resolvidos.length === 1 ? 'Resolvido' : `${t.resolvidos.length} resolvidos`}><ul className="dg-feito">{t.resolvidos.map((x) => <li key={x}>{x}</li>)}</ul></Bloco>}
       {t.recusa && <p className="fr-dica">{t.recusa}</p>}
       {t.saude === 'entrada' && <p className="fr-dica">O sistema mostrou a tela de entrar no lugar desta. Entre e confira outra vez.</p>}
@@ -126,8 +133,8 @@ function UmaTela({ s, c, t, telas, agora, ver, verApi, conferir, consertar, foto
       {(leva.length > 0 || vem > 0) && <Bloco tom="neutro" icone="route" titulo="Com quem ela se liga" dica={vem ? `Dá para chegar aqui por ${vezes(vem, 'tela', 'telas')}.` : undefined}><ul className="dg-liga">{leva.slice(0, 12).map((x) => <li key={x.chave}><button onClick={() => ver(x.chave)} disabled={x.estado !== 'vista'} title={nomeSaude(x)}><i className={`dg-mk s-${x.saude}`} aria-hidden><Icon name={MARCA_SAUDE[x.saude].icone} size={11} /></i>{x.nome}<span className="dg-so-leitor">: {nomeSaude(x)}</span></button></li>)}</ul></Bloco>}
     </div>
     <footer className="dg-painel-pe">
-      {graves.length > 0 && !conserto && <button className="btn p" onClick={() => consertar(daqui)}><Icon name="spark" size={14} />Mandar consertar</button>}
-      <button className={`btn${conserto?.estado === 'pronto' ? ' p' : ''}`} disabled={!!c.andando} onClick={() => conferir([t.chave])}><Icon name="reload" size={14} />Conferir de novo</button>
+      {graves.length > 0 && !conserto && <button className="btn p" onClick={() => consertar(daqui)}><Icon name="spark" size={14} />{tentou ? 'Mandar de novo' : 'Mandar consertar'}</button>}
+      <button className={`btn${falta ? ' p' : ''}`} disabled={!!c.andando} onClick={() => conferir([t.chave])}><Icon name="reload" size={14} />Conferir de novo</button>
       {aoVivo && debugReal && <button className="btn" onClick={() => aoVivo(t.url)} title="Abre a tela de verdade, com a sua entrada."><Icon name="open" size={14} />Abrir</button>}
     </footer>
   </>);

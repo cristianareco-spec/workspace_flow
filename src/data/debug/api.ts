@@ -50,7 +50,7 @@ const descansa = (ms: number) => new Promise((r) => { setTimeout(r, ms); }), enc
 const graves = (l: Achado[]) => l.filter((a) => a.peso !== 'dica');
 
 /** Sumiu desta resposta: foi resolvido? Só com a prova. A que não chegou, a vazia e a que não foi comparada não dizem nada. */
-const provou = (regra: string, r: RespostaApi) => !r.erro && (r.status ?? 500) < 400 && (regra === 'api-aberta' ? r.aberta === false : regra === 'api-forma' ? r.comparou === true : true);
+export const provou = (regra: string, r: RespostaApi) => !r.erro && (r.status ?? 500) < 400 && (regra === 'api-aberta' ? r.aberta === false : regra === 'api-forma' ? r.comparou === true : true);
 const semRegistro = (r: Pick<RespostaApi, 'status' | 'de'>) => (r.status === 404 || r.status === 410) && (r.de === 'lista' || r.de === 'tela'), semBusca = (u: string) => u.replace(/[?#].*$/s, '').replace(/\/+$/, '');
 
 /**

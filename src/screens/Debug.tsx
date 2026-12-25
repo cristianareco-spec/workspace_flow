@@ -15,7 +15,7 @@ import { Carregando, Estado } from '../components/MarcaMotion';
 import { Icon } from '../components/ui';
 import { notify, notifyErro } from '../components/Notice';
 import { abrirDebug, anotarConserto, cacar, conferir, corridaDe, debugReal, depoisDeEntrar, lerCorrida, pararCaca, sistemaDe, useCorrida, useDebug, useSistema, useTelas } from '../components/debug/corrida';
-import { alvosDoConserto, TAREFA_EXEMPLO, useConsertos } from '../components/debug/consertos';
+import { TAREFA_EXEMPLO, useConsertos } from '../components/debug/consertos';
 import { Faixa } from '../components/debug/Faixa';
 import { FotoGrande } from '../components/debug/Foto';
 import { FormSistema } from '../components/debug/FormSistema';
@@ -28,14 +28,16 @@ import { pedirPalavra } from '../components/debug/partes';
 import { Quadro } from '../components/debug/Quadro';
 import { Seguranca } from '../components/debug/Seguranca';
 import { Sistemas } from '../components/debug/Sistemas';
+import { juntaExemplo } from '../components/debug/vigia';
 import { NovaTarefa } from '../components/frota/NovaTarefa';
 import { useCoberto } from '../components/frota/useCoberto';
 import { propostaVirou, type Rascunho } from '../components/frota/acoes';
-import { juntarApis, problemasDaTela, type Problema } from '../data/debug/saude';
+import { alvosDoConserto, jaTentaram, type Alvos } from '../data/debug/conserto';
+import { juntarApis, problemas, problemasDaTela, type Problema } from '../data/debug/saude';
 import { deVerdade } from '../data/debug/sistema';
 import { pedidoConserto } from '../data/debug/texto';
 import type { Sistema } from '../data/debug/tipos';
-import { useAgora } from '../data/frotaStore';
+import { useAgora, useFrota } from '../data/frotaStore';
 import { comPlano } from '../data/planos';
 
 /** O exemplo é livre para ver. Olhar um sistema de verdade é do tramapify. dev. */
@@ -77,39 +79,41 @@ function UmSistema({ s, entrar, semMais, voltar, ligando, ligar }: { s: Sistema;
   const c = useCorrida(s.id), telas = useTelas(s, c), linhas = useMemo(() => juntarApis(telas, c.api), [telas, c.api]), agora = useAgora(20_000), consertos = useConsertos(s.id), prontos = (m: typeof consertos.telas) => [...m].flatMap(([k, x]) => (x.estado === 'pronto' ? [k] : [])), prontas = { telas: prontos(consertos.telas), apis: prontos(consertos.apis) }, exemplo = s.id === EXEMPLO;
   // o que está aberto no painel: uma tela, ou uma chamada da API e a tela de onde se veio até ela. `vez` sobe a cada pedido: a câmera anda de novo
   const [{ tela: alvo, api, veio, vez }, setAberto] = useState({ tela: '', api: '', veio: '', vez: 0 }), usam = useMemo(() => (api ? linhas.find((l) => l.nome === api)?.telas : undefined) ?? NENHUMA, [linhas, api]);
-  const [foto, setFoto] = useState<{ chave: string; n?: number } | null>(null), [nova, setNova] = useState<{ r: Rascunho; telas: string[]; quais: string[]; apis: string[] } | null>(null), [web, setWeb] = useState<{ modo: 'entrar' | 'ver'; url?: string } | null>(entrar && !exemplo ? { modo: 'entrar' } : null);
+  const [foto, setFoto] = useState<{ chave: string; n?: number } | null>(null), [nova, setNova] = useState<{ r: Rascunho; alvos?: Alvos } | null>(null), [web, setWeb] = useState<{ modo: 'entrar' | 'ver'; url?: string } | null>(entrar && !exemplo ? { modo: 'entrar' } : null);
   const [corpo, setCorpo] = useState<HTMLElement | null>(null), cob = useCoberto(corpo), comecou = useRef(false);
   useEffect(() => { void lerCorrida(s.id); }, [s.id]);
   // o exemplo começa sozinho: a graça dele é ver as abas se abrindo
   useEffect(() => { if (exemplo && c.lida && !c.passada && !c.andando && !comecou.current) { comecou.current = true; void cacar(s.id); } }, [exemplo, c.lida, c.passada, c.andando, s.id]);
   // o sistema pediu a entrada no meio da caça: a página de entrar abre sozinha, uma vez
   const pediu = c.aviso?.tipo === 'entrar' ? c.aviso : null, jaPediu = useRef(pediu);
-  useEffect(() => { if (pediu && jaPediu.current !== pediu && !exemplo) setWeb({ modo: 'entrar' }); jaPediu.current = pediu; }, [pediu, exemplo]);
+  useEffect(() => { if (pediu && !pediu.sozinho && jaPediu.current !== pediu && !exemplo) setWeb({ modo: 'entrar' }); jaPediu.current = pediu; }, [pediu, exemplo]);
   const ver = useCallback((tela: string) => setAberto((x) => ({ tela, api: '', veio: '', vez: x.vez + 1 })), []), verApi = useCallback((nome: string, de = '') => setAberto((x) => ({ tela: '', api: nome, veio: de, vez: x.vez + 1 })), []);
   const olhar = useCallback((k: string[], apis: string[] | 'todas' = NENHUMA) => doPlano(s.id, () => void comPalavra(s.id, (palavra) => void conferir(s.id, k, { palavra, apis }))), [s.id]), conferirUma = useCallback((k: string) => olhar([k]), [olhar]), abrirLigar = useCallback(() => doPlano(s.id, () => ligar(true)), [s.id, ligar]);
   // ligou: confere as chamadas. Sem nenhuma tela aberta ainda, a caça começa por elas, e a API vem junto
   const ligada = useCallback(() => { ligar(false); if (corridaDe(s.id).passada) olhar([], 'todas'); else comecar(s.id); }, [s.id, ligar, olhar]);
   const consertar = useCallback((quais: Problema[]) => {
-    if (!quais.length) return; const { telas: l, apis, quais: ids } = alvosDoConserto(quais);
-    if (exemplo) { void consertarExemplo([...telas.flatMap((t) => (l.includes(t.chave) ? [t.url] : [])), ...apis.flatMap((n) => c.api?.respostas[n]?.url ?? [])]).then(() => anotarConserto(s.id, `${TAREFA_EXEMPLO}${Date.now()}`, l, ids, apis), (e) => notifyErro(e, 'mandar consertar')); return; }
-    doPlano(s.id, () => setNova({ r: { root: s.root ?? '', escolher: !s.root, pedido: pedidoConserto(s, telas, quais), chave: `debug:${s.id}` }, telas: l, quais: ids, apis }));
-  }, [s, telas, c.api, exemplo]), consertarTela = useCallback((k: string) => consertar(problemasDaTela(telas, c.api, k)), [consertar, telas, c.api]);
+    if (!quais.length) return; const alvos = alvosDoConserto(quais);
+    if (exemplo) { const tarefa = `${TAREFA_EXEMPLO}${Date.now()}`; void consertarExemplo([...telas.flatMap((t) => (alvos.telas.includes(t.chave) ? [t.url] : [])), ...alvos.apis.flatMap((n) => c.api?.respostas[n]?.url ?? [])]).then(() => anotarConserto(s.id, tarefa, alvos)).then(() => juntaExemplo(s.id, tarefa), (e) => notifyErro(e, 'mandar consertar')); return; }
+    doPlano(s.id, () => setNova({ r: { root: s.root ?? '', escolher: !s.root, pedido: pedidoConserto(s, telas, quais, jaTentaram(c.consertos, quais, telas, c.api, useFrota.getState().lista)), chave: `debug:${s.id}` }, alvos }));
+  }, [s, telas, c.api, c.consertos, exemplo]), consertarTela = useCallback((k: string) => consertar(problemasDaTela(telas, c.api, k)), [consertar, telas, c.api]);
   const pedirEntrada = useCallback(() => setWeb({ modo: 'entrar' }), []), fecharWeb = useCallback(() => { setWeb(null); semMais(); }, [semMais]);
   const entrou = useCallback(() => { fecharWeb(); doPlano(s.id, () => void comPalavra(s.id, (palavra) => void depoisDeEntrar(s.id, palavra))); }, [fecharWeb, s.id]);
+  // o que continua depois do conserto, e o que apareceu no lugar
+  const resta = () => { const k = new Set(c.veredito?.ficaram); return problemas(telas, c.api).filter((x) => k.has(x.id)); }, verUm = (k: string) => { const x = problemas(telas, c.api).find((y) => y.id === k); if (x) { if (x.soApi) verApi(x.api!); else ver(x.telas[0]); } };
   const daFoto = foto && telas.find((t) => t.chave === foto.chave);
   return (<>
     <div className="dg-corpo" ref={setCorpo} style={cob.esq || cob.dir ? { paddingLeft: cob.esq, paddingRight: cob.dir } : undefined} onKeyDown={(e) => { if (e.key === 'Escape' && (alvo || api)) { e.stopPropagation(); ver(veio); } }}>
       {!c.lida ? <Carregando texto="Lendo o que ficou da última vez" /> : <div className="dg-grade">
         <Quadro s={s} c={c} telas={telas} alvo={alvo} api={api} usam={usam} vez={vez} ver={ver} conferir={conferirUma} consertar={consertarTela} entrar={exemplo ? undefined : pedirEntrada}>
-          <Faixa s={s} c={c} telas={telas} linhas={linhas} agora={agora} prontas={prontas} voltar={voltar} cacar={(o) => comecar(s.id, o)} parar={() => pararCaca(s.id)} entrar={exemplo ? undefined : pedirEntrada} ligar={abrirLigar} conferir={olhar} />
+          <Faixa s={s} c={c} telas={telas} linhas={linhas} agora={agora} prontas={prontas} voltar={voltar} cacar={(o) => comecar(s.id, o)} parar={() => pararCaca(s.id)} entrar={exemplo ? undefined : pedirEntrada} ligar={abrirLigar} conferir={olhar} verUm={verUm} resta={{ mandar: () => consertar(resta()), olhar: () => { const a = alvosDoConserto(resta()); olhar(a.telas, a.apis); } }} />
           {!telas.length && !c.andando && <div className="dg-meio"><Estado tipo={c.aviso ? 'erro' : 'vazio'} titulo={c.aviso ? c.aviso.diz : 'Nenhuma tela aberta ainda.'} texto={c.aviso ? undefined : 'O trama abre cada tela do sistema e diz o que está quebrado.'} /></div>}
         </Quadro>
-        {telas.length > 0 && <PainelDebug s={s} c={c} telas={telas} linhas={linhas} alvo={alvo} api={api} veio={veio} agora={agora} ver={ver} verApi={verApi} ligar={abrirLigar} entrar={exemplo ? undefined : pedirEntrada} conferir={olhar} conferirApi={(quais) => olhar(NENHUMA, quais)} consertar={consertar} foto={(chave, n) => setFoto({ chave, n })} proposta={(r) => doPlano(s.id, () => setNova({ r, telas: [], quais: [], apis: [] }))} aoVivo={exemplo ? undefined : (url) => setWeb({ modo: 'ver', url })} />}
+        {telas.length > 0 && <PainelDebug s={s} c={c} telas={telas} linhas={linhas} alvo={alvo} api={api} veio={veio} agora={agora} ver={ver} verApi={verApi} ligar={abrirLigar} entrar={exemplo ? undefined : pedirEntrada} conferir={olhar} conferirApi={(quais) => olhar(NENHUMA, quais)} consertar={consertar} foto={(chave, n) => setFoto({ chave, n })} proposta={(r) => doPlano(s.id, () => setNova({ r }))} aoVivo={exemplo ? undefined : (url) => setWeb({ modo: 'ver', url })} />}
       </div>}
     </div>
     <AnimatePresence>{daFoto && <FotoGrande key="foto" id={s.id} t={daFoto} c={c} n={foto.n} onFechar={() => setFoto(null)} />}</AnimatePresence>
     <AnimatePresence>{web && <JanelaSistema key={web.modo} s={s} modo={web.modo} url={web.url} onFechar={fecharWeb} onEntrou={entrou} onSemEntrar={() => { fecharWeb(); comecar(s.id, { deFora: true }); }} />}</AnimatePresence>
     <AnimatePresence>{ligando && c.lida && <LigarApi key="api" s={s} c={c} telas={telas} onFechar={() => ligar(false)} onLigada={ligada} />}</AnimatePresence>
-    <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova.r} onFechar={() => setNova(null)} onCriada={(t) => { if (nova.r.proposta) propostaVirou(nova.r.proposta, t); else anotarConserto(s.id, t, nova.telas, nova.quais, nova.apis); setNova(null); notify('O agente começou. Acompanhe por aqui ou na Frota.', 'ok'); }} />}</AnimatePresence>
+    <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova.r} onFechar={() => setNova(null)} onCriada={(t) => { if (nova.r.proposta) propostaVirou(nova.r.proposta, t); else if (nova.alvos) void anotarConserto(s.id, t, nova.alvos); setNova(null); notify('O agente começou. Acompanhe por aqui ou na Frota.', 'ok'); }} />}</AnimatePresence>
   </>);
 }

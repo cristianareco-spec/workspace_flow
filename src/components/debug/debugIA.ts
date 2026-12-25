@@ -11,17 +11,19 @@
  */
 import { normPropostas, useFrotaIA } from '../../data/frotaIA';
 import { NOME_FROTA } from '../../data/agentesFrota';
+import { nomeDaRaiz } from '../../data/comecar';
 import { projetosDaFrota, useFrota } from '../../data/frotaStore';
 import { recusaDaIA } from '../../data/travas';
 import { desktop } from '../../platform';
 import { abertas, vistas } from '../../data/debug/passada';
+import { alvosDoConserto, confereSozinho, jaTentaram, naoBastaram } from '../../data/debug/conserto';
 import { tudoLimpo } from '../../data/debug/limpeza';
 import { juntarApis, nomeSaude, NOME_SAUDE, type Problema, type TelaPronta } from '../../data/debug/saude';
 import { deVerdade } from '../../data/debug/sistema';
 import { acharApi, acharSistema, acharTela, alvosIA, apiIA, conferidoApiIA, conferidoIA, DO_SISTEMA, numerar, pedidoConserto, problemasIA, refDaTela, refDoProblema, sistemaIA, sistemasIA, telaIA, telasQueHa, type Numeros } from '../../data/debug/texto';
 import { quemE } from '../../data/debug/quem';
 import type { Sistema } from '../../data/debug/tipos';
-import { alvosDoConserto, consertosDe } from './consertos';
+import { consertosDe } from './consertos';
 import { abrirDebug, cacar, conferir, corridaDe, lerCorrida, telasDe, useDebug } from './corrida';
 import { EXEMPLO } from './motorExemplo';
 
@@ -64,7 +66,9 @@ function andamento(s: Sistema, telas: TelaPronta[], num: Numeros) {
   const c = corridaDe(s.id), k = consertosDe(c.consertos, c.passada?.telas, useFrota.getState().lista, c.api), pr = problemasIA(telas, c.api), ref = (x: Problema) => refDoProblema(num, x.id);
   const ativos = pr.flatMap((x) => { const e = k.problemas.get(x.id); return e && e.estado !== 'pronto' ? [{ x, e }] : []; }), pedidos = new Set(useFrotaIA.getState().propostas.flatMap((p) => (p.debug?.sistema === s.id ? p.debug.quais : []))), propostos = pr.filter((x) => pedidos.has(x.id));
   const mexendo = ativos.map(({ x, e }) => `${ref(x)} · ${NOME_FROTA[e.agente]} ${e.estado === 'espera' ? 'espera a pessoa na Frota' : 'está consertando'}`), pronto = (m: typeof k.telas) => [...m].flatMap(([q, e]) => (e.estado === 'pronto' ? [q] : [])), falta = [...pronto(k.telas).map((q) => refDaTela(num, q)), ...pronto(k.apis)].filter(Boolean);
-  return { ocupados: new Set([...ativos.map(({ x }) => x.id), ...propostos.map((x) => x.id)]), diz: { ...(mexendo.length ? { em_conserto: mexendo } : {}), ...(propostos.length ? { conserto_proposto: propostos.map(ref) } : {}), ...(falta.length ? { falta_conferir: falta } : {}) } };
+  // o conserto entrou no projeto, a tela foi olhada depois, e o problema continua lá
+  const resistem = pr.flatMap((x) => { const n = k.problemas.has(x.id) ? 0 : naoBastaram(c.consertos, x, telas, c.api, useFrota.getState().lista).length; return n ? [`${ref(x)} · ${conta(n, 'conserto', 'consertos')}`] : []; });
+  return { ocupados: new Set([...ativos.map(({ x }) => x.id), ...propostos.map((x) => x.id)]), diz: { ...(mexendo.length ? { em_conserto: mexendo } : {}), ...(propostos.length ? { conserto_proposto: propostos.map(ref) } : {}), ...(falta.length ? { falta_conferir: falta } : {}), ...(c.esperando ? { confere_sozinho: 'O conserto acabou de entrar no projeto, e o trama confere sozinho em instantes. Chame ver_debug de novo daqui a pouco.' } : {}), ...(resistem.length ? { continua_depois_do_conserto: resistem } : {}) } };
 }
 /** O que está acontecendo agora, e o que só a pessoa resolve. */
 function agora(s: Sistema): Rec {
@@ -104,11 +108,11 @@ async function consertar(args: Rec, via: Via): Promise<Saida> {
   if (!lidos.length || ruins.length) throw new Error(`${ruins.length ? `Não há ${ruins.join(', ')}. ` : ''}Diga os números que vieram em ver_debug: ${deAgora()}.`);
   if (idos.length) throw new Error(`${idos.join(', ')} não ${idos.length > 1 ? 'aparecem' : 'aparece'} mais: já ${idos.length > 1 ? 'foram resolvidos' : 'foi resolvido'}. Os de agora: ${deAgora()}.`);
   const quais = [...new Set(lidos.map((l) => l.x!))], { ocupados } = andamento(s, telas, num), ja = quais.filter((x) => ocupados.has(x.id)).map(ref); if (ja.length) throw new Error(`${ja.join(', ')} já ${ja.length > 1 ? 'estão' : 'está'} numa proposta ou com um agente. Veja em ver_debug.`);
-  const todos = projetosDaFrota(), nome = txt(args.projeto) || (s.root ? todos.find(([r]) => r === s.root)?.[1] ?? '' : '');
-  // sem dizer o projeto e sem saber qual é, a pessoa escolhe: a IA não adivinha onde mexer
-  const [p] = normPropostas({ projeto: nome, tarefas: [{ titulo: quais.length === 1 ? quais[0].achado.titulo : `${quais[0].achado.titulo} e mais ${quais.length - 1}`, pedido: pedidoConserto(s, telas, quais), agente: args.agente }] }, nome ? todos : [], Date.now());
+  // o sistema deste computador já diz a pasta dele, mesmo que a Frota nunca tenha trabalhado nela. Sem isso e sem a IA dizer o projeto, a pessoa escolhe: ninguém adivinha onde mexer
+  const pedido = txt(args.projeto), dele = s.root ? [[s.root, nomeDaRaiz(s.root)] as [string, string]] : [], nome = pedido || (dele[0]?.[1] ?? ''), todos = pedido ? projetosDaFrota() : dele;
+  const [p] = normPropostas({ projeto: nome, tarefas: [{ titulo: quais.length === 1 ? quais[0].achado.titulo : `${quais[0].achado.titulo} e mais ${quais.length - 1}`, pedido: pedidoConserto(s, telas, quais, jaTentaram(corridaDe(s.id).consertos, quais, telas, corridaDe(s.id).api, useFrota.getState().lista)), agente: args.agente }] }, nome ? todos : [], Date.now());
   useFrotaIA.getState().propor([{ ...p, debug: { sistema: s.id, ...alvosDoConserto(quais) } }]);
-  return { output: { proposta: p.titulo, problemas: quais.map(ref), projeto: p.projeto || 'a pessoa escolhe', proximo_passo: 'A proposta está no Debug e na Frota. A pessoa começa, ajusta ou dispensa. Quando o conserto estiver no projeto, chame conferir_debug com os mesmos números.' }, summary: `Propôs o conserto de ${conta(quais.length, 'problema', 'problemas')}` };
+  return { output: { proposta: p.titulo, problemas: quais.map(ref), projeto: p.projeto || 'a pessoa escolhe', proximo_passo: `A proposta está no Debug e na Frota. A pessoa começa, ajusta ou dispensa. ${confereSozinho(s) ? 'Quando o conserto entrar no projeto, o trama confere sozinho: veja em ver_debug.' : 'Quando o conserto estiver no projeto, chame conferir_debug com os mesmos números.'}` }, summary: `Propôs o conserto de ${conta(quais.length, 'problema', 'problemas')}` };
 }
 
 async function conferirDeNovo(args: Rec, via: Via, de?: string): Promise<Saida> {

@@ -11,6 +11,7 @@ import { MAX_PEDIDO } from '../frota.ts';
 import { chaveTela } from '../mapear.ts';
 import { lugarCurto, seg } from './achados.ts';
 import { achadosApi, conferidoApi } from './api.ts';
+import type { Entrada } from './conserto.ts';
 import { porqueNao } from './descricao.ts';
 import { textoIA as linha, urlIA } from './limpeza.ts';
 import { conferido, contasApi, juntarApis, limitesDe, NOME_SAUDE, nomeSaude, problemas, resumoDe, rotaDe, saudeApi, type LinhaApi, type Problema, type TelaPronta } from './saude.ts';
@@ -65,9 +66,9 @@ const comRef = (num: Numeros, t: TelaPronta) => [refDaTela(num, t.chave), nomeIA
 /** "Erro no programa" vira "erro no programa" no meio da frase; "API que falha" continua como está. */
 const minusculo = (t: string) => (/^\p{Lu}[\p{Ll} ]/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 /** A primeira linha do pedido, que vira o nome da tarefa na Frota: a tela e o problema dela. */
-function nomeDoConserto(s: Pick<Sistema, 'nome'>, por: Map<string, TelaPronta>, quais: Problema[]): string {
-  if (quais.length !== 1) return corta(`Consertar ${quais.length} problemas em ${linha(s.nome, 50)}`, 80);
-  const [{ achado, telas, soApi, api }] = quais, t = por.get(telas[0]), onde = soApi ? corta(linha(api!), 34) : telas.length > 1 ? `${telas.length} telas` : t ? corta(nomeIA(t), 34) : linha(s.nome, 34); return corta(`Consertar ${onde}: ${minusculo(achado.titulo)}`, 80);
+function nomeDoConserto(s: Pick<Sistema, 'nome'>, por: Map<string, TelaPronta>, quais: Problema[], outraVez: boolean): string {
+  const acao = outraVez ? 'Consertar de novo' : 'Consertar'; if (quais.length !== 1) return corta(`${acao} ${quais.length} problemas em ${linha(s.nome, 50)}`, 80);
+  const [{ achado, telas, soApi, api }] = quais, t = por.get(telas[0]), onde = soApi ? corta(linha(api!), 34) : telas.length > 1 ? `${telas.length} telas` : t ? corta(nomeIA(t), 34) : linha(s.nome, 34); return corta(`${acao} ${onde}: ${minusculo(achado.titulo)}`, 80);
 }
 /** Quanto de cada problema vai no pedido. Com muitos, menos prova de cada um: melhor o agente saber de todos do que tudo de alguns. */
 type Tamanho = { provas: number; telas: number; letras: number; /** Sem isto, só o endereço de cada tela. */ nomes?: true; /** O arquivo e o que se vê. */ lugar?: true };
@@ -77,10 +78,16 @@ function umItem(p: Problema, por: Map<string, TelaPronta>, q: Tamanho): string {
   return [`${a.titulo} [${PESO[a.peso]}]`, ...(p.soApi ? [`Chamada: ${linha(p.api!, 200)}`, ...(telas.length && q.nomes ? [`Telas que usam: ${l}`] : [])] : [`Tela${p.telas.length > 1 ? 's' : ''}: ${l}`, ...(p.api && q.lugar ? [`Chamada da API: ${linha(p.api, 200)}`] : [])]),
     ...(a.efeito && q.lugar ? [`O que se vê: ${a.efeito}`] : []), ...(vistos.length && (!a.prova.length || a.regra === 'api-forma') ? [`O que se vê: ${vistos.slice(0, q.telas).map((t) => `“${t}”`).join(', ')}`] : []), ...(a.lugar && q.lugar ? [`Onde, no arquivo que o navegador recebeu: ${linha(lugarCurto(a.lugar), q.letras)}`] : []), ...a.prova.slice(0, q.provas).map((x) => `Prova: ${linha(x, q.letras)}`)].join('\n');
 }
-/** O pedido de conserto, pronto para a Frota: o que está errado, como ver, a prova e o jeito de trabalhar. Cabe sempre numa proposta. */
-export function pedidoConserto(s: Pick<Sistema, 'nome' | 'url'>, telas: TelaPronta[], quais: Problema[]): string {
+/** O que contar a quem vai tentar de novo: o que já entrou no projeto para isto, e como ver. Num ambiente de fora, o conserto pode só não ter sido publicado ainda. */
+function jaTentaram(antes: Entrada[], aqui: boolean): string {
+  if (!antes.length) return ''; const n = antes.length, um = n === 1, l = antes.slice(-3).map((e) => e.commit).filter((c) => /^[0-9a-f]{7,40}$/i.test(c)).map((c) => c.slice(0, 7));
+  const ver = l.length ? ` Veja o que ${um ? 'ele mudou' : 'eles mudaram'}: ${l.map((c) => `git diff ${c}^1 ${c}`).join(', ')}.` : '', comeco = um ? 'Um conserto já entrou no projeto para isto' : `${n} consertos já entraram no projeto para isto`;
+  return `\n\n${comeco}, e ${aqui ? `${um ? 'não bastou' : 'não bastaram'}: o trama conferiu de novo depois, e o problema continua.${ver} Descubra por que não resolveu antes de mexer, e não repita o mesmo caminho.` : `${um ? 'pode ainda não ter chegado' : 'podem ainda não ter chegado'} neste ambiente.${ver} Se o código de agora já resolve, diga isso e não mude nada.`}`;
+}
+/** O pedido de conserto, pronto para a Frota: o que está errado, como ver, a prova e o jeito de trabalhar. Cabe sempre numa proposta. `antes`: os consertos que já entraram no projeto para isto. */
+export function pedidoConserto(s: Pick<Sistema, 'nome' | 'url'> & { ambiente?: Sistema['ambiente'] }, telas: TelaPronta[], quais: Problema[], antes: Entrada[] = []): string {
   const por = new Map(telas.map((t) => [t.chave, t])), um = quais.length === 1, tela = quais.some((p) => !p.soApi), chamada = quais.some((p) => p.soApi);
-  const comeco = `${nomeDoConserto(s, por, quais)}\n\nO Debug do trama achou isto em “${linha(s.nome, 60)}” (${urlIA(s.url)}). ${DO_SISTEMA}`;
+  const comeco = `${nomeDoConserto(s, por, quais, antes.length > 0)}\n\nO Debug do trama achou isto em “${linha(s.nome, 60)}” (${urlIA(s.url)}). ${DO_SISTEMA}${jaTentaram(antes, s.ambiente === 'maquina')}`;
   const fim = `Como fazer:\n- Veja o problema acontecer antes de mexer: ${tela ? `abra a tela${chamada ? ', ou faça a mesma chamada,' : ''} e confira a mesma prova` : 'faça a mesma chamada e confira a mesma resposta'}.\n- Ache a causa, e não só o sintoma. Se ${um ? `a causa atinge outras ${tela ? 'telas' : 'chamadas'}` : 'dois têm a mesma causa'}, conserte uma vez, na origem.\n- Se o projeto tem testes, escreva primeiro um que falhe por causa do problema. Depois conserte e rode todos.\n- Não mude o que não está nesta lista.\n- No fim, diga em português simples o que era, o que mudou e como você conferiu.`;
   const cabe = MAX_PEDIDO - comeco.length - fim.length - 90, junta = (l: string[]) => l.map((x, i) => `${um ? '' : `${i + 1}. `}${x}`).join('\n\n');
   let itens: string[] = []; for (const q of TAMANHOS) { itens = quais.map((p) => umItem(p, por, q)); if (junta(itens).length <= cabe) break; }
