@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -144,5 +144,51 @@ jobs:
         with:
           name: fotos-telas-windows
           path: fotos-telas
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # O Debug (0.44): as regras, o cofre cifrado do Windows, a janela escondida que visita, e o caminho inteiro no app.
+  debug:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # O que pode sair e o que fica preso, e as conclusões. Sem navegador.
+      - run: node tests/debug-regras-0.44.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/debug-cerebro-0.44.mjs
+      # A chave do cofre fica com o próprio Windows (DPAPI): aqui o que foi visto vai mesmo para o disco, cifrado.
+      - if: ${{ !cancelled() }}
+        run: node tests/debug-cofre-0.44.mjs
+      # A janela escondida, com páginas feitas para enganar: não grava, não sai do sistema, não encerra a sessão.
+      - if: ${{ !cancelled() }}
+        run: node tests/debug-janela-0.44.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/debug-motor-0.44.mjs
+      - if: ${{ !cancelled() }}
+        run: npx vite build
+      # Só para dirigir o app: não entra no projeto nem baixa navegador.
+      - if: ${{ !cancelled() }}
+        run: npm install --no-save --ignore-scripts playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      - if: ${{ !cancelled() }}
+        run: mkdir fotos-debug
+      # Um projeto no ar, da aba Telas ao conserto conferido; um sistema com senha; a IA de fora; fechar e abrir de novo.
+      - if: ${{ !cancelled() }}
+        run: node tests/debug-app-0.44.mjs fotos-debug
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-debug-windows
+          path: fotos-debug
           retention-days: 7
           if-no-files-found: ignore

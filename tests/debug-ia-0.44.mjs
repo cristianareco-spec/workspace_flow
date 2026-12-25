@@ -60,7 +60,7 @@ try {
     eq(await t.chamadas('criar'), [], 'nada começou sozinho');
     const card = p.locator('.dg-propostas .fr-proposta'); await card.waitFor(); await espera(500); await foto(t, 'ia-propos');
     ok(/A IA propôs um conserto/.test(await p.locator('.dg-propostas').innerText()) && /a IA propôs o conserto/.test(await p.locator('.dg-pb', { hasText: 'Erro no programa' }).first().innerText()), 'a proposta aparece no próprio Debug, junto do problema', await p.locator('.dg-pb').allInnerTexts());
-    ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Conserte'), 'o pedido, que tem o que foi visto no sistema, não fica no armazenamento do navegador');
+    ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Debug do trama achou'), 'o pedido, que tem o que foi visto no sistema, não fica no armazenamento do navegador');
 
     await card.locator('.btn.p').click(); const jan = p.locator('.fr-nova'); await jan.waitFor(); const texto = await jan.locator('textarea').inputValue(); await foto(t, 'ia-ler-e-comecar');
     ok(texto.length > 200 && /clientes/.test(texto), 'a pessoa lê o pedido inteiro antes de começar', texto.slice(0, 200));

@@ -15,15 +15,22 @@ const PESO = { quebra: 'quebrado', atencao: 'atenção', dica: 'pode melhorar' }
 const linha = (t: string, n = 300) => t.replace(/\s+/g, ' ').trim().slice(0, n);
 const corta = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
+/** "Erro no programa" vira "erro no programa" no meio da frase; "API que falha" continua como está. */
+const minusculo = (t: string) => (/^\p{Lu}[\p{Ll} ]/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+/** A primeira linha do pedido, que vira o nome da tarefa na Frota: a tela e o problema dela. */
+function nomeDoConserto(s: Pick<Sistema, 'nome'>, por: Map<string, TelaPronta>, quais: Problema[]): string {
+  if (quais.length !== 1) return corta(`Consertar ${quais.length} problemas em ${linha(s.nome, 50)}`, 80);
+  const [{ achado, telas }] = quais, t = por.get(telas[0]), onde = telas.length > 1 ? `${telas.length} telas` : t ? corta(nomeIA(t), 34) : linha(s.nome, 34); return corta(`Consertar ${onde}: ${minusculo(achado.titulo)}`, 80);
+}
 /** O pedido de conserto, pronto para a Frota: o que está errado, como ver, a prova e o jeito de trabalhar. */
 export function pedidoConserto(s: Pick<Sistema, 'nome' | 'url'>, telas: TelaPronta[], quais: Problema[]): string {
   const por = new Map(telas.map((t) => [t.chave, t])), um = quais.length === 1;
   const itens = quais.map((p, i) => {
-    const a = p.achado, onde = p.telas.slice(0, 6).map((c) => por.get(c)).filter((t) => !!t).map((t) => `${linha(t.nome, 60)} (${linha(rotaDe(t), 120)})`), mais = p.telas.length - onde.length, vistos = a.itens.map((x) => linha(x.t, 160)).filter(Boolean);
+    const a = p.achado, onde = p.telas.slice(0, 6).map((c) => por.get(c)).filter((t) => !!t).map((t) => `${nomeIA(t)} (${linha(rotaDe(t), 120)})`), mais = p.telas.length - onde.length, vistos = a.itens.map((x) => linha(x.t, 160)).filter(Boolean);
     return [`${um ? '' : `${i + 1}. `}${a.titulo} [${PESO[a.peso]}]`, `Tela${p.telas.length > 1 ? 's' : ''}: ${onde.join(', ')}${mais > 0 ? ` e mais ${mais}` : ''}`, ...(a.efeito ? [`O que se vê: ${a.efeito}`] : []), ...(vistos.length && !a.prova.length ? [`O que se vê: ${vistos.slice(0, 6).map((t) => `“${t}”`).join(', ')}`] : []), ...(a.lugar ? [`Onde, no arquivo que o navegador recebeu: ${lugarCurto(a.lugar)}`] : []), ...a.prova.slice(0, 8).map((x) => `Prova: ${linha(x)}`)].join('\n');
   });
   let corpo = itens.join('\n\n'); if (corpo.length > MAX_PEDIDO) corpo = `${corpo.slice(0, MAX_PEDIDO)}…`;
-  return `${um ? 'Conserte este problema' : `Conserte estes ${quais.length} problemas`} que o Debug do trama achou em “${linha(s.nome, 60)}” (${s.url}).\n\n${corpo}\n\nComo fazer:\n- Veja o problema acontecer antes de mexer: abra a tela e confira a mesma prova.\n- Ache a causa, e não só o sintoma. Se ${um ? 'a causa atinge outras telas' : 'dois têm a mesma causa'}, conserte uma vez, na origem.\n- Se o projeto tem testes, escreva primeiro um que falhe por causa do problema. Depois conserte e rode todos.\n- Não mude o que não está nesta lista.\n- No fim, diga em português simples o que era, o que mudou e como você conferiu.\n\n${DO_SISTEMA}`;
+  return `${nomeDoConserto(s, por, quais)}\n\nO Debug do trama achou isto em “${linha(s.nome, 60)}” (${s.url}).\n\n${corpo}\n\nComo fazer:\n- Veja o problema acontecer antes de mexer: abra a tela e confira a mesma prova.\n- Ache a causa, e não só o sintoma. Se ${um ? 'a causa atinge outras telas' : 'dois têm a mesma causa'}, conserte uma vez, na origem.\n- Se o projeto tem testes, escreva primeiro um que falhe por causa do problema. Depois conserte e rode todos.\n- Não mude o que não está nesta lista.\n- No fim, diga em português simples o que era, o que mudou e como você conferiu.\n\n${DO_SISTEMA}`;
 }
 
 /* ---------- a leitura da IA ---------- */
