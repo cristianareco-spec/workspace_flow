@@ -12,6 +12,7 @@ const NUNCA: [IconName, string, string][] = [
   ['eye', 'Só olha', 'Não aperta botão, não preenche campo e não apaga nada.'],
   ['key', 'Não vê a sua senha', 'Você digita na página do sistema. O trama não lê nem guarda.'],
   ['hand', 'Segura o que grava', 'Pedido que parece gravar, apagar ou sair não chega ao sistema.'],
+  ['plug', 'Da API, só busca', 'Faz só pedidos que leem, e só no endereço dela. A resposta é conferida e jogada fora.'],
   ['globe', 'Pede a sua palavra', 'O sistema de verdade só é olhado quando você confirma, a cada passada.'],
   ['spark', 'Protege o que a IA lê', 'Senha, chave, e-mail, telefone e documento saem antes. Foto não vai. Um nome escrito na tela pode ir.'],
 ];

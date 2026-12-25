@@ -129,12 +129,17 @@ export function ligar(d: Descricao, base: string, onde: string, lida = 0): ApiLi
   const { servidores: _s, chamadas, ...r } = d, b = barra(base), pre = barra(new URL(b).pathname);
   return { ...r, onde, lida, base: b, chamadas: chamadas.map((c) => { const caminho = pre + c.caminho; return { ...c, caminho, nome: `${c.metodo} ${caminho.replace(PARAM, ':$1')}` }; }), respostas: {} };
 }
-const prontos = new WeakMap<ChamadaApi[], { c: ChamadaApi; re: RegExp }[]>();
+/** O caminho de volta: a descrição de uma API já ligada, para ligar em outro endereço sem ler o arquivo de novo. */
+export function soltar(a: ApiLigada): Descricao {
+  const { onde: _o, lida: _l, base, respostas: _r, conferida: _c, fim: _f, chamadas, ...r } = a, pre = barra(new URL(base).pathname);
+  return { ...r, servidores: [base], chamadas: chamadas.map((c) => ({ ...c, nome: '', caminho: pre && c.caminho.startsWith(`${pre}/`) ? c.caminho.slice(pre.length) : c.caminho })) };
+}
+const prontos = new WeakMap<ChamadaApi[], { l: { c: ChamadaApi; re: RegExp }[]; /** O que cada endereço já deu: a tela pergunta isto a cada resposta que chega. */ ja: Map<string, ChamadaApi | undefined> }>();
 /** A chamada da descrição que atende este pedido. Entre "/clientes/novos" e "/clientes/{id}", ganha a mais exata. */
 export function chamadaDe(api: Pick<ApiLigada, 'base' | 'chamadas'>, metodo: string, url: string): ChamadaApi | undefined {
-  const u = urlDe(url); if (!u || u.origin !== urlDe(api.base)?.origin || u.pathname.length > 2000) return undefined;
-  let l = prontos.get(api.chamadas); if (!l) prontos.set(api.chamadas, l = api.chamadas.map((c) => ({ c, re: new RegExp(`^${molde(c.caminho)}/?$`) })).sort((a, b) => letras(b.c.caminho) - letras(a.c.caminho)));
-  return l.find((x) => x.c.metodo === metodo && x.re.test(u.pathname))?.c;
+  let p = prontos.get(api.chamadas); if (!p) prontos.set(api.chamadas, p = { ja: new Map(), l: api.chamadas.map((c) => ({ c, re: new RegExp(`^${molde(c.caminho)}/?$`) })).sort((a, b) => letras(b.c.caminho) - letras(a.c.caminho)) });
+  const k = `${api.base} ${metodo} ${url}`; if (p.ja.has(k)) return p.ja.get(k);
+  const u = urlDe(url), c = !u || u.origin !== urlDe(api.base)?.origin || u.pathname.length > 2000 ? undefined : p.l.find((x) => x.c.metodo === metodo && x.re.test(u.pathname))?.c; p.ja.set(k, c); return c;
 }
 /** Por que esta chamada não é feita. `grava`: mudaria alguma coisa. `acao`: parece sair, apagar ou baixar. */
 export const porqueNao = (c: ChamadaApi): '' | 'grava' | 'acao' => (c.metodo !== 'GET' ? 'grava' : perigoso('', `http://x${c.caminho.replace(/%/g, '')}`) ? 'acao' : '');

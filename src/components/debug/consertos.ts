@@ -3,8 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { situacao } from '../../data/frota';
 import { useFrota } from '../../data/frotaStore';
 import type { TelaDebug } from '../../data/debug/passada';
+import type { Problema } from '../../data/debug/saude';
+import type { ApiLigada } from '../../data/debug/tipos';
 import type { AgenteFrota, TarefaFrota } from '../../platform';
 import { useDebug, type Conserto } from './corrida';
+
+/** O que um pedido de conserto atinge: as telas e as chamadas que provam, depois, que ele deu certo. O que só a API mostrou se confere pela chamada. */
+export const alvosDoConserto = (quais: Problema[]) => ({ telas: [...new Set(quais.flatMap((x) => (x.soApi ? [] : x.telas)))], apis: [...new Set(quais.flatMap((x) => x.api ?? []))], quais: quais.map((x) => x.id) });
 
 /** `consertando`: o agente trabalha. `espera`: ele precisa da pessoa na Frota. `pronto`: já entrou no projeto, e falta conferir. */
 export type EstadoConserto = { tarefa: string; agente: AgenteFrota; estado: 'consertando' | 'espera' | 'pronto' };
@@ -26,16 +31,19 @@ export function useConserto(id: string, chave: string): EstadoConserto | null {
   const x = useDebug((s) => s.corridas[id]?.consertos.findLast((y) => y.telas.includes(chave))), viu = useDebug((s) => s.corridas[id]?.passada?.telas.find((t) => t.chave === chave)?.prova?.quando ?? 0), t = useFrota((s) => (x && !doExemplo(x) ? s.lista.find((y) => y.id === x.tarefa) : undefined));
   useBatida(falta(x)); return x ? estadoDe(x, viu, t) : null;
 }
-export type ConsertosDoSistema = { telas: Map<string, EstadoConserto>; problemas: Map<string, EstadoConserto> };
-/** O mesmo, para o sistema inteiro: por tela, e por problema pedido. */
-export function consertosDe(consertos: Conserto[] | undefined, telas: TelaDebug[] | undefined, lista: TarefaFrota[]): ConsertosDoSistema {
-  const r: ConsertosDoSistema = { telas: new Map(), problemas: new Map() }, viu = new Map((telas ?? []).map((t) => [t.chave, t.prova?.quando ?? 0])), por = new Map(lista.map((t) => [t.id, t]));
-  for (const x of consertos ?? []) { const l = x.telas.flatMap((c) => { const e = estadoDe(x, viu.get(c) ?? 0, por.get(x.tarefa)); if (e) r.telas.set(c, e); return e ? [e] : []; }); if (l.length) for (const q of x.quais ?? []) r.problemas.set(q, l[0]); }
+export type ConsertosDoSistema = { telas: Map<string, EstadoConserto>; /** Por chamada da API. */ apis: Map<string, EstadoConserto>; problemas: Map<string, EstadoConserto> };
+/** O mesmo, para o sistema inteiro: por tela, por chamada da API e por problema pedido. */
+export function consertosDe(consertos: Conserto[] | undefined, telas: TelaDebug[] | undefined, lista: TarefaFrota[], api?: ApiLigada | null): ConsertosDoSistema {
+  const r: ConsertosDoSistema = { telas: new Map(), apis: new Map(), problemas: new Map() }, chama = new Set(api?.chamadas.map((c) => c.nome)), viu = new Map((telas ?? []).map((t) => [t.chave, t.prova?.quando ?? 0])), por = new Map(lista.map((t) => [t.id, t]));
+  for (const x of consertos ?? []) {
+    const ve = (onde: Map<string, EstadoConserto>, quando: (k: string) => number) => (k: string) => { const e = estadoDe(x, quando(k), por.get(x.tarefa)); if (e) onde.set(k, e); return e ? [e] : []; };
+    const l = [...x.telas.flatMap(ve(r.telas, (k) => viu.get(k) ?? 0)), ...(x.apis ?? []).filter((k) => chama.has(k)).flatMap(ve(r.apis, (k) => api?.respostas[k]?.quando ?? 0))]; if (l.length) for (const q of x.quais ?? []) r.problemas.set(q, l[0]);
+  }
   return r;
 }
 export function useConsertos(id: string): ConsertosDoSistema {
-  const consertos = useDebug((s) => s.corridas[id]?.consertos), telas = useDebug((s) => s.corridas[id]?.passada?.telas), lista = useFrota((s) => s.lista), batida = consertos?.filter((x) => falta(x) > 0).length ?? 0;
+  const consertos = useDebug((s) => s.corridas[id]?.consertos), telas = useDebug((s) => s.corridas[id]?.passada?.telas), api = useDebug((s) => s.corridas[id]?.api), lista = useFrota((s) => s.lista), batida = consertos?.filter((x) => falta(x) > 0).length ?? 0;
   useBatida(consertos?.map(falta).filter((ms) => ms > 0).sort((a, b) => a - b)[0] ?? 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `batida`: um conserto do exemplo terminou
-  return useMemo(() => consertosDe(consertos, telas, lista), [consertos, telas, lista, batida]);
+  return useMemo(() => consertosDe(consertos, telas, lista, api), [consertos, telas, lista, api, batida]);
 }

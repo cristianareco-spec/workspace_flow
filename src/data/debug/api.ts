@@ -33,6 +33,11 @@ export function achadosApi(c: Pick<ChamadaApi, 'nome' | 'fechada'>, r: RespostaA
   return out;
 }
 
+/** Numa chamada sem problema, o que foi conferido. */
+export function conferidoApi(c: Pick<ChamadaApi, 'forma'>, r: RespostaApi): string[] {
+  return [`Respondeu ${r.status} em ${seg(r.ms)}.`, ...(c.forma && r.tamanho && !r.difere?.length ? ['Os campos batem com a descrição.'] : []), ...(r.aberta === false ? ['Sem entrada nenhuma ela recusa: está fechada, como devia.'] : [])];
+}
+
 export type JeitoApi = { /** Quantos pedidos ao mesmo tempo. */ vias: number; /** Descanso entre um e outro (ms). */ pausa?: number; vale: () => boolean; agora?: () => number; /** O motivo, na voz do trama. */ porque?: (e: unknown) => string };
 const descansa = (ms: number) => new Promise((r) => { setTimeout(r, ms); }), encerrou = (e: unknown) => /A visita parou/.test(String((e as Error)?.message ?? e));
 const graves = (l: Achado[]) => l.filter((a) => a.peso !== 'dica');
@@ -41,13 +46,13 @@ const graves = (l: Achado[]) => l.filter((a) => a.peso !== 'dica');
  * Confere a API inteira, ou só estas chamadas. Primeiro as que não dependem de registro: a lista de clientes mostra um cliente, e
  * é ele que a ficha abre depois. Para quando ela cai, quando pede para esperar e quando nada abre sem entrar.
  */
-export async function andarApi(chamar: (c: ChamadaApi, url: string) => Promise<VeioApi>, comeco: ApiLigada, nomes: string[] | undefined, { vistos }: Pick<Sabe, 'vistos'>, j: JeitoApi, poe: (a: ApiLigada, chamando: string[]) => void): Promise<ApiLigada> {
-  const sabe: Sabe = { vistos, ids: {} }, agora = j.agora ?? Date.now, quais = comeco.chamadas.filter((c) => !porqueNao(c) && (!nomes || nomes.includes(c.nome))), indo = new Set<string>(), foram = new Set<string>();
-  let a: ApiLigada = { ...comeco, fim: '' }, fim: FimApi = '', caiu = 0, recusadas = 0, abriram = 0;
-  const muda = (n: Partial<ApiLigada>) => { a = { ...a, ...n }; poe(a, [...indo]); }, valores = (c: ChamadaApi) => (c.pede ?? []).filter((p) => p.em === 'caminho').length;
+export async function andarApi(chamar: (c: ChamadaApi, url: string) => Promise<VeioApi>, comeco: ApiLigada, nomes: string[] | undefined, { vistos, ids = {} }: { vistos: string[]; /** Guarda aqui o que as listas mostram: quem continua depois não precisa pedir de novo. */ ids?: Sabe['ids'] }, j: JeitoApi, poe: (a: ApiLigada, chamando: string[], conta: { foram: number; de: number }) => void): Promise<ApiLigada> {
+  const sabe: Sabe = { vistos, ids }, agora = j.agora ?? Date.now, quais = comeco.chamadas.filter((c) => !porqueNao(c) && (!nomes || nomes.includes(c.nome))), indo = new Set<string>(), foram = new Set<string>();
+  let a: ApiLigada = { ...comeco, fim: '' }, fim: FimApi = '', caiu = 0, recusadas = 0, abriram = 0, de = quais.length;
+  const diz = () => poe(a, [...indo], { foram: foram.size, de }), muda = (n: Partial<ApiLigada>) => { a = { ...a, ...n }; diz(); }, valores = (c: ChamadaApi) => (c.pede ?? []).filter((p) => p.em === 'caminho').length;
   const uma = async (c: ChamadaApi) => {
-    const velha = comeco.respostas[c.nome], e = nomes && velha?.url ? { url: velha.url, de: velha.de } : enderecoDa(c, a, sabe); if ('falta' in e) return;
-    indo.add(c.nome); poe(a, [...indo]);
+    const velha = comeco.respostas[c.nome], e = nomes && velha?.url ? { url: velha.url, de: velha.de } : enderecoDa(c, a, sabe); if ('falta' in e) { de--; return; }
+    indo.add(c.nome); diz();
     try {
       const { ids, ...r } = await chamar(c, e.url); if (!j.vale() || fim) return;
       if (r.status === 429) { fim = 'limite'; return; }
@@ -69,7 +74,11 @@ export async function andarApi(chamar: (c: ChamadaApi, url: string) => Promise<V
   }
   if (!j.vale()) fim ||= 'parada'; if (!fim && recusadas && !abriram) fim = 'entrar';
   const r = { ...a.respostas };
-  if (fim === 'entrar') for (const k of foram) if (pedeEntrada(r[k])) delete r[k]; // falta a entrada: é um aviso só, e não um defeito em cada chamada
+  // parou porque falta a entrada, ou porque a API saiu do ar: é um aviso só, e não um defeito em cada chamada. O que já se sabia dela volta
+  const daParada = (x?: RespostaApi) => !!x && (fim === 'entrar' ? pedeEntrada(x) : fim === 'caiu' && !!x.erro && x.erro !== 'SEM_RESPOSTA');
+  for (const k of foram) if (daParada(r[k])) { const era = comeco.respostas[k]; if (era && !daParada(era)) r[k] = era; else delete r[k]; }
   if (!fim && !nomes) for (const k of Object.keys(r)) if (!foram.has(k)) delete r[k];
-  muda({ respostas: r, fim, ...(foram.size && !nomes ? { conferida: agora() } : {}) }); return a;
+  // quem continua uma conferência parada fecha a conta quando não resta nada que dê para chamar
+  const resta = () => comeco.chamadas.some((c) => !porqueNao(c) && !r[c.nome] && 'url' in enderecoDa(c, a, sabe));
+  muda({ respostas: r, fim, ...(foram.size && !fim && (!nomes || (!comeco.conferida && !resta())) ? { conferida: agora() } : {}) }); return a;
 }

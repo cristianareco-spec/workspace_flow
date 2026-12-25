@@ -88,7 +88,7 @@ await st((s) => { s.apagarRitual('ri1'); s.salvarRitual({ id: 'ri2', nome: 'Bom 
 await passar(manha - 60000); ok(!(await doRitual('ri2')).length, 'antes da hora não roda');
 await passar(manha); await passar(manha + 30000);
 ts = await doRitual('ri2');
-ok(ts.length === 1 && /Resumo de .+(feira|sábado|domingo)/.test(ts[0].pedido), 'na hora marcada roda uma vez: ' + JSON.stringify(ts));
+ok(ts.length === 1 && /Resumo de (.+-feira|sábado|domingo)$/.test(ts[0].pedido), 'na hora marcada roda uma vez: ' + JSON.stringify(ts));
 await espera((id) => window.T(id)?.status === 'esperando', ts[0].id, 'só com objetivo, para no plano');
 await st((s) => s.demitirNovelo('nz'));
 await passar(manha + 86400000);

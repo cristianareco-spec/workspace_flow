@@ -81,6 +81,45 @@ try {
     eq(t.erros, [], 'sem erro no console'); await t.fecha();
   }
 
+  /* ---------- a API que a pessoa ligou ---------- */
+  if (caso('api')) {
+    console.log('\nA API do sistema');
+    const t = await abre({ debug: { sistemas: [S], visita: 20 }, onde: '/debug?s=loja' }), { p } = t, ia = iaDe(p), faixa = p.locator('.dg-faixa'), chamou = async () => (await t.chamadas('debug.apiChamar')).map(([u]) => new URL(u).pathname), visitas = () => p.evaluate(() => window.__f.debug.visitas.length);
+    await ia('conferir_debug', { tudo: true }); let r = await ia('ver_debug'); ok(!('api' in r) && r.problemas.length === 8, 'sem a API ligada, a leitura é a de sempre', r.api);
+    r = await ia('ver_debug', { api: '/api/relatorio' }); ok(r.situacao === 'Quebrada' && /^500 em/.test(r.pior_resposta_nas_telas ?? '') && r.telas?.length === 1, 'uma chamada que uma tela fez ela já vê por dentro', r);
+    r = await ia('ver_debug', { api: 'GET /api/cupons' }); ok(/não está ligada/.test(r._erro ?? '') && /Quem liga é a pessoa/.test(r._erro ?? ''), 'a que nenhuma tela fez depende da API, e quem liga é a pessoa', r); eq(await t.chamadas('debug.apiLer'), [], 'a IA não procura a API sozinha');
+
+    await p.getByRole('button', { name: 'Ligar a API' }).first().click(); const f = p.getByRole('dialog', { name: 'Ligar a API' }); await f.getByText('Achei “API da loja”').waitFor(); await f.getByRole('button', { name: 'Ligar e conferir' }).click(); await faixa.getByText(/Conferindo a API: \d+ de/).waitFor();
+    r = await ia('ver_debug'); ok(/^Conferindo a API: \d+ de 1[12] chamadas/.test(r.andamento ?? ''), 'no meio da conferência, ela sabe em que pé está', r.andamento); r = await ia('conferir_debug', { tudo: true }); ok(/já está/.test(r._erro ?? ''), 'e não começa outra por cima', r);
+    await faixa.getByText(/11 chamadas vistas/).waitFor(); r = await ia('ver_debug');
+    eq([r.problemas.length, r.api?.nome, r.api?.conferidas, r.api?.nao_conferidas], [12, 'API da loja (OpenAPI)', '11: 5 boas, 4 com atenção, 2 quebradas', '1 sem um valor para chamar, 3 gravam, 1 parece executar uma ação'], 'depois, ela recebe a saúde da API junto da das telas'); ok(JSON.stringify(r).length < 9000, 'ainda em pouco texto', JSON.stringify(r).length); console.log(`        (treze telas e a API: ${JSON.stringify(r).length} letras)`);
+    const aberta = numero(r, 'sem pedir entrada'), linha = r.problemas.find((x) => x.startsWith(`${aberta} `)); ok(aberta && /GET \/api\/cupons/.test(linha), 'o problema que só a API mostra diz qual é a chamada', linha);
+    r = await ia('ver_debug', { api: 'GET /api/cupons' }); ok(r.situacao === 'Quebrada' && /sem pedir entrada/.test(JSON.stringify(r.achados)) && /São dados/.test(r.aviso ?? ''), 'por dentro, vem a prova', r); eq(r._frase, 'Viu GET /api/cupons no Debug: Quebrada', 'com a frase certa');
+    r = await ia('ver_debug', { api: '/nada' }); ok(/Não achei a chamada/.test(r._erro ?? '') && /GET \/api\/clientes/.test(r._erro ?? ''), 'uma que não existe: ela recebe as que há', r);
+
+    // o que grava nunca é chamado, nem a pedido da IA
+    let antes = (await chamou()).length; r = await ia('conferir_debug', { telas: ['POST /api/pedidos'] }); ok(/POST \/api\/pedidos grava dados, e o trama só olha/.test(r._erro ?? ''), 'pedir para conferir o que grava: ela ouve que o trama só olha', r); eq((await chamou()).length, antes, 'e nada é chamado');
+
+    r = await ia('consertar_debug', { problemas: [aberta], agente: 'claude' }); eq([r.problemas, r._frase], [[aberta], 'Propôs o conserto de 1 problema'], 'ela propõe o conserto da chamada');
+    r = await ia('ver_debug'); eq(r.conserto_proposto, [aberta], 'e vê que já propôs'); const card = p.locator('.dg-propostas .fr-proposta'); await card.waitFor(); await espera(400); await foto(t, 'ia-api-propos'); await card.locator('.btn.p').click(); const jan = p.locator('.fr-nova'); await jan.waitFor(); const texto = await jan.locator('textarea').inputValue();
+    ok(/Consertar GET \/api\/cupons/.test(texto) && /faça a mesma chamada/.test(texto) && !/abra a tela/.test(texto), 'o pedido fala da chamada, e não de uma tela', texto.slice(0, 300));
+    await p.evaluate(() => { window.trama.proj.pick = async () => '/p/loja'; }); const sel = jan.locator('select[aria-label="Projeto"]'); if (await sel.count()) await sel.selectOption({ index: 1 }); else await jan.getByRole('button', { name: /Escolher|Trocar|pasta/ }).first().click();
+    await espera(400); await jan.getByRole('button', { name: /Começar/ }).last().click(); await jan.waitFor({ state: 'detached' }); await espera(400);
+    r = await ia('ver_debug'); ok(r.em_conserto?.some((x) => x.startsWith(`${aberta} · `) && /consertando/.test(x)), 'a pessoa começou, e a IA vê quem está consertando', r.em_conserto);
+    await p.getByRole('tab', { name: /^APIs/ }).click(); ok(/Consertando/.test(await p.locator('.dg-ls li').filter({ hasText: '/api/cupons' }).first().innerText()), 'na lista da API também', await p.locator('.dg-ls li').filter({ hasText: '/api/cupons' }).first().innerText());
+
+    await t.muda((F) => { const x = F.lista.at(-1); x.juntada = { em: Date.now(), commit: 'abc' }; x.viva = false; x.atividade = 'parado'; F.debug.depois = ['/api/cupons']; F.emitir(); });
+    r = await ia('ver_debug'); eq(r.falta_conferir, ['GET /api/cupons'], 'juntado: ela vê que falta conferir a chamada'); antes = (await chamou()).length; let telas = await visitas(); r = await ia('conferir_debug', { telas: [aberta] });
+    eq(r.conferidas, [{ api: 'GET /api/cupons', era: 'Quebrada', agora: 'Boa', resolvido: ['A API entrega dados sem pedir entrada'] }], 'conferir pelo número do problema: a porta foi fechada'); eq([(await chamou()).slice(antes), await visitas() - telas, r._frase], [['/api/cupons'], 0, 'Conferiu 1 chamada da API: sem problema'], 'com uma chamada só, e sem abrir tela');
+    // uma tela e uma chamada juntas; e "tudo" vale para as duas partes
+    antes = (await chamou()).length; telas = await visitas(); r = await ia('conferir_debug', { telas: ['/relatorios', 'GET /api/relatorio'] }); eq([r.conferidas?.map((x) => x.tela ?? x.api), (await chamou()).slice(antes), await visitas() - telas, r._frase], [[r.conferidas?.[0]?.tela, 'GET /api/relatorio'], ['/api/relatorio'], 1, 'Conferiu 1 tela e 1 chamada da API: 2 ainda têm problema'], 'uma tela e uma chamada de uma vez'); ok(/Relatórios/.test(r.conferidas?.[0]?.tela ?? ''), 'cada uma pelo nome', r.conferidas);
+    r = await ia('conferir_debug', { tudo: true }); eq([r._frase, r.api?.conferidas], ['Abriu 13 telas de Loja da Ana e conferiu 11 chamadas da API', '11: 6 boas, 4 com atenção, 1 quebrada'], 'mandar tudo confere as telas e a API');
+    // a entrada da API é da pessoa
+    await t.muda((F) => { F.debug.naApi = { ms: 20, status: 401, pede: true }; }); r = await ia('conferir_debug', { telas: ['GET /api/pedidos'] }); ok(/API/.test(r.precisa_da_pessoa ?? '') && /entrada|chave/.test(r.precisa_da_pessoa ?? ''), 'a API recusou a entrada: ela pede à pessoa', r); eq(r._frase, 'Não conseguiu conferir', 'e não diz que conferiu');
+    await t.muda((F) => { F.debug.naApi = { ms: 20, status: 429 }; }); r = await ia('conferir_debug', { telas: ['GET /api/pedidos'] }); ok(/esperar/.test(r.aviso_do_debug ?? ''), 'a API pediu para esperar: ela sabe', r);
+    eq(t.erros, [], 'sem erro no console'); await t.fecha();
+  }
+
   /* ---------- o que é só da pessoa ---------- */
   if (caso('producao')) {
     console.log('\nO sistema de verdade');
@@ -88,6 +127,7 @@ try {
     let r = await ia('ver_debug'); ok(/quem começa é a pessoa/.test(r.proximo_passo ?? ''), 'nada visto ainda: quem começa é a pessoa', r);
     for (const a of [{ tudo: true }, { telas: ['T1'] }]) { r = await ia('conferir_debug', a); ok(/sistema de verdade/.test(r._erro ?? ''), 'a IA não olha produção', r); }
     eq([await t.p.evaluate(() => window.__f.debug.visitas), await t.chamadas('debug.comecar')], [[], []], 'nenhuma tela foi aberta, e o motor nem foi chamado'); await t.fecha();
+    { const t = await abre({ onde: '/espacos', debug: { sistemas: [sistema('loja', { nome: 'Loja da Ana', api: { base: 'https://api.outra-loja.com', ambiente: 'producao', entrada: 'chave' } })] } }), r = await iaDe(t.p)('conferir_debug', { tudo: true }); ok(/A API deste sistema é a de verdade/.test(r._erro ?? ''), 'com o sistema de teste e a API de verdade, também é só com a pessoa', r); eq(await t.chamadas('debug.comecar'), [], 'e o motor nem foi chamado'); await t.fecha(); }
   }
   if (caso('entrar')) {
     console.log('\nO sistema pede para entrar');

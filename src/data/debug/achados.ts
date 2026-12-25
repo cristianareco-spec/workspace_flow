@@ -12,7 +12,7 @@ export const PESO: Record<Peso, number> = { quebra: 0, atencao: 1, dica: 2 };
 /** Acima disto a tela, ou a API, demora. Neste computador o servidor ainda monta o programa na primeira visita. */
 const LENTA: Record<Ambiente, number> = { maquina: 8000, teste: 4000, producao: 4000 }, API_LENTA = 2500;
 
-export const seg = (ms: number) => (ms < 950 ? `${Math.round(ms / 10) * 10} ms` : `${(ms / 1000).toFixed(ms < 9950 ? 1 : 0).replace('.', ',')} s`);
+export const seg = (ms: number) => (ms < 950 ? `${Math.max(1, Math.round(ms / 10)) * 10} ms` : `${(ms / 1000).toFixed(ms < 9950 ? 1 : 0).replace('.', ',')} s`);
 const qtd = (n: number, um: string, mais: string) => (n === 1 ? um : `${n} ${mais}`);
 /** O mesmo texto com outro número é o mesmo problema: "Pedido 12" e "Pedido 13". */
 const marca = (regra: string, t: string) => `${regra}|${t.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 140)}`;

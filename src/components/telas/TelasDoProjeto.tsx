@@ -232,7 +232,7 @@ function Faixa({ conta, demo, r, noAr, rodada, parou, leve, fotos, podem, copia,
         {!rodada && podem > 0 && <button className="btn sm" onClick={agir(atualizar)} title={leve ? 'No modo leve, o trama só tira os retratos quando você pede.' : 'Fotografar todas as telas de novo'}><Icon name="reload" size={13} />{leve && !fotos ? 'Tirar os retratos' : 'Atualizar'}</button>}
         {r.temTerminal && <button className="btn sm i" onClick={r.verTerminal} title="Ver o terminal que roda o projeto. Se você fechar o terminal, o projeto para." aria-label="Ver o terminal do projeto"><Icon name="terminal" size={13} /></button>}
       </>}
-      {(demo || vivo) && <button className="btn sm" onClick={cacar} title="Abre cada tela e procura o que está quebrado."><Icon name="debug" size={14} />Debug</button>}
+      {(demo || vivo) && <button className="btn sm tq-f-debug" onClick={cacar} title="Debug: abre cada tela e procura o que está quebrado."><Icon name="debug" size={14} /><span>Debug</span></button>}
       {copia && noAr && <span className="tq-f-t fraco">Os retratos são do projeto no ar, não da cópia do agente.</span>}
     </div>
   );

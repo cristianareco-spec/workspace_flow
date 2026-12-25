@@ -39,4 +39,6 @@ export function nomeDoEndereco(url: string): string {
 /** O mesmo formato que o motor aceita num id. */
 export const novoId = () => `s${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
 export const LIMITES = [20, 60, 120] as const;
+/** O sistema, ou a API dele, é o que os clientes usam: só com a palavra da pessoa, e um pedido por vez. */
+export const deVerdade = (s: Pick<Sistema, 'ambiente' | 'api'>) => s.ambiente === 'producao' || s.api?.ambiente === 'producao';
 export const novoSistema = (url: string, mais: Partial<Sistema> = {}): Sistema => ({ id: novoId(), nome: nomeDoEndereco(url), url, ambiente: ambienteDe(url) || 'producao', liberados: [], limite: 60, lembrar: false, ...mais });

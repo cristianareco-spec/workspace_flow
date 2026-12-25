@@ -8,7 +8,7 @@ const { abrirTela } = require('./ponte-tela.cjs');
 /** Roda dentro da página, antes do app. */
 function motorDeMentira(F, cfg) {
   const x = cfg.debug ?? {}, dorme = (ms) => new Promise((r) => setTimeout(r, ms)), copia = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-  const D = F.debug = { protegido: true, config: { guardar: 'cifrado', fotos: true }, sistemas: [], resultados: {}, pede: '', recusou: false, webCarrega: 200, status: 200, falha: null, visita: 60, depois: [], pedeEntrada: false, negaComecar: '', visitas: [], ...x };
+  const D = F.debug = { protegido: true, config: { guardar: 'cifrado', fotos: true }, sistemas: [], resultados: {}, pede: '', recusou: false, webCarrega: 200, status: 200, falha: null, visita: 60, depois: [], pedeEntrada: false, negaComecar: '', visitas: [], temChave: false, fresca: true, lendo: 250, chamada: 40, semApi: false, naApi: null, ...x };
   const provas = fetch('/debug-exemplo/provas.json').then((r) => r.json()), foto = async (k, m) => { const r = await fetch(`/debug-exemplo/${k}${m ? '-p' : ''}.jpg`); return new Uint8Array(await r.arrayBuffer()); }, valendo = new Map(); let n = 0;
   const acha = (id) => { const s = D.sistemas.find((y) => y.id === id); if (!s) throw new Error('Este sistema não está mais no Debug.'); return s; };
   window.trama.debug = {
@@ -19,7 +19,7 @@ function motorDeMentira(F, cfg) {
     entrada: async (id) => { F.reg('debug.entrada', id); return { particao: `trama-debug-${id}`, url: acha(id).url }; },
     entradaOlhar: async (id) => ({ pede: D.pede, url: D.onde ?? acha(id).url, recusou: D.recusou }), entrou: async (id) => { F.reg('debug.entrou', id); D.pedeEntrada = false; if (D.negaEntrou) throw new Error(D.negaEntrou); },
     porteiro: async (id, u) => { F.reg('debug.porteiro', id, u); D.status = 200; }, sair: async (id) => { F.reg('debug.sair', id); },
-    comecar: async (id, o) => { F.reg('debug.comecar', id, copia(o)); await dorme(10); if (D.negaComecar) throw new Error(D.negaComecar); const vez = `v${++n}`; valendo.set(vez, id); return { vez, vias: 2, limite: acha(id).limite }; },
+    comecar: async (id, o) => { F.reg('debug.comecar', id, copia(o)); await dorme(10); if (D.negaComecar) throw new Error(D.negaComecar); const vez = `v${++n}`; valendo.set(vez, id); const a = acha(id).api; return { vez, vias: 2, limite: acha(id).limite, ...(a ? { api: { chave: a.entrada !== 'chave' || D.temChave, fresca: D.fresca } } : {}) }; },
     visitar: async (vez, url) => {
       const p = await provas, c = new URL(url).pathname; D.visitas.push(c); await dorme(typeof D.visita === 'number' ? D.visita : D.visita[c] ?? 60); if (!valendo.has(vez)) throw new Error('A visita parou.');
       const base = acha(valendo.get(vez)).url, casa = new URL(base).origin;
@@ -28,6 +28,10 @@ function motorDeMentira(F, cfg) {
       const t = (D.depois.includes(c) && p.depois[c]) || p.antes[c]; if (!t) return { url, quando: Date.now(), ms: 100, status: 404, foi: url, links: [], erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [] };
       return { ...JSON.parse(JSON.stringify(t).replaceAll(p.casa, casa)), url, foi: url, quando: Date.now(), ...(t.foto && D.config.fotos ? { mini: await foto(t.foto, true) } : { foto: undefined }) };
     },
+    // a API: a descrição que a loja publica e o que cada chamada respondeu ao motor de verdade. `semApi`: ela não publica nada. `naApi`: toda chamada responde isto
+    apiLer: async (id, url, o) => { F.reg('debug.apiLer', id, url ?? '', copia(o)); await dorme(D.lendo); if (D.semApi) return { olhei: 24 }; const { api } = await provas, dela = `${new URL(acha(id).url).origin}/api/openapi.json`; return !url || url === dela ? { url: dela, texto: api.texto, olhei: 3 } : { url, status: 404, olhei: 1 }; },
+    apiChave: async (id, c) => { F.reg('debug.apiChave', id, copia(c)); D.temChave = !!c; return c ? 'disco' : ''; },
+    apiChamar: async (vez, o) => { F.reg('debug.apiChamar', o.url); await dorme(D.chamada); if (!valendo.has(vez)) throw new Error('A visita parou.'); if (D.naApi) return copia(D.naApi); const { api } = await provas, c = new URL(o.url).pathname; return copia((D.depois.includes(c) && api.depois[c]) || api.antes[c] || { ms: 30, status: 404 }); },
     parar: async (vez) => { valendo.delete(vez); }, foto: async (_id, k, qual) => foto(k, qual === 'mini'), resultado: async (id) => D.resultados[id] ?? null,
     guardarResultado: async (id, json, fotos) => { F.reg('debug.resultado', id, json.length, fotos?.length); D.resultados[id] = json; const visto = Date.now(), s = D.sistemas.find((y) => y.id === id); if (s) s.visto = visto; return { onde: D.config.guardar === 'memoria' ? 'memoria' : 'disco', visto }; },
   };

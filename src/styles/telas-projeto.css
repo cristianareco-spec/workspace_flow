@@ -70,5 +70,9 @@
 
 /* com pouca largura (a conversa aberta ao lado), a linha do alto vira duas: a faixa desce junto */
 @container livre (max-width: 740px) { .fr-area:has(.tt-avisos > *) .tq-faixa { top: 104px; } }
-@container livre (max-width: 560px) { .tq-faixa { top: 104px; } }
+@container livre (max-width: 560px) {
+  .tq-faixa { top: 104px; }
+  /* o Debug sobe para a linha da contagem, só com o ícone: a faixa não ganha uma linha a mais, e sobra um cartão inteiro à vista */
+  .tq-f-n { order: -2; } .tq-f-debug { order: -1; width: 28px; padding: 0; margin-left: auto; justify-content: center; } .tq-f-debug > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 @media (prefers-reduced-motion: reduce) { .tq-vazio.espera, .tq-foto.mudou, .tq-quem button.vivo, .tq-ponto.vivo, .tq-selo-foto i { animation: none; } }

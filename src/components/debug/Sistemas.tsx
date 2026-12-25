@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { haQuanto } from '../../data/central';
 import { abertas } from '../../data/debug/passada';
+import { contas } from '../../data/debug/saude';
 import { enderecoDigitado } from '../../data/debug/sistema';
 import type { Sistema } from '../../data/debug/tipos';
 import { LINK_DOWNLOAD } from '../Compartilhar';
@@ -40,7 +41,7 @@ function Cartao({ s, abrir, cacar, editar }: { s: Sistema; abrir: () => void; ca
         <code>{hostDe(s.url)}</code>
         <span className="dg-fotos" aria-hidden>{fotos.length ? fotos.map((u) => <img key={u} src={u} alt="" />) : <span className="dg-sem"><Icon name="grid" size={18} /></span>}</span>
       </button>
-      {(andando || (c.passada && abertas(c.passada) > 0)) && telas.length ? <BarraSaude telas={telas} /> : <p className="fr-dica">{c.aviso?.diz ?? (c.lida ? 'Nenhuma tela aberta ainda.' : 'Lendo o que ficou da última vez.')}</p>}
+      {(andando || (c.passada && abertas(c.passada) > 0)) && telas.length ? <BarraSaude c={contas(telas)} /> : <p className="fr-dica">{c.aviso?.diz ?? (c.lida ? 'Nenhuma tela aberta ainda.' : 'Lendo o que ficou da última vez.')}</p>}
       <footer>
         <small>{andando ? 'Caçando agora' : s.visto ? `Visto ${haQuanto(s.visto, Date.now())}` : 'Ainda não visto'}</small>
         <button className="btn sm i" onClick={editar} aria-label={`Configurar ${s.nome}`} title="Endereço, entrada e o que ele pode"><Icon name="cog" size={14} /></button>

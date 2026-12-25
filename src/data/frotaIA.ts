@@ -9,7 +9,7 @@ import { situacao, tempoCurto } from './frota.ts';
 import { recusa } from './agente.ts';
 import { disputas } from './frotaTeia.ts';
 
-export type PropostaFrota = { id: string; root: string; projeto: string; titulo: string; pedido: string; /** Sugestão da IA. Sem ela, ou se ele não está aqui, faz quem estiver pronto. */ agente?: AgenteFrota; em: number; exemplo?: boolean; /** Veio do Debug: o sistema, as telas e os problemas que ela conserta. O pedido tem o que foi visto no sistema da pessoa, e por isso não fica gravado. */ debug?: { sistema: string; telas: string[]; quais: string[] } };
+export type PropostaFrota = { id: string; root: string; projeto: string; titulo: string; pedido: string; /** Sugestão da IA. Sem ela, ou se ele não está aqui, faz quem estiver pronto. */ agente?: AgenteFrota; em: number; exemplo?: boolean; /** Veio do Debug: o sistema, as telas, as chamadas da API e os problemas que ela conserta. O pedido tem o que foi visto no sistema da pessoa, e por isso não fica gravado. */ debug?: { sistema: string; telas: string[]; apis?: string[]; quais: string[] } };
 export type ParecerFrota = { veredito: 'aprovado' | 'ajustar'; resumo: string; pontos: string[]; /** Ajuste sugerido: só vai para o agente se a pessoa mandar. */ recado?: string; em: number; /** Retrato do trabalho que a IA leu. */ marca: string; /** Quantos arquivos ela leu, de quantos mudaram. */ leu?: [number, number] };
 /** O que a IA leu de uma tarefa, e em que ponto o trabalho estava. Sem leitura não há parecer. */
 export type LeituraFrota = { marca: string; lidos: string[]; total: number };

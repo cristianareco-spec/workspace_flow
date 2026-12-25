@@ -8,9 +8,11 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { desktop } from '../../platform';
 import { andar, conferirDeNovo } from '../../data/debug/andar';
-import { abertas, novaPassada, parar, seguir, type Passada } from '../../data/debug/passada';
-import { contas, paraComparar, problemas, telasProntas, type Antes, type TelaPronta } from '../../data/debug/saude';
-import type { ConfigDebug, MotorDebug, Prova, Sistema } from '../../data/debug/tipos';
+import { andarApi } from '../../data/debug/api';
+import { abertas, caiuNaEntrada, novaPassada, parar, seguir, type Passada } from '../../data/debug/passada';
+import { contas, contasApi, juntarApis, paraComparar, problemas, telasProntas, vistosDe, type Antes, type TelaPronta } from '../../data/debug/saude';
+import { deVerdade } from '../../data/debug/sistema';
+import type { ApiDoSistema, ApiLigada, ConfigDebug, MotorDebug, Prova, Sistema } from '../../data/debug/tipos';
 import type { XY } from '../../data/telasProjeto';
 import { fraseDoErro } from '../../data/voz';
 import { useAvisos } from '../Avisos';
@@ -20,18 +22,19 @@ import { EXEMPLO, motorExemplo } from './motorExemplo';
 export const debugReal = !!desktop?.debug;
 export const motorDe = (id: string): MotorDebug => (id === EXEMPLO ? motorExemplo : desktop?.debug ?? motorExemplo);
 
-/** Um conserto pedido daqui: a tarefa da Frota e as telas que ela conserta. */
-export type Conserto = { tarefa: string; telas: string[]; /** Os problemas pedidos (o id de cada um em saude.ts). */ quais?: string[]; quando: number };
-/** `entrar`: a passada parou porque o sistema pede a entrada. `caiu`: parou de responder. `erro`: o motor não começou. */
-export type AvisoDebug = { tipo: 'entrar' | 'caiu' | 'erro'; diz: string };
+/** Um conserto pedido daqui: a tarefa da Frota, e as telas e as chamadas da API que ela conserta. */
+export type Conserto = { tarefa: string; telas: string[]; apis?: string[]; /** Os problemas pedidos (o id de cada um em saude.ts). */ quais?: string[]; quando: number };
+/** `entrar`: a passada parou porque o sistema pede a entrada. `caiu`: parou de responder. `erro`: o motor não começou. `api`: a conferência da API parou, e `faz` é o próximo passo. */
+export type AvisoDebug = { tipo: 'entrar' | 'caiu' | 'erro'; diz: string; faz?: undefined } | { tipo: 'api'; diz: string; /** Para a faixa, onde cabe pouco. */ curto: string; faz: 'entrar' | 'ligar' | 'conferir' };
 export type Corrida = {
   /** O resultado guardado já foi lido. */ lida: boolean; passada: Passada | null; antes: Antes | null;
-  andando: '' | 'passada' | 'conferindo'; /** Telas sendo abertas de novo agora. */ refazendo: string[]; aviso: AvisoDebug | null;
+  andando: '' | 'passada' | 'conferindo' | 'api'; /** Telas sendo abertas de novo agora. */ refazendo: string[]; aviso: AvisoDebug | null;
+  /** A API ligada: a descrição e o que cada chamada respondeu. */ api: ApiLigada | null; /** Chamadas da API sendo feitas agora. */ chamando: string[]; /** Quantas chamadas esta conferência tem, e quantas já foram. */ daApi?: { foram: number; de: number };
   /** O nome da foto no cofre → o endereço dela na tela. */ fotos: Record<string, string>;
   /** Como a tela estava antes de ser conferida de novo, para ver o antes e o depois. */ deAntes: Record<string, { mini: string; inteira: string }>;
   consertos: Conserto[]; /** Os cartões que a pessoa tirou do lugar. */ lugares: Record<string, XY>; /** Onde o último resultado ficou. */ onde?: 'disco' | 'memoria';
 };
-const NOVA: Corrida = { lida: false, passada: null, antes: null, andando: '', refazendo: [], aviso: null, fotos: {}, deAntes: {}, consertos: [], lugares: {} };
+const NOVA: Corrida = { lida: false, passada: null, antes: null, andando: '', refazendo: [], aviso: null, api: null, chamando: [], fotos: {}, deAntes: {}, consertos: [], lugares: {} };
 type Loja = { lida: boolean; erro: string; protegido: boolean; config: ConfigDebug; sistemas: Sistema[]; corridas: Record<string, Corrida> };
 export const useDebug = create<Loja>(() => ({ lida: false, erro: '', protegido: true, config: { guardar: 'cifrado', fotos: true }, sistemas: [], corridas: {} }));
 
@@ -53,18 +56,18 @@ export const abrirDebug = () => (lendo ??= (async () => {
 })());
 /** Guarda o sistema. Trocar o endereço esquece a entrada e o que se sabia: era de outro lugar. */
 export async function guardarSistema(s: Sistema): Promise<Sistema | null> {
-  const { visto: _v, ...r } = s, antes = sistemaDe(s.id);
-  try { pararCaca(s.id); const novo = await motorDe(s.id).guardar(r); troca(novo); if (antes && new URL(antes.url).origin !== new URL(novo.url).origin) mexe(s.id, { ...NOVA, lida: true }); return novo; } catch (e) { notifyErro(e, 'guardar o sistema'); return null; }
+  const { visto: _v, api, ...r } = s, antes = sistemaDe(s.id), mudou = !!antes && new URL(antes.url).origin !== new URL(s.url).origin;
+  try { pararCaca(s.id); const novo = await motorDe(s.id).guardar({ ...r, ...(api && !mudou ? { api } : {}) }); troca(novo); if (mudou) mexe(s.id, { ...NOVA, lida: true }); return novo; } catch (e) { notifyErro(e, 'guardar o sistema'); return null; }
 }
 const soltaFotos = (c?: Corrida) => { for (const u of [...Object.values(c?.fotos ?? {}), ...Object.values(c?.deAntes ?? {}).flatMap((x) => [x.mini, x.inteira])]) if (u.startsWith('blob:')) URL.revokeObjectURL(u); };
 export async function apagarSistema(id: string) {
   pararCaca(id); try { await motorDe(id).apagar(id); } catch (e) { notifyErro(e, 'apagar o sistema'); return; }
-  soltaFotos(corridaDe(id)); useDebug.setState((s) => { const { [id]: _c, ...corridas } = s.corridas; return { sistemas: s.sistemas.filter((x) => x.id !== id), corridas }; });
+  esqueceRegistros(id); soltaFotos(corridaDe(id)); useDebug.setState((s) => { const { [id]: _c, ...corridas } = s.corridas; return { sistemas: s.sistemas.filter((x) => x.id !== id), corridas }; });
 }
 export async function esvaziarDebug() {
   for (const id of vivas.keys()) pararCaca(id); if (!desktop?.debug) return;
   try { await desktop.debug.esvaziar(); } catch (e) { notifyErro(e, 'apagar o que o Debug guardou'); return; }
-  for (const c of Object.values(useDebug.getState().corridas)) soltaFotos(c); inteiras.clear(); lendo = null; useDebug.setState({ corridas: {} }); await abrirDebug();
+  for (const c of Object.values(useDebug.getState().corridas)) soltaFotos(c); inteiras.clear(); registros.clear(); lendo = null; useDebug.setState({ corridas: {} }); await abrirDebug();
 }
 export async function configurar(c: ConfigDebug) { try { useDebug.setState({ config: await (desktop?.debug ?? motorExemplo).config(c) }); } catch (e) { notifyErro(e, 'mudar a segurança'); } }
 
@@ -84,7 +87,8 @@ async function lerFotos(id: string, p: Passada) {
 }
 
 /* ---------- o resultado guardado ---------- */
-type Guardado = { v: 1; passada: Passada; antes: Antes | null; consertos?: Conserto[]; lugares?: Record<string, XY> };
+type Guardado = { v: 1; passada: Passada; antes: Antes | null; consertos?: Conserto[]; lugares?: Record<string, XY>; api?: ApiLigada | null };
+const apiServe = (a: unknown): a is ApiLigada => { const x = a as ApiLigada; return !!x && typeof x.base === 'string' && Array.isArray(x.chamadas) && !!x.respostas && typeof x.respostas === 'object'; };
 const serve = (x: unknown): x is Guardado => { const g = x as Guardado; return !!g && g.v === 1 && Array.isArray(g.passada?.telas) && g.passada.telas.length > 0 && g.passada.telas.every((t) => typeof t?.chave === 'string' && typeof t.url === 'string' && Array.isArray(t.leva)); };
 const indo = new Map<string, Promise<void>>();
 /** Lê o que ficou da última vez. */
@@ -96,18 +100,18 @@ export function lerCorrida(id: string): Promise<void> {
     if (!g) { mexe(id, { lida: true }); return; }
     // o app fechou no meio: o que estava aberto volta para a fila, e a pessoa continua de onde parou
     const passada = g.passada.fim ? g.passada : parar(g.passada, g.passada.acabou ?? g.passada.comecou);
-    mexe(id, { lida: true, passada, antes: g.antes ?? null, consertos: Array.isArray(g.consertos) ? g.consertos : [], lugares: g.lugares && typeof g.lugares === 'object' ? g.lugares : {} }); void lerFotos(id, passada);
+    mexe(id, { lida: true, passada, antes: g.antes ?? null, consertos: Array.isArray(g.consertos) ? g.consertos : [], lugares: g.lugares && typeof g.lugares === 'object' ? g.lugares : {}, api: apiServe(g.api) && sistemaDe(id)?.api ? g.api : null }); void lerFotos(id, passada);
   })().finally(() => indo.delete(id));
   indo.set(id, p); return p;
 }
 /** `arruma`: tira do cofre as fotos que ninguém usa mais. Só com tudo parado: a foto que acabou de chegar ainda não está na lista. */
 async function guardar(id: string, arruma: boolean) {
   const c = corridaDe(id), s = sistemaDe(id); if (!c.passada || !s) return;
-  const g: Guardado = { v: 1, passada: c.passada, antes: c.antes, consertos: c.consertos, lugares: c.lugares };
+  const g: Guardado = { v: 1, passada: c.passada, antes: c.antes, consertos: c.consertos, lugares: c.lugares, ...(c.api ? { api: c.api } : {}) };
   try { const r = await motorDe(id).guardarResultado(id, JSON.stringify(g), arruma ? c.passada.telas.flatMap((t) => (t.prova?.foto ? [t.prova.foto] : [])) : undefined); mexe(id, { onde: r.onde }); const x = sistemaDe(id); if (x) troca({ ...x, visto: r.visto }); }
   catch (e) { if (arruma) notifyErro(e, 'guardar o resultado'); }
 }
-export function anotarConserto(id: string, tarefa: string, telas: string[], quais: string[]) { mexe(id, (c) => ({ consertos: [...c.consertos.filter((x) => x.tarefa !== tarefa), { tarefa, telas, quais, quando: Date.now() }].slice(-60) })); if (!vivas.has(id)) void guardar(id, false); }
+export function anotarConserto(id: string, tarefa: string, telas: string[], quais: string[], apis: string[] = []) { mexe(id, (c) => ({ consertos: [...c.consertos.filter((x) => x.tarefa !== tarefa), { tarefa, telas, quais, ...(apis.length ? { apis } : {}), quando: Date.now() }].slice(-60) })); if (!vivas.has(id)) void guardar(id, false); }
 
 /** A pessoa arrastou um cartão, ou pediu para arrumar (sem `chave`). */
 export function mover(id: string, chave?: string, p?: XY, fim = true) { mexe(id, (c) => ({ lugares: chave && p ? { ...c.lugares, [chave]: p } : {} })); if (fim && !vivas.has(id)) void guardar(id, false); }
@@ -122,9 +126,49 @@ const AVISO = { entrar: 'O sistema pede para entrar.', caiu: 'O sistema parou de
 
 export function pararCaca(id: string) {
   const v = vivas.get(id); if (!v) return; v.vale = false; vivas.delete(id); if (v.vez) void motorDe(id).parar(v.vez).catch(() => undefined);
-  mexe(id, (c) => ({ andando: '', refazendo: [], passada: c.passada && c.andando === 'passada' ? parar(c.passada, Date.now()) : c.passada }));
+  mexe(id, (c) => ({ andando: '', refazendo: [], chamando: [], daApi: undefined, passada: c.passada && c.andando === 'passada' ? parar(c.passada, Date.now()) : c.passada }));
   if (v.volta && !uteis(corridaDe(id).passada)) { v.volta(); return; } void guardar(id, true);
 }
+/** Por que a conferência da API parou, e o que a pessoa pode fazer. */
+const AVISO_API = {
+  semChave: { curto: 'Falta a chave da API.', diz: 'A chave da API não ficou guardada. Coloque de novo.', faz: 'ligar' }, chave: { curto: 'A API não aceitou a chave.', diz: 'A API não aceitou a chave. Confira se ela ainda vale.', faz: 'ligar' }, telas: { curto: 'A API não aceitou a entrada.', diz: 'A API não aceitou a entrada das telas. Use uma chave.', faz: 'ligar' },
+  fora: { curto: 'A API pede a sua entrada.', diz: 'A API pede a sua entrada. Entre no sistema e confira de novo.', faz: 'entrar' }, acabou: { curto: 'A sua entrada acabou.', diz: 'A sua entrada neste sistema acabou. Entre de novo para conferir.', faz: 'entrar' },
+  caiu: { curto: 'A API parou de responder.', diz: 'A API parou de responder. Confira se ela está no ar.', faz: 'conferir' }, limite: { curto: 'A API pediu para esperar.', diz: 'A API pediu para esperar. Continue daqui a pouco.', faz: 'conferir' },
+} as const;
+/** O primeiro registro que cada lista da API mostrou, por sistema: é com ele que a ficha é chamada. Só na memória, enquanto o trama está aberto. */
+const registros = new Map<string, Record<string, Record<string, string>>>(), esqueceRegistros = (id: string) => { for (const k of registros.keys()) if (k.startsWith(`${id} `)) registros.delete(k); };
+/** As chamadas que ainda não foram feitas e já têm com que valor chamar. */
+const daFila = (s: Sistema, c: Corrida) => (c.api ? juntarApis(telasDe(s, c), c.api).flatMap((l) => (l.resta ? [l.nome] : [])) : []);
+/** Confere a API com o tíquete `r`: tudo, ou só `nomes`. `abriu`: uma tela acabou de ser aberta com ele, e a entrada dela serve aqui. */
+async function naApi(s: Sistema, v: Viva, r: Awaited<ReturnType<MotorDebug['comecar']>>, abriu: boolean, nomes?: string[]) {
+  const id = s.id, motor = motorDe(id), api = corridaDe(id).api, avisa = (q: keyof typeof AVISO_API) => mexe(id, { aviso: { tipo: 'api', ...AVISO_API[q] } }); if (!api || !s.api) return;
+  const comChave = s.api.entrada === 'chave', deFora = !!corridaDe(id).passada?.deFora; if (comChave && !r.api?.chave) { avisa('semChave'); return; }
+  mexe(id, { andando: 'api', chamando: [], daApi: undefined }); const k = `${id} ${api.base}`, ids = (nomes && registros.get(k)) || {}; registros.set(k, ids);
+  try {
+    // o que as telas mandam para se identificar só aparece quando uma delas pede alguma coisa: abre a primeira, sem foto
+    if (!comChave && !abriu && !r.api?.fresca) { const { url } = corridaDe(id).passada!.telas[0], p = await motor.visitar(r.vez, url, { primeira: true, foto: false }); if (!v.vale) return; if (!deFora && caiuNaEntrada(p, url)) { avisa('acabou'); return; } }
+    const { fim } = await andarApi((c, url) => motor.apiChamar(r.vez, { url, forma: c.forma, pagina: c.pagina, fechada: c.fechada }), api, nomes, { vistos: vistosDe(telasDe(s, corridaDe(id))), ids },
+      { vias: r.vias, pausa: deVerdade(s) ? PAUSA : 0, vale: () => v.vale, porque }, (a, chamando, daApi) => { if (v.vale) mexe(id, { api: a, chamando, daApi }); });
+    if (!v.vale || !fim || fim === 'parada') return; avisa(fim === 'entrar' ? (comChave ? 'chave' : deFora ? 'fora' : 'telas') : fim);
+  } catch (e) { if (v.vale) mexe(id, { aviso: { tipo: 'api', diz: fraseDoErro(e, 'conferir a API'), curto: 'A API não foi conferida.', faz: 'conferir' } }); } finally { if (v.vale) mexe(id, { chamando: [], daApi: undefined }); }
+}
+/** Liga a API a este sistema. A chave vai direto para o cofre, e não fica na tela. Devolve o que deu errado, ou nada. */
+export async function ligarApi(id: string, api: ApiLigada, como: ApiDoSistema, chave?: Parameters<MotorDebug['apiChave']>[1]): Promise<string> {
+  const s = sistemaDe(id); if (!s) return 'Este sistema não está mais na lista.'; pararCaca(id);
+  try {
+    const { visto: _v, ...r } = s; troca(await motorDe(id).guardar({ ...r, api: como })); if (chave) await motorDe(id).apiChave(id, chave);
+    // o que já se sabia destas mesmas chamadas fica: é com isso que o trama diz o que foi resolvido
+    mexe(id, (c) => { const tem = new Set(api.chamadas.map((x) => x.nome)), velhas = c.api?.base === api.base ? Object.entries(c.api.respostas).filter(([k]) => tem.has(k)) : []; return { api: { ...api, respostas: Object.fromEntries(velhas) }, ...(c.aviso?.tipo === 'api' ? { aviso: null } : {}) }; });
+    await guardar(id, false); return '';
+  } catch (e) { return fraseDoErro(e, 'ligar a API'); }
+}
+/** Esquece a descrição, a chave e o que se viu da API. O sistema e as telas ficam como estão. */
+export async function desligarApi(id: string) {
+  const s = sistemaDe(id); if (!s) return; pararCaca(id); const { visto: _v, api: _a, ...r } = s;
+  try { troca(await motorDe(id).guardar(r)); } catch (e) { notifyErro(e, 'desligar a API'); return; }
+  esqueceRegistros(id); mexe(id, (c) => ({ api: null, ...(c.aviso?.tipo === 'api' ? { aviso: null } : {}) })); await guardar(id, false);
+}
+
 /** Começa a caçar. `mais`: em vez de recomeçar, continua a passada que parou, com até tantas telas a mais. */
 export async function cacar(id: string, { palavra = false, deFora = false, mais }: { palavra?: boolean; deFora?: boolean; mais?: number } = {}) {
   const s = sistemaDe(id); if (!s || vivas.has(id)) return; const v: Viva = { vez: '', vale: true }; vivas.set(id, v);
@@ -139,6 +183,8 @@ export async function cacar(id: string, { palavra = false, deFora = false, mais 
   try {
     const r = await motor.comecar(id, { palavra }); if (!v.vale) { void motor.parar(r.vez).catch(() => undefined); return; } v.vez = r.vez;
     await andar((url, primeira) => motor.visitar(r.vez, url, { primeira }), corridaDe(id).passada!, { vias: r.vias, pausa: s.ambiente === 'producao' ? PAUSA : 0, vale: () => v.vale, porque }, (p, veio) => { poeFoto(id, veio); mexe(id, { passada: p }); });
+    // as telas mostraram com que valores a API é chamada: agora ela, uma chamada por vez. Quem continua uma passada só faz o que faltou
+    const c = corridaDe(id), p = c.passada; if (v.vale && c.api && uteis(p) && p!.fim !== 'entrar' && p!.fim !== 'caiu') { const ja = Object.values(c.api.respostas).some((x) => x.quando >= p!.comecou), nomes = ja ? daFila(s, c) : undefined; if (!nomes || nomes.length) await naApi(s, v, r, true, nomes); }
   } catch (e) { if (v.vale) { volta(); mexe(id, { aviso: { tipo: 'erro', diz: fraseDoErro(e, 'começar') } }); } } finally { window.clearInterval(relogio); }
   if (!v.vale) return; vivas.delete(id); if (v.vez) void motor.parar(v.vez).catch(() => undefined);
   const p = corridaDe(id).passada, fim = p?.fim; mexe(id, { andando: '' });
@@ -146,24 +192,24 @@ export async function cacar(id: string, { palavra = false, deFora = false, mais 
   // não passou da porta: o resultado de antes vale mais do que a foto da tela de entrar
   if (!uteis(p) && uteis(c0.passada)) { volta(); return; }
   if (!uteis(p) || !v.vez) return;
-  await guardar(id, true); if (!naTela(id)) avisar(s, telasDe(s, corridaDe(id)));
+  await guardar(id, true); if (!naTela(id)) avisar(s, telasDe(s, corridaDe(id)), corridaDe(id).api);
 }
-function avisar(s: Sistema, telas: TelaPronta[]) {
-  const c = contas(telas), n = problemas(telas).filter((p) => p.achado.peso !== 'dica').length;
-  useAvisos.getState().push({ svc: 'debug', title: s.nome, body: n ? `${n === 1 ? '1 problema' : `${n} problemas`} em ${c.vistas === 1 ? '1 tela' : `${c.vistas} telas`}.` : `${c.vistas === 1 ? 'A tela funciona' : `As ${c.vistas} telas funcionam`}.`, tone: c.quebrada ? 'erro' : 'ok', rota: `/debug?s=${s.id}` });
+function avisar(s: Sistema, telas: TelaPronta[], api: ApiLigada | null) {
+  const c = contas(telas), k = contasApi(api ? juntarApis(telas, api) : []), feitas = k.boa + k.atencao + k.quebrada, n = problemas(telas, api).filter((p) => p.achado.peso !== 'dica').length, onde = c.vistas === 1 ? '1 tela' : `${c.vistas} telas`, naApiTambem = feitas ? ` e ${feitas === 1 ? '1 chamada' : `${feitas} chamadas`} da API` : '';
+  useAvisos.getState().push({ svc: 'debug', title: s.nome, body: n ? `${n === 1 ? '1 problema' : `${n} problemas`} em ${onde}${naApiTambem}.` : feitas ? `Tudo funciona: ${onde}${naApiTambem}.` : `${c.vistas === 1 ? 'A tela funciona' : `As ${onde} funcionam`}.`, tone: c.quebrada || k.quebrada ? 'erro' : 'ok', rota: `/debug?s=${s.id}` });
 }
 
-/** Abre só estas telas de novo e mostra o que mudou: é assim que se prova um conserto. */
-export async function conferir(id: string, chaves: string[], { palavra = false }: { palavra?: boolean } = {}) {
-  const s = sistemaDe(id), c0 = corridaDe(id); if (!s || !c0.passada || vivas.has(id) || !chaves.length) return;
+/** Abre só estas telas, e chama só estas chamadas da API, e mostra o que mudou: é assim que se prova um conserto. */
+export async function conferir(id: string, chaves: string[], { palavra = false, apis = [] }: { palavra?: boolean; apis?: string[] | 'todas' } = {}) {
+  const s = sistemaDe(id), c0 = corridaDe(id), daApi = !!s?.api && !!c0.api && apis.length > 0; if (!s || !c0.passada || vivas.has(id) || (!chaves.length && !daApi)) return;
   // nunca passou da primeira tela: abrir só ela não diria nada do resto. A passada segue dali
   if (!uteis(c0.passada)) return cacar(id, { palavra, mais: 0 });
   const v: Viva = { vez: '', vale: true }; vivas.set(id, v);
-  const motor = motorDe(id); mexe(id, { andando: 'conferindo', refazendo: chaves, aviso: null }); let fim: '' | 'entrar' | 'parou' = '';
+  const motor = motorDe(id); mexe(id, { andando: chaves.length ? 'conferindo' : 'api', refazendo: chaves, aviso: null }); let fim: '' | 'entrar' | 'parou' = '';
   const passou = (chave: string) => mexe(id, (c) => ({ refazendo: c.refazendo.filter((x) => x !== chave) }));
   try {
     const r = await motor.comecar(id, { palavra }); if (!v.vale) { void motor.parar(r.vez).catch(() => undefined); return; } v.vez = r.vez;
-    fim = await conferirDeNovo((url) => motor.visitar(r.vez, url), () => corridaDe(id).passada!, chaves, { vias: r.vias, pausa: s.ambiente === 'producao' ? PAUSA : 0, vale: () => v.vale, porque }, {
+    if (chaves.length) fim = await conferirDeNovo((url) => motor.visitar(r.vez, url), () => corridaDe(id).passada!, chaves, { vias: r.vias, pausa: s.ambiente === 'producao' ? PAUSA : 0, vale: () => v.vale, porque }, {
       antesDe: async (chave) => {
         const c = corridaDe(id), t = telasDe(s, c).find((x) => x.chave === chave), k = t?.prova?.foto; if (!t || t.estado !== 'vista') return; const inteira = k ? await fotoInteira(id, k) : '';
         mexe(id, (x) => ({ antes: { quando: Date.now(), telas: { ...x.antes?.telas, ...paraComparar([t], 0).telas } }, ...(k ? { deAntes: { ...x.deAntes, [chave]: { mini: x.fotos[k] ?? '', inteira } } } : {}) }));
@@ -171,9 +217,10 @@ export async function conferir(id: string, chaves: string[], { palavra = false }
       poe: (p, chave, veio) => { poeFoto(id, veio); mexe(id, { passada: p }); passou(chave); },
       falhou: (chave, diz) => { mexe(id, { aviso: { tipo: 'erro', diz } }); passou(chave); },
     });
+    if (v.vale && !fim && daApi) await naApi(s, v, r, chaves.length > 0, apis === 'todas' ? undefined : apis);
   } catch (e) { if (v.vale) mexe(id, { aviso: { tipo: 'erro', diz: fraseDoErro(e, 'conferir de novo') } }); }
   if (!v.vale) return; vivas.delete(id); if (v.vez) void motor.parar(v.vez).catch(() => undefined);
-  mexe(id, { andando: '', refazendo: [], ...(fim === 'entrar' ? { aviso: { tipo: 'entrar' as const, diz: 'A sua entrada neste sistema acabou. Entre de novo para conferir.' } } : {}) }); await guardar(id, true);
+  mexe(id, { andando: '', refazendo: [], chamando: [], ...(fim === 'entrar' ? { aviso: { tipo: 'entrar' as const, diz: 'A sua entrada neste sistema acabou. Entre de novo para conferir.' } } : {}) }); await guardar(id, true);
 }
 
 /** A pessoa entrou: continua de onde a passada parou, ou começa. */

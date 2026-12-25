@@ -65,7 +65,7 @@ export type Descricao = { titulo: string; tipo: 'OpenAPI' | 'Swagger' | 'Postman
 /** O que voltou quando o trama chamou a API. Os dados da resposta ficam no motor: daqui para fora só sai o que se conclui deles. */
 export type VeioApi = {
   ms: number; status?: number; erro?: string; tamanho?: number; /** Terminou em outro endereço. */ foi?: string; /** Veio uma página no lugar dos dados. */ pagina?: boolean; /** Mandou para a página de entrar. */ pede?: boolean;
-  /** Respondeu também sem entrada nenhuma. */ aberta?: boolean; /** Onde a resposta não bate com a descrição. */ difere?: { campo: string; que: 'falta' | 'tipo'; promete: string; veio?: string }[];
+  /** Respondeu também sem entrada nenhuma. `false`: foi tentado, e ela recusou. */ aberta?: boolean; /** Onde a resposta não bate com a descrição. */ difere?: { campo: string; que: 'falta' | 'tipo'; promete: string; veio?: string }[];
   /** O identificador do primeiro registro de uma lista, para abrir um deles em seguida. */ ids?: Record<string, string>;
 };
 /** `de`: de onde veio o valor usado no endereço. `recusa`: o motor não chamou. */

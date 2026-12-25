@@ -129,6 +129,7 @@ async function chamar({ net, ses, url, cabecalhos, porteiro, forma, pagina, fech
   if (fechada && ninguem && r.corpo.length && !(j && vazia(j.v))) {
     const s = await pedir({ net, ses: ninguem, url, entrada: false, le: LE }), k = s.corpo && s.status >= 200 && s.status < 300 ? json(s.corpo) : null;
     if (s.corpo && !s.erro && s.status >= 200 && s.status < 300 && (s.corpo.equals(r.corpo) || (j && k && !vazia(k.v) && cara(k.v) === cara(j.v)))) o.aberta = true;
+    else if (!s.erro && s.status < 500 && s.status !== 429) o.aberta = false; // recusou de verdade: um erro do servidor não prova que está fechada
   }
   return o;
 }

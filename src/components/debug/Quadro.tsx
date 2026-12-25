@@ -1,7 +1,8 @@
 /**
  * O quadro do Debug: o sistema inteiro aberto, uma aba de navegador para cada tela. Elas nascem na ordem em que o trama as
  * acha, tramam enquanto abrem e ficam com a foto, os números dos problemas em cima dela e o estado escrito ao lado do nome.
- * O fio é o caminho de uma tela para a outra: arrebentado quando quem toca no link não chega.
+ * O fio é o caminho de uma tela para a outra: arrebentado quando quem toca no link não chega. Com uma chamada da API aberta no
+ * painel, ficam acesas só as telas que dependem dela.
  */
 import { createContext, memo, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { NOME_FROTA } from '../../data/agentesFrota';
@@ -24,19 +25,20 @@ import { hostDe } from './partes';
 import { MARCA_SAUDE } from './saudes';
 
 type Ficha = TelaPronta & { id: string };
-type Ctx = { id: string; alvo: string; andando: boolean; seguro: boolean; ver: (chave: string) => void; conferir: (chave: string) => void; consertar: (chave: string) => void; entrar?: () => void };
+type Ctx = { id: string; alvo: string; /** As telas que usam a chamada da API que está aberta. */ usam: string[]; andando: boolean; seguro: boolean; ver: (chave: string) => void; conferir: (chave: string) => void; consertar: (chave: string) => void; entrar?: () => void };
 const DebugCtx = createContext<Ctx | null>(null);
 const ALTO_MINI = 800;
 
-type Props = Omit<Ctx, 'id' | 'andando' | 'seguro'> & { s: Sistema; c: Corrida; telas: TelaPronta[]; /** Sobe a cada pedido de ir até uma tela, ou de voltar ao mapa. */ vez: number; children?: ReactNode };
+type Props = Omit<Ctx, 'id' | 'andando' | 'seguro'> & { s: Sistema; c: Corrida; telas: TelaPronta[]; /** A chamada da API aberta. */ api: string; /** Sobe a cada pedido de ir até uma tela, ou de voltar ao mapa. */ vez: number; children?: ReactNode };
 const TODAS = (nos: NoPalco[]) => [nos.map((n) => n.id)];
-export function Quadro({ s, c, telas, alvo, vez, ver, conferir, consertar, entrar, children }: Props) {
+export function Quadro({ s, c, telas, alvo, api, usam, vez, ver, conferir, consertar, entrar, children }: Props) {
   const lugares = c.lugares, montar = useCallback((alturas: Map<string, number>) => montarDebug(telas, { alturas, movidos: lugares }) as unknown as { nos: NoPalco[]; fios: FioPalco[] }, [telas, lugares]);
   const arrastar = useCallback((chave: string, p: XY, fim: boolean) => mover(s.id, chave, p, fim), [s.id]), andando = !!c.andando, seguro = s.url.startsWith('https:');
-  const ctx = useMemo<Ctx>(() => ({ id: s.id, alvo, andando, seguro, ver, conferir, consertar, entrar }), [s.id, alvo, andando, seguro, ver, conferir, consertar, entrar]);
-  const mapa = useMemo(() => (!alvo && vez ? { quais: TODAS, vez } : null), [alvo, vez]);
+  const ctx = useMemo<Ctx>(() => ({ id: s.id, alvo, usam, andando, seguro, ver, conferir, consertar, entrar }), [s.id, alvo, usam, andando, seguro, ver, conferir, consertar, entrar]);
+  // aberta uma chamada que nenhuma tela usa, a câmera fica onde está
+  const mapa = useMemo(() => (alvo || !vez ? null : usam.length ? { quais: () => [usam], vez } : api ? null : { quais: TODAS, vez }), [alvo, api, usam, vez]);
   return (
-    <div className="dg-quadro">
+    <div className={`dg-quadro${usam.length ? ' da-api' : ''}`}>
       <DebugCtx.Provider value={ctx}>
         <Palco montar={montar} tipos={TIPOS as never} larguras={largura} doAlto menor={0.33} foco={alvo || undefined} mostrar={alvo ? { id: alvo, vez } : null} juntos={mapa} onArrastar={arrastar} movidos={Object.keys(lugares).length > 0} onArrumar={() => mover(s.id)} tocarFio={ver}>{children}</Palco>
       </DebugCtx.Provider>
@@ -51,7 +53,7 @@ const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
   const vendo = t.estado === 'vendo' || refaz, saude: Saude = vendo ? 'vendo' : t.saude, m = MARCA_SAUDE[saude], rota = rotaDe(t), graves = t.achados.filter((a) => a.peso !== 'dica'), p = t.prova;
   const frase = t.estado === 'fila' ? (c.andando ? 'Entra assim que uma janela ficar livre.' : 'Falta abrir esta tela.') : t.estado === 'vendo' ? 'Abrindo a tela e olhando por dentro.' : t.recusa ? t.recusa : saude === 'entrada' ? 'O sistema pede para entrar antes dela.' : t.achados[0]?.titulo ?? (saude === 'fora' ? `Leva para ${hostDe(p?.fora) || 'outro endereço'}.` : saude === 'pulada' ? 'O endereço baixa um arquivo.' : 'Abre, responde e aparece inteira.');
   return (
-    <section className={`dg-aba s-${saude}${c.alvo === t.chave ? ' on' : ''}`} aria-label={`Tela ${t.nome}: ${NOME_SAUDE[saude]}`}>
+    <section className={`dg-aba s-${saude}${c.alvo === t.chave || c.usam.includes(t.chave) ? ' on' : ''}`} aria-label={`Tela ${t.nome}: ${NOME_SAUDE[saude]}`}>
       <Pontas />
       <header className="dg-aba-t">
         <Titulo tom={m.tom} icone={m.icone} title={t.nome}>{t.nome}</Titulo>

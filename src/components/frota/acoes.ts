@@ -57,5 +57,5 @@ export async function comecar({ root, pedido, agente, sugerido }: Rascunho) {
 /** A proposta da IA virou esta tarefa e sai da lista. Se ela veio do Debug, ele passa a saber quem conserta cada tela. */
 export function propostaVirou(proposta: string, tarefa: string) {
   const { propostas, dispensar } = useFrotaIA.getState(), d = propostas.find((p) => p.id === proposta)?.debug; dispensar(proposta);
-  if (d) void import('../debug/corrida').then((m) => m.anotarConserto(d.sistema, tarefa, d.telas, d.quais));
+  if (d) void import('../debug/corrida').then((m) => m.anotarConserto(d.sistema, tarefa, d.telas, d.quais, d.apis));
 }
