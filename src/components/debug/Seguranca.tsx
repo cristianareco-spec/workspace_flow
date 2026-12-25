@@ -27,7 +27,7 @@ export function Seguranca({ onFechar }: { onFechar: () => void }) {
         <div className="fr-campo"><Rotulo icone="lock">Onde fica o que foi visto</Rotulo>
           {!protegido ? <p className="fr-aviso"><Icon name="alert" size={16} /><span>Este computador não tem um lugar seguro para a chave. Por isso o Debug não grava nada: tudo some quando o trama fecha.</span></p>
             : <Escolha nome="Onde fica o que foi visto" valor={config.guardar} onTroca={(guardar) => void configurar({ ...config, guardar })} opcoes={[{ v: 'cifrado', t: 'Cifrado neste computador', dica: 'Criptografia AES-256. A chave fica no cofre do computador, e não sai dele.' }, { v: 'memoria', t: 'Só até fechar', dica: 'Fechou o trama, some: entradas, fotos e resultados. Só a lista de sistemas fica, cifrada.' }]} />}
-          {doEditor && <p className="fr-dica">Projeto deste computador usa a entrada do Editor de telas, que não é cifrada.</p>}
+          {doEditor && <p className="fr-dica">Projeto deste computador usa a entrada do Editor de telas. O cookie dela é cifrado. O que o projeto guarda fora dele, não.</p>}
           <p className="fr-dica">A resposta da IA fica na conversa, e o pedido de conserto, na tarefa da Frota.</p>
         </div>
         <Chave ligada={config.fotos} rotulo="Tirar foto das telas" dica={config.fotos ? `As fotos podem mostrar dados do sistema. Elas ficam só aqui${disco ? ', cifradas' : ', na memória'}, e não vão para a IA.` : 'Sem foto, você vê os problemas pelo nome, e não em cima da tela.'} onTroca={(fotos) => void configurar({ ...config, fotos })} />

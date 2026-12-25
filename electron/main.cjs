@@ -472,7 +472,7 @@ function createWindow() {
   });
 
   if (process.env.ELECTRON_DEV_URL) win.loadURL(process.env.ELECTRON_DEV_URL);
-  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  else win.loadFile(path.join(__dirname, '..', 'dist', 'app.html')); // a porta do disco: index.html é a da web
   setupUpdater(win);
   mainWin = win;
   // página recarregada (restaurar cópia, por exemplo) volta a saber se a memória está alta
@@ -531,10 +531,13 @@ app.whenReady().then(() => {
   });
   Menu.setApplicationMenu(null);
   if (!VERIFICAR) { backupDaily(); startMcpBridge(); }
-  createWindow();
-  app.on('activate', () => { if (!mainWin) createWindow(); });
-  const link = linkFromArgs(process.argv);
-  if (link) browser.open(link);
+  // As contas salvas antes da trava de cifra são gravadas de novo, uma vez, antes de qualquer página abrir.
+  void require('./cifra-contas.cjs').cifrarContas().finally(() => {
+    createWindow();
+    app.on('activate', () => { if (!mainWin) createWindow(); });
+    const link = linkFromArgs(process.argv);
+    if (link) browser.open(link);
+  });
 });
 // macOS: links abertos com o trama como navegador.
 app.on('open-url', (e, url) => { e.preventDefault(); app.whenReady().then(() => browser.open(url)); });

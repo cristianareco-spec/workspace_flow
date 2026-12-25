@@ -28,10 +28,28 @@ const politica = (): Plugin => ({
   transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
 })
 
+/** O mesmo build tem duas portas. A web abre index.html em qualquer endereço, também em /espacos/abc: os arquivos dela
+ *  começam na raiz do site. O app do computador abre app.html direto do disco: os arquivos ficam ao lado da página. */
+const portas = (): Plugin => ({
+  name: 'trama-portas',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle: {
+    order: 'post',
+    handler(_opcoes, saida) {
+      const pagina = saida['index.html'];
+      if (pagina?.type !== 'asset') return this.error('O build não trouxe o index.html.');
+      const doDisco = String(pagina.source);
+      this.emitFile({ type: 'asset', fileName: 'app.html', source: doDisco });
+      pagina.source = doDisco.replace(/\b(src|href)="\.\//g, '$1="/');
+    },
+  },
+});
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), politica()],
+  plugins: [react(), politica(), portas()],
   define: { __APP_VERSION__: JSON.stringify(versao) },
-  // Caminhos relativos: o mesmo build serve na web e dentro do app de desktop (Electron).
+  // Caminhos relativos: o mesmo build serve na web e dentro do app de desktop (Electron). Cada um tem a sua porta (`portas`).
   base: './',
 })

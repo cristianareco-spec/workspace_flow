@@ -100,6 +100,7 @@
     ],
     "electronFuses": {
       "runAsNode": true,
+      "enableCookieEncryption": true,
       "enableNodeOptionsEnvironmentVariable": false,
       "enableNodeCliInspectArguments": false,
       "enableEmbeddedAsarIntegrityValidation": true,

@@ -34,6 +34,7 @@ if (!exe) process.exit(1);
 const fio = await getCurrentFuseWire(exe);
 const liga = (i) => fio[i] === '1'.charCodeAt(0) || fio[i] === '1';
 t('Electron como Node continua (MCP do Claude e do Codex)', liga(0));
+t('contas do navegador cifradas no disco', liga(1));
 t('NODE_OPTIONS ignorado', !liga(2));
 t('--inspect ignorado', !liga(3));
 t('conferência do app.asar ligada', liga(4));
