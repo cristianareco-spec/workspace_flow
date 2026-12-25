@@ -47,6 +47,13 @@ async function sobe() {
       if (p === '/api/ao-vivo') { r.writeHead(200, { 'content-type': 'text/event-stream' }); return void r.write('data: 1\n\n'); }
       if (p === '/api/corta') { r.writeHead(200, { 'content-type': 'application/json', 'content-length': '900' }); r.write('{"a":'); return void setTimeout(() => r.destroy(), 60); }
       if (p === '/api/muda') return void 0;
+      // o que o servidor chama de dados e não abre, e o que abre mesmo com o nome errado
+      const cru = (tipo, t) => { r.writeHead(200, tipo ? { 'content-type': tipo } : {}); r.end(t); };
+      if (p === '/api/cortada') return cru('application/json', '{"total": 2, "itens": [{"id": 41, "nome": "Mar'); if (p === '/api/aviso') return cru('application/json; charset=utf-8', `<br />\n<b>Warning</b>: Undefined index\n${JSON.stringify(cli)}`); if (p === '/api/tipo-errado') return cru('text/html; charset=utf-8', JSON.stringify(cli)); if (p === '/api/protegida') return cru('application/json', `)]}',\n${JSON.stringify(cli)}`);
+      if (p === '/api/planilha') return cru('text/csv', 'id;nome\n41;Marta'); if (p === '/api/linhas') return cru('application/x-ndjson', '{"id":1}\n{"id":2}\n'); if (p === '/api/nula') return cru('application/json', 'null'); if (p === '/api/vazia') return json(200, []); if (p === '/api/meia') return json(200, { total: 0, itens: [] });
+      // a lista certa, no meio de outras. E a que mostra chaves: elas não servem de endereço
+      if (p === '/api/produtos') return json(200, { filtros: [{ id: 3 }, { id: 4 }, { id: 5 }], produtos: [{ id: 9, nome: 'Vaso' }, { id: 10 }] }); if (p === '/api/vendas') return json(200, { filtros: [{ id: 3 }, { id: 4 }], resposta: { data: [{ id: 77 }] } }); if (p === '/api/compras') return json(200, { compras: [], situacoes: [{ id: 1 }, { id: 2 }] }); if (p === '/api/trocas') return json(200, { trocas: null, motivos: [{ id: 1 }, { id: 2 }] }); if (p === '/api/avulsas') return json(200, { filtros: [{ id: 3 }, { id: 4 }, { id: 5 }], abertas: [{ id: 9 }, { id: 8 }] });
+      if (p === '/api/acessos') return json(200, [{ key: 'pk9A8b7C6d5E4f3G2h1J0kLmN', code: 'Zx81Qw92Er73Ty64Ui55', dono_id: 5 }]);
       return json(404, { erro: 'não tem' });
     }
     if (!dentro) return html(302, '', { location: '/entrar' });

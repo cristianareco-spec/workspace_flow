@@ -92,7 +92,10 @@ export function problemas(telas: TelaPronta[], api?: ApiLigada | null): Problema
 /** Os problemas de uma tela só, para mandar consertar só ela. O que só a conferência da API viu se conserta pela chamada. */
 export const problemasDaTela = (telas: TelaPronta[], api: ApiLigada | null, chave: string): Problema[] => problemas(telas, api).flatMap((x) => (!x.soApi && x.achado.peso !== 'dica' && x.telas.includes(chave) ? [{ ...x, telas: [chave] }] : []));
 /** Os endereços que as telas leram: servem de valor para a conferência da API. */
-export const vistosDe = (telas: Pick<TelaDebug, 'prova'>[]): string[] => [...new Set(telas.flatMap((t) => (t.prova?.pedidos ?? []).filter((p) => p.metodo === 'GET').map((p) => p.url)))];
+export const vistosDe = (telas: Pick<TelaDebug, 'prova'>[]): string[] => {
+  const l = telas.flatMap((t) => (t.prova?.pedidos ?? []).filter((p) => p.metodo === 'GET' && p.status !== 404 && p.status !== 410)), abriu = (p: (typeof l)[number]) => !p.erro && (p.status ?? 500) < 400;
+  return [...new Set([...l.filter(abriu), ...l.filter((p) => !abriu(p))].map((p) => p.url))];
+};
 const telasQuePedem = (telas: TelaPronta[], api: ApiLigada, c: ChamadaApi) => telas.filter((t) => t.prova?.pedidos.some((p) => chamadaDe(api, p.metodo, p.url) === c)).map((t) => t.chave);
 
 /** Uma API, como as telas a viram. */

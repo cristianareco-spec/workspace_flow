@@ -102,6 +102,9 @@ igual(['/api/clientes/ana%40loja.com/notas', '/api/clientes/ana@loja.com', '/api
 const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'].join('.');
 igual(R.limpaUrl(`${O}/api/x?token=abc123&pagina=2&senha=1`), `${O}/api/x?token=•••&pagina=2&senha=•••`);
 igual(R.limpaUrl(`${O}/volta#access_token=segredo&tipo=x`), `${O}/volta#•••`);
+// o endereço limpo é usado para pedir de novo: o que não foi escondido tem de ser o mesmo, letra por letra. O que não coube diz que não coube
+igual(['?q=a%2Bb&cat=caf%C3%A9%26ch%C3%A1', '?cor=%23ff0000&t=1', '?ate=2026-12-25T10:00:00%2B00:00&f=%7B%22nome%22%3A%22a%22%7D', '?so&vazio=&q=a+b'].map((x) => R.limpaUrl(`${O}/api/x${x}`).slice(`${O}/api/x`.length)), ['?q=a%2Bb&cat=caf%C3%A9%26ch%C3%A1', '?cor=%23ff0000&t=1', '?ate=2026-12-25T10:00:00%2B00:00&f=%7B%22nome%22%3A%22a%22%7D', '?so&vazio=&q=a+b'], 'a busca volta como a tela mandou');
+igual([`?ids=${Array.from({ length: 90 }, (_, i) => 100 + i)}&p=1`, `?${Array.from({ length: 30 }, (_, i) => `a${i}=1`).join('&')}`, `?q=${encodeURIComponent('ana@loja.com')}&p=2`].map((x) => { const u = R.limpaUrl(`${O}/api/x${x}`); return [u.length <= 401, u.includes('…'), u.includes('ana')]; }), [[true, true, false], [true, true, false], [true, false, false]], 'e o que foi cortado leva a marca'); ok(R.limpaUrl(`${O}/${'abc/'.repeat(200)}`).endsWith('…'), 'no caminho também');
 ok(!R.limpaUrl(`${O}/api/x?q=${jwt}`).includes('eyJ'), 'credencial no meio do endereço some');
 igual(R.limpaUrl('https://ana:senha@x.com/a'), 'https://x.com/a', 'usuário e senha do endereço somem');
 igual(R.limpaUrl(`${O}/clientes/ana%40loja.com/notas?q=bia@loja.com&p=2`), `${O}/clientes/•••/notas?q=•••&p=2`, 'e-mail no endereço some, no caminho e na busca');

@@ -4,7 +4,7 @@
  * Só GET, e só no endereço que a pessoa ligou. A entrada é a mesma das telas (os cookies da sessão e os cabeçalhos que as telas
  * mandam), ou uma chave que a pessoa deu, que mora no cofre e só vai para aquele endereço. O corpo da resposta é lido aqui e
  * fica aqui: para a tela do trama vai se respondeu, em quanto tempo, o nome dos campos que não batem com a descrição e o
- * identificador do primeiro registro de uma lista.
+ * identificador dos dois primeiros registros de uma lista.
  */
 const R = require('./debug-regras.cjs');
 const PRAZO = 15000, MAX_CORPO = 3e6, MAX_DESCRICAO = 8e6, VOLTAS = 5;
@@ -95,29 +95,49 @@ async function achar({ casa, url, faz, pode = () => true, vale = () => true, via
 
 /* ---------- a resposta ---------- */
 const tipoDe = (v) => (v === null || v === undefined ? 'nada' : Array.isArray(v) ? 'lista' : typeof v === 'object' ? 'objeto' : typeof v === 'number' ? 'numero' : typeof v === 'boolean' ? 'logico' : 'texto');
-/** Onde a resposta não bate com o que a descrição promete. Só nomes de campo e tipos: valor nenhum. */
-function difere(v, forma) {
-  const out = new Map(), poe = (campo, que, promete, veio) => { const k = `${campo}\n${que}`; if (out.size < 12 && !out.has(k)) out.set(k, { campo: campo.slice(0, 120), que, promete, ...(veio ? { veio } : {}) }); };
+/**
+ * Onde a resposta não bate com o que a descrição promete. Só nomes de campo e tipos: valor nenhum. `tudo`: nenhuma lista nem
+ * grupo de campos prometido veio vazio. Com um pedaço vazio, não dá para dizer que os campos dele batem.
+ */
+function compara(v, forma) {
+  let tudo = true; const out = new Map(), poe = (campo, que, promete, veio) => { const k = `${campo}\n${que}`; if (out.size < 12 && !out.has(k)) out.set(k, { campo: campo.slice(0, 120), que, promete, ...(veio ? { veio } : {}) }); };
   const olha = (x, f, onde, andar) => {
-    if (!f?.t || andar > 6 || x === null || x === undefined) return; const t = tipoDe(x);
+    if (!f?.t || andar > 6) return; const t = tipoDe(x); if (t === 'nada') { if (f.t === 'lista' || f.t === 'objeto') tudo = false; return; }
     if (t !== f.t) { poe(onde || 'a resposta', 'tipo', f.t, t); return; }
-    if (t === 'lista') { for (const y of x.slice(0, 5)) olha(y, f.i, `${onde}[]`, andar + 1); return; }
+    if (t === 'lista') { if (!x.length && f.i) tudo = false; for (const y of x.slice(0, 5)) olha(y, f.i, `${onde}[]`, andar + 1); return; }
     if (t !== 'objeto') return;
     for (const k of f.r ?? []) if (!(k in x)) poe(onde ? `${onde}.${k}` : k, 'falta', f.c?.[k]?.t ?? 'algo');
     for (const [k, g] of Object.entries(f.c ?? {})) if (Object.hasOwn(x, k)) olha(x[k], g, onde ? `${onde}.${k}` : k, andar + 1);
   };
-  olha(v, forma, '', 0); return [...out.values()];
+  olha(v, forma, '', 0); return { difere: [...out.values()], tudo };
 }
-/** O identificador do primeiro registro de uma lista. É ele que a ficha abre em seguida, sem o trama inventar número. */
-function idsDe(v) {
-  const l = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v).find((x) => Array.isArray(x) && x.length && typeof x[0] === 'object') : null, um = l?.[0]; if (!um || typeof um !== 'object') return null;
-  const o = Object.entries(um).filter(([k, x]) => (/^(id|_id|uuid|guid|codigo|code|numero|number|slug|key)$/i.test(k) || /(_id|Id|_uuid)$/.test(k)) && (typeof x === 'number' || typeof x === 'string') && /^[\w.:-]{1,80}$/.test(String(x))).slice(0, 12).map(([k, x]) => [k.slice(0, 60), String(x)]);
-  return o.length ? Object.fromEntries(o) : null;
+/** Onde a lista costuma morar numa resposta, quando o nome dela não é o do endereço. */
+const DE_LISTA = ['data', 'items', 'itens', 'results', 'content', 'rows', 'registros', 'records', 'lista', 'list', 'dados', 'docs', 'value'], igual = (s) => s.normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase();
+/**
+ * A lista de que o endereço fala: "/produtos" responde `{ filtros: […], produtos: […] }`, e o registro é o do produto. Se ela veio
+ * vazia, não há registro, mesmo com outra lista ao lado. `certa`: pelo nome dela, ou porque é a única.
+ */
+function listaDe(v, nome) {
+  const e = (x) => Array.isArray(x) && (!x.length || (!!x[0] && typeof x[0] === 'object' && !Array.isArray(x[0]))), achou = [], dela = igual(nome); if (!v || typeof v !== 'object' || e(v)) return { l: e(v) ? v : [], certa: true };
+  const olha = (o, andar) => { for (const [k, x] of Object.entries(o).slice(0, 60)) if (e(x) || (x === null && igual(k) === dela)) achou.push([igual(k), x ?? []]); else if (andar < 2 && x && typeof x === 'object' && !Array.isArray(x)) olha(x, andar + 1); }; olha(v, 0);
+  const de = (n) => achou.filter(([k]) => k === n), cheia = (l) => l.find(([, x]) => x.length) ?? l[0], pelo = cheia(de(dela)) ?? cheia(DE_LISTA.flatMap(de)), l = achou.filter(([, x]) => x.length).sort((a, b) => b[1].length - a[1].length);
+  return pelo ? { l: pelo[1], certa: true } : { l: l[0]?.[1] ?? [], certa: l.length === 1 };
+}
+/** Este valor pode ir num endereço? O que parece chave ou dado de pessoa, não: o endereço fica no resultado. */
+const serveDeId = (k, x) => /^[\w.:-]{1,80}$/.test(x) && !R.limpaUrl(`http://x/${x}`).includes('•') && !(/^(key|code)$/i.test(k) && x.length > 12 && /\d/.test(x) && /[a-z]/i.test(x));
+/** O identificador dos dois primeiros registros de uma lista. É um deles que a ficha abre em seguida, sem o trama inventar número. Na dúvida sobre a lista, vai um só: com ele, nada é dado como certo. */
+function idsDe(v, nome = '') {
+  const { l, certa } = listaDe(v, nome);
+  return l.slice(0, certa ? 2 : 1).flatMap((um) => {
+    const o = Object.entries(um && typeof um === 'object' ? um : {}).filter(([k, x]) => (/^(id|_id|uuid|guid|codigo|code|numero|number|slug|key)$/i.test(k) || /(_id|Id|_uuid)$/.test(k)) && (typeof x === 'number' || typeof x === 'string') && serveDeId(k, String(x))).slice(0, 12).map(([k, x]) => [k.slice(0, 60), String(x)]);
+    return o.length ? [Object.fromEntries(o)] : [];
+  });
 }
 /** A cara de uma resposta: nomes de campo e tipos, sem valor. Duas respostas com a mesma cara trazem o mesmo assunto. */
 const cara = (v, andar = 0) => { const t = tipoDe(v); return t === 'lista' ? `[${v.length && andar < 4 ? cara(v[0], andar + 1) : ''}]` : t === 'objeto' && andar < 4 ? `{${Object.keys(v).sort().slice(0, 60).map((k) => `${k}:${cara(v[k], andar + 1)}`).join()}}` : t; };
 const vazia = (v) => v === null || v === undefined || (typeof v === 'object' && !Object.keys(v).length);
-const json = (b) => { try { return { v: JSON.parse(b.toString('utf8').replace(/^\uFEFF/, '')) }; } catch { return null; } };
+/** Os dados de uma resposta. O começo que alguns servidores põem para ninguém ler os dados de outro site (")]}'") não é defeito. */
+const json = (b) => { try { return { v: JSON.parse(b.toString('utf8').replace(/^\uFEFF/, '').replace(/^\s*(\)\]\}'?,?|for ?\(;;\);|while ?\(1\);)/, '')) }; } catch { return null; } };
 const LE = (tipo) => !tipo || /json|text|xml|javascript/.test(tipo) && !/event-stream/.test(tipo), PAGINA = /^\s*(<!--[\s\S]{0,400}?-->\s*)?<(!doctype html|html|head|body)\b/i;
 
 /**
@@ -129,10 +149,13 @@ async function chamar({ net, ses, url, cabecalhos, porteiro, forma, pagina, fech
   const mudou = r.foi !== url && { foi: R.limpaUrl(r.foi) }, o = { ms: r.ms, ...(r.status ? { status: r.status } : {}), ...(r.erro ? { erro: r.erro } : {}), ...(r.tamanho ? { tamanho: r.tamanho } : {}), ...(mudou || {}) };
   // mandou para outro endereço: numa API é quase sempre a entrada da empresa
   if (r.status >= 300 && r.status < 400 && R.podeAbrir(r.foi, origem) === 'fora') o.pede = true;
-  if (r.erro || !(r.status >= 200 && r.status < 300) || !r.corpo) return o;
-  const t = r.corpo.subarray(0, 4000).toString('utf8'), html = /html/.test(r.tipo) || PAGINA.test(t), j = html ? null : json(r.corpo);
+  if (r.erro || !(r.status >= 200 && r.status < 300)) return o; if (r.grande && LE(r.tipo)) o.grande = true; if (!r.corpo) return o;
+  // o que abre como dados é dado, mesmo com o nome errado: muito servidor chama tudo de página
+  const t = r.corpo.subarray(0, 4000).toString('utf8'), j = json(r.corpo), html = !j && (/html/.test(r.tipo) || PAGINA.test(t));
   if (html) { if (/<input[^>]{0,400}type\s*=\s*["']?password/i.test(r.corpo.subarray(0, 400000).toString('utf8'))) o.pede = true; else if (!pagina) o.pagina = true; return o; }
-  if (j) { const d = forma ? difere(j.v, forma) : [], ids = idsDe(j.v); if (d.length) o.difere = d; if (ids) o.ids = ids; }
+  if (j) { const c = forma ? compara(j.v, forma) : null, [um, dois] = idsDe(j.v, urlDe(url).pathname.split('/').filter(Boolean).pop()); if (c?.difere.length) o.difere = c.difere; if (c) o.comparou = c.tudo; if (um) o.ids = um; if (dois) o.outro = dois; }
+  // o servidor diz que são dados, e eles não abrem. Um registro por linha é outro jeito de mandar, e abre
+  else if (r.corpo.length && /json/.test(r.tipo) && !/nd-?json|jsonl|json-?(seq|stream)|jsonp/.test(r.tipo)) o.quebrada = true;
   if (fechada && ninguem && r.corpo.length && !(j && vazia(j.v))) {
     const s = await pedir({ net, ses: ninguem, url, entrada: false, le: LE }), k = s.corpo && s.status >= 200 && s.status < 300 ? json(s.corpo) : null;
     if (s.corpo && !s.erro && s.status >= 200 && s.status < 300 && (s.corpo.equals(r.corpo) || (j && k && !vazia(k.v) && cara(k.v) === cara(j.v)))) o.aberta = true;
@@ -141,4 +164,4 @@ async function chamar({ net, ses, url, cabecalhos, porteiro, forma, pagina, fech
   return o;
 }
 
-module.exports = { pedir, chamar, achar, chaveDe, daTela, difere, idsDe, cara, pistas, escrita, pareceDescricao, LUGARES, MAX_DESCRICAO };
+module.exports = { pedir, chamar, achar, chaveDe, daTela, compara, idsDe, cara, pistas, escrita, pareceDescricao, LUGARES, MAX_DESCRICAO };

@@ -101,13 +101,20 @@ const aleatorio = (s) => s.length >= 32 && /\d/.test(s) && /[a-z]/i.test(s) && /
 /** Um pedaço de endereço que fala de uma pessoa (e-mail, CPF, telefone, cartão) ou que é uma credencial. */
 const pessoal = (v) => { const t = decodifica(v.slice(0, 400)); return /eyJ[\w-]{8}/.test(t) || esconde(t) !== t; };
 const semDono = (caminho) => caminho.split('/').map((s) => ((s.length >= 40 && aleatorio(s) && !/^[0-9a-f-]+$/i.test(s) && !/\.[a-z0-9]{1,5}$/i.test(s)) || pessoal(s) ? '•••' : s)).join('/');
-const semValor = (busca) => { const q = [...new URLSearchParams(busca)].slice(0, 20).map(([k, v]) => `${k}${v ? `=${SEGREDO.test(k) || aleatorio(v) || pessoal(v) ? '•••' : v.slice(0, 120)}` : ''}`).join('&'); return q ? `?${q}` : ''; };
+/** O que não coube leva "…": pela metade, o endereço não serve para pedir de novo. */
+const corta = (s, n) => (s.length > n ? `${s.slice(0, n).replace(/(%[0-9a-f]{0,2}){1,12}$/i, '')}…` : s);
+/** Os valores que ficam, ficam como vieram, letra por letra: é com este endereço que se pede de novo. "a%2Bb" e "a+b" são buscas diferentes. */
+const semValor = (busca) => {
+  const l = busca.replace(/^\?/, '').split('&').filter(Boolean), abre = (s) => decodifica(s.replace(/\+/g, ' ')), some = (v) => aleatorio(v) || pessoal(v);
+  const q = l.slice(0, 20).map((p) => { const i = p.indexOf('='), k = i < 0 ? p : p.slice(0, i), v = i < 0 ? '' : p.slice(i + 1); if (!v) return some(abre(k)) ? '•••' : corta(p, 120); return `${corta(k, 80)}=${SEGREDO.test(abre(k)) || some(abre(v)) ? '•••' : corta(v, 120)}`; });
+  return l.length ? `?${q.join('&')}${l.length > 20 ? '&…' : ''}` : '';
+};
 /** O endereço sem usuário, senha, token, código de entrada nem dado de pessoa. Depois do "#", onde muito sistema troca de tela, vale a mesma limpeza. */
 function limpaUrl(url) {
   const u = urlDe(String(url ?? '').slice(0, MAX_LIDO)); if (!u) return '';
   const r = /^#(!?)(\/[^?]*)(\?.*)?$/.exec(u.hash);
-  const h = r ? `#${r[1]}${semDono(r[2])}${semValor(r[3] ?? '')}`.slice(0, 200) : u.hash && (/[=&]/.test(u.hash) || aleatorio(u.hash.slice(1)) || pessoal(u.hash) ? '#•••' : u.hash.slice(0, 60));
-  return `${u.origin === 'null' ? u.protocol : u.origin}${semDono(u.pathname)}${semValor(u.search)}${h}`.slice(0, 400);
+  const h = r ? corta(`#${r[1]}${semDono(r[2])}${semValor(r[3] ?? '')}`, 200) : u.hash && (/[=&]/.test(u.hash) || aleatorio(u.hash.slice(1)) || pessoal(u.hash) ? '#•••' : corta(u.hash, 60));
+  return corta(`${u.origin === 'null' ? u.protocol : u.origin}${semDono(u.pathname)}${semValor(u.search)}${h}`, 400);
 }
 const digitos = (s) => s.replace(/\D/g, '');
 const cpf = (s) => { const d = digitos(s); if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; const dv = (n) => { let t = 0; for (let i = 0; i < n; i++) t += Number(d[i]) * (n + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === Number(d[9]) && dv(10) === Number(d[10]); };

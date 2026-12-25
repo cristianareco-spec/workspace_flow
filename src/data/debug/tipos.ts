@@ -69,10 +69,12 @@ export type Descricao = { titulo: string; tipo: 'OpenAPI' | 'Swagger' | 'Postman
 export type VeioApi = {
   ms: number; status?: number; erro?: string; tamanho?: number; /** Terminou em outro endereço. */ foi?: string; /** Veio uma página no lugar dos dados. */ pagina?: boolean; /** Mandou para a página de entrar. */ pede?: boolean;
   /** Respondeu também sem entrada nenhuma. `false`: foi tentado, e ela recusou. */ aberta?: boolean; /** Onde a resposta não bate com a descrição. */ difere?: { campo: string; que: 'falta' | 'tipo'; promete: string; veio?: string }[];
-  /** O identificador do primeiro registro de uma lista, para abrir um deles em seguida. */ ids?: Record<string, string>;
+  /** Comparada com a descrição. `false`: um pedaço veio vazio, e não deu para comparar tudo. Sem isto, nada foi comparado. */ comparou?: boolean;
+  /** O servidor diz que são dados, e eles não abrem. */ quebrada?: boolean; /** Passou do tamanho que o trama lê. */ grande?: boolean;
+  /** O identificador do primeiro registro de uma lista, e o do segundo, para abrir um deles em seguida. */ ids?: Record<string, string>; outro?: Record<string, string>;
 };
 /** `de`: de onde veio o valor usado no endereço. `recusa`: o motor não chamou. */
-export type RespostaApi = Omit<VeioApi, 'ids'> & { quando: number; url: string; de?: 'tela' | 'lista' | 'descricao' | ''; recusa?: string; novos?: string[]; resolvidos?: string[] };
+export type RespostaApi = Omit<VeioApi, 'ids' | 'outro'> & { quando: number; url: string; de?: 'tela' | 'lista' | 'descricao' | ''; /** Não achou nada, e o registro usado existe: a lista ou outra chamada mostrou. */ existe?: boolean; recusa?: string; novos?: string[]; resolvidos?: string[] };
 export type FimApi = '' | 'entrar' | 'caiu' | 'limite' | 'parada';
 /** A API ligada a um sistema: a descrição já no endereço em que ela atende, e a última conferência. */
 export type ApiLigada = Omit<Descricao, 'servidores'> & { /** De onde veio a descrição. */ onde: string; lida: number; base: string; respostas: Record<string, RespostaApi>; conferida?: number; fim?: FimApi };
