@@ -109,7 +109,7 @@ function limpar(saida, pastas = []) {
   let s = String(saida ?? ''); if (s.length > MAX_LER) s = `${s.slice(0, 60_000)}\n…\n${s.slice(60_000 - MAX_LER)}`;
   s = s.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\x1b[@-_]?/g, '').replace(/\r+\n/g, '\n');
   s = s.split('\n').map((l) => { if (l.includes('\r')) l = l.split('\r').filter((x) => x.trim()).at(-1) ?? ''; return l.length > MAX_LINHA ? `${l.slice(0, 300)}…${l.slice(-60)}` : l; }).join('\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
-  for (const p of new Set(pastas.filter((x) => typeof x === 'string' && x.length > 3).flatMap((x) => { const y = x.replace(/[\\/]+$/, ''); return [y, y.replace(/\\/g, '/'), encodeURI(y.replace(/\\/g, '/'))]; }))) s = s.replace(new RegExp(`(?:file:/{2,3})?${escapa(p)}([\\\\/]|(?![\\w.-]))`, /^[a-z]:/i.test(p) ? 'gi' : 'g'), (_m, sep) => (sep ? '' : '.'));
+  for (const p of new Set(pastas.filter((x) => typeof x === 'string' && x.length > 3).flatMap((x) => { const y = x.replace(/[\\/]+$/, ''); return [y.replace(/\\/g, '\\\\'), y, y.replace(/\\/g, '/'), encodeURI(y.replace(/\\/g, '/'))]; }))) s = s.replace(new RegExp(`(?:file:/{2,3})?${escapa(p)}(\\\\{1,2}|/|(?![\\w.-]))`, /^[a-z]:/i.test(p) ? 'gi' : 'g'), (_m, sep) => (sep ? '' : '.'));
   for (const re of CHAVES) s = s.replace(re, '•••');
   return visivel(s);
 }

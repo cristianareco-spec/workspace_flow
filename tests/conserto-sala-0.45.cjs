@@ -30,7 +30,7 @@ const PARTES = {
     // o outro lado tem os mesmos objetos, e por isso o Git aceitaria trabalhar nele: só a configuração dele é má
     g(T, 'clone', '-q', '--shared', m.root, mau); const gancho = path.join(T, 'gancho.sh'); fs.writeFileSync(gancho, `#!/bin/sh\necho x > "${prova.replace(/\\/g, '/')}"\n`, { mode: 0o755 }); g(mau, 'config', 'core.fsmonitor', gancho.replace(/\\/g, '/').replace(/ /g, '\\ '));
     por(m.copia, { 'b.js': '2' }); const f = m.foto(), y = path.join(mau, '.git').replace(/\\/g, '/'); fs.writeFileSync(path.join(mau, '.git', 'objects', 'info', 'alternates'), `${path.join(m.root, '.git', 'objects').replace(/\\/g, '/')}\n`);
-    fs.writeFileSync(path.join(s.dir, '.git'), `gitdir: ${y}\n`); await m.salas.encher(s, f.arvore, f.commit, {});
+    fs.rmSync(path.join(s.dir, '.git')); fs.writeFileSync(path.join(s.dir, '.git'), `gitdir: ${y}\n`); await m.salas.encher(s, f.arvore, f.commit, {});
     ok(!/mau/.test(lerElo(s.dir)) && lerElo(s.dir) === s.ficha.elo, `trocada no meio da conferência, a sala é refeita: ${lerElo(s.dir)}`); ok(!fs.existsSync(prova), 'e o Git não rodou nada do outro lado'); igual(le(s.dir, 'b.js'), '2', 'com o trabalho certo dentro');
     // apagada de vez, ou trocada por uma pasta: também
     fs.rmSync(path.join(s.dir, '.git')); fs.mkdirSync(path.join(s.dir, '.git')); await m.salas.encher(s, f.arvore, f.commit, {}); ok(lerElo(s.dir) === s.ficha.elo && le(s.dir, 'b.js') === '2', 'com uma pasta no lugar da ligação, também');
@@ -52,6 +52,12 @@ const PARTES = {
     // vários pacotes: quem instala na raiz instala para todos, e não se mistura com o que o projeto tinha
     const v = montar({ 'package.json': { name: 'x', workspaces: ['pacotes/*'], dependencies: { lib: '1' } }, 'pacotes/a/package.json': { name: 'a', dependencies: { lib: '1' } } }); por(v.root, { 'node_modules/lib/i.js': 'raiz do projeto', 'pacotes/a/node_modules/lib/i.js': 'pacote do projeto' }); s = await v.cheia(); await v.empresta(s); igual([le(nm(s.dir, 'lib/i.js')), le(s.dir, 'pacotes/a/node_modules/lib/i.js')], ['raiz do projeto', 'pacote do projeto'], 'ele não instalou: valem as do projeto');
     por(v.copia, { 'node_modules/lib/i.js': 'raiz do agente' }); await v.empresta(s); igual([le(nm(s.dir, 'lib/i.js')), le(s.dir, 'pacotes/a/node_modules/lib/i.js')], ['raiz do agente', null], 'ele instalou na raiz: valem só as dele');
+  },
+  /** A mesma pasta com dois nomes: o curto do Windows ("RUNNER~1"), ou uma pasta de cima que é um atalho. O instalador grava um, e o projeto abre pelo outro. */
+  async doisNomes() {
+    const m = montar({ 'pacotes/conta/index.js': 'projeto' }), nm = (d, ...p) => path.join(d, 'node_modules', ...p), apelido = path.join(T, `apelido ${seq}`), outro = path.join(apelido, path.basename(m.root)); fs.symlinkSync(T, apelido, 'junction');
+    por(m.root, { 'node_modules/.pnpm/lib@1/node_modules/lib/i.js': 'um', 'node_modules/.package-lock.json': '{}' }); atalho(path.join(outro, 'pacotes/conta'), nm(m.root, 'conta')); atalho(path.join(outro, 'node_modules/.pnpm/lib@1/node_modules/lib'), nm(m.root, 'lib')); atalho(path.join(outro, 'nao-existe'), nm(m.root, 'solto')); por(m.copia, { 'pacotes/conta/index.js': 'agente' });
+    const s = await m.cheia(); await m.empresta(s); igual(le(nm(s.dir, 'conta/index.js')), 'agente', 'o pacote do projeto é o do agente, com qualquer nome'); igual(le(nm(s.dir, 'lib/i.js')), 'um', 'a biblioteca abre'); ok(real(nm(s.dir, 'lib')).startsWith(real(s.dir)), `e é a da sala, e não a do projeto: ${real(nm(s.dir, 'lib'))}`); ok(!fs.existsSync(nm(s.dir, 'solto')), 'o atalho que não leva a lugar nenhum não atrapalha');
   },
   /** Copiar pode parar no meio: a pessoa seguiu em frente, ou o disco está cheio. Não fica meia biblioteca valendo. */
   async noMeio() {

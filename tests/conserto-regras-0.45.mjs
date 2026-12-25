@@ -53,6 +53,7 @@ igual(L('\x1b[31merro\x1b[39m em \x1b]8;;http://x\x07aqui\x1b]8;;\x07'), 'erro e
 igual(L('10%\r50%\r100%\nfim\r\n'), '100%\nfim\n', 'a barra de progresso vira só o fim dela');
 igual(L('/home/ana/loja/src/x.ts e file:///home/ana/loja/a.js, /home/ana/lojas/y'), 'src/x.ts e a.js, /home/ana/lojas/y', 'a pasta some, e a vizinha de nome parecido fica');
 igual(L('em C:\\Users\\Ana\\conferir\\ab\\src\\x.ts e c:/users/ana/conferir/ab/src/y.ts', ['C:\\Users\\Ana\\conferir\\ab']), 'em src\\x.ts e src/y.ts', 'no Windows, dos dois jeitos de escrever');
+igual(L("location: 'C:\\\\Users\\\\Ana\\\\conferir\\\\ab\\\\testes\\\\x.js:2:1' e C:\\\\Users\\\\Ana\\\\conferir\\\\abc", ['C:\\Users\\Ana\\conferir\\ab']), "location: 'testes\\\\x.js:2:1' e C:\\\\Users\\\\Ana\\\\conferir\\\\abc", 'e com a barra em dobro, como o Node escreve: o agente não pode ir mexer na sala da conferência');
 ok(!L(`chave ${junta('sk_', 'live_', 'a'.repeat(24))}`).includes('aaaa'), 'uma chave não sai daqui');
 ok(L('x'.repeat(5000)).length < 1000, 'linha enorme é cortada'); ok(L('\u202eoi').includes('U+202E'), 'letra invisível aparece');
 

@@ -105,7 +105,8 @@ function criarSalas({ PASTA, git, naVez, real, lerElo, win = process.platform ==
   async function copiar(de, para, { fonte, s, x, andou }) {
     const pilha = [[de, para]]; let n = 0, ativos = 0, erro = null;
     const atalho = async (p, q) => {
-      const alvo = (await fsp.readlink(p)).replace(/^\\\\\?\\/, ''), certo = path.resolve(path.dirname(p), alvo), r = dentro(certo, fonte);
+      const alvo = (await fsp.readlink(p)).replace(/^\\\\\?\\/, ''), certo = path.resolve(path.dirname(p), alvo);
+      const r = dentro(certo, fonte) ?? dentro(real(certo), fonte); // a mesma pasta pode ter dois nomes: o curto do Windows ("ANAMAR~1"), ou o de uma pasta de cima que é um atalho
       const novo = r !== null && (/(?:^|[\\/])node_modules(?:[\\/]|$)/.test(r) || fs.existsSync(path.join(s.dir, r))) ? path.join(s.dir, r) : certo;
       if (!win) return fsp.symlink(novo === certo ? certo : path.relative(path.dirname(q), novo), q);
       return ehPasta(certo) ? fsp.symlink(novo, q, 'junction') : fsp.copyFile(certo, q).catch(() => {});
