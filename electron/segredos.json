@@ -1,0 +1,35 @@
+{
+  "leia": [
+    "O que conta como segredo e como dado de pessoa, num texto ou num endereço. O motor (electron/debug-regras.cjs) e a tela (src/data/debug/limpeza.ts) leem esta mesma lista, e tests/debug-texto-0.44.mjs confere os dois.",
+    "Cada item é um pedaço de expressão regular. Toda contagem tem teto: estes textos vêm de uma página qualquer, e uma palavra de milhões de letras não pode segurar o trama.",
+    "chaves: as que dão poder sobre a conta de um serviço. As públicas (pk_live_, anon do Supabase, AIza do Google) são feitas para aparecer no navegador, e não entram.",
+    "texto: na ordem em que são trocados. conta: só troca quando o número fecha a conta de um CPF ou de um cartão."
+  ],
+  "nome": "token|senha|pass(word|wd)?$|pwd|secret|segredo|api[-_]?key|^key$|chave|^code$|^state$|session|^sid$|auth|jwt|assinatura|signature|^sig$|credential|^cpf$|e-?mail",
+  "chaves": [
+    ["Stripe (secreta)","\\b[sr]k_live_[0-9A-Za-z]{16,600}"],
+    ["Stripe (secreta, de teste)","\\b[sr]k_test_[0-9A-Za-z]{16,600}"],
+    ["AWS","\\bAKIA[0-9A-Z]{16}\\b"],
+    ["Supabase (secreta)","\\bsb_secret_[\\w-]{20,600}"],
+    ["Anthropic","\\bsk-ant-[\\w-]{30,600}"],
+    ["OpenAI","\\bsk-(?:proj-|svcacct-)[\\w-]{30,600}|\\bsk-[0-9A-Za-z]{40,600}"],
+    ["GitHub","\\bgh[pousr]_[0-9A-Za-z]{30,600}|\\bgithub_pat_\\w{30,600}"],
+    ["Slack","\\bxox[abprs]-[\\w-]{12,600}"],
+    ["SendGrid","\\bSG\\.[\\w-]{16,600}\\.[\\w-]{16,600}"],
+    ["Asaas","\\$aact_[\\w:+/=-]{20,600}"],
+    ["Mercado Pago (secreta)","\\bAPP_USR-\\d{10,600}-\\d{6}-[0-9a-f]{20,600}-\\d+"],
+    ["Chave privada","-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----(?:\\\\r|\\\\n|\\s){0,4}[A-Za-z0-9+/=]{6,600}"],
+    ["Banco de dados com senha","\\b(?:postgres(?:ql)?|mysql|mongodb(?:\\+srv)?|redis):\\/\\/[^\\s\"'`:/@<>${}]{1,80}:[^\\s\"'`/@<>${}]{3,120}@[\\w.-]+"]
+  ],
+  "texto": [
+    {"acha":"\\beyJ[\\w.-]{8,}","vira":"•••"},
+    {"acha":"\\b(Bearer|Basic)\\s+[\\w.~+/=-]{8,}","solto":true,"vira":"$1 •••"},
+    {"acha":"chaves","vira":"•••"},
+    {"acha":"[\\w.%+-]{1,64}@[\\w-]{1,63}(?:\\.[\\w-]{1,63}){1,4}","vira":"•••@•••"},
+    {"acha":"\\b\\d{2}\\.\\d{3}\\.\\d{3}\\/\\d{4}-\\d{2}\\b","vira":"•••"},
+    {"acha":"\\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b","vira":"•••"},
+    {"acha":"\\b\\d{11}\\b","conta":"cpf","vira":"•••"},
+    {"acha":"\\b\\d(?:[ -]?\\d){12,18}\\b","conta":"cartao","vira":"•••"},
+    {"acha":"(?:\\+55\\s?)?\\(\\d{2}\\)\\s?9?\\d{4}[- ]\\d{4}\\b|\\+55\\s?\\d{2}\\s?9?\\d{4}[- ]?\\d{4}\\b|\\b\\d{2}\\s9\\d{4}-\\d{4}\\b","vira":"•••"}
+  ]
+}

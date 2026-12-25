@@ -27,6 +27,10 @@ function valor(nome: string, v: string): string {
   if (DESENHO.test(v)) return ''; const w = v.slice(0, MAX).split('/').map(palavras).filter(Boolean).join(' / ');
   return DE_REGISTRO.test(nome) ? (v ? `${w} #` : '') : DE_FILTRO.test(nome) || /^\d{4}-\d{2}(?:-\d{2})?/.test(v) ? w.replace(/#/g, ' ') : w;
 }
+/** Os nomes da busca que apontam para um registro: "?id=5", "?cliente=12". A página, o filtro e a data não contam. */
+export function registroNaBusca(busca: string): string[] {
+  return [...new URLSearchParams(busca.slice(0, MAX))].slice(0, 40).flatMap(([k, v]) => { const n = palavras(k); return v && !DE_DESENHO.test(n) && !DE_FILTRO.test(n) && !/^\d{4}-\d{2}(?:-\d{2})?/.test(v) && (DE_REGISTRO.test(n) || palavras(v).includes('#')) ? [k] : []; });
+}
 function frase(caminho: string, busca: string): string {
   const p = decodifica(caminho.slice(0, MAX)).split('/').map(palavras).filter(Boolean);
   const q = [...new URLSearchParams(busca.slice(0, MAX))].slice(0, 40).flatMap(([k, v]) => { const n = palavras(k); return DE_DESENHO.test(n) ? [] : [`${n} = ${valor(n, v)}`]; });

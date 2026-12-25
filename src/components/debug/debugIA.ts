@@ -6,17 +6,19 @@
  *  - a IA só vê um sistema que a pessoa pôs no Debug, e só depois do "sim" dela numa janela do sistema (electron/agente.cjs);
  *  - pôr sistema na lista, ligar a API, entrar na conta, mudar a segurança e olhar o que é de verdade é só da pessoa;
  *  - conferir de novo só olha, como na passada. O conserto é uma proposta: quem começa é a pessoa;
- *  - ela recebe a conclusão pronta, sem foto: não precisa abrir página nem procurar onde clicar.
+ *  - ela recebe a conclusão pronta, sem foto: não precisa abrir página nem procurar onde clicar;
+ *  - os números ("P3", "T5") não trocam de dono, e tudo o que sai, até a frase de um erro, passa pela limpeza (data/debug/limpeza.ts).
  */
 import { normPropostas, useFrotaIA } from '../../data/frotaIA';
 import { NOME_FROTA } from '../../data/agentesFrota';
 import { projetosDaFrota, useFrota } from '../../data/frotaStore';
 import { recusaDaIA } from '../../data/travas';
 import { desktop } from '../../platform';
-import { vistas } from '../../data/debug/passada';
-import { juntarApis, NOME_SAUDE, type TelaPronta } from '../../data/debug/saude';
+import { abertas, vistas } from '../../data/debug/passada';
+import { tudoLimpo } from '../../data/debug/limpeza';
+import { juntarApis, nomeSaude, NOME_SAUDE, type Problema, type TelaPronta } from '../../data/debug/saude';
 import { deVerdade } from '../../data/debug/sistema';
-import { acharApi, acharSistema, acharTela, alvosIA, apiIA, conferidoApiIA, conferidoIA, pedidoConserto, problemasIA, refDaTela, sistemaIA, sistemasIA, telaIA } from '../../data/debug/texto';
+import { acharApi, acharSistema, acharTela, alvosIA, apiIA, conferidoApiIA, conferidoIA, DO_SISTEMA, numerar, pedidoConserto, problemasIA, refDaTela, refDoProblema, sistemaIA, sistemasIA, telaIA, telasQueHa, type Numeros } from '../../data/debug/texto';
 import { quemE } from '../../data/debug/quem';
 import type { Sistema } from '../../data/debug/tipos';
 import { alvosDoConserto, consertosDe } from './consertos';
@@ -31,6 +33,12 @@ const ESPERA = 45_000, MAX_TELAS = 20;
 const txt = (x: unknown) => (typeof x === 'string' ? x.trim().slice(0, 300) : ''), lista = (x: unknown) => (Array.isArray(x) ? x : typeof x === 'string' ? [x] : []).map(txt).filter(Boolean).slice(0, 40);
 const conta = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : mais}`;
 const aTempo = (p: Promise<unknown>) => Promise.race([p.then(() => true), new Promise<boolean>((r) => { window.setTimeout(() => r(false), ESPERA); })]);
+
+/** Os números de cada sistema, enquanto o trama está aberto. São os mesmos para qualquer IA: uma lê, a pessoa troca de IA, e "P3" continua sendo o P3. */
+const vistos = new Map<string, Numeros>();
+function numeros(s: Sistema): Numeros {
+  const c = corridaDe(s.id), k = `${s.id} ${c.passada?.casa ?? ''}`, n = numerar(vistos.get(k), telasDe(s, c), c.api); vistos.set(k, n); return n;
+}
 
 /** O sistema de que se fala. O exemplo só entra quando a pessoa ainda não pôs nenhum. */
 async function qual(q: string): Promise<{ s: Sistema } | { todos: Sistema[] }> {
@@ -52,11 +60,11 @@ async function um(args: Rec, via: Via, faz: (s: Sistema) => void): Promise<Siste
 }
 
 /** Em que pé estão os consertos: o que já foi proposto, o que um agente está mexendo e o que falta conferir. */
-function andamento(s: Sistema, telas: TelaPronta[]) {
-  const c = corridaDe(s.id), k = consertosDe(c.consertos, c.passada?.telas, useFrota.getState().lista, c.api), pr = problemasIA(telas, c.api), ref = (id: string) => { const i = pr.findIndex((x) => x.id === id); return i < 0 ? '' : `P${i + 1}`; };
-  const mexendo = pr.flatMap((x, i) => { const e = k.problemas.get(x.id); return e && e.estado !== 'pronto' ? [`P${i + 1} · ${NOME_FROTA[e.agente]} ${e.estado === 'espera' ? 'espera a pessoa na Frota' : 'está consertando'}`] : []; });
-  const propostos = [...new Set(useFrotaIA.getState().propostas.flatMap((p) => (p.debug?.sistema === s.id ? p.debug.quais : [])).map(ref).filter(Boolean))], pronto = (m: typeof k.telas) => [...m].flatMap(([q, e]) => (e.estado === 'pronto' ? [q] : [])), falta = [...pronto(k.telas).map((q) => refDaTela(telas, q)), ...pronto(k.apis)].filter(Boolean);
-  return { ocupados: new Set([...pr.filter((x) => k.problemas.has(x.id) && k.problemas.get(x.id)!.estado !== 'pronto').map((x) => ref(x.id)), ...propostos]), diz: { ...(mexendo.length ? { em_conserto: mexendo } : {}), ...(propostos.length ? { conserto_proposto: propostos } : {}), ...(falta.length ? { falta_conferir: falta } : {}) } };
+function andamento(s: Sistema, telas: TelaPronta[], num: Numeros) {
+  const c = corridaDe(s.id), k = consertosDe(c.consertos, c.passada?.telas, useFrota.getState().lista, c.api), pr = problemasIA(telas, c.api), ref = (x: Problema) => refDoProblema(num, x.id);
+  const ativos = pr.flatMap((x) => { const e = k.problemas.get(x.id); return e && e.estado !== 'pronto' ? [{ x, e }] : []; }), pedidos = new Set(useFrotaIA.getState().propostas.flatMap((p) => (p.debug?.sistema === s.id ? p.debug.quais : []))), propostos = pr.filter((x) => pedidos.has(x.id));
+  const mexendo = ativos.map(({ x, e }) => `${ref(x)} · ${NOME_FROTA[e.agente]} ${e.estado === 'espera' ? 'espera a pessoa na Frota' : 'está consertando'}`), pronto = (m: typeof k.telas) => [...m].flatMap(([q, e]) => (e.estado === 'pronto' ? [q] : [])), falta = [...pronto(k.telas).map((q) => refDaTela(num, q)), ...pronto(k.apis)].filter(Boolean);
+  return { ocupados: new Set([...ativos.map(({ x }) => x.id), ...propostos.map((x) => x.id)]), diz: { ...(mexendo.length ? { em_conserto: mexendo } : {}), ...(propostos.length ? { conserto_proposto: propostos.map(ref) } : {}), ...(falta.length ? { falta_conferir: falta } : {}) } };
 }
 /** O que está acontecendo agora, e o que só a pessoa resolve. */
 function agora(s: Sistema): Rec {
@@ -72,31 +80,35 @@ function agora(s: Sistema): Rec {
 async function ver(args: Rec, via: Via): Promise<Saida> {
   const x = await qual(txt(args.sistema));
   if ('todos' in x) return x.todos.length ? { output: { sistemas: sistemasIA(x.todos, Date.now()), proximo_passo: 'Diga qual em sistema.' }, summary: `Viu ${conta(x.todos.length, 'sistema', 'sistemas')} no Debug` } : { output: { sistemas: [], como_comecar: 'A pessoa abre o Debug, no menu do tramapify. dev, e põe o endereço do sistema em Novo sistema.' }, summary: 'Nenhum sistema no Debug' };
-  const { s } = x; await liberar(s, via); await lerCorrida(s.id); const c = corridaDe(s.id), telas = telasDe(s, c), exemplo = s.id === EXEMPLO ? { exemplo: 'É um sistema inventado, para mostrar como o Debug funciona.' } : {};
+  const { s } = x; await liberar(s, via); await lerCorrida(s.id); const c = corridaDe(s.id), telas = telasDe(s, c), num = numeros(s), exemplo = s.id === EXEMPLO ? { exemplo: 'É um sistema inventado, para mostrar como o Debug funciona.' } : {};
   if (!c.passada || !vistas(c.passada)) return { output: { sistema: s.nome, ...exemplo, ...agora(s), ...(c.andando ? {} : { ainda_nao_visto: 'Nenhuma tela foi aberta ainda.', proximo_passo: s.ambiente === 'producao' ? 'É o sistema de verdade: quem começa é a pessoa, no Debug.' : 'conferir_debug com tudo abre as telas.' }) }, summary: `Olhou ${s.nome} no Debug` };
   const api = txt(args.api);
   if (api) {
     const linhas = juntarApis(telas, c.api), l = acharApi(linhas, api);
-    if (!l) throw new Error(c.api ? `Não achei a chamada "${api.slice(0, 80)}". Há: ${linhas.slice(0, 60).map((x) => x.nome).join(', ')}.` : `Nenhuma tela fez a chamada "${api.slice(0, 80)}", e a API deste sistema não está ligada ao Debug. Quem liga é a pessoa, no botão Ligar a API.`);
-    return { output: { ...apiIA(l, telas), ...exemplo, ...agora(s) }, summary: `Viu ${l.nome.slice(0, 80)} no Debug: ${l.saude === 'nao' ? 'não conferida' : NOME_SAUDE[l.saude]}` };
+    if (!l) throw new Error(c.api ? `Não achei a chamada "${api.slice(0, 80)}". ${DO_SISTEMA} Há: ${linhas.slice(0, 60).map((x) => x.nome.slice(0, 200)).join(', ')}.` : `Nenhuma tela fez a chamada "${api.slice(0, 80)}", e a API deste sistema não está ligada ao Debug. Quem liga é a pessoa, no botão Ligar a API.`);
+    return { output: { ...apiIA(l, telas, num), ...exemplo, ...agora(s) }, summary: `Viu ${l.nome.slice(0, 80)} no Debug: ${l.saude === 'nao' ? 'não conferida' : NOME_SAUDE[l.saude]}` };
   }
   const q = txt(args.tela);
-  if (q) { const t = acharTela(telas, q); if (!t) throw new Error(`Não achei a tela "${q.slice(0, 80)}". Há: ${telas.slice(0, 60).map((y, i) => `T${i + 1} ${y.url.startsWith(c.passada!.casa) ? y.url.slice(c.passada!.casa.length) : y.url}`).join(', ')}.`); return { output: { ...telaIA(t, telas), ...exemplo, ...agora(s) }, summary: `Viu ${refDaTela(telas, t.chave)} no Debug: ${NOME_SAUDE[t.saude]}` }; }
-  const pr = problemasIA(telas, c.api), a = andamento(s, telas);
-  return { output: { ...sistemaIA(s, c.passada, telas, c.api), ...exemplo, ...a.diz, ...agora(s), ...(pr.length ? { proximo_passo: `Para ver a prova, ver_debug com a tela${c.api ? ', ou com a chamada em api' : ''}. Para propor o conserto, consertar_debug com os números dos problemas. Depois que ele estiver no projeto, conferir_debug.` } : {}) }, summary: pr.length ? `Viu ${conta(pr.length, 'problema', 'problemas')} em ${s.nome}` : `Viu ${s.nome} no Debug` };
+  if (q) { const t = acharTela(telas, q, num); if (!t) throw new Error(`Não achei a tela "${q.slice(0, 80)}". ${DO_SISTEMA} Há: ${telasQueHa(telas, num)}.`); return { output: { ...telaIA(t, telas, num), ...exemplo, ...agora(s) }, summary: `Viu ${refDaTela(num, t.chave)} no Debug: ${nomeSaude(t)}` }; }
+  const pr = problemasIA(telas, c.api), a = andamento(s, telas, num);
+  return { output: { ...sistemaIA(s, c.passada, telas, c.api, num), ...exemplo, ...a.diz, ...agora(s), ...(pr.length ? { proximo_passo: `Para ver a prova, ver_debug com a tela${c.api ? ', ou com a chamada em api' : ''}. Para propor o conserto, consertar_debug com os números dos problemas. Depois que ele estiver no projeto, conferir_debug.` } : {}) }, summary: pr.length ? `Viu ${conta(pr.length, 'problema', 'problemas')} em ${s.nome}` : `Viu ${s.nome} no Debug` };
 }
 
 async function consertar(args: Rec, via: Via): Promise<Saida> {
   const s = await um(args, via, (x) => { if (x.id === EXEMPLO) throw new Error('Este é o sistema de exemplo: nele, quem manda consertar é a pessoa, no botão do Debug.'); }), telas = telasDe(s, corridaDe(s.id)), pr = problemasIA(telas, corridaDe(s.id).api);
   if (!pr.length) throw new Error('O Debug não achou problema neste sistema. Veja com ver_debug.');
-  const pedidos = lista(args.problemas), n = [...new Set(pedidos.map((q) => Number(/^p?(\d{1,3})$/i.exec(q)?.[1] ?? 0)))], ruins = pedidos.filter((q) => !pr[Number(/^p?(\d{1,3})$/i.exec(q)?.[1] ?? 0) - 1]);
-  if (!pedidos.length || ruins.length) throw new Error(`${ruins.length ? `Não há ${ruins.join(', ')}. ` : ''}Diga os números que vieram em ver_debug: P1 a P${pr.length}.`);
-  const { ocupados } = andamento(s, telas), ja = n.map((i) => `P${i}`).filter((x) => ocupados.has(x)); if (ja.length) throw new Error(`${ja.join(', ')} já ${ja.length > 1 ? 'estão' : 'está'} numa proposta ou com um agente. Veja em ver_debug.`);
-  const quais = n.map((i) => pr[i - 1]), todos = projetosDaFrota(), nome = txt(args.projeto) || (s.root ? todos.find(([r]) => r === s.root)?.[1] ?? '' : '');
+  const num = numeros(s), ref = (x: Problema) => refDoProblema(num, x.id), deAgora = () => pr.slice(0, 40).map(ref).join(', ');
+  // o problema que ela leu, como está agora: o texto do erro pode ter mudado, mas na mesma tela e do mesmo tipo é o mesmo
+  const agoraE = (v?: Problema) => v && (pr.find((x) => x.id === v.id) ?? pr.find((x) => x.achado.regra === v.achado.regra && x.api === v.api && (x.soApi ? v.soApi : x.telas.some((t) => v.telas.includes(t)))));
+  const lidos = lista(args.problemas).map((q) => { const i = Number(/^p?(\d{1,4})$/i.exec(q)?.[1] ?? 0), v = num.problemas[i - 1]; return { q: v ? `P${i}` : q, v, x: agoraE(v) }; }), ruins = lidos.filter((l) => !l.v).map((l) => l.q), idos = lidos.filter((l) => l.v && !l.x).map((l) => l.q);
+  if (!lidos.length || ruins.length) throw new Error(`${ruins.length ? `Não há ${ruins.join(', ')}. ` : ''}Diga os números que vieram em ver_debug: ${deAgora()}.`);
+  if (idos.length) throw new Error(`${idos.join(', ')} não ${idos.length > 1 ? 'aparecem' : 'aparece'} mais: já ${idos.length > 1 ? 'foram resolvidos' : 'foi resolvido'}. Os de agora: ${deAgora()}.`);
+  const quais = [...new Set(lidos.map((l) => l.x!))], { ocupados } = andamento(s, telas, num), ja = quais.filter((x) => ocupados.has(x.id)).map(ref); if (ja.length) throw new Error(`${ja.join(', ')} já ${ja.length > 1 ? 'estão' : 'está'} numa proposta ou com um agente. Veja em ver_debug.`);
+  const todos = projetosDaFrota(), nome = txt(args.projeto) || (s.root ? todos.find(([r]) => r === s.root)?.[1] ?? '' : '');
   // sem dizer o projeto e sem saber qual é, a pessoa escolhe: a IA não adivinha onde mexer
   const [p] = normPropostas({ projeto: nome, tarefas: [{ titulo: quais.length === 1 ? quais[0].achado.titulo : `${quais[0].achado.titulo} e mais ${quais.length - 1}`, pedido: pedidoConserto(s, telas, quais), agente: args.agente }] }, nome ? todos : [], Date.now());
   useFrotaIA.getState().propor([{ ...p, debug: { sistema: s.id, ...alvosDoConserto(quais) } }]);
-  return { output: { proposta: p.titulo, problemas: n.map((i) => `P${i}`), projeto: p.projeto || 'a pessoa escolhe', proximo_passo: 'A proposta está no Debug e na Frota. A pessoa começa, ajusta ou dispensa. Quando o conserto estiver no projeto, chame conferir_debug com os mesmos números.' }, summary: `Propôs o conserto de ${conta(n.length, 'problema', 'problemas')}` };
+  return { output: { proposta: p.titulo, problemas: quais.map(ref), projeto: p.projeto || 'a pessoa escolhe', proximo_passo: 'A proposta está no Debug e na Frota. A pessoa começa, ajusta ou dispensa. Quando o conserto estiver no projeto, chame conferir_debug com os mesmos números.' }, summary: `Propôs o conserto de ${conta(quais.length, 'problema', 'problemas')}` };
 }
 
 async function conferirDeNovo(args: Rec, via: Via, de?: string): Promise<Saida> {
@@ -107,14 +119,20 @@ async function conferirDeNovo(args: Rec, via: Via, de?: string): Promise<Saida> 
   const novasDaApi = (nomes: string[]) => nomes.filter((k) => { const r = corridaDe(s.id).api?.respostas[k]; return !!r && r !== c.api?.respostas[k]; });
   if (tudo) {
     const foi = await aTempo(cacar(s.id, { quem })), d = corridaDe(s.id), p = d.passada, falta = agora(s), daApi = novasDaApi(d.api?.chamadas.map((x) => x.nome) ?? []).length;
-    return { output: { ...(foi && p ? sistemaIA(s, p, telasDe(s, d), d.api) : { sistema: s.nome }), ...falta }, summary: foi ? `Abriu ${conta(p ? vistas(p) : 0, 'tela', 'telas')} de ${s.nome}${daApi ? ` e conferiu ${quantas(0, daApi)}` : ''}` : `Começou a abrir as telas de ${s.nome}` };
+    if (!foi) return { output: { sistema: s.nome, ...falta }, summary: `Começou a abrir as telas de ${s.nome}` };
+    // o sistema caiu, ou pediu para entrar, antes de abrir qualquer tela: o Debug guarda o resultado de antes, e ele não é notícia de agora
+    if (!p || p === c.passada || !abertas(p)) return { output: { sistema: s.nome, nao_abriu: `Nenhuma tela foi aberta agora.${c.passada && vistas(c.passada) ? ' O que ver_debug mostra é de antes.' : ''}`, ...falta }, summary: `Não conseguiu abrir as telas de ${s.nome}` };
+    return { output: { ...sistemaIA(s, p, telasDe(s, d), d.api, numeros(s)), ...falta }, summary: `Abriu ${conta(vistas(p), 'tela', 'telas')} de ${s.nome}${daApi ? ` e conferiu ${quantas(0, daApi)}` : ''}` };
   }
   if (!pedidos.length) throw new Error('Diga as telas ("T3"), as chamadas da API ("GET /api/clientes") ou os problemas ("P1") que quer conferir, ou mande tudo.');
-  const { chaves, apis, faltou, fora = [] } = alvosIA(antes, pedidos, c.api); if (!chaves.length && !apis.length) throw new Error([...fora, ...(faltou.length ? [`Não achei ${faltou.join(', ')}. Veja os números em ver_debug`] : [])].map((x) => `${x}.`).join(' '));
+  const { chaves, apis, faltou, fora = [] } = alvosIA(antes, pedidos, c.api, numeros(s)); if (!chaves.length && !apis.length) throw new Error([...fora, ...(faltou.length ? [`Não achei ${faltou.join(', ')}. Veja os números em ver_debug`] : [])].map((x) => `${x}.`).join(' '));
   const vao = chaves.slice(0, MAX_TELAS), vaoApi = apis.slice(0, MAX_TELAS), foi = await aTempo(conferir(s.id, vao, { apis: vaoApi, quem })), falta = agora(s), d = corridaDe(s.id), depois = telasDe(s, d), quando = (l: TelaPronta[], k: string) => l.find((t) => t.chave === k)?.prova?.quando ?? 0;
-  const feitas = vao.filter((k) => quando(depois, k) !== quando(antes, k)), feitasApi = novasDaApi(vaoApi), r = [...conferidoIA(antes, depois, feitas), ...(c.api && d.api ? conferidoApiIA(c.api, d.api, feitasApi) : [])], n = feitas.length + feitasApi.length, sobra = chaves.length - vao.length + apis.length - vaoApi.length, limpas = r.filter((x) => !['novo', 'continua', 'nao_abriu', 'nao_foi_feita'].some((k) => k in x)).length;
+  const feitas = vao.filter((k) => quando(depois, k) !== quando(antes, k)), feitasApi = novasDaApi(vaoApi), r = [...conferidoIA(antes, depois, feitas, numeros(s)), ...(c.api && d.api ? conferidoApiIA(c.api, d.api, feitasApi) : [])], n = feitas.length + feitasApi.length, sobra = chaves.length - vao.length + apis.length - vaoApi.length, limpas = r.filter((x) => !['novo', 'continua', 'nao_abriu', 'nao_foi_feita'].some((k) => k in x)).length;
   return { output: { conferidas: r, ...(faltou.length ? { nao_achei: faltou } : {}), ...(fora.length ? { nao_confiro: fora } : {}), ...(sobra ? { ficaram_de_fora: sobra } : {}), ...falta, ...(foi && n ? { conte: 'Diga à pessoa o que foi resolvido e o que continua. O antes e o depois estão no Debug.' } : {}) }, summary: n ? `Conferiu ${quantas(feitas.length, feitasApi.length)}: ${limpas === n ? 'sem problema' : conta(n - limpas, 'ainda tem problema', 'ainda têm problema')}` : 'Não conseguiu conferir' };
 }
 
 /** `quem`: como a IA se apresentou. Só serve para o logo dela aparecer enquanto confere. */
-export const debugIA = (nome: string, args: Rec, via: Via, quem?: string): Promise<Saida> => (nome === 'consertar_debug' ? consertar(args, via) : nome === 'conferir_debug' ? conferirDeNovo(args, via, quem) : ver(args, via));
+export async function debugIA(nome: string, args: Rec, via: Via, quem?: string): Promise<Saida> {
+  try { const { output, summary } = await (nome === 'consertar_debug' ? consertar(args, via) : nome === 'conferir_debug' ? conferirDeNovo(args, via, quem) : ver(args, via)); return { output: tudoLimpo({ aviso: DO_SISTEMA, ...output }), summary: tudoLimpo(summary) }; }
+  catch (e) { throw new Error(tudoLimpo(e instanceof Error ? e.message : String(e))); }
+}

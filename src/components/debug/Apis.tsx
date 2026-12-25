@@ -7,7 +7,7 @@ import { haQuanto } from '../../data/central';
 import { conferidoApi } from '../../data/debug/api';
 import { seg } from '../../data/debug/achados';
 import { porqueNao } from '../../data/debug/descricao';
-import { contasApi, NOME_SAUDE, problemas, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
+import { contasApi, nomeSaude, NOME_SAUDE, problemas, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
 import type { QuemIA } from '../../data/debug/quem';
 import type { Sistema } from '../../data/debug/tipos';
 import { AgenteVivo } from '../AgenteVivo';
@@ -86,7 +86,7 @@ export function UmaApi({ s, c, l, telas, veio, agora, ver, verApi, conferirApi, 
       {!graves.length && !l.ruim && l.saude !== 'nao' && <Bloco tom="ok" icone="ok" titulo="O que foi conferido"><ul className="dg-feito">{(r && !r.recusa && l.ch ? conferidoApi(l.ch, r) : [`Respondeu bem ${l.vezes === 1 ? 'à tela que pediu' : `nas ${l.vezes} vezes em que as telas pediram`}, em até ${seg(l.pior)}.`]).map((x) => <li key={x}>{x}</li>)}</ul></Bloco>}
       {dicas.length > 0 && <details className="dg-mais-l" open={!graves.length}><summary>{vezes(dicas.length, 'coisa que pode melhorar', 'coisas que podem melhorar')}</summary><ol className="dg-achados">{dicas.map(achado)}</ol></details>}
       {r?.url && !r.recusa && <Bloco tom="codigo" icone="link" titulo="Como o trama chamou" dica={(l.ch?.pede?.length && VALOR[r.de ?? '']) || undefined}><code className="dg-chamou">GET {r.url}</code></Bloco>}
-      <Bloco tom="neutro" icone="grid" titulo="Telas que usam">{usam.length ? <ul className="dg-liga">{usam.slice(0, 16).map((t) => <li key={t.chave}><button onClick={() => ver(t.chave)} title={NOME_SAUDE[t.saude]}><i className={`dg-mk s-${t.saude}`} aria-hidden><Icon name={MARCA_SAUDE[t.saude].icone} size={11} /></i>{t.nome}<span className="dg-so-leitor">: {NOME_SAUDE[t.saude]}</span></button></li>)}</ul> : <p className="fr-dica">Nenhuma das telas que abri pede esta chamada.</p>}</Bloco>
+      <Bloco tom="neutro" icone="grid" titulo="Telas que usam">{usam.length ? <ul className="dg-liga">{usam.slice(0, 16).map((t) => <li key={t.chave}><button onClick={() => ver(t.chave)} title={nomeSaude(t)}><i className={`dg-mk s-${t.saude}`} aria-hidden><Icon name={MARCA_SAUDE[t.saude].icone} size={11} /></i>{t.nome}<span className="dg-so-leitor">: {nomeSaude(t)}</span></button></li>)}</ul> : <p className="fr-dica">Nenhuma das telas que abri pede esta chamada.</p>}</Bloco>
     </div>
     {(daqui.length > 0 || chama) && <footer className="dg-painel-pe">
       {daqui.length > 0 && !conserto && <button className="btn p" onClick={() => consertar(daqui)}><Icon name="spark" size={14} />Mandar consertar</button>}

@@ -4,7 +4,7 @@
  * qualquer texto sair do motor. Regras puras, sem Electron: quem usa é electron/debug.cjs, e o teste é
  * tests/debug-regras-0.44.mjs. O que faz um endereço agir em vez de mostrar está em electron/acoes.cjs.
  */
-const { oQueFaz, pedidoSai, pedidoAge, DESENHO } = require('./acoes.cjs');
+const { oQueFaz, pedidoSai, pedidoAge, DESENHO } = require('./acoes.cjs'), S = require('./segredos.json');
 const MAX_TEXTO = 600, MAX_URL = 2000, MAX_LISTA = 100, LIMITE = 60, LIMITE_MAX = 120, MAX_CORPO = 200_000;
 const sem = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const decodifica = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
@@ -94,9 +94,12 @@ function decide({ metodo, url, corpo, tipo = '', liberados = [], estrito = false
 }
 
 /* ---------- o que é escondido ---------- */
+// O que conta como segredo está em electron/segredos.json. A mesma limpeza é feita de novo na saída para uma IA (src/data/debug/
+// limpeza.ts), porque o endereço de cada link é guardado inteiro: é com ele que a tela abre.
 // Tudo aqui lê texto que uma página escreveu. Cada conta anda uma vez pelo texto, sem voltar atrás: "eyJ-" repetido cem mil
 // vezes não pode segurar o trama. Por isso a credencial é o pedaço inteiro, e não as três partes dela.
-const MAX_LIDO = 8000, JWT = /\beyJ[\w.-]{8,}/g, SEGREDO = /token|senha|pass(word|wd)?$|pwd|secret|segredo|api[-_]?key|^key$|chave|^code$|^state$|session|^sid$|auth|jwt|assinatura|signature|^sig$|credential|^cpf$|e-?mail/i;
+const MAX_LIDO = 8000, SEGREDO = new RegExp(S.nome, 'i'), CHAVES = S.chaves.map(([nome, fonte]) => [nome, new RegExp(fonte, 'g')]);
+const TROCAS = S.texto.flatMap(({ acha, vira, solto, conta }) => (acha === 'chaves' ? CHAVES.map(([, re]) => ({ re, vira })) : [{ re: new RegExp(acha, solto ? 'gi' : 'g'), vira, conta }]));
 const aleatorio = (s) => s.length >= 32 && /\d/.test(s) && /[a-z]/i.test(s) && /^[\w.~+/=-]+$/.test(s);
 /** Um pedaço de endereço que fala de uma pessoa (e-mail, CPF, telefone, cartão) ou que é uma credencial. */
 const pessoal = (v) => { const t = decodifica(v.slice(0, 400)); return /eyJ[\w-]{8}/.test(t) || esconde(t) !== t; };
@@ -109,25 +112,21 @@ const semValor = (busca) => {
   const q = l.slice(0, 20).map((p) => { const i = p.indexOf('='), k = i < 0 ? p : p.slice(0, i), v = i < 0 ? '' : p.slice(i + 1); if (!v) return some(abre(k)) ? '•••' : corta(p, 120); return `${corta(k, 80)}=${SEGREDO.test(abre(k)) || some(abre(v)) ? '•••' : corta(v, 120)}`; });
   return l.length ? `?${q.join('&')}${l.length > 20 ? '&…' : ''}` : '';
 };
+/** O que já foi escondido continua escondido, e não vira "%E2%80%A2": limpar duas vezes dá no mesmo. */
+const jaLimpo = (s) => s.replace(/(?:%E2%80%A2)+/gi, '•••').replace(/%E2%80%A6/gi, '…');
 /** O endereço sem usuário, senha, token, código de entrada nem dado de pessoa. Depois do "#", onde muito sistema troca de tela, vale a mesma limpeza. */
 function limpaUrl(url) {
-  const u = urlDe(String(url ?? '').slice(0, MAX_LIDO)); if (!u) return '';
-  const r = /^#(!?)(\/[^?]*)(\?.*)?$/.exec(u.hash);
-  const h = r ? corta(`#${r[1]}${semDono(r[2])}${semValor(r[3] ?? '')}`, 200) : u.hash && (/[=&]/.test(u.hash) || aleatorio(u.hash.slice(1)) || pessoal(u.hash) ? '#•••' : corta(u.hash, 60));
-  return corta(`${u.origin === 'null' ? u.protocol : u.origin}${semDono(u.pathname)}${semValor(u.search)}${h}`, 400);
+  const u = urlDe(String(url ?? '').slice(0, MAX_LIDO)); if (!u) return ''; const hash = jaLimpo(u.hash);
+  const r = /^#(!?)(\/[^?]*)(\?.*)?$/.exec(hash);
+  const h = r ? corta(`#${r[1]}${semDono(r[2])}${semValor(r[3] ?? '')}`, 200) : hash && (/[=&]/.test(hash) || aleatorio(hash.slice(1)) || pessoal(hash) ? '#•••' : corta(hash, 60));
+  return corta(`${u.origin === 'null' ? u.protocol : u.origin}${semDono(jaLimpo(u.pathname))}${semValor(jaLimpo(u.search))}${h}`, 400);
 }
 const digitos = (s) => s.replace(/\D/g, '');
 const cpf = (s) => { const d = digitos(s); if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; const dv = (n) => { let t = 0; for (let i = 0; i < n; i++) t += Number(d[i]) * (n + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === Number(d[9]) && dv(10) === Number(d[10]); };
 const cartao = (s) => { const d = digitos(s); if (d.length < 13 || d.length > 19 || !/^[3-6]/.test(d)) return false; let t = 0; for (let i = 0; i < d.length; i++) { let x = Number(d[d.length - 1 - i]); if (i % 2) { x *= 2; if (x > 9) x -= 9; } t += x; } return t % 10 === 0; };
+const CONTAS = { cpf, cartao };
 /** O texto com o dado de pessoa e a credencial trocados por "•••". */
-function esconde(t) {
-  let s = t.replace(JWT, '•••').replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{8,}/gi, '$1 •••');
-  for (const [, re] of CHAVES) s = s.replace(re, '•••');
-  return s.replace(/[\w.%+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}/g, '•••@•••')
-    .replace(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, '•••').replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '•••')
-    .replace(/\b\d{11}\b/g, (m) => (cpf(m) ? '•••' : m)).replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => (cartao(m) ? '•••' : m))
-    .replace(/(?:\+55\s?)?\(\d{2}\)\s?9?\d{4}[- ]\d{4}\b|\+55\s?\d{2}\s?9?\d{4}[- ]?\d{4}\b|\b\d{2}\s9\d{4}-\d{4}\b/g, '•••');
-}
+function esconde(t) { let s = t; for (const { re, vira, conta } of TROCAS) s = s.replace(re, conta ? (m) => (CONTAS[conta](m) ? vira : m) : vira); return s; }
 /** Texto que veio da página, sem dado de pessoa nem credencial. Vale para o que vai à IA, à tarefa e ao arquivo. */
 function limpaTexto(t, max = MAX_TEXTO) {
   const s = esconde(String(t ?? '').slice(0, max * 4));
@@ -135,17 +134,6 @@ function limpaTexto(t, max = MAX_TEXTO) {
 }
 
 /* ---------- chave secreta à mostra ---------- */
-// Chaves que dão poder sobre a conta de um serviço. As públicas (pk_live_, anon do Supabase, AIza do Google) são feitas para
-// aparecer no navegador, e não entram. Toda contagem tem teto: um pedaço de milhões de letras estoura a memória da busca.
-const CHAVES = [
-  ['Stripe (secreta)', /\b[sr]k_live_[0-9A-Za-z]{16,600}/g], ['Stripe (secreta, de teste)', /\b[sr]k_test_[0-9A-Za-z]{16,600}/g],
-  ['AWS', /\bAKIA[0-9A-Z]{16}\b/g], ['Supabase (secreta)', /\bsb_secret_[\w-]{20,600}/g],
-  ['Anthropic', /\bsk-ant-[\w-]{30,600}/g], ['OpenAI', /\bsk-(?:proj-|svcacct-)[\w-]{30,600}|\bsk-[0-9A-Za-z]{40,600}/g],
-  ['GitHub', /\bgh[pousr]_[0-9A-Za-z]{30,600}|\bgithub_pat_\w{30,600}/g], ['Slack', /\bxox[abprs]-[\w-]{12,600}/g], ['SendGrid', /\bSG\.[\w-]{16,600}\.[\w-]{16,600}/g],
-  ['Asaas', /\$aact_[\w:+/=-]{20,600}/g], ['Mercado Pago (secreta)', /\bAPP_USR-\d{10,600}-\d{6}-[0-9a-f]{20,600}-\d+/g],
-  ['Chave privada', /-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----(?:\\r|\\n|\s){0,4}[A-Za-z0-9+/=]{6,600}/g],
-  ['Banco de dados com senha', /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'`:/@<>${}]{1,80}:[^\s"'`/@<>${}]{3,120}@[\w.-]+/g],
-];
 /** As chaves secretas escritas neste texto. O aviso leva só o começo de cada uma. */
 function chavesExpostas(texto) {
   const t = String(texto ?? ''), out = new Map(), poe = (tipo, valor, n = 8) => { const k = `${tipo}\n${valor}`; if (!out.has(k) && out.size < 10) out.set(k, { tipo, comeco: `${valor.slice(0, n)}•••` }); };

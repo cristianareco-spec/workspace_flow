@@ -6,6 +6,9 @@
 import type { PassoFrota, TarefaFrota } from '../platform';
 import { NOME_FROTA } from './agentesFrota.ts';
 
+/** Quantas letras cabem no pedido de uma proposta (frotaIA.ts). Quem escreve um pedido pronto conta com isto: o que passasse seria cortado sem aviso. */
+export const MAX_PEDIDO = 12_000;
+
 export type ColunaId = 'construindo' | 'validando' | 'revisao' | 'pronto';
 export const COLUNAS: { id: ColunaId; nome: string; dica: string; vazio: string }[] = [
   { id: 'construindo', nome: 'Construindo', dica: 'O agente escreve', vazio: 'Nenhum agente escrevendo agora.' },

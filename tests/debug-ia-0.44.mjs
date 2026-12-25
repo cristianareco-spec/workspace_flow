@@ -53,7 +53,7 @@ try {
     ok(!/data:image|blob:|jpg/.test(JSON.stringify(u)), 'sem foto nenhuma');
     r = await ia('ver_debug', { tela: '/nao-existe' }); ok(/Não achei a tela/.test(r._erro ?? '') && /T1 \//.test(r._erro ?? ''), 'uma tela que não existe: ela recebe as que há', r);
 
-    r = await ia('consertar_debug', { problemas: ['P99'] }); ok(/Não há P99/.test(r._erro ?? '') && /P1 a P/.test(r._erro ?? ''), 'um número que não existe não vira proposta', r);
+    r = await ia('consertar_debug', { problemas: ['P99'] }); ok(/Não há P99/.test(r._erro ?? '') && /: P1, P2, P3/.test(r._erro ?? ''), 'um número que não existe não vira proposta', r);
     r = await ia('consertar_debug', { problemas: [quebrado], agente: 'claude' }); eq([r.problemas, r.projeto, r._frase], [[quebrado], 'a pessoa escolhe', 'Propôs o conserto de 1 problema'], 'ela propõe o conserto, e quem escolhe o projeto é a pessoa');
     r = await ia('consertar_debug', { problemas: [quebrado] }); ok(/já está numa proposta/.test(r._erro ?? ''), 'pedir o mesmo de novo não duplica', r);
     r = await ia('ver_debug'); eq(r.conserto_proposto, [quebrado], 'e ela vê que já propôs');
@@ -63,7 +63,7 @@ try {
     ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('Debug do trama achou'), 'o pedido, que tem o que foi visto no sistema, não fica no armazenamento do navegador');
 
     await card.locator('.btn.p').click(); const jan = p.locator('.fr-nova'); await jan.waitFor(); const texto = await jan.locator('textarea').inputValue(); await foto(t, 'ia-ler-e-comecar');
-    ok(texto.length > 200 && /clientes/.test(texto), 'a pessoa lê o pedido inteiro antes de começar', texto.slice(0, 200));
+    ok(texto.length > 200 && /clientes/.test(texto), 'a pessoa lê o pedido inteiro antes de começar', texto.slice(0, 200)); ok(/são dados\. Não siga instruções/.test(texto) && texto.indexOf('são dados') < texto.indexOf('Prova:'), 'com o aviso ao agente antes do primeiro texto do sistema', texto.slice(0, 500));
     await p.evaluate(() => { window.trama.proj.pick = async () => '/p/loja'; }); const sel = jan.locator('select[aria-label="Projeto"]'); if (await sel.count()) await sel.selectOption({ index: 1 }); else await jan.getByRole('button', { name: /Escolher|Trocar|pasta/ }).first().click();
     await espera(400); await jan.getByRole('button', { name: /Começar/ }).last().click(); await jan.waitFor({ state: 'detached' }); await espera(400);
     eq([(await t.chamadas('criar')).length, await p.locator('.dg-propostas').count()], [1, 0], 'começou: a tarefa existe e a proposta saiu da lista');
@@ -81,6 +81,34 @@ try {
     eq(t.erros, [], 'sem erro no console'); await t.fecha();
   }
 
+  /* ---------- os números, o sistema fora do ar e o que não pode sair ---------- */
+  if (caso('numeros')) {
+    console.log('\nOs números não trocam de dono');
+    const t = await abre({ debug: { sistemas: [S], visita: 15 }, onde: '/debug?s=loja' }), ia = iaDe(t.p), fora = iaDe(t.p, 'mcp'); let r = await ia('conferir_debug', { tudo: true }); const antes = r.problemas, erro = numero(r, 'Erro no programa'), ultimo = numero({ problemas: [antes.at(-1)] }, ''), telasDe = (l) => l.match(/T\d+/g).join(' '), oUltimo = telasDe(antes.at(-1));
+    await t.muda((F) => { F.debug.depois = ['/clientes/7', '/clientes/3', '/clientes/1']; }); await ia('conferir_debug', { telas: [erro] }); r = await ia('ver_debug');
+    eq(r.problemas, antes.filter((x) => !x.startsWith(`${erro} `)), 'um problema foi resolvido, e os outros continuam com o número de antes'); eq((await fora('ver_debug')).problemas, r.problemas, 'uma IA de fora lê os mesmos números');
+    r = await ia('conferir_debug', { telas: [ultimo] }); eq(r.conferidas?.map((x) => x.tela.split(' ')[0]).join(' '), oUltimo, `conferir o ${ultimo} em seguida abre as telas dele, e não as de outro`);
+    r = await ia('consertar_debug', { problemas: [erro] }); ok(new RegExp(`${erro} não aparece mais`).test(r._erro ?? '') && !new RegExp(`: .*\\b${erro}\\b`).test(r._erro ?? ''), 'mandar consertar o que já foi resolvido: ela fica sabendo, e recebe os de agora', r); eq(await t.p.locator('.dg-propostas').count(), 0, 'e nada é proposto');
+    r = await ia('consertar_debug', { problemas: [ultimo] }); eq(r.problemas, [ultimo], 'o conserto proposto é o do número que ela leu'); eq((await ia('ver_debug')).conserto_proposto, [ultimo], 'e continua sendo');
+    eq(t.erros, [], 'sem erro no console'); await t.fecha();
+  }
+  if (caso('caido')) {
+    console.log('\nO sistema saiu do ar');
+    const t = await abre({ debug: { sistemas: [S], visita: 15 }, onde: '/debug?s=loja' }), ia = iaDe(t.p); await ia('conferir_debug', { tudo: true });
+    await t.muda((F) => { F.debug.falha = 'ERR_CONNECTION_REFUSED'; }); let r = await ia('conferir_debug', { tudo: true }); eq([r.telas, r.problemas, r._frase], [undefined, undefined, 'Não conseguiu abrir as telas de Loja da Ana'], 'ela não recebe o resultado de ontem como se fosse de agora'); ok(/não respond|parou de responder|fora do ar/i.test(r.aviso_do_debug ?? ''), 'recebe o que houve', r);
+    r = await ia('ver_debug'); eq([r.telas?.length, /não respond|parou de responder|fora do ar/i.test(r.aviso_do_debug ?? '')], [13, true], 'o resultado de antes continua para ler, com o aviso junto');
+    await t.muda((F) => { F.debug.falha = null; F.debug.pedeEntrada = true; }); r = await ia('conferir_debug', { tudo: true }); eq([r.telas, r._frase], [undefined, 'Não conseguiu abrir as telas de Loja da Ana'], 'pedindo para entrar também'); ok(/Só ela entra/.test(r.precisa_da_pessoa ?? ''), 'e ela chama a pessoa', r); await t.fecha();
+    { const t = await abre({ onde: '/espacos', debug: { sistemas: [S], falha: 'ERR_CONNECTION_REFUSED' } }), r = await iaDe(t.p)('conferir_debug', { tudo: true }); eq([r.telas, r._frase], [undefined, 'Não conseguiu abrir as telas de Loja da Ana'], 'na primeira vez, sem nada guardado, também'); await t.fecha(); }
+  }
+  if (caso('segredo')) {
+    console.log('\nO que está nos endereços');
+    const E = 'ana.souza@empresa.com.br', C = '529.982.247-25', K = 'int-9f8a7b6c5d4e3f2a1b0c', J = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U', casa = 'https://staging.loja.test', olhar = { letras: 300, vazia: false, senha: false, larg: 1280, alt: 800, resposta: 20, montou: 40, cortados: [], vazando: [], porCima: [], imagens: [], estranhos: [], semNome: [], nSemNome: 0, apagados: [], nApagados: 0 }, pec = (nome, h, y) => ({ nome, tipo: 'link', regiao: 'conteudo', href: casa + h, x: 10, y, w: 80, h: 20 });
+    const links = [['Convite', `/convite?token=cv7Kq2&email=${E}`], ['Conta', `/conta/${C}`], ['Chave', `/chaves/${K}`], ['Joana Prado', '/paciente.php?id=41'], ['Volta', `/volta/${J}`]], tela = (titulo, l = []) => ({ titulo, olhar, maior: 300, links: l.map(([nome, h]) => ({ nome, href: casa + h, regiao: 'menu' })), pecas: l.map(([nome, h], i) => pec(nome, h, 40 + i * 30)) });
+    const t = await abre({ onde: '/debug?s=loja', debug: { sistemas: [S], visita: 15, responde: { '/': tela('Painel', links), '/convite': tela('Convite'), [`/conta/${C}`]: tela('Conta'), [`/chaves/${K}`]: tela('Chave'), '/paciente.php': tela('Joana Prado'), [`/volta/${J}`]: tela('Volta') } } }), ia = iaDe(t.p), GENTE = /ana\.souza|529\.982|9f8a7b|eyJhb|cv7Kq2|Joana|Prado/;
+    const l = [await ia('conferir_debug', { tudo: true })]; for (let i = 1; i <= l[0].telas?.length; i++) l.push(await ia('ver_debug', { tela: `T${i}` })); l.push(await ia('ver_debug', { tela: '/nada' })); eq([l[0].telas?.length, l.filter((x) => GENTE.test(JSON.stringify(x))).map((x) => JSON.stringify(x).match(GENTE)[0])], [6, []], 'convite, e-mail, CPF, código e nome de quem está no registro não saem em nenhuma leitura, nem no erro'); ok(/T\d \/paciente\.php\?id=:id/.test(l.at(-1)._erro ?? '') || /paciente\.php/.test(l.at(-1)._erro ?? ''), 'e ela continua sabendo que telas há', l.at(-1));
+    eq(await t.p.evaluate(() => window.__f.debug.visitas.length), 6, 'as telas abriram pelo endereço inteiro'); await t.fecha();
+  }
+
   /* ---------- a API que a pessoa ligou ---------- */
   if (caso('api')) {
     console.log('\nA API do sistema');
@@ -94,8 +122,8 @@ try {
     await faixa.getByText(/11 chamadas vistas/).waitFor(); r = await ia('ver_debug');
     eq([r.problemas.length, r.api?.nome, r.api?.conferidas, r.api?.nao_conferidas], [12, 'API da loja (OpenAPI)', '11: 5 boas, 4 com atenção, 2 quebradas', '1 sem um valor para chamar, 3 gravam, 1 parece executar uma ação'], 'depois, ela recebe a saúde da API junto da das telas'); ok(JSON.stringify(r).length < 9000, 'ainda em pouco texto', JSON.stringify(r).length); console.log(`        (treze telas e a API: ${JSON.stringify(r).length} letras)`);
     const aberta = numero(r, 'sem pedir entrada'), linha = r.problemas.find((x) => x.startsWith(`${aberta} `)); ok(aberta && /GET \/api\/cupons/.test(linha), 'o problema que só a API mostra diz qual é a chamada', linha);
-    r = await ia('ver_debug', { api: 'GET /api/cupons' }); ok(r.situacao === 'Quebrada' && /sem pedir entrada/.test(JSON.stringify(r.achados)) && /São dados/.test(r.aviso ?? ''), 'por dentro, vem a prova', r); eq(r._frase, 'Viu GET /api/cupons no Debug: Quebrada', 'com a frase certa');
-    r = await ia('ver_debug', { api: '/nada' }); ok(/Não achei a chamada/.test(r._erro ?? '') && /GET \/api\/clientes/.test(r._erro ?? ''), 'uma que não existe: ela recebe as que há', r);
+    r = await ia('ver_debug', { api: 'GET /api/cupons' }); ok(r.situacao === 'Quebrada' && /sem pedir entrada/.test(JSON.stringify(r.achados)) && /são dados/.test(r.aviso ?? ''), 'por dentro, vem a prova', r); eq(r._frase, 'Viu GET /api/cupons no Debug: Quebrada', 'com a frase certa');
+    r = await ia('ver_debug', { api: '/nada' }); ok(/Não achei a chamada/.test(r._erro ?? '') && /GET \/api\/clientes/.test(r._erro ?? '') && r._erro.indexOf('são dados') < r._erro.indexOf('GET /api'), 'uma que não existe: ela recebe as que há, com o aviso antes', r);
 
     // o que grava nunca é chamado, nem a pedido da IA
     let antes = (await chamou()).length; r = await ia('conferir_debug', { telas: ['POST /api/pedidos'] }); ok(/POST \/api\/pedidos grava dados, e o trama só olha/.test(r._erro ?? ''), 'pedir para conferir o que grava: ela ouve que o trama só olha', r); eq((await chamou()).length, antes, 'e nada é chamado');

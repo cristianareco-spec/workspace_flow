@@ -8,7 +8,7 @@ import { haQuanto } from '../../data/central';
 import { seg } from '../../data/debug/achados';
 import { chamadaDe } from '../../data/debug/descricao';
 import { abertas, type Passada } from '../../data/debug/passada';
-import { conferido, contas, limitesDe, NOME_SAUDE, nomeSaude, problemas, problemasDaTela, resumoDe, rotaDe, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
+import { conferido, contas, limitesDe, nomeSaude, problemas, problemasDaTela, resumoDe, rotaDe, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
 import { pedidoResumo } from '../../data/debug/texto';
 import type { Achado, ApiLigada, Peso, Sistema } from '../../data/debug/tipos';
 import { useFrotaIA } from '../../data/frotaIA';
@@ -123,7 +123,7 @@ function UmaTela({ s, c, t, telas, agora, ver, verApi, conferir, consertar, foto
       {!graves.length && t.saude === 'boa' && p?.olhar && <Bloco tom="ok" icone="ok" titulo="O que foi conferido"><ul className="dg-feito">{conferido(p).map((x) => <li key={x}>{x}</li>)}</ul></Bloco>}
       {dicas.length > 0 && <details className="dg-mais-l"><summary>{vezes(dicas.length, 'coisa que pode melhorar', 'coisas que podem melhorar')}</summary><ol className="dg-achados">{dicas.map(achado)}</ol></details>}
       {pedidos.length > 0 && <Bloco tom="codigo" icone="plug" titulo="O que ela pede à API"><ul className="dg-apis">{pedidos.slice(0, 12).map((x, i) => { const ruim = !x.status || x.status >= 400, lenta = !ruim && x.ms > 2500, nome_ = (c.api && chamadaDe(c.api, x.metodo, x.url)?.nome) || x.nome; return <li key={i} className={ruim ? 'ruim' : lenta ? 'lenta' : ''}><button onClick={() => verApi(nome_, t.chave)} title={`Ver a chamada ${nome_}`}><code className="ell">{nome_}</code><span>{x.status ?? 'sem resposta'}</span><em>{seg(x.ms)}</em></button></li>; })}</ul></Bloco>}
-      {(leva.length > 0 || vem > 0) && <Bloco tom="neutro" icone="route" titulo="Com quem ela se liga" dica={vem ? `Dá para chegar aqui por ${vezes(vem, 'tela', 'telas')}.` : undefined}><ul className="dg-liga">{leva.slice(0, 12).map((x) => <li key={x.chave}><button onClick={() => ver(x.chave)} disabled={x.estado !== 'vista'} title={NOME_SAUDE[x.saude]}><i className={`dg-mk s-${x.saude}`} aria-hidden><Icon name={MARCA_SAUDE[x.saude].icone} size={11} /></i>{x.nome}<span className="dg-so-leitor">: {NOME_SAUDE[x.saude]}</span></button></li>)}</ul></Bloco>}
+      {(leva.length > 0 || vem > 0) && <Bloco tom="neutro" icone="route" titulo="Com quem ela se liga" dica={vem ? `Dá para chegar aqui por ${vezes(vem, 'tela', 'telas')}.` : undefined}><ul className="dg-liga">{leva.slice(0, 12).map((x) => <li key={x.chave}><button onClick={() => ver(x.chave)} disabled={x.estado !== 'vista'} title={nomeSaude(x)}><i className={`dg-mk s-${x.saude}`} aria-hidden><Icon name={MARCA_SAUDE[x.saude].icone} size={11} /></i>{x.nome}<span className="dg-so-leitor">: {nomeSaude(x)}</span></button></li>)}</ul></Bloco>}
     </div>
     <footer className="dg-painel-pe">
       {graves.length > 0 && !conserto && <button className="btn p" onClick={() => consertar(daqui)}><Icon name="spark" size={14} />Mandar consertar</button>}

@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import type { AgenteFrota, ArquivoFrota, TarefaFrota } from '../platform';
 import { ehDaFrota, NOME_FROTA } from './agentesFrota.ts';
-import { situacao, tempoCurto } from './frota.ts';
+import { MAX_PEDIDO, situacao, tempoCurto } from './frota.ts';
 import { recusa } from './agente.ts';
 import { disputas } from './frotaTeia.ts';
 
@@ -77,7 +77,7 @@ export function normPropostas(a: Rec, conhecidos: [root: string, nome: string][]
   const [root, projeto] = certos.length === 1 ? certos[0] : ['', ''];
   const l = (Array.isArray(a.tarefas) ? a.tarefas : []).map((x) => (x && typeof x === 'object' ? (x as Rec) : {})).filter((x) => txt(x.pedido, 10)).slice(0, MAX_PROPOSTAS);
   if (!l.length) throw new Error('Mande pelo menos uma tarefa com o pedido escrito.');
-  return l.map((x, i) => { const pedido = txt(x.pedido, 12_000); return { id: `p${agora.toString(36)}${i}${Math.random().toString(36).slice(2, 6)}`, root, projeto, titulo: txt(x.titulo, 80) || pedido.split('\n')[0].slice(0, 80), pedido, ...(ehDaFrota(x.agente) ? { agente: x.agente } : {}), em: agora }; });
+  return l.map((x, i) => { const pedido = txt(x.pedido, MAX_PEDIDO); return { id: `p${agora.toString(36)}${i}${Math.random().toString(36).slice(2, 6)}`, root, projeto, titulo: txt(x.titulo, 80) || pedido.split('\n')[0].slice(0, 80), pedido, ...(ehDaFrota(x.agente) ? { agente: x.agente } : {}), em: agora }; });
 }
 
 const TRAVAS = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|Cargo\.lock|Gemfile\.lock|poetry\.lock)$|\.min\.(js|css)$|\.map$/i;
@@ -123,8 +123,8 @@ const obj = (x: unknown): Rec => (x && typeof x === 'object' && !Array.isArray(x
 /** O que veio do armazenamento passa item por item: um dado estragado some sozinho, sem derrubar a tela. */
 export function lerGuardado(cru: string | null): Guardado {
   let x: Rec = {}; try { x = obj(JSON.parse(cru ?? '{}')); } catch { /* estragado: começa vazio */ }
-  const propostas = (Array.isArray(x.propostas) ? x.propostas : []).map(obj).flatMap((p): PropostaFrota[] => (txt(p.id, 60) && txt(p.pedido, 12_000)
-    ? [{ id: txt(p.id, 60), root: txt(p.root, 600), projeto: txt(p.projeto, 120), titulo: txt(p.titulo, 80) || txt(p.pedido, 80), pedido: txt(p.pedido, 12_000), ...(ehDaFrota(p.agente) ? { agente: p.agente } : {}), em: Number(p.em) || 0 }] : [])).slice(-40);
+  const propostas = (Array.isArray(x.propostas) ? x.propostas : []).map(obj).flatMap((p): PropostaFrota[] => (txt(p.id, 60) && txt(p.pedido, MAX_PEDIDO)
+    ? [{ id: txt(p.id, 60), root: txt(p.root, 600), projeto: txt(p.projeto, 120), titulo: txt(p.titulo, 80) || txt(p.pedido, 80), pedido: txt(p.pedido, MAX_PEDIDO), ...(ehDaFrota(p.agente) ? { agente: p.agente } : {}), em: Number(p.em) || 0 }] : [])).slice(-40);
   const pareceres = Object.fromEntries(Object.entries(obj(x.pareceres)).flatMap(([id, v]): [string, ParecerFrota][] => { const p = obj(v), leu = Array.isArray(p.leu) ? p.leu.map(Number) : [];
     return (p.veredito === 'aprovado' || p.veredito === 'ajustar') && txt(p.resumo, 400) && txt(p.marca, 200)
       ? [[id, { veredito: p.veredito, resumo: txt(p.resumo, 400), pontos: (Array.isArray(p.pontos) ? p.pontos : []).map((y) => txt(y, 300)).filter(Boolean).slice(0, 8), ...(txt(p.recado, 4000) ? { recado: txt(p.recado, 4000) } : {}), em: Number(p.em) || 0, marca: txt(p.marca, 200), ...(leu.length === 2 && leu.every(Number.isFinite) ? { leu: [leu[0], leu[1]] } : {}) }]] : []; }));
