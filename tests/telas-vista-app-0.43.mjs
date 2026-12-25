@@ -182,6 +182,19 @@ try {
     await p.locator('.jn', { has: p.locator('.jn-barra b', { hasText: 'Terminal' }) }).locator('.xterm').first().click(); await p.keyboard.type('npm run dev'); await p.keyboard.press('Enter');
     ok(await ate(async () => !!quemAtende(), 90_000) && await ate(async () => await editor().locator('webview').count() === 1, 30_000) && await naTela('/'), 'rodando de novo no terminal, a janela do editor acorda sozinha', [await editor().innerText().catch(() => ''), await t.dentro('location.pathname').catch(() => '')]);
     eq(await terminais(), tinha, 'e continua um terminal só'); await t.foto('vista-acordou');
+    // duas telas pedidas em seguida: a segunda chega quando a página acabou de nascer e ainda não aceita ordem. O app ia abaixo inteiro
+    // (0.44, achado no Windows: o projeto voltava ao ar e a IA pedia a tela no mesmo instante). O segundo clique sai no momento exato,
+    // e a página demora a nascer como numa máquina ocupada: sem essa demora, aqui ela fica pronta antes e o defeito não aparece
+    await t.app.evaluate(({ app }) => { globalThis.__lenta = true; app.on('web-contents-created', (_e, w) => { if (!globalThis.__lenta || w.getType() !== 'webview') return; const fim = Date.now() + 700; while (Date.now() < fim); }); });
+    await editor().getByRole('button', { name: 'Fechar janela' }).evaluate((x) => x.click()); await ate(async () => await editor().count() === 0 && /No ar em/.test(await faixa()), 30_000);
+    await p.evaluate(([a, b]) => new Promise((fim) => {
+      const botao = (r) => [...document.querySelectorAll('.tq-card')].find((c) => c.querySelector('.tq-rota')?.textContent.trim() === r).querySelector('.btn.p');
+      const o = new MutationObserver(() => { if (!document.querySelector('.tl-web')) return; o.disconnect(); botao(b).click(); fim(); }); o.observe(document.body, { childList: true, subtree: true }); botao(a).click();
+    }), ['/', '/produtos']);
+    // com o app caído, a página que nasceu fica sem dono e nunca responde: por isso a pergunta tem prazo
+    const ficou = async () => (await p.getByText('Algo saiu do lugar').count() ? 'o app caiu' : Promise.race([t.dentro('location.pathname').catch(() => ''), espera(1500).then(() => 'sem resposta')]));
+    await ate(async () => ['/produtos', 'o app caiu'].includes(await ficou()), 20_000); await t.app.evaluate(() => { globalThis.__lenta = false; }); await t.foto('vista-em-seguida');
+    eq([await ficou(), await editor().count()], ['/produtos', 1], 'duas telas pedidas em seguida: o app continua de pé, e a janela mostra a última');
     // a pessoa tira a licença: a IA de fora não vê mais nada, e nada abre (o terminal está na frente: o fechar do editor vai sem depender do que o cobre)
     await editor().getByRole('button', { name: 'Fechar janela' }).evaluate((x) => x.click()); await espera(700);
     await p.evaluate(() => window.trama.agente.revogar()); await responde(0); r = await ia('ver_telas_do_projeto');

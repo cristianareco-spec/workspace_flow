@@ -5,6 +5,7 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { desktop } from '../../platform';
 import type { Sessao } from '../../data/telas/sessao';
+import { levar } from '../../data/paginaDentro';
 import { enderecoLocal } from '../../data/telas/gente';
 import { porExemplo } from './sessoes';
 
@@ -29,8 +30,8 @@ export function Quadro({ s, url, largura, altura, escala, puxando, aoTocar, aoFa
     window.addEventListener('pointermove', anda, true); window.addEventListener('pointerup', anda, true);
     return () => { cancelAnimationFrame(quadro); window.removeEventListener('pointermove', anda, true); window.removeEventListener('pointerup', anda, true); };
   }, [puxando, s, escala]);
-  // o mesmo navegador vai para o endereço novo
-  useEffect(() => { if (url === primeiro.current) return; primeiro.current = url; const w = caixa.current; if (!w) return; if (w instanceof HTMLIFrameElement) w.src = url; else void (w as Navegador).loadURL(url).catch(() => undefined); }, [url]);
+  // o mesmo navegador vai para o endereço novo. O pedido pode chegar com a página ainda nascendo: ele espera por ela
+  useEffect(() => { if (url === primeiro.current) return; primeiro.current = url; const w = caixa.current; if (!w) return; if (w instanceof HTMLIFrameElement) w.src = url; else levar(w as Navegador, url); }, [url]);
 
   useLayoutEffect(() => {
     const w = caixa.current as Navegador | null; if (!w || !desktop) return; let meu = 0;

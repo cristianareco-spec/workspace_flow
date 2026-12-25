@@ -7,6 +7,7 @@ import { createElement, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { create } from 'zustand';
 import { Icon } from './ui';
+import { levar } from '../data/paginaDentro';
 import { comPlano } from '../data/planos';
 import { desktop } from '../platform';
 import { EsqueletoNavegador } from './agentes/Esqueleto';
@@ -51,7 +52,7 @@ export function NavDentro() {
     if (!url) { primeira.current = ''; setAbriu(false); return; }
     setEnd(url);
     if (!primeira.current) { primeira.current = url; return; }
-    wv.current?.loadURL(url).catch(() => {});
+    if (wv.current) levar(wv.current, url);
   }, [url]);
   useEffect(() => {
     if (!url) return;
@@ -69,7 +70,7 @@ export function NavDentro() {
     w.addEventListener('did-stop-loading', () => { setSt((s) => ({ ...s, load: false })); setAbriu(true); sync(); });
   };
   const atual = () => { try { return wv.current?.getURL() || url; } catch { return url; } };
-  const ir = (raw: string) => { const u = normUrl(raw); if (u) { setEnd(u); wv.current?.loadURL(u).catch(() => {}); } };
+  const ir = (raw: string) => { const u = normUrl(raw); if (u) { setEnd(u); if (wv.current) levar(wv.current, u); } };
   const noQuadro = () => { window.dispatchEvent(new CustomEvent('trama:link-no-quadro', { detail: { url: atual(), titulo: st.titulo } })); fechar(); };
   /** A página aberta vai para o Debug pelo endereço, sem a busca dela, que pode trazer um código de acesso. A entrada daqui não vai junto. */
   const noDebug = () => { let u: URL; try { u = new URL(atual()); } catch { return; } comPlano('dev', () => { fechar(); navigate(`/debug?novo=${encodeURIComponent(u.origin + u.pathname)}`); }); };

@@ -164,6 +164,11 @@ jobs:
         run: node --experimental-strip-types --no-warnings tests/debug-cerebro-0.44.mjs
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings tests/debug-api-0.44.mjs
+      # Quem está conferindo (o logo da IA de fora) e a página de dentro que muda de endereço enquanto ainda nasce.
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/debug-quem-0.44.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/pagina-dentro-0.44.mjs
       # A chave do cofre fica com o próprio Windows (DPAPI): aqui o que foi visto vai mesmo para o disco, cifrado.
       - if: ${{ !cancelled() }}
         run: node tests/debug-cofre-0.44.mjs
