@@ -1138,7 +1138,7 @@ const podeMudar = () => canEdit(roleOf(useTrama.getState().me));
 /** As histórias do quadro para a IA. `curto`: leu só um pedaço do quadro, então vai só o nome de cada uma. */
 const historiasDe = (l: Historia[] | undefined, curto: boolean) => (l?.length ? { historias: l.map((h) => ({ id: h.id, nome: h.nome, passos: curto ? h.passos.length : h.passos.map((p) => ({ elemento_id: p.alvo, titulo: p.titulo || undefined, texto: p.texto })) })) } : {});
 
-export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar } = {}): Promise<ToolResult> {
+export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar; /** A IA que pediu, para o logo dela aparecer trabalhando (data/debug/quem.ts). */ quem?: string } = {}): Promise<ToolResult> {
   if (!SO_LE.has(name) && !podeMudar()) throw new Error('A pessoa entrou como Leitor: aqui ela só pode ler. Nada foi mudado. Quem edita o espaço pode fazer esta mudança.');
   const st = useTrama.getState();
   switch (name) {
@@ -1431,7 +1431,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const r = await abrirTelaIA(raiz, nome, pedida, args.exemplo, () => { if (naFrota() && useModoFrota.getState().modo === 'workspace') return; verFrota('workspace'); live.navigate?.(`/frota?dentro=${encodeURIComponent(`p:${raiz}`)}&ver=telas`); });
       return { output: r.output, summary: r.resumo ?? (r.aberta ? `Abriu a tela ${r.tela} no editor` : `Abriu o editor de telas: ${nome} está parado`) };
     }
-    case 'ver_debug': case 'consertar_debug': case 'conferir_debug': return (await import('../components/debug/debugIA')).debugIA(name, args, via);
+    case 'ver_debug': case 'consertar_debug': case 'conferir_debug': return (await import('../components/debug/debugIA')).debugIA(name, args, via, op.quem);
     case 'ver_frota': {
       const { lista } = useFrota.getState(), { propostas, pareceres } = useFrotaIA.getState();
       return { output: { ...resumoParaIA(lista, { propostas, pareceres, agora: Date.now(), prontos: await prontosAgora() }), aviso: DE_AGENTE }, summary: lista.length === 1 ? 'Viu 1 tarefa na Frota' : `Viu ${lista.length} tarefas na Frota` };

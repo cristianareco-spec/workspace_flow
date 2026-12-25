@@ -356,8 +356,8 @@ contextBridge.exposeInMainWorld('trama', {
   mcp: {
     installClaudeDesktop: () => ipcRenderer.invoke('mcp:installClaudeDesktop'),
     onCall: (cb) => {
-      const h = async (_e, id, tool, args, novelo) => {
-        try { ipcRenderer.send('mcp:reply', id, true, await cb(tool, args, novelo || '')); } catch (err) { ipcRenderer.send('mcp:reply', id, false, String(err?.message ?? err)); }
+      const h = async (_e, id, tool, args, novelo, quem) => {
+        try { ipcRenderer.send('mcp:reply', id, true, await cb(tool, args, novelo || '', quem || '')); } catch (err) { ipcRenderer.send('mcp:reply', id, false, String(err?.message ?? err)); }
       };
       ipcRenderer.on('mcp:call', h);
       return () => ipcRenderer.removeListener('mcp:call', h);

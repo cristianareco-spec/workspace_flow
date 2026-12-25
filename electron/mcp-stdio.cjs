@@ -30,8 +30,10 @@ const TOOLS = DEFS.map((t) => ({ name: t.name, description: t.description, input
 function readInfo() {
   try { return JSON.parse(fs.readFileSync(INFO, 'utf8')); } catch { return null; }
 }
+// Como a IA se apresentou (clientInfo): o app só usa para mostrar o logo dela enquanto trabalha.
+let QUEM = '';
 function post(info, payload0) {
-  const payload = NOVELO ? { ...payload0, novelo: NOVELO } : payload0;
+  const payload = { ...payload0, ...(NOVELO ? { novelo: NOVELO } : {}), ...(QUEM ? { quem: QUEM } : {}) };
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload);
     const req = http.request({ host: '127.0.0.1', port: info.port, method: 'POST', path: '/', headers: { 'content-type': 'application/json', 'x-trama-token': info.token, 'content-length': Buffer.byteLength(body) } }, (res) => {
@@ -70,6 +72,7 @@ async function handle(msg) {
   if (id === undefined) return; // notificações
   try {
     if (method === 'initialize') {
+      const nome = params?.clientInfo?.name; QUEM = typeof nome === 'string' ? nome.slice(0, 60) : '';
       return send({ jsonrpc: '2.0', id, result: {
         protocolVersion: params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },

@@ -8,7 +8,7 @@ import { Icon } from '../ui';
 import { Bicho } from './Bicho';
 import { EXEMPLO } from './motorExemplo';
 import type { Corrida } from './corrida';
-import { SeloAmbiente, vezes } from './partes';
+import { LogoIA, SeloAmbiente, vezes } from './partes';
 
 type Props = {
   s: Sistema; c: Corrida; telas: TelaPronta[]; linhas: LinhaApi[]; agora: number; /** O que já tem o conserto no projeto e ninguém conferiu. */ prontas: { telas: string[]; apis: string[] };
@@ -18,10 +18,11 @@ type Passo = { frase: string; /** A frase inteira, para quem para o mouse em cim
 
 /** Do mais urgente para o menos: o que anda agora, o que travou, o que espera a pessoa conferir, o que sobrou, e o descanso. */
 function passoDe({ s, c, telas, linhas, agora, prontas, cacar, parar, entrar, ligar, conferir }: Props): Passo {
-  const p = c.passada, v = p ? vistas(p) : 0, fila = p ? naFila(p) : 0, a = c.aviso, para = { t: 'Parar', i: 'stop' as const, f: parar }, junta = (t: number, api: number) => [t && vezes(t, 'tela', 'telas'), api && vezes(api, 'chamada da API', 'chamadas da API')].filter(Boolean).join(' e ');
-  if (c.andando === 'passada') return { frase: telas.length ? `Tramando: abri ${v} de ${vezes(telas.length, 'tela', 'telas')}` : 'Abrindo o sistema', botao: para, ...(telas.length ? { foi: v / telas.length } : {}) };
-  if (c.andando === 'conferindo') return { frase: `Conferindo de novo ${vezes(c.refazendo.length || 1, 'tela', 'telas')}`, botao: para };
-  if (c.andando === 'api') return c.daApi ? { frase: `Conferindo a API: ${c.daApi.foram} de ${vezes(c.daApi.de, 'chamada', 'chamadas')}`, botao: para, foi: c.daApi.foram / Math.max(1, c.daApi.de) } : { frase: 'Conferindo a API', botao: para };
+  const q = c.quem?.nome, p = c.passada, v = p ? vistas(p) : 0, fila = p ? naFila(p) : 0, a = c.aviso, para = { t: 'Parar', i: 'stop' as const, f: parar }, junta = (t: number, api: number) => [t && vezes(t, 'tela', 'telas'), api && vezes(api, 'chamada da API', 'chamadas da API')].filter(Boolean).join(' e ');
+  if (c.andando === 'passada') return { frase: telas.length ? `${q ? `${q} abriu` : 'Tramando: abri'} ${v} de ${vezes(telas.length, 'tela', 'telas')}` : q ? `${q} abre o sistema` : 'Abrindo o sistema', botao: para, ...(telas.length ? { foi: v / telas.length } : {}) };
+  if (c.andando === 'conferindo') return { frase: `${q ? `${q} confere` : 'Conferindo'} de novo ${vezes(c.refazendo.length || 1, 'tela', 'telas')}`, botao: para };
+  const naApi = `${q ? `${q} confere` : 'Conferindo'} a API`;
+  if (c.andando === 'api') return c.daApi ? { frase: `${naApi}: ${c.daApi.foram} de ${q ? c.daApi.de : vezes(c.daApi.de, 'chamada', 'chamadas')}`, botao: para, foi: c.daApi.foram / Math.max(1, c.daApi.de) } : { frase: naApi, botao: para };
   if (a?.tipo === 'entrar') return { frase: a.diz, tom: 'atencao', botao: entrar && { t: 'Entrar', i: 'lock', f: entrar } };
   if (a && a.tipo !== 'api') return { frase: a.diz, tom: 'erro', botao: { t: 'Tentar de novo', i: 'reload', f: () => cacar() } };
   if (prontas.telas.length || prontas.apis.length) return { frase: `${junta(prontas.telas.length, prontas.apis.length)} para conferir`, tom: 'atencao', botao: { t: 'Conferir de novo', i: 'reload', f: () => conferir(prontas.telas, prontas.apis) } };
@@ -43,7 +44,7 @@ export function Faixa(props: Props) {
       <div className="dg-faixa-de"><button className="btn g i sm" onClick={voltar} aria-label="Voltar para a lista de sistemas" title="Todos os sistemas"><Icon name="back" size={14} /></button>
       <b className="dg-faixa-n ell" title={s.url}>{s.nome}</b>{s.id === EXEMPLO ? <span className="tag">Exemplo</span> : <SeloAmbiente a={s.ambiente} />}</div>
       <div className="dg-faixa-pe">
-      <span className={`dg-faixa-t ${tom ?? ''}`}><Bicho size={19} vivo={andando} /><span role="status" title={dica}>{frase}</span></span>
+      <span className={`dg-faixa-t ${tom ?? ''}`}>{andando && c.quem ? <LogoIA q={c.quem} size={19} /> : <Bicho size={19} vivo={andando} />}<span role="status" title={dica}>{frase}</span></span>
       {botao && <button className={`btn sm${andando || fim ? '' : ' p'}${fim ? ' dg-faixa-i' : ''}`} onClick={botao.f} title={fim ? botao.t : undefined}><Icon name={botao.i} size={13} /><span>{botao.t}</span></button>}
       {mais && <button className="btn g i sm dg-faixa-i" onClick={() => cacar()} aria-label="Caçar de novo" title="Caçar de novo: abre todas as telas outra vez."><Icon name="reload" size={14} /></button>}
       {entrar && !andando && !tom && (p ? <button className="btn g i sm dg-faixa-i" onClick={entrar} aria-label="Entrar de novo" title="Entrar de novo: abre a página de entrada do sistema."><Icon name="lock" size={14} /></button> : <button className="btn g sm" onClick={entrar} title="Abre a página de entrada do sistema."><Icon name="lock" size={13} />Entrar</button>)}

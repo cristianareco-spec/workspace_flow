@@ -52,6 +52,7 @@
 @keyframes dg-chega { from { opacity: 0; transform: translateY(6px); } }
 .dg-foto:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .dg-ponto { position: absolute; width: 10px; height: 10px; margin: -4px 0 0 -4px; border-radius: 99px; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35); background: var(--text-3); } .dg-ponto.p-quebra { background: #E11D48; } .dg-ponto.p-atencao { background: #F5A524; } .dg-ponto.p-dica { display: none; }
+.dg-quem { display: inline-flex; align-items: center; gap: 7px; }
 .dg-tramando, .dg-sem { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; color: var(--text-2); font: 600 13px/18px var(--font); } .dg-sem { gap: 6px; font-weight: 500; font-size: 12.5px; color: var(--text-3); }
 .dg-frase { display: flex; align-items: center; gap: 7px; height: 36px; margin: 0; padding: 0 12px; font-size: 13px; } .dg-frase > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dg-frase > b { flex: none; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; background: color-mix(in srgb, var(--cor) 16%, transparent); font: 650 11.5px/18px var(--font); font-variant-numeric: tabular-nums; }
 .dg-conserto { color: var(--text-2); } .dg-conserto > .agv { flex: none; } .dg-conserto.e-pronto { color: var(--ok); font-weight: 550; } .dg-conserto.e-espera { color: var(--warn); font-weight: 550; }
@@ -65,7 +66,7 @@
 .de-longe .dg-aba .dg-foto { border-top: 0; } .de-longe .dg-aba .dg-ponto { width: 22px; height: 22px; margin: -9px 0 0 -9px; border-width: 4px; }
 .de-longe .dg-aba .dg-frase { height: 74px; padding: 0 16px; gap: 12px; font-size: 20px; line-height: 25px; } .de-longe .dg-aba .dg-frase > span:not(.agv) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .de-longe .dg-aba .dg-frase > b { min-width: 32px; height: 32px; border-radius: 10px; font-size: 19px; line-height: 32px; } .de-longe .dg-aba .dg-conserto > .agv svg { width: 34px; height: 34px; }
-.de-longe .dg-aba :is(.dg-tramando, .dg-sem) { font-size: 22px; line-height: 28px; } .de-longe .dg-aba .dg-sem svg { width: 34px; height: 34px; }
+.de-longe .dg-aba :is(.dg-tramando, .dg-sem) { font-size: 22px; line-height: 28px; } .de-longe .dg-aba .dg-sem svg, .de-longe .dg-quem svg { width: 34px; height: 34px; }
 
 /* ---------- a faixa do alto ---------- */
 .dg-faixa { position: absolute; z-index: 6; top: 14px; left: 16px; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 42px; padding: 6px 8px; border-radius: 14px; color: var(--text); font: 400 13px/18px var(--font); overflow: hidden; }

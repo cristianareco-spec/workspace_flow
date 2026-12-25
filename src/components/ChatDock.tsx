@@ -192,7 +192,7 @@ export function ChatDock() {
           if (stopped.current) { results.push({ id: c.id, name: c.name, ok: false, output: 'A pessoa interrompeu antes desta ferramenta rodar.' }); continue; }
           setRunning((r) => [...r, c]);
           try {
-            const r = await runTool(c.name, c.input, 'app');
+            const r = await runTool(c.name, c.input, 'app', { quem: provider });
             results.push({ id: c.id, name: c.name, ok: true, output: typeof r.output === 'string' ? r.output : JSON.stringify(r.output), summary: r.summary });
           } catch (e) {
             results.push({ id: c.id, name: c.name, ok: false, output: `Erro: ${clean(e)}`, summary: fraseDoErro(e) });

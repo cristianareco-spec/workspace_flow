@@ -23,6 +23,9 @@ export const PRONTO_DEV: GrupoDev[] = [
   ] },
   { id: 'codigo', nome: 'O código na sua mão', tom: 'codigo', icone: 'doc', itens: [
     { icone: 'automacao', texto: 'Editor de telas', nota: 'Mexa na tela, o código muda junto.', guia: 'editor-telas', destaque: true },
+    { icone: 'rede', texto: 'Telas do projeto', nota: 'Importou, cada tela vira um cartão.', guia: 'telas-projeto' },
+    { icone: 'debug', texto: 'Debug do sistema', nota: 'Abre cada tela e acha o que quebrou.', guia: 'debug', destaque: true },
+    { icone: 'pipes', texto: 'Saúde da API', nota: 'Cada chamada conferida, só lendo.', guia: 'debug-api' },
     { icone: 'dev', texto: 'Editor de código', nota: 'Busca, definição e depurador.', guia: 'oficina-codigo', destaque: true },
     { icone: 'terminal', texto: 'Terminal de verdade', nota: 'No quadro, ao lado do plano.', guia: 'terminal' },
     { icone: 'rede', texto: 'Mapa do projeto', nota: 'Telas, APIs, tabelas, total de linhas.', guia: 'modo-dev' },
@@ -46,7 +49,6 @@ export const EM_CONSTRUCAO: ItemDev[] = [
   { icone: 'automacao', texto: 'Conserto automático', nota: 'Falhou no teste, o agente arruma.' },
   { icone: 'rede', texto: 'Um chefe para a equipe', nota: 'Um divide o trabalho, outro revisa.' },
   { icone: 'cadeado', texto: 'Aprovar vendo a tela', nota: 'O antes e o depois, lado a lado.' },
-  { icone: 'rede', texto: 'Telas do projeto sozinhas', nota: 'Importou, cada tela vira um cartão.' },
   { icone: 'pacote', texto: 'Peças prontas no editor', nota: 'Cartões, botões e opções da IA.' },
 ];
 

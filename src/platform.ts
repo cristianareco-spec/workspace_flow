@@ -349,7 +349,7 @@ type Bridge = {
     mcpList: () => Promise<McpServer[]>;
     mcpSave: (list: McpServer[]) => Promise<boolean>;
   };
-  mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>, novelo: string) => Promise<unknown>) => () => void };
+  mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>, novelo: string, /** Como a IA de fora se apresentou. */ quem?: string) => Promise<unknown>) => () => void };
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';

@@ -21,7 +21,7 @@ import { Titulo } from '../Titulo';
 import { Icon } from '../ui';
 import { useConserto } from './consertos';
 import { mover, useDebug, type Corrida } from './corrida';
-import { hostDe } from './partes';
+import { hostDe, LogoIA } from './partes';
 import { MARCA_SAUDE } from './saudes';
 
 type Ficha = TelaPronta & { id: string };
@@ -49,7 +49,7 @@ const largura = () => LARG_TELA;
 
 /* ---------- a aba de uma tela ---------- */
 const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
-  const c = useContext(DebugCtx)!, k = t.prova?.foto ?? '', foto = useDebug((s) => s.corridas[c.id]?.fotos[k] ?? ''), refaz = useDebug((s) => !!s.corridas[c.id]?.refazendo.includes(t.chave)), conserto = useConserto(c.id, t.chave);
+  const c = useContext(DebugCtx)!, k = t.prova?.foto ?? '', foto = useDebug((s) => s.corridas[c.id]?.fotos[k] ?? ''), refaz = useDebug((s) => !!s.corridas[c.id]?.refazendo.includes(t.chave)), quem = useDebug((s) => s.corridas[c.id]?.quem), conserto = useConserto(c.id, t.chave);
   const vendo = t.estado === 'vendo' || refaz, saude: Saude = vendo ? 'vendo' : t.saude, m = MARCA_SAUDE[saude], rota = rotaDe(t), graves = t.achados.filter((a) => a.peso !== 'dica'), p = t.prova;
   const frase = t.estado === 'fila' ? (c.andando ? 'Entra assim que uma janela ficar livre.' : 'Falta abrir esta tela.') : t.estado === 'vendo' ? 'Abrindo a tela e olhando por dentro.' : t.recusa ? t.recusa : saude === 'entrada' ? 'O sistema pede para entrar antes dela.' : t.achados[0]?.titulo ?? (saude === 'fora' ? `Leva para ${hostDe(p?.fora) || 'outro endereço'}.` : saude === 'pulada' ? 'O endereço baixa um arquivo.' : 'Abre, responde e aparece inteira.');
   return (
@@ -64,7 +64,7 @@ const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
         <button type="button" className={`dg-foto nodrag${vendo ? ' tramando' : ''}`} onClick={() => c.ver(t.chave)} disabled={t.estado !== 'vista'} aria-label={`Ver a tela ${t.nome}`}>
           {foto && <img src={foto} alt="" draggable={false} />}
           {foto && !vendo && marcasDe(t, ALTO_MINI).slice(0, 12).map((x, i) => <i key={i} className={`dg-ponto p-${x.peso}`} style={{ left: `${x.x}%`, top: `${x.y}%` }} />)}
-          {vendo ? <span className="dg-tramando"><Tecendo tam={84} /><TextoAnimado as="b" texto={refaz ? 'Conferindo de novo' : 'Tramando'} /></span>
+          {vendo ? <span className="dg-tramando"><Tecendo tam={84} /><span className="dg-quem">{quem && <LogoIA q={quem} size={20} />}<TextoAnimado as="b" texto={refaz ? 'Conferindo de novo' : 'Tramando'} /></span></span>
             : !foto && <span className="dg-sem"><Icon name={t.estado === 'fila' ? 'clock' : m.icone} size={18} /><span>{t.estado === 'fila' ? 'Na fila' : 'Sem foto'}</span></span>}
         </button>
         {conserto && !vendo ? <Conserto c={conserto} /> : <p className="dg-frase" title={frase}>{graves.length > 1 && <b>{graves.length}</b>}<span>{frase}</span></p>}

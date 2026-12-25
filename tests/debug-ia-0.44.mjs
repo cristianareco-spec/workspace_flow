@@ -134,6 +134,32 @@ try {
     const t = await abre({ onde: '/espacos', debug: { sistemas: [S], pedeEntrada: true } }), ia = iaDe(t.p), r = await ia('conferir_debug', { tudo: true });
     ok(/Só ela entra/.test(r.precisa_da_pessoa ?? '') && /senha/.test(r.precisa_da_pessoa ?? ''), 'a IA diz para a pessoa entrar, e a senha não passa por ela', r); await t.fecha();
   }
+  if (caso('logo')) {
+    console.log('\nQuem está conferindo aparece trabalhando');
+    const t = await abre({ debug: { sistemas: [{ ...S, api: { base: 'https://staging.loja.test', ambiente: 'teste', entrada: 'telas' } }], visita: 350, chamada: 120 }, onde: '/debug?s=loja' }), { p } = t, faixa = p.locator('.dg-faixa'), anda = p.locator('.dg-faixa-t'), ate = async (f, ms) => { for (const fim = Date.now() + ms; Date.now() < fim; await espera(60)) if (await f().catch(() => false)) return true; return false; };
+    /** Como a chamada de fora entra no app: pelo servidor MCP, com o nome que a IA deu ao se apresentar. */
+    const deFora = (quem, a) => p.evaluate(async ([q, x]) => { const { handleMcp } = await import('/src/ai/mcp.ts'); return handleMcp('conferir_debug', x, '', q); }, [quem, a]);
+    await p.evaluate(() => import('/src/ai/mcp.ts'));
+    let vem = deFora('claude-code', { tudo: true }); await faixa.locator('[data-vivo="claude"]').waitFor({ timeout: 15_000 }); ok(true, 'o logo do Claude aparece na faixa, vivo');
+    ok(await ate(async () => /^O Claude abriu \d+ de \d+ telas?$/.test((await anda.innerText()).trim()), 6000), 'com o nome dele e quantas telas já foram', await anda.innerText()); eq(await faixa.locator('.dg-bicho').count(), 0, 'no lugar do bicho do Debug');
+    const abrindo = p.locator('.dg-quadro .dg-aba.s-vendo'); ok(await ate(async () => (await abrindo.locator('[data-vivo="claude"]').count()) > 0, 6000), 'e também na aba que está sendo aberta'); await foto(t, 'ia-logo-claude'); await vem;
+    eq([await faixa.locator('[data-vivo]').count(), await faixa.locator('.dg-bicho').count(), await p.locator('.dg-quadro [data-vivo]').count()], [0, 1, 0], 'terminou: o logo sai de cena');
+    vem = deFora('codex-mcp-client', { telas: ['T1', 'T2'] }); await faixa.locator('[data-vivo="codex"]').waitFor({ timeout: 6000 }); ok(/^O Codex confere de novo \d telas?$/.test((await anda.innerText()).trim()), 'o Codex, com o logo dele, conferindo duas telas', await anda.innerText()); await vem;
+    vem = deFora('robo-da-esquina', { telas: ['T1'] }); ok(await ate(async () => /^A IA confere de novo 1 tela$/.test((await anda.innerText()).trim()), 6000), 'uma IA que o trama não conhece aparece como "A IA"', await anda.innerText()); ok(!/robo/i.test(await p.locator('body').innerText()), 'e o nome que ela deu não vai para a tela'); await vem;
+    await p.locator('.dg-faixa').getByRole('button', { name: 'Caçar de novo' }).click(); await faixa.locator('.dg-bicho').waitFor(); ok(await ate(async () => /^Tramando: abri/.test((await anda.innerText()).trim()), 6000), 'quando é a pessoa quem manda, volta o bicho do Debug', await anda.innerText()); eq(await faixa.locator('[data-vivo]').count(), 0, 'sem logo de IA');
+    await faixa.getByRole('button', { name: 'Parar' }).click(); await espera(300);
+    vem = deFora('claude-code', { tudo: true }).catch((e) => String(e)); await faixa.locator('[data-vivo="claude"]').waitFor(); await faixa.getByRole('button', { name: 'Parar' }).click(); ok(await ate(async () => (await faixa.locator('[data-vivo]').count()) === 0, 3000), 'a pessoa para a IA quando quiser, e o logo sai'); await vem;
+    eq(t.erros, [], 'sem erro no console'); await t.fecha();
+    // o nome mais comprido, na menor janela do app: nada sai da faixa e o Parar continua ao alcance
+    for (const [w, h] of [[1024, 640], [1366, 768]]) {
+      const t = await abre({ w, h, debug: { sistemas: [{ ...S, api: { base: 'https://staging.loja.test', ambiente: 'teste', entrada: 'telas' } }], chamada: 900 }, onde: '/debug?s=loja' }), { p } = t, faixa = p.locator('.dg-faixa');
+      await iaDe(p)('conferir_debug', { tudo: true });
+      await p.evaluate(async () => { const { useDebug } = await import('/src/components/debug/corrida.ts'), { quemE } = await import('/src/data/debug/quem.ts'); useDebug.setState((s) => ({ corridas: { ...s.corridas, loja: { ...s.corridas.loja, andando: 'api', quem: quemE('antigravity'), daApi: { foram: 11, de: 11 } } } })); });
+      await faixa.locator('[data-vivo="antigravity"]').waitFor({ timeout: 6000 }); await espera(300);
+      const m = await faixa.evaluate((f) => { const r = f.getBoundingClientRect(), b = [...f.querySelectorAll('button')].find((x) => /Parar/.test(x.textContent)), x = b.getBoundingClientRect(), noPonto = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2), t = f.querySelector('.dg-faixa-t'), y = t.getBoundingClientRect(); return { junto: Math.abs(y.top + y.height / 2 - x.top - x.height / 2) < 4, sobra: f.scrollWidth - f.clientWidth, dentro: r.right <= innerWidth && x.right <= r.right && x.bottom <= r.bottom, alcanca: b.contains(noPonto), cortado: t.scrollWidth - t.clientWidth > 1, frase: t.textContent }; });
+      eq(m, { junto: true, sobra: 0, dentro: true, alcanca: true, cortado: false, frase: 'O Antigravity confere a API: 11 de 11' }, `${w}×${h}: a frase inteira cabe, com o Parar ao lado dela`); await foto(t, `ia-logo-${w}`); await t.fecha();
+    }
+  }
   if (caso('demora')) {
     console.log('\nTelas que demoram');
     const t = await abre({ onde: '/espacos', debug: { sistemas: [S], visita: 20_000 } }), { p } = t, ia = iaDe(p); await p.clock.install(); await espera(300);

@@ -273,8 +273,9 @@ const casos = {
 
   /** Movimento reduzido e o modo leve: nada se mexe, e tudo continua legível. */
   async quieto() {
-    // no modo leve a frase da marca ainda entra uma vez (é assim no app todo); o que não pode é algo ficar se mexendo
-    const mexe = (p, sempre) => p.evaluate((sempre) => document.getAnimations().filter((a) => a.playState === 'running' && (!sempre || a.effect?.getTiming().iterations === Infinity) && a.effect?.target?.closest?.('.dg-pg')).map((a) => `${a.animationName ?? a.transitionProperty} em ${a.effect.target.className?.baseVal ?? a.effect.target.className}`), sempre);
+    // no modo leve a frase da marca ainda entra uma vez (é assim no app todo); o que não pode é algo ficar se mexendo.
+    // a cor de um botão que aparece debaixo do mouse troca aos poucos em qualquer modo: cor não é movimento
+    const mexe = (p, sempre) => p.evaluate((sempre) => document.getAnimations().filter((a) => a.playState === 'running' && !/color|shadow/.test(a.transitionProperty ?? '') && (!sempre || a.effect?.getTiming().iterations === Infinity) && a.effect?.target?.closest?.('.dg-pg')).map((a) => `${a.animationName ?? a.transitionProperty} em ${a.effect.target.className?.baseVal ?? a.effect.target.className}`), sempre);
     for (const [nome, o] of [['movimento reduzido', { reducedMotion: 'reduce' }], ['modo leve', {}]]) {
       const { p, fecha } = await app('quieto', { ...o, onde: '/debug', debug: { sistemas: [LOJA], visita: 300 } }); if (nome === 'modo leve') await p.evaluate(() => document.documentElement.classList.add('leve'));
       await p.getByRole('button', { name: 'Abrir Loja da Ana' }).click(); await faixa(p).getByRole('button', { name: 'Caçar problemas' }).click(); await p.locator('.dg-quadro .tramando').first().waitFor(); await espera(300);

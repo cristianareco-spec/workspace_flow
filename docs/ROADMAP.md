@@ -225,6 +225,27 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.44.0 — Debug: cada tela do sistema, e o que está quebrado nela (pronta no ramo, à espera da publicação)
+
+Pedido do dono em 24/12/2026: entrar num sistema, mapear todas as telas no workspace, caçar o que está quebrado em cada uma e acompanhar a saúde de tela, interface e API, com segurança, para a pessoa e para a IA.
+
+- [x] A pessoa entra na página do próprio sistema (neste computador ou de teste). O trama abre cada tela, com a animação de tramar, e cada uma vira uma aba com foto e saúde.
+- [x] Caça em cada tela: erro no programa, pedido que falhou, link que não leva a lugar nenhum, imagem quebrada, texto cortado, demora, chave secreta à mostra. Cada problema tem prova, lugar na foto e, quando dá, a linha do código.
+- [x] Conserto pela Frota e conferência das mesmas telas depois: resolvido, novo, continua.
+- [x] A API do sistema: lê a descrição (OpenAPI, Swagger, Postman), confere cada chamada que só busca dados e mostra a saúde ao lado das telas.
+- [x] Segurança: só leitura, senha nunca lida, resultado cifrado neste computador ou só na memória, produção só com a palavra da pessoa.
+- [x] Caminho da IA: ela lê o sistema inteiro em pouco texto, propõe o conserto e confere, com a licença da pessoa por sistema.
+- [x] Ícone próprio do Debug, no estilo do trama, e o logo do agente se mexendo na aba que ele conserta.
+
+Ficou para depois:
+
+- [ ] Telas a que só se chega apertando um botão: gravar enquanto a pessoa navega, ou uma IA que aperta com licença.
+- [ ] Telas do código que nenhum link abre: juntar a leitura das rotas do projeto com a passada.
+- [ ] As chamadas da API como abas no quadro, com fio até as telas que usam.
+- [ ] Conferir sozinho de tempos em tempos, e avisar quando uma tela boa quebrar.
+- [ ] Olhar também na largura de celular (depois da validação do app de celular).
+- [ ] Levar o conserto para produção: hoje segue o caminho que já existe (juntar na Frota e publicar).
+
 ## 0.43.0 — Telas do projeto: Editor de telas, parte 2 (pronta no ramo, à espera da publicação)
 
 - [x] O leitor do código acha as telas (Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit e sites em HTML simples) e cada uma vira um cartão, na aba Telas do projeto por dentro.

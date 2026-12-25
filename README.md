@@ -619,6 +619,24 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Debug: cada tela do sistema, e o que está quebrado nela (0.44.0, pronta no ramo, à espera da publicação)
+
+A pessoa entra num sistema dela, e o trama abre cada tela, uma por uma. Cada tela vira uma aba no workspace, com foto, saúde e a prova do que está quebrado. O problema vai para um agente da Frota, e a mesma tela é conferida depois.
+
+- **Onde abre:** menu, embaixo de tramapify. dev → **Debug**. Também pelo botão "Debug" da aba Telas de um projeto que está rodando, e pelo navegador do trama, com o sistema aberto.
+- **Que sistema:** o que roda neste computador, o de teste (staging, homologação, prévia) ou o de verdade. O trama reconhece o endereço deste computador sozinho e pergunta nos outros. O de verdade só é olhado com a palavra da pessoa, a cada passada, uma tela por vez.
+- **Quem entra é a pessoa:** a página de entrada do próprio sistema abre dentro do trama. O trama percebe quando a senha deixou de ser pedida e começa. Ele não lê nem guarda a senha. Cada sistema de fora tem a sua sessão, longe das contas do navegador do trama, e ela some ao fechar, a não ser que a pessoa peça para lembrar.
+- **A passada:** uma janela que ninguém vê abre a tela, espera ela montar, olha e fotografa. Os links dizem quais são as próximas. Telas do mesmo tipo (`/clientes/3`, `/clientes/7`) contam como uma. Até 60 telas por vez, ou 20, 120, 200.
+- **O que ela procura:** tela que não abre, em branco ou que não termina de carregar; erro no programa; pedido à API que falhou, demorou ou foi barrado; link para uma tela que não existe; imagem quebrada; arquivo que não veio; texto cortado, por cima de outro ou saindo da caixa; "NaN" e parecidos no lugar de um valor; tela lenta; senha sem proteção; chave secreta à mostra.
+- **O mapa:** as abas ficam ligadas pelos caminhos entre as telas. O fio que leva a uma tela quebrada fica vermelho. O painel diz por onde começar e junta o mesmo problema visto em várias telas num só. "O que esta passada não viu" conta o que ficou de fora.
+- **Consertar e conferir:** "Mandar consertar" escreve o pedido para a Frota, com a prova, o lugar no código e o que não fazer. Quando o conserto entra no projeto, "Conferir de novo" abre as mesmas telas e diz o que foi resolvido, o que é novo e o que continua.
+- **A API do sistema:** "Ligar a API" lê a descrição dela (OpenAPI, Swagger ou Postman), achada no próprio sistema, num endereço ou num arquivo. O trama confere cada chamada que busca dados e mostra a saúde dela, mesmo quando nenhuma tela a usa. Chamada que grava, apaga, exporta ou sai aparece na lista e não é feita. A API traz os dados, e não o desenho: as telas continuam vindo do sistema.
+- **A IA:** "Resumo da IA" explica o que atacar primeiro. A conversa com a IA (e um agente de fora, pelo MCP) tem três ferramentas: `ver_debug` lê a saúde do sistema, de uma tela (com cada peça e o ponto onde ela fica) ou de uma chamada; `consertar_debug` propõe o conserto; `conferir_debug` abre de novo e diz o que mudou. Treze telas cabem em menos de 2 mil letras. A IA só vê um sistema depois do "sim" da pessoa, numa janela do computador. Ela não cadastra sistema, não entra na conta, não liga API e não olha o de verdade.
+- **Segurança:** o trama só olha. Não aperta botão, não preenche campo, e segura o pedido que parece gravar, apagar ou sair. O que foi visto fica cifrado neste computador (AES-256, com a chave no cofre do sistema) ou só na memória, como a pessoa escolher. Sem um cofre no computador, nada vai para o disco. A foto não vai para a IA, e senha, chave, e-mail, telefone e documento saem do texto antes. O corpo do que a API responde é conferido e jogado fora.
+- **Limites:** a tela a que só se chega apertando um botão não aparece. A passada olha num tamanho só, 1280 por 800. O Google não deixa entrar com a conta dele por dentro de outro app: use e-mail e senha, ou outra conta de teste. Se abrir uma tela já grava alguma coisa no servidor com um pedido comum, o trama não tem como saber. Um nome de pessoa escrito na tela pode ir no texto para a IA. O Debug confere se as telas funcionam: não é um teste de invasão. Na versão web há só o exemplo. A lista completa está em `docs/ENTREGA-0.44.0.md`.
+
+Guia de uso: Ajuda → "Debug" e "Debug: ligar a API do sistema". Testes: `tests/debug-*-0.44.mjs`. O exemplo (`public/debug-exemplo`) é feito por `tests/apoio/debug-exemplo.cjs`. Prints: `node tests/guia-debug-0.44.mjs`.
+
 ## Telas do projeto: cada tela vira um cartão com retrato (0.43.0, pronta no ramo, à espera da publicação)
 
 É a parte 2 do Editor de telas. Você traz um projeto para a Frota e o trama acha as telas no código. Cada uma vira um cartão do workspace, com o retrato da tela de verdade.

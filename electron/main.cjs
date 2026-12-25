@@ -325,13 +325,13 @@ ipcMain.on('mcp:reply', (_e, id, ok, result) => {
   waiting.delete(id);
   ok ? w.resolve(result) : w.reject(new Error(String(result)));
 });
-function askRenderer(tool, args, novelo) {
+function askRenderer(tool, args, novelo, quem) {
   const win = mainWin;
   if (!win || win.isDestroyed()) return Promise.reject(new Error('A janela do trama não está aberta.'));
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
-    win.webContents.send('mcp:call', id, tool, args, novelo || '');
+    win.webContents.send('mcp:call', id, tool, args, novelo || '', typeof quem === 'string' ? quem.slice(0, 60) : '');
     setTimeout(() => { if (waiting.delete(id)) reject(new Error('O app não respondeu a tempo.')); }, novelo ? 30 * 60000 : 90000);
   });
 }
@@ -342,10 +342,10 @@ function startMcpBridge() {
     req.on('data', (c) => { body += c; if (body.length > 5e6) req.destroy(); });
     req.on('end', async () => {
       try {
-        const { tool, args, novelo } = JSON.parse(body);
+        const { tool, args, novelo, quem } = JSON.parse(body);
         // Token de novelo presente mas fora do formato é erro: nunca cai no modo sem trava.
         if (novelo != null && novelo !== '' && !(typeof novelo === 'string' && /^[a-f0-9]{32}$/.test(novelo))) throw new Error('Token de novelo inválido.');
-        const result = await askRenderer(tool, args, novelo || '');
+        const result = await askRenderer(tool, args, novelo || '', quem);
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, result }));
       } catch (err) {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: false, error: String(err.message ?? err) }));

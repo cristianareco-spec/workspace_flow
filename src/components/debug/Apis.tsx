@@ -8,6 +8,7 @@ import { conferidoApi } from '../../data/debug/api';
 import { seg } from '../../data/debug/achados';
 import { porqueNao } from '../../data/debug/descricao';
 import { contasApi, NOME_SAUDE, problemas, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
+import type { QuemIA } from '../../data/debug/quem';
 import type { Sistema } from '../../data/debug/tipos';
 import { AgenteVivo } from '../AgenteVivo';
 import { Titulo } from '../Titulo';
@@ -16,7 +17,7 @@ import { Bloco, UmAchado } from './Achado';
 import { Bicho } from './Bicho';
 import { useConsertos, type EstadoConserto } from './consertos';
 import type { Corrida } from './corrida';
-import { BarraSaude, semHttp, vezes } from './partes';
+import { BarraSaude, LogoIA, semHttp, vezes } from './partes';
 import { Conserto } from './Quadro';
 import { MARCA_NAO, MARCA_SAUDE } from './saudes';
 
@@ -30,7 +31,7 @@ const frase = (l: LinhaApi) => (l.saude === 'nao' ? MARCA_NAO[l.nao!].diz : l.ac
 export function AbaApis({ s, c, linhas, agora, verApi, ligar, conferirApi, entrar }: Props) {
   const api = c.api, conta = useMemo(() => contasApi(linhas), [linhas]), consertos = useConsertos(s.id), feitas = conta.boa + conta.atencao + conta.quebrada, vivas = linhas.filter((l) => l.saude !== 'nao' || l.nao === 'fila'), nao = linhas.filter((l) => l.saude === 'nao' && l.nao !== 'fila');
   const andando = c.andando === 'api', aviso = c.aviso?.tipo === 'api' ? c.aviso : null, fila = linhas.filter((l) => l.resta).map((l) => l.nome), passo = aviso?.faz, vistasApi = Object.values(api?.respostas ?? {}).filter((r) => !r.recusa).length, faltam = vistasApi > 0 && fila.length > 0;
-  const linha = (l: LinhaApi) => <Linha key={l.nome} l={l} ligada={!!api} chamando={c.chamando.includes(l.nome)} conserto={consertos.apis.get(l.nome)} abrir={() => verApi(l.nome)} />;
+  const linha = (l: LinhaApi) => <Linha key={l.nome} l={l} ligada={!!api} chamando={c.chamando.includes(l.nome)} quem={c.quem} conserto={consertos.apis.get(l.nome)} abrir={() => verApi(l.nome)} />;
   return (<>
     {!api ? c.andando !== 'passada' && <section className="dg-ligue">
       <Titulo tom="codigo" icone="plug">{s.api ? 'Leia a API de novo' : 'Ligue a API do sistema'}</Titulo>
@@ -51,12 +52,12 @@ export function AbaApis({ s, c, linhas, agora, verApi, ligar, conferirApi, entra
   </>);
 }
 
-function Linha({ l, ligada, chamando, conserto, abrir }: { l: LinhaApi; ligada: boolean; chamando: boolean; conserto?: EstadoConserto; abrir: () => void }) {
+function Linha({ l, ligada, chamando, quem, conserto, abrir }: { l: LinhaApi; ligada: boolean; chamando: boolean; /** A IA que mandou conferir. */ quem?: QuemIA; conserto?: EstadoConserto; abrir: () => void }) {
   const icone = chamando ? 'debug' : l.saude === 'nao' ? MARCA_NAO[l.nao!].icone : MARCA_SAUDE[l.saude].icone, usa = l.telas.length ? vezes(l.telas.length, 'tela', 'telas') : ligada && l.saude === 'boa' ? 'nenhuma tela usa' : '';
   const diz = chamando ? 'Conferindo' : conserto ? (conserto.estado === 'consertando' ? 'Consertando' : conserto.estado === 'espera' ? 'Espera você na Frota' : 'Falta conferir o conserto') : frase(l);
   return (
     <li><button className="dg-li" onClick={abrir}>
-      {conserto && !chamando ? <i className="dg-mk" aria-hidden><AgenteVivo a={conserto.agente} size={16} /></i> : <i className={`dg-mk s-${chamando ? 'vendo' : l.saude}`} aria-hidden><Icon name={icone} size={13} /></i>}
+      {conserto && !chamando ? <i className="dg-mk" aria-hidden><AgenteVivo a={conserto.agente} size={16} /></i> : chamando && quem ? <i className="dg-mk" aria-hidden><LogoIA q={quem} size={16} /></i> : <i className={`dg-mk s-${chamando ? 'vendo' : l.saude}`} aria-hidden><Icon name={icone} size={13} /></i>}
       <span><code className="ell cheio" title={l.nome}>{l.nome}</code><small className="ell">{[diz, usa].filter(Boolean).join(' · ')}</small></span><em>{l.saude === 'nao' ? '' : seg(l.pior)}</em>
     </button></li>
   );

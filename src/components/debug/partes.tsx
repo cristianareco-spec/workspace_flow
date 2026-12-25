@@ -1,9 +1,12 @@
 /** Peças pequenas que se repetem no Debug. */
 import type { ReactNode } from 'react';
+import type { QuemIA } from '../../data/debug/quem';
 import { deVerdade, NOME_AMBIENTE } from '../../data/debug/sistema';
 import type { Contas } from '../../data/debug/saude';
 import type { Ambiente, Sistema } from '../../data/debug/tipos';
 import { perguntar } from '../../data/pergunta';
+import { temIcone } from '../AgenteIcone';
+import { AgenteVivo } from '../AgenteVivo';
 import type { IconName } from '../icons';
 import { Icon } from '../ui';
 
@@ -11,6 +14,9 @@ export const vezes = (n: number, um: string, mais: string) => `${n} ${n === 1 ? 
 /** "https://staging.loja.test/api/" para a pessoa ler: "staging.loja.test/api". */
 export const semHttp = (u: string) => u.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 export const hostDe = (u?: string) => { try { return new URL(u ?? '').host; } catch { return u ?? ''; } };
+
+/** A IA que está conferindo: o ícone real dela se mexendo, ou a faísca quando a marca não é conhecida. O nome vai escrito ao lado. */
+export const LogoIA = ({ q, size }: { q: QuemIA; size: number }) => (temIcone(q.icone) ? <AgenteVivo a={q.icone} size={size} /> : <Icon name="spark" size={size - 3} />);
 
 const ICONE_AMBIENTE: Record<Ambiente, IconName> = { maquina: 'monitor', teste: 'cube', producao: 'globe' };
 export const SeloAmbiente = ({ a }: { a: Ambiente }) => <span className={`tag dg-selo a-${a}`} title={NOME_AMBIENTE[a]}><Icon name={ICONE_AMBIENTE[a]} size={12} /><span>{NOME_AMBIENTE[a]}</span></span>;

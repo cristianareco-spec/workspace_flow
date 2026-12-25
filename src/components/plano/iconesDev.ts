@@ -11,6 +11,8 @@ export const ICONES_DEV = {
   'cadeado-aberto': '<rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/>',
   recibo: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/>',
   terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  // o bicho do Debug: o mesmo do menu, com o traço deste kit
+  debug: '<circle cx="12" cy="13.6" r="5.6"/><path d="M8.2 17.6c.5-4 3-7.2 7-8.5"/><path d="M9.4 8.4C9.2 6.7 8.3 5.4 6.9 4.6M14.6 8.4c.2-1.7 1.1-3 2.5-3.8"/><path d="M6.4 12.2 3.2 10.8M6.4 15.8l-3.2 1.5M17.6 12.2l3.2-1.4M17.6 15.8l3.2 1.5"/>',
   pacote: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
 } as const;
 export type NomeIconeDev = keyof typeof ICONES_DEV;
