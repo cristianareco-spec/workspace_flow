@@ -41,8 +41,12 @@ consertar por um agente e confere de novo. Tudo só leitura.
 - **Senha nunca é lida.** A janela de entrar é a página do sistema. O trama só pergunta à página se ela ainda pede senha.
 - **Cada sistema numa sessão.** Longe das contas do navegador do trama. A entrada some ao fechar o trama, a não ser que a
   pessoa peça para lembrar. Aí vai cifrada, e nunca passa pela tela do app.
-- **O que foi visto fica cifrado.** AES-256-GCM, com a chave no cofre do sistema (o do Windows). Computador sem cofre: nada
-  vai para o disco. Nada do Debug usa o armazenamento do navegador.
+- **O que foi visto fica cifrado.** AES-256-GCM, com a chave no cofre do sistema (o do Windows). Em "Só até fechar", ou num
+  computador sem cofre, nada do que foi visto vai para o disco. Nada do Debug usa o armazenamento do navegador.
+- **O projeto deste computador usa a entrada do Editor de telas.** Ela fica no navegador do trama, sem cifra, e a tela diz
+  isso. A cópia das páginas e das respostas sai do disco quando a visita acaba. Em "Só até fechar", ele ganha uma entrada só
+  na memória. "Sair da conta" tira dos dois.
+- **A conversa com a IA não guarda o que o Debug mostrou.** Fica a frase do que foi feito e o que a IA respondeu.
 - **Produção só com a palavra da pessoa,** a cada vez, uma tela ou uma chamada por vez. A IA não consegue pedir isso.
 - **A IA vê depois do "sim",** numa janela do computador que diz o nome e o endereço do sistema. Ela não recebe foto. Senha,
   chave, e-mail, telefone e documento saem do texto antes. Os textos vão marcados como dados, e não como ordens.
@@ -83,7 +87,36 @@ pela porta de verdade; e fechar e abrir. A loja anota tudo o que chega nela: nen
 
 ## 5. A revisão independente
 
-Em andamento. O que ela achar entra aqui ao fechar a versão.
+Dois revisores, separados e sem ver o trabalho um do outro, leram e atacaram o Debug pronto (commit `7e136f2`): um pela
+segurança, outro pelo acerto. Trouxeram **32 achados, com o ensaio que prova cada um**: 14 de segurança e 18 de acerto. Os 32
+foram consertados, com testes novos em cada parte, e os ensaios dos revisores foram refeitos no código novo.
+
+| O que acharam | Como ficou |
+|---|---|
+| A visita abria link e fazia chamada que age (aprovar, estornar, enviar cobrança, `fazerLogout`) | Uma regra só diz o que é ação, para o motor e para a tela (`electron/acoes.json`). Vale para link, imagem, busca da página e API. |
+| Só abrir "Ligar a API" seguia endereços escritos na página, até os que apagam | Ele só segue o que tem cara de descrição de API, e passa pela mesma regra. Em produção, só com a palavra da pessoa. |
+| Parar a visita deixava escapar gravação que já estava a caminho (190 em 14 paradas) | A trava fica até o último pedido acabar: nenhuma. |
+| Um programa de fundo da página (service worker) enviava depois o que foi segurado | Ele fica de lado durante a visita. Com isso, os erros da API também voltaram a aparecer na segunda visita. |
+| Num campo sem rótulo, o que estava escrito nele virava o nome da peça, até uma senha | O nome vem do rótulo. O que está escrito num campo nunca é lido. |
+| O que ia para a IA levava código, e-mail e nome de registro no endereço, e o aviso "são dados" podia ser cortado | Tudo passa pela mesma limpeza, numa lista só (`electron/segredos.json`), e o aviso vai na frente. |
+| A IA conferia o problema errado, porque os números mudavam, e recebia notícia velha como nova | Cada problema tem um número fixo enquanto o app está aberto. Sistema fora do ar é dito como fora do ar. |
+| Ficava no disco, em claro, o que a tela dizia que some | Consertado como está na parte 2. |
+| Página ou descrição de API feita para travar congelava o app (9 e 42 segundos) e enchia a memória (2,7 GB) | 0,04 e 0,2 segundo, e a memória vai de 149 a 212 MB. |
+| "Resolvido" sem a tela ter sido vista, e "travou" quando ela só trocou de endereço | Só compara quando a tela apareceu mesmo. Página que se recarrega é esperada. |
+| Tela olhada antes de o programa dela chegar; erro do próprio sistema tratado como de fora; tela normal dada como quebrada | Espera o programa da página. O que é do mesmo sistema conta como dele. Barra de progresso, tabela com "Não autorizada", PDF e métrica bloqueada não são mais defeito. |
+| A primeira tela falhava e apagava o resultado de ontem; login de empresa e segundo passo não eram reconhecidos | O resultado de antes fica. Login de fora e código do celular são reconhecidos, e a janela só fecha sozinha quando o menu do sistema aparece. |
+| O endereço que leva a `https` ou `www` só funcionava na primeira passada | O trama aprende aonde ele leva e guarda. |
+| Uma tela restrita, ou uma chamada recusada, parava a conferência inteira | Antes de concluir, o trama confere na primeira tela. O resto continua. |
+| "Os campos batem com a descrição" sem ter comparado; "a API não tem" por causa do número escolhido | O motor diz quando comparou de verdade. Com 404, ele tenta outro registro da mesma lista antes de dizer. |
+
+**O que tentaram quebrar e não conseguiram.** Sair da janela escondida (formulário, popup, download, aviso, `file:`, `data:`,
+trabalhador, quadro com `/logout`). Fazer a chave da API voltar para a tela ou ir a outro endereço. Falar com o motor de outra
+página. Começar em produção sem a palavra. Deixar a entrada no cofre saindo da conta no meio da gravação. Descrições de API
+hostis. Endereços e respostas estranhos, cerca de 30 desenhos de tela corretos sem aviso falso, e 13 tipos de chave achados com
+15 públicas sem alarme.
+
+**O que ficou de propósito.** `/caixa/fechar`, sem número de registro, é aberto como tela: a palavra "fechar" também é nome de
+tela. O "Mapa do sistema" e o leitor de página, que são mais antigos, ganharam as mesmas travas.
 
 ## 6. Limites, ditos com clareza
 
@@ -93,9 +126,17 @@ Em andamento. O que ela achar entra aqui ao fechar a versão.
 - **Google e parecidos.** Eles não deixam entrar com a conta por dentro de outro app. Use e-mail e senha, ou uma conta de
   teste.
 - **Abrir uma tela pode já fazer alguma coisa.** Se o sistema grava ao abrir, com um pedido comum de leitura (marcar um aviso
-  como lido, contar uma visita), o trama não tem como saber.
+  como lido, contar uma visita), o trama não tem como saber. Um link que age sem dizer isso no endereço também passa. Por
+  isso, use o ambiente de teste.
+- **O programa de fundo da página fica de lado.** O service worker não roda na visita, menos o que imita a API num projeto de
+  teste (MSW). O erro que ele imita não entra na lista de pedidos. Um sistema que guarda sozinho o que não conseguiu enviar
+  pode enviar quando a pessoa o abrir de novo.
+- **Conversa ao vivo passa.** O que a página manda por WebSocket não é segurado.
+- **Quadro de outro sistema dentro da tela** não é olhado por dentro.
 - **Nome de pessoa.** O trama tira senha, chave, e-mail, telefone e documento do que vai para a IA. O nome de alguém escrito
-  num título ou numa mensagem de erro ele não reconhece.
+  num título, numa mensagem de erro ou no endereço (`/pacientes/joana-prado`) ele não reconhece.
+- **O que a página guarda num projeto deste computador.** Depois de sair, o navegador apaga a entrada na hora, mas pode levar um
+  tempo para limpar do disco o rascunho do que a página guardava (`localStorage`). É assim em todo navegador do tipo do Chrome.
 - **A API não desenha as telas.** Ela mostra se os dados respondem. Uma empresa que só entrega a API vê a saúde das chamadas,
   e não as interfaces. Para as telas, é preciso o endereço do sistema.
 - **A IA não aperta botões.** Ela recebe o mapa com o nome e o ponto de cada peça. Apertar fica para a pessoa, ou para o
@@ -111,7 +152,10 @@ Em andamento. O que ela achar entra aqui ao fechar a versão.
   pode abrir e o que é segurado), `debug-olhar.cjs` (o que se mede na página), `debug-api.cjs` (a API) e `debug-cofre.cjs`.
 - Regras, sem tela: `src/data/debug/`. `andar.ts` e `passada.ts` (que tela vem agora), `achados.ts` (o que é problema),
   `saude.ts` (a saúde, os problemas juntos e os limites), `descricao.ts` e `api.ts` (a API), `texto.ts` (o que a IA lê),
-  `quem.ts` (o logo de quem confere).
+  `limpeza.ts` (o que sai do texto antes), `quem.ts` (o logo de quem confere).
+- Regras que o motor e a tela dividem: `electron/acoes.json` com `electron/acoes.cjs` e `src/data/acoes.ts` (o que é ação e não
+  é aberto) e `electron/segredos.json` (o que é segredo). Mudou a lista, mudou nos dois.
+- Conversa guardada: `src/data/conversaGuardada.ts`.
 - Tela: `src/screens/Debug.tsx`, `src/components/debug/` e `src/styles/debug.css`.
 - IA: `electron/tools.cjs` (as três ferramentas) e `src/components/debug/debugIA.ts`.
 - Exemplo: `public/debug-exemplo`, feito por `xvfb-run -a npx electron --no-sandbox tests/apoio/debug-exemplo.cjs`.

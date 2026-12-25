@@ -167,6 +167,9 @@ jobs:
         run: node --experimental-strip-types --no-warnings tests/debug-cerebro-0.44.mjs
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings tests/debug-api-0.44.mjs
+      # O que vai para uma IA sai limpo, e o motor e a tela limpam igual.
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/debug-texto-0.44.mjs
       # Quem está conferindo (o logo da IA de fora) e a página de dentro que muda de endereço enquanto ainda nasce.
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings tests/debug-quem-0.44.mjs

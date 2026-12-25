@@ -236,6 +236,7 @@ Pedido do dono em 24/12/2026: entrar num sistema, mapear todas as telas no works
 - [x] Segurança: só leitura, senha nunca lida, resultado cifrado neste computador ou só na memória, produção só com a palavra da pessoa.
 - [x] Caminho da IA: ela lê o sistema inteiro em pouco texto, propõe o conserto e confere, com a licença da pessoa por sistema.
 - [x] Ícone próprio do Debug, no estilo do trama, e o logo do agente se mexendo na aba que ele conserta.
+- [x] Duas revisões independentes, uma pela segurança e outra pelo acerto: 32 achados, todos consertados, com testes novos.
 
 Ficou para depois:
 
