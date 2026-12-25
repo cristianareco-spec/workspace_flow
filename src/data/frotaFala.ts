@@ -30,16 +30,16 @@ export const lerAcompanhar = (cru: string | null | undefined): Acompanhar => (cr
 export const pedeTerminal = (s: Pick<Situacao, 'id'>) => NO_TERMINAL.has(s.id);
 /**
  * A parte que abre primeiro. Com o agente trabalhando, a que a pessoa escolheu da última vez (de saída, a conversa).
- * Para decidir ou revisar, o resumo, que é onde ficam as decisões.
+ * Para decidir ou revisar, o resumo, que é onde ficam as decisões e a conferência do trama.
  */
 export function abaInicial(t: Pick<TarefaFrota, 'viva'>, s: Pick<Situacao, 'id' | 'precisa'>, gosto: Acompanhar, arquivo = ''): AbaTarefa {
   if (arquivo) return 'mudancas';
   if (pedeTerminal(s)) return 'terminal';
-  return t.viva && !s.precisa ? gosto : 'resumo';
+  return t.viva && !s.precisa && s.id !== 'conferencia' ? gosto : 'resumo';
 }
-/** A vez do agente acabou bem agora mesmo, com o app olhando. `antes` vazio = o app acabou de abrir. */
+/** A vez do agente acabou bem agora mesmo, com o app olhando. `antes` vazio = o app acabou de abrir. Com o conserto automático ligado, o fim da vez é o começo da conferência: o que a pessoa escreveu vai antes dela. */
 export const entregaSozinho = (antes: SituacaoId | undefined, agora: SituacaoId) =>
-  (agora === 'revisar' || agora === 'respondeu') && !!antes && (NA_VEZ.has(antes) || antes === 'pergunta' || antes === 'sem_sinal');
+  (agora === 'revisar' || agora === 'respondeu' || agora === 'conferencia') && !!antes && (NA_VEZ.has(antes) || antes === 'pergunta' || antes === 'sem_sinal');
 
 /** Cheia, ou com texto vazio, devolve a mesma lista. */
 export function comRecado(l: Recado[], texto: string, em: number): Recado[] {

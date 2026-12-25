@@ -50,7 +50,7 @@ export function camadasDasPropostas(nos: NoTeia[], ids: string[], todas = ids): 
 }
 /** Uma tarefa por dentro: com o agente trabalhando, os passos vêm antes; parada, o que mudou e a entrega. */
 export function camadasDaTarefa(nos: NoDentro[], trabalha: boolean): string[][] {
-  const de = (...tipos: NoDentro['type'][]) => nos.filter((n) => tipos.includes(n.type)).map((n) => n.id), passos = de('antes', 'passo'), fim = de('mudou', 'entrega');
+  const de = (...tipos: NoDentro['type'][]) => nos.filter((n) => tipos.includes(n.type)).map((n) => n.id), passos = de('antes', 'passo'), fim = de('mudou', 'confere', 'entrega');
   return [[...passos, ...fim], ...(trabalha ? [passos] : []), fim, de('entrega')];
 }
 /** Um projeto por dentro: as pastas e os agentes; depois só onde eles mexem; depois os números e a primeira coluna. */

@@ -5,6 +5,7 @@
  */
 import type { PassoFrota, ProjectIndex, TarefaFrota } from '../platform';
 import { emAndamento, situacao } from './frota.ts';
+import { conferindoAgora, confereVale, consertando } from './conserto.ts';
 import { mexendoEm, type DadosFio, type XY } from './frotaTeia.ts';
 import type { Ponta } from './frotaFios.ts';
 
@@ -15,19 +16,20 @@ export type NoDentro =
   | No<'passo', { t: TarefaFrota; p: PassoFrota; vivo: boolean; remendo: boolean }>
   | No<'antes', { n: number }>
   | No<'mudou', { t: TarefaFrota }>
+  | No<'confere', { t: TarefaFrota }>
   | No<'entrega', { t: TarefaFrota }>
   | No<'terminal', { t: TarefaFrota }>
   | No<'numeros', { ix: ProjectIndex; root: string }>
   | No<'pasta', { nome: string; arquivos: number; linhas: number; area: string; parte: number; donas: TarefaFrota[]; agora: string[]; root: string; aberto?: boolean }>
   | No<'agente', { t: TarefaFrota }>;
 
-export const MEDIDA = { pedido: 288, passo: 196, antes: 196, mudou: 288, entrega: 288, terminal: 1068, numeros: 288, pasta: 224, agente: 224 } as const;
+export const MEDIDA = { pedido: 288, passo: 196, antes: 196, mudou: 288, confere: 288, entrega: 288, terminal: 1068, numeros: 288, pasta: 224, agente: 224 } as const;
 export const PASTA_ABERTA = { w: 400, h: 400 };
 const VAO = 88, POR_LINHA = 3, PASSO_H = 62, PX = 52, PY = 40, NA_VISTA = 12;
 
 /* ---------- a tarefa ---------- */
 const VERBO: Record<PassoFrota['tipo'], [feito: string, fazendo: string]> = {
-  voce: ['Você pediu', 'Você pediu'], leu: ['Leu', 'Lendo'], procurou: ['Procurou', 'Procurando'], editou: ['Editou', 'Editando'], rodou: ['Rodou', 'Rodando'],
+  voce: ['Você pediu', 'Você pediu'], conserta: ['O trama pediu o conserto', 'O trama pediu o conserto'], leu: ['Leu', 'Lendo'], procurou: ['Procurou', 'Procurando'], editou: ['Editou', 'Editando'], rodou: ['Rodou', 'Rodando'],
   conferiu: ['Conferiu', 'Conferindo'], web: ['Consultou a internet', 'Consultando a internet'], ajudante: ['Chamou um ajudante', 'Com um ajudante'], usou: ['Usou uma ferramenta', 'Usando uma ferramenta'],
   segue: ['Os ajudantes continuaram', 'Esperando os ajudantes'], terminou: ['Terminou a vez', 'Terminou a vez'], falhou: ['Parou por um erro', 'Parou por um erro'], caiu: ['Fechou no meio', 'Fechou no meio'], interrompeu: ['Você interrompeu', 'Você interrompeu'], passou: ['Outro agente assumiu', 'Outro agente assumiu'],
 };
@@ -55,13 +57,20 @@ function fioDoPasso(t: TarefaFrota, p: PassoFrota, vivo: boolean): DadosFio {
   return { jeito: 'passou' };
 }
 
+/** O fio do que mudou até a conferência: a luz vai com o trabalho, e volta com a falha para o agente. */
+function fioDaConferencia(t: TarefaFrota): DadosFio {
+  const c = t.confere!, anda = { jeito: 'corre', vivo: true, pulso: c.em } as const;
+  if (conferindoAgora(t)) return anda;
+  if (consertando(t)) return { ...anda, volta: true };
+  return { jeito: confereVale(t) && /^(?:passou|antes|falhou|desistiu)$/.test(c.estado) ? 'passou' : 'parado' };
+}
 /** `tudo`: mostra os passos antigos também. */
 export function montarTarefa(t: TarefaFrota, { agora, alturas, tudo = false }: { agora: number; alturas: Map<string, number>; tudo?: boolean }): { nos: NoDentro[]; fios: FioDentro[] } {
   const nos: NoDentro[] = [], fios: FioDentro[] = [], alt = (id: string, p: number) => alturas.get(id) ?? p;
   const todos = t.passos ?? [], corte = tudo || todos.length <= NA_VISTA ? 0 : todos.length - NA_VISTA + 1, l = todos.slice(corte), anda = emAndamento(t);
   const celas: { id: string; p?: PassoFrota }[] = [...(corte ? [{ id: 'antes' }] : []), ...l.map((p) => ({ id: `p:${p.n}`, p }))];
   const linhas = Math.ceil(celas.length / POR_LINHA), larg = MEDIDA.passo * POR_LINHA + PX * (POR_LINHA - 1);
-  const altoP = linhas ? linhas * PASSO_H + (linhas - 1) * PY : 0, hP = alt('pedido', 190), hM = alt('mudou', 150), hE = alt('entrega', 190), alto = Math.max(altoP, hP);
+  const altoP = linhas ? linhas * PASSO_H + (linhas - 1) * PY : 0, hP = alt('pedido', 190), hM = alt('mudou', 150), hC = t.confere ? alt('confere', 150) + 60 : 0, hE = alt('entrega', 190), alto = Math.max(altoP, hP);
   const x0 = MEDIDA.pedido + VAO, xM = celas.length || !t.juntada ? x0 + larg + VAO : x0;
   nos.push({ id: 'pedido', type: 'pedido', position: { x: 0, y: 0 }, data: { altura: hP, t } });
   // carreira por carreira, no sentido da leitura; no fim da linha o fio dá a volta e começa a de baixo
@@ -73,10 +82,14 @@ export function montarTarefa(t: TarefaFrota, { agora, alturas, tudo = false }: {
     fios.push({ id: `${antes}>${c.id}`, source: antes, target: c.id, sourceHandle: 'd', targetHandle: 'e', type: 'fio', data: c.p ? fioDoPasso(t, c.p, vivo) : { jeito: 'passou' } });
   });
   const ult = celas.at(-1);
-  nos.push({ id: 'mudou', type: 'mudou', position: { x: xM, y: 0 }, data: { altura: hM, t } }, { id: 'entrega', type: 'entrega', position: { x: xM, y: hM + 60 }, data: { altura: hE, t } });
+  nos.push({ id: 'mudou', type: 'mudou', position: { x: xM, y: 0 }, data: { altura: hM, t } });
+  if (t.confere) nos.push({ id: 'confere', type: 'confere', position: { x: xM, y: hM + 60 }, data: { altura: hC - 60, t } });
+  nos.push({ id: 'entrega', type: 'entrega', position: { x: xM, y: hM + 60 + hC }, data: { altura: hE, t } });
   const s = situacao(t, agora);
   fios.push({ id: 'x>mudou', source: ult?.id ?? 'pedido', target: 'mudou', sourceHandle: 'd', targetHandle: 'e', type: 'fio', data: { jeito: t.mudou.arquivos ? 'toque' : 'parado', ...(ult ? { ate: x0 + larg } : {}), ...(mexendoEm(t) ? { vivo: true, pulso: t.ultimoSinal } : {}) } });
-  fios.push({ id: 'mudou>entrega', source: 'mudou', target: 'entrega', sourceHandle: 'b', targetHandle: 'c', type: 'fio', data: { jeito: t.juntada ? 'feito' : s.id === 'conflito' || s.tom === 'erro' ? 'erro' : s.coluna === 'revisao' ? 'revisar' : 'parado', tarefa: t.id, ...(s.coluna === 'revisao' ? { pulso: t.desde } : {}) } });
+  if (t.confere) fios.push({ id: 'mudou>confere', source: 'mudou', target: 'confere', sourceHandle: 'b', targetHandle: 'c', type: 'fio', data: fioDaConferencia(t) });
+  const de = t.confere ? 'confere' : 'mudou';
+  fios.push({ id: `${de}>entrega`, source: de, target: 'entrega', sourceHandle: 'b', targetHandle: 'c', type: 'fio', data: { jeito: t.juntada ? 'feito' : s.id === 'conflito' || s.tom === 'erro' ? 'erro' : s.coluna === 'revisao' ? 'revisar' : 'parado', tarefa: t.id, ...(s.coluna === 'revisao' ? { pulso: t.desde } : {}) } });
   if (!t.juntada) {
     nos.push({ id: 'terminal', type: 'terminal', position: { x: 0, y: alto + 72 }, data: { altura: 340, t } });
     fios.push({ id: 'pedido>terminal', source: 'pedido', target: 'terminal', sourceHandle: 'b', targetHandle: 'c', type: 'fio', data: { jeito: t.viva ? 'toque' : 'parado', ...(anda ? { vivo: true, pulso: t.ultimoSinal } : {}) } });

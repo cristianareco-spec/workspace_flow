@@ -77,6 +77,8 @@ function jeitoDe(t: TarefaFrota, agora: number): DadosFio {
   if (s.id === 'parou' || s.id === 'interrompida') return { jeito: 'parado', tarefa };
   if (s.id === 'revisar' || s.id === 'respondeu') return { jeito: 'revisar', pulso, volta: true };
   if (s.precisa) return { jeito: 'espera', pulso, tarefa };
+  // o agente entregou, e é o trama que trabalha: a luz vem do cartão para o projeto
+  if (s.id === 'conferencia') return { jeito: 'corre', vivo: true, pulso: t.confere?.em ?? pulso, volta: true };
   return { jeito: 'corre', vivo: true, pulso };
 }
 

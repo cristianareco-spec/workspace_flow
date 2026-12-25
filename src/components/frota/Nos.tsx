@@ -9,6 +9,7 @@ import { useModoLeve } from '../../data/modoLeve';
 import { novidades, semFichas } from '../../data/porDentro';
 import { ICONE_PASSO } from './passos';
 import { abrirTelas, esticando, useAbertos } from '../../data/frotaAbertos';
+import { dizConferencia } from '../../data/conserto';
 import { situacao, tempoCurto } from '../../data/frota';
 import { esquecerProjeto, frotaReal } from '../../data/frotaStore';
 import { fioSolto } from '../../data/tear';
@@ -20,6 +21,7 @@ import { Carregando } from '../MarcaMotion';
 import { MotorLogo } from '../NoveloUI';
 import { abrirEditor, abrirPastas, abrirTerminal, ArquivoAberto, Barrinha, copiaDe, IrCtx } from './Abertos';
 import { CartaoTarefa, Linhas, Sinal } from './CartaoTarefa';
+import { AcoesConferencia, Passos, TOM_CONFERENCIA } from './Conferencia';
 import { useLido } from './lido';
 import { TarefaAberta } from './PainelTarefa';
 import { CartaoProposta } from './Proposta';
@@ -202,6 +204,18 @@ function NoFuncionamento({ t }: { t: TarefaFrota }) {
     </div>
   );
 }
+/** O que o trama conferiu neste trabalho, ao vivo, com o próximo passo. */
+const NoConfere = memo(function NoConfere({ data: { t } }: P<NoDentro, 'confere'>) {
+  const [indo, setIndo] = useState(false), d = dizConferencia(t, AGENTES[t.agente].nome); if (!d) return null;
+  return (
+    <section className={`dt-card dt-confere t-${d.tom}`} aria-label="Conferência do trama">
+      <Pontas /><Titulo tom={TOM_CONFERENCIA[d.tom]} icone={d.icone}>{d.titulo}</Titulo>
+      <p>{d.texto}</p>
+      <Passos passos={t.confere!.passos} curto />
+      <div className="nodrag"><AcoesConferencia t={t} indo={indo} fazer={async (fn) => { setIndo(true); await fn(t); setIndo(false); }} perto /></div>
+    </section>
+  );
+});
 const NoEntrega = memo(function NoEntrega({ data: { t } }: P<NoDentro, 'entrega'>) {
   const { agora } = useContext(CenaCtx);
   return <div className="tt-tarefa"><Pontas /><CartaoTarefa t={t} agora={agora} projeto={false} ligado={false} onAbrir={() => useAbertos.getState().janela({ k: 'tarefa', id: t.id })} /></div>;
@@ -270,4 +284,4 @@ const NoAgente = memo(function NoAgente({ data: { t } }: P<NoDentro, 'agente'>) 
 });
 
 export const TIPOS_TEIA = { projeto: NoProjeto, tarefa: NoTarefa, proposta: NoProposta, arquivo: NoArquivo };
-export const TIPOS_DENTRO = { pedido: NoPedido, passo: NoPasso, antes: NoAntes, mudou: NoMudou, entrega: NoEntrega, terminal: NoTerminal, numeros: NoNumeros, pasta: NoPasta, agente: NoAgente };
+export const TIPOS_DENTRO = { pedido: NoPedido, passo: NoPasso, antes: NoAntes, mudou: NoMudou, confere: NoConfere, entrega: NoEntrega, terminal: NoTerminal, numeros: NoNumeros, pasta: NoPasta, agente: NoAgente };

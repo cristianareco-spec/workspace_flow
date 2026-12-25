@@ -26,6 +26,7 @@ import { useQuieto } from '../useQuieto';
 import { useCoberto } from './useCoberto';
 import { Linhas, Mudou, Permissao, Sinal } from './CartaoTarefa';
 import { conferir, Parecer, useLendo } from './Parecer';
+import { ChaveConserto, Conferencia } from './Conferencia';
 import { ConversaTarefa } from './ConversaTarefa';
 import { SemPerguntar } from './SemPerguntar';
 import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar, passar } from './acoes';
@@ -62,16 +63,16 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
   // sem conta, ou com o limite do plano no fim, outra assinatura pode continuar
   const outro = useOutroPronto(t.agente, !t.exemplo && (s.id === 'conta' || (s.id === 'falhou' && !!t.limite)));
   const [aba, setAba] = useState<Aba>(() => abaInicial(t, s, gosto, arquivo));
-  const [indo, setIndo] = useState(false);
+  const [indo, setIndo] = useState(false), [ver, setVer] = useState(''); // `ver`: o arquivo que a conferência mandou olhar
   useEffect(() => { if (arquivo) setAba('mudancas'); else if (precisaTerminal) setAba('terminal'); }, [precisaTerminal, arquivo]);
   const fazer = async (fn: (t: TarefaFrota) => Promise<unknown>) => { setIndo(true); await fn(t); setIndo(false); };
   const trava = indo || !!t.exemplo;
   const seguirCom = outro && <button className="btn p" disabled={indo} onClick={() => void fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={15} mudo />Continuar com o {NOME_FROTA[outro]}</button>;
   const abas: [Aba, string, IconName?][] = [['conversa', 'Conversa', 'chat'], ['resumo', 'Resumo'], ['mudancas', t.mudou.arquivos ? `Mudanças (${t.mudou.arquivos})` : 'Mudanças'], ...(t.juntada || t.exemplo ? [] : [['terminal', 'Terminal', 'terminal'] as [Aba, string, IconName]])];
   const vista = abas.some(([a]) => a === aba) ? aba : 'resumo';
-  const trabalhando = t.viva && !s.precisa;
+  const trabalhando = t.viva && !s.precisa && s.id !== 'conferencia'; // conferindo, o agente está parado, e quem roda é o trama
   // a conversa ou o terminal: por onde a pessoa escolhe acompanhar fica guardado para as próximas tarefas
-  const escolher = (a: Aba) => { setAba(a); if (a === 'conversa' || a === 'terminal') useGosto.getState().porAcompanhar(a); };
+  const escolher = (a: Aba) => { setAba(a); setVer(''); if (a === 'conversa' || a === 'terminal') useGosto.getState().porAcompanhar(a); };
   return (
     <>
       <header className="fr-ph">
@@ -86,6 +87,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         {t.sobrou && <section className="fr-decide"><Titulo tom="atencao" icone="folder">A cópia ficou no computador</Titulo>
           {t.sobrou.guardados.length ? <><p>O trabalho já está no projeto. Estes arquivos não entraram e existem só na cópia. Guarde o que precisar antes de tirar a tarefa do quadro.</p><ul className="fr-arqs-min">{t.sobrou.guardados.map((a) => <li key={a}><code>{a}</code></li>)}</ul></> : <p>O trabalho já está no projeto. {t.sobrou.motivo}</p>}
           <div className="fr-botoes"><button className="btn" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia</button></div></section>}
+        <Conferencia t={t} indo={indo} fazer={fazer} onVer={(a) => { setVer(a); setAba('mudancas'); }} />
         <Parecer t={t} />
         {t.resposta && <section><Titulo tom="agente" marca={<MotorLogo a={t.agente} size={14} />}>O que o agente respondeu</Titulo><div className="fr-resposta">{t.resposta}</div></section>}
         <section><Titulo tom="voce" icone="user">O pedido</Titulo><div className="fr-pedido">{t.pedido}</div></section>
@@ -95,14 +97,15 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
           <div><Rotulo como="dt" icone="git-branch">{t.juntada ? 'Juntada em' : 'Vai para'}</Rotulo><dd>{t.base}</dd></div>
           <div><Rotulo como="dt" icone="clock">Criada</Rotulo><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
         </dl>
+        {!t.juntada && <ChaveConserto raiz={t.raiz} exemplo={t.exemplo} marca={t.confere?.estado} />}
         {!t.exemplo && <SemPerguntar raiz={t.raiz} marca={t.permissao?.id ?? ''} />}
         <div className="fr-botoes fr-abrir">
           {!t.juntada && !t.exemplo && <button className="btn sm g" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia no computador</button>}
-          {s.id === 'revisar' && <button className="btn sm g" onClick={() => navigate('/ajuda#jeito-conferir')}><Icon name="route" size={13} />Como conferir sem programar</button>}
+          {(s.id === 'revisar' || s.id === 'quebrou') && <button className="btn sm g" onClick={() => navigate('/ajuda#jeito-conferir')}><Icon name="route" size={13} />Como conferir sem programar</button>}
         </div>
       </div>}
       {vista === 'conversa' && <ConversaTarefa key={t.id} t={t} agora={agora} quem={quem} onTerminal={abas.some(([a]) => a === 'terminal') ? () => setAba('terminal') : undefined} />}
-      {vista === 'mudancas' && <Mudancas t={t} inicial={arquivo === '*' ? '' : arquivo} />}
+      {vista === 'mudancas' && <Mudancas t={t} inicial={ver || (arquivo === '*' ? '' : arquivo)} />}
       {vista === 'terminal' && <div className="fr-term nodrag">
         {s.id === 'confianca' && <p className="fr-aviso">Responda aqui se você confia nesta pasta: setas para escolher, Enter para confirmar. {t.agente === 'codex' ? 'O Codex pergunta também sobre os avisos que ele manda ao trama (“hooks”). ' : ''}É só na primeira vez deste projeto.</p>}
         {s.id === 'conta' && <div className="fr-aviso"><p><b>{s.texto} do {NOME_FROTA[t.agente]}.</b> {COMO_ENTRAR[t.agente] ?? 'Entre aqui embaixo.'} É só uma vez.</p>{seguirCom}</div>}
@@ -110,7 +113,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         {s.id === 'pergunta' && <p className="fr-aviso">{t.pergunta || 'O agente fez uma pergunta.'} Responda aqui no terminal.</p>}
         <div className="term-box fr-xterm"><Suspense fallback={null}><XTerm id={`frota-${t.id}`} fontSize={letraDoTerminal(letra)} /></Suspense></div>
       </div>}
-      {!t.exemplo && <Rodape t={t} trabalhando={trabalhando} revisar={s.id === 'revisar' || (s.id === 'interrompida' && t.mudou.arquivos > 0)} meio={s.id === 'interrompida'} fala={!t.juntada && s.coluna === 'revisao' && vista !== 'conversa'} quem={quem} indo={indo} fazer={fazer} />}
+      {!t.exemplo && <Rodape t={t} trabalhando={trabalhando} revisar={s.id === 'revisar' || (/^(?:interrompida|conferencia|quebrou)$/.test(s.id) && t.mudou.arquivos > 0)} meio={s.id !== 'revisar'} fala={!t.juntada && s.coluna === 'revisao' && vista !== 'conversa'} quem={quem} indo={indo} fazer={fazer} />}
     </>
   );
 }
@@ -121,7 +124,7 @@ function Letra() {
   return <div className="fr-letra nodrag" role="group" aria-label="Tamanho da letra">{LETRAS.map((x) => <button key={x.id} type="button" className={letra === x.id ? 'on' : ''} aria-pressed={letra === x.id} aria-label={`Letra ${x.nome.toLowerCase()}`} title={`Letra ${x.nome.toLowerCase()}`} data-letra={x.id} onClick={() => por(x.id)}>A</button>)}</div>;
 }
 
-/** `meio`: o agente parou no meio. Dá para juntar o que há, mas o caminho em destaque é continuar. `fala`: com o campo de ajuste (na conversa, quem fala é o campo dela). */
+/** `meio`: o agente parou no meio, ou a conferência não terminou ou falhou. Dá para juntar o que há, mas o caminho em destaque é outro. `fala`: com o campo de ajuste (na conversa, quem fala é o campo dela). */
 function Rodape({ t, trabalhando, revisar, meio, fala, quem, indo, fazer }: { t: TarefaFrota; trabalhando: boolean; revisar: boolean; meio: boolean; fala: boolean; quem: ParaQuem; indo: boolean; fazer: (fn: (t: TarefaFrota) => Promise<unknown>) => Promise<void> }) {
   const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave);
   const lendo = useLendo(t), { para, setPara, passa } = quem;

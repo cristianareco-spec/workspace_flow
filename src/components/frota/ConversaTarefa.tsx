@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { desktop, type AgenteFrota, type FalaFrota, type PassoFrota, type TarefaFrota } from '../../platform';
 import { NOME_FROTA } from '../../data/agentesFrota';
+import { conferindoAgora } from '../../data/conserto';
 import { situacao } from '../../data/frota';
 import { dizPasso } from '../../data/frotaDentro';
 import { falasDoExemplo, FIM, naVez, quando, vezAberta } from '../../data/frotaConversa';
@@ -23,6 +24,7 @@ import { AgenteVivo } from '../AgenteVivo';
 import { EsqueletoConversa } from '../agentes/Esqueleto';
 import { Titulo } from '../Titulo';
 import { Permissao } from './CartaoTarefa';
+import { LinhaDoTrama, TramaAgora } from './Conferencia';
 import { useAltura } from './Comando';
 import { passar } from './acoes';
 import { ICONE_PASSO } from './passos';
@@ -91,7 +93,7 @@ function Compor({ t, onde, quem, onTerminal }: { t: TarefaFrota; onde: OndeVai; 
       if (r.ok) { if (!entrou && r.novo !== 'fora') enviado(chave, texto); } else if (r.erro && !entrou) setAviso(r.erro);
     } finally { aoCampo(); }
   };
-  const nota = aviso || (onde === 'fila' ? (cheia ? `A fila está cheia (${MAX_FILA} recados).` : falhou ? `Um recado não foi entregue. Mande de novo quando o ${nome} terminar a vez.` : '') : '') || NOTA[onde]?.(nome) || '';
+  const nota = aviso || (onde === 'fila' ? (cheia ? `A fila está cheia (${MAX_FILA} recados).` : falhou ? `Um recado não foi entregue. Mande de novo quando o ${nome} terminar a vez.` : '') : '') || NOTA[onde]?.(nome) || (onde === 'agora' && conferindoAgora(t) ? 'A conferência para, e recomeça quando ele terminar.' : '');
   return (
     <form className="fcv-compor nodrag nowheel" data-onde={onde} data-caixa-foco onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <textarea ref={campo} rows={1} value={texto} maxLength={MAX_RECADO} disabled={!fala} onChange={(e) => setTexto(e.target.value)} aria-label="Escrever para o agente"
@@ -168,7 +170,7 @@ export function ConversaTarefa({ t, agora, quem, onTerminal }: { t: TarefaFrota;
         {erro && <p className="fr-erro" role="alert">{erro}</p>}
         {!l && !erro && demora && <EsqueletoConversa n={3} />}
         <ol aria-label="Conversa da tarefa">
-          {l?.map((f, i) => (f.de === 'trama'
+          {l?.map((f, i) => (f.de === 'trama' && f.oque && f.oque !== 'passou' ? <LinhaDoTrama key={i} f={f} t={t} hora={quando(f.em, agora)} novo={novo(i)} /> : f.de === 'trama'
             ? <li key={i} className={`fcv-passou${novo(i) ? ' fcv-novo' : ''}`}><MotorLogo a={f.quem ?? t.agente} size={14} mudo /><span>O {NOME_FROTA[f.quem ?? t.agente]} assumiu a tarefa</span></li>
             : f.de === 'voce'
               ? <li key={i} className={`fcv-fala voce${novo(i) ? ' fcv-novo' : ''}`}><div><header><b>Você</b><time>{quando(f.em, agora)}</time></header><div className="fcv-balao">{f.texto}</div></div></li>
@@ -177,6 +179,7 @@ export function ConversaTarefa({ t, agora, quem, onTerminal }: { t: TarefaFrota;
                 {f.texto && <div className="fcv-balao"><Markdown text={f.texto} /></div>}
                 {f.fim && f.fim !== 'terminou' && <p className={`fcv-fim${f.fim === 'falhou' ? ' ruim' : ''}`}><Icon name={f.fim === 'falhou' ? 'alert' : 'pause'} size={13} />{f.motivo || FIM[f.fim]}</p>}
               </Agente>))}
+          {l && <TramaAgora t={t} />}
           {entregue && !chegou && <Meu texto={entregue.texto} estado="agora" />}
           {vez && l && <Agente quem={t.agente} vivo={trabalha}><Fez passos={passos} vivo={!t.permissao} />{t.permissao ? <section className="fcv-pede"><Titulo tom="atencao" icone="lock">Pede para {t.permissao.oque}</Titulo><Permissao t={t} /></section> : !passos.length && <p className="fcv-fim fcv-pensa"><Carregando tam="p" texto={t.atividade === 'abrindo' ? 'Abrindo…' : t.passos?.at(-1)?.tipo === 'segue' ? `${t.fazendo || 'Esperando os ajudantes'}…` : 'Pensando…'} /></p>}</Agente>}
           {indo && <Meu texto={indo.texto} estado="enviando" />}

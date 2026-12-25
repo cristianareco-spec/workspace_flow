@@ -4,7 +4,7 @@
  */
 import type { FalaFrota, PassoFrota, TarefaFrota } from '../platform';
 
-const MARCO = /^(?:voce|segue|terminou|falhou|interrompeu|caiu|passou)$/;
+const MARCO = /^(?:voce|conserta|segue|terminou|falhou|interrompeu|caiu|passou)$/;
 /** O que o agente fez desde a última mensagem. */
 export function vezAberta(passos: PassoFrota[] = [], acabou = false): PassoFrota[] {
   const l = acabou && MARCO.test(passos.at(-1)?.tipo ?? '') ? passos.slice(0, -1) : passos;
@@ -14,7 +14,8 @@ export function vezAberta(passos: PassoFrota[] = [], acabou = false): PassoFrota
 export const naVez = (t: Pick<TarefaFrota, 'viva' | 'atividade'>) => t.viva && /^(?:abrindo|trabalhando|conferindo|permissao|pergunta)$/.test(t.atividade);
 /** Os exemplos do site não têm arquivo: a conversa sai do que a própria tarefa mostra. */
 export function falasDoExemplo(t: TarefaFrota): FalaFrota[] {
-  return [{ em: t.criada, de: 'voce', texto: t.pedido }, ...(t.resposta && !naVez(t) ? [{ em: t.desde, de: 'agente' as const, quem: t.agente, texto: t.resposta, passos: vezAberta(t.passos, true), fim: 'terminou' as const }] : [])];
+  const c = t.confere, oque = c?.estado === 'passou' ? 'conferiu' as const : c?.estado === 'antes' ? 'antes' as const : null;
+  return [{ em: t.criada, de: 'voce', texto: t.pedido }, ...(t.resposta && !naVez(t) ? [{ em: t.desde, de: 'agente' as const, quem: t.agente, texto: t.resposta, passos: vezAberta(t.passos, true), fim: 'terminou' as const }, ...(c && oque ? [{ em: c.em, de: 'trama' as const, oque, vez: c.vez, texto: '' }] : [])] : [])];
 }
 /** "14:30" hoje, "ontem, 14:30" e "12 de dez., 14:30" antes disso. */
 export function quando(em: number, agora: number): string {

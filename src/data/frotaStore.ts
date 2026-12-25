@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { desktop, type TarefaFrota } from '../platform';
 import { useAvisos } from '../components/Avisos';
 import { CHAVE_PROJETOS, CHAVE_ULTIMO, comProjetos, lerProjetos, mesmaPasta, nomeDaRaiz, semProjeto } from './comecar';
-import { avisoDe, contar, emAndamento, exemploAnda, exemplosFrota, situacao, type SituacaoId } from './frota';
+import { avisoDe, contar, exemploAnda, exemplosFrota, ocupada, situacao, type SituacaoId } from './frota';
 import { useAbertos } from './frotaAbertos';
 import { entregaSozinho, vaiSozinha } from './frotaFala';
 import { entregarFila, filaDe, manterFilas, useFila } from './frotaFilaStore';
@@ -61,6 +61,8 @@ function receber(veio: TarefaFrota[]) {
   for (const t of lista) {
     const antes = vistos.get(t.id), s = situacao(t).id, a = avisoDe(t, antes), rota = `/frota?tarefa=${t.id}`;
     vistos.set(t.id, s);
+    // entrou no projeto agora: se o trabalho veio do Debug, ele abre as mesmas telas de novo e conta o que deu
+    if (!primeira && antes && antes !== s && t.juntada && desktop?.debug) void import('../components/debug/vigia').then((m) => m.juntou(t)).catch(() => undefined);
     // a vez acabou bem e há recado esperando: ele vai agora, e ninguém é avisado de uma revisão que ainda não chegou
     if (!primeira && vaiSozinha(filaDe(t.id)) && entregaSozinho(antes, s)) { void entregarFila(t.id).then((r) => { if (r.erro) useAvisos.getState().push({ svc: 'frota', title: t.titulo, body: `O recado da fila não foi entregue. ${r.erro}`, tone: 'erro', rota }); }); continue; }
     // um recado está a caminho: a revisão que parece pronta ainda não chegou
@@ -84,4 +86,4 @@ export function useFrotaEspera() {
   const agora = useAgora(20_000);
   return useFrota((s) => { if (!frotaReal) return 0; const c = contar(s.lista, agora); return c.precisam + c.revisar; });
 }
-export const useFrotaTrabalhando = () => useFrota((s) => frotaReal && s.lista.some(emAndamento));
+export const useFrotaTrabalhando = () => useFrota((s) => frotaReal && s.lista.some(ocupada));

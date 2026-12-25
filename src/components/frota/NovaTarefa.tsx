@@ -11,6 +11,7 @@ import { largarRascunho, useRascunho } from '../../data/rascunhos';
 import { useQuemFaz, usouAgente } from '../../data/quemFaz';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
+import { ChaveConserto } from './Conferencia';
 import { SemPerguntar } from './SemPerguntar';
 import { useTecladoPreso, voltaDoTab } from '../teclado';
 import { useQuieto } from '../useQuieto';
@@ -91,6 +92,7 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
               {esforcos.length > 0 && <label className="fr-campo"><Rotulo icone="target">Quanto pensar</Rotulo><select className="field" value={esforco} onChange={(e) => setEsforco(e.target.value)}><option value="">Padrão</option>{esforcos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>}
             </div>
           </details>}
+          {(proj ? proj.pronto : root && !erro) && <ChaveConserto raiz={root} lendo={!proj} />}
           <SemPerguntar raiz={root} />
           {erro && <p className="fr-erro" role="alert">{erro}</p>}
         </div>

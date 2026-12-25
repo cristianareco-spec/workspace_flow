@@ -1,0 +1,49 @@
+/* Conserto automático (0.45): selo, passos, linha na conversa e a chave do projeto. A cor só reforça: o estado está sempre escrito. */
+.cf, .cf-chave, .cf-fala, .cf-selo { --cf: var(--text-2); --cf-fundo: var(--surface-2); }
+:is(.cf, .cf-fala, .cf-selo).t-ok { --cf: var(--ok); --cf-fundo: var(--ok-bg); }
+:is(.cf, .cf-fala, .cf-selo).t-atencao { --cf: var(--warn); --cf-fundo: var(--warn-bg); }
+:is(.cf, .cf-fala, .cf-selo).t-erro { --cf: var(--crit); --cf-fundo: var(--crit-bg); }
+:is(.cf, .cf-fala).t-vivo { --cf: var(--brand); }
+
+.cf-selo { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 7px; border-radius: 99px; background: var(--cf-fundo); font-size: 12px; font-weight: 500; color: var(--text-2); } .cf-selo svg { flex: none; color: var(--cf); }
+
+/* no detalhe da tarefa */
+.cf { padding: 14px; border: 1px solid var(--border); border-radius: 12px; } .cf:is(.t-ok, .t-atencao, .t-erro, .t-vivo) { border-color: color-mix(in srgb, var(--cf) 34%, var(--border)); }
+.cf > p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; } .cf > p:last-child { margin-bottom: 0; }
+.cf-passos { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; } .cf-passos + :is(.fr-botoes, .fr-dica) { margin-top: 12px; }
+.cf-passos > li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; column-gap: 9px; min-width: 0; font-size: 12.5px; line-height: 18px; --cf: var(--text-3); --cf-fundo: var(--surface-2); }
+.cf-passos > li > i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--cf-fundo); color: var(--cf); }
+.cf-passos > .e-passou { --cf: var(--ok); --cf-fundo: var(--ok-bg); } .cf-passos > .e-falhou { --cf: var(--crit); --cf-fundo: var(--crit-bg); } .cf-passos > .e-demorou { --cf: var(--warn); --cf-fundo: var(--warn-bg); }
+.cf-passos > .e-rodando > i { background: var(--accent); color: var(--accent-fg); } .cf-passos > .e-rodando > i svg { animation: cf-gira 1.1s linear infinite; }
+.cf-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .cf-nome b { flex: none; font-weight: 600; color: var(--text); } .cf-nome code { min-width: 0; font: 12px/18px var(--mono); color: var(--text-3); }
+.cf-diz { color: var(--text-2); text-align: right; } .e-falhou > .cf-diz { color: var(--crit); font-weight: 500; }
+.cf-falhas { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 8px; margin-top: 7px; min-width: 0; }
+.cf-falhas ul { margin: 0; padding: 8px 10px; list-style: none; display: flex; flex-direction: column; gap: 5px; border-radius: 9px; background: var(--surface-2); font: 12px/17px var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: text; } .cf-falhas .cf-mais { color: var(--text-3); font-family: var(--font); }
+.cf-falhas summary, .cf-chave summary { width: max-content; max-width: 100%; font-size: 12.5px; line-height: 18px; color: var(--text-2); cursor: pointer; } .cf-falhas details[open] summary { margin-bottom: 7px; } .cf-falhas summary:hover, .cf-chave summary:hover { color: var(--text); }
+.cf-falhas pre { margin: 0; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 9px; background: var(--surface-2); font: 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.cf-atalhos { margin: 0 0 12px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 18px; } .cf-atalhos li { display: flex; flex-wrap: wrap; gap: 2px 8px; } .cf-atalhos span { font-weight: 500; } .cf-atalhos code { font: 12px/18px var(--mono); overflow-wrap: anywhere; } .cf-atalhos button { min-width: 0; padding: 0; border: 0; background: none; color: var(--accent); text-align: left; cursor: pointer; } .cf-atalhos button:hover { text-decoration: underline; } .cf-atalhos button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 5px; }
+
+/* na conversa */
+.cf-fala { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; } .cf-fala > div { min-width: 0; max-width: 640px; }
+.cf-fala > i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--cf-fundo); color: var(--cf); } .cf-fala.viva > i svg { animation: cf-gira 1.1s linear infinite; }
+.cf-fala header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; padding-top: 7px; font-size: 12.5px; line-height: 18px; } .cf-fala header b { font-weight: 600; color: var(--text); } .cf-fala time { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.cf-fala p { margin: 3px 0 0; font-size: 12.5px; line-height: 18px; color: var(--text-2); overflow-wrap: anywhere; } .cf-fala .cf-passos { margin-top: 9px; gap: 7px; }
+.cf-pe { padding-left: 42px; margin-top: -8px; }
+
+/* a chave de cada projeto */
+.cf-chave { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.cf-chave > button { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 400 13.5px/19px var(--font); text-align: left; cursor: pointer; } .cf-chave > button:hover:not(:disabled) { background: var(--hover); } .cf-chave > button:disabled { cursor: default; } .cf-chave > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cf-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--surface-2); color: var(--text-2); } .cf-chave .on > .cf-ic { background: var(--ok-bg); color: var(--ok); }
+.cf-chave b { font-weight: 600; } .cf-chave small { display: block; font-size: 12.5px; line-height: 18px; color: var(--text-2); }
+.cf-chave > button > i { position: relative; width: 38px; height: 22px; border-radius: 99px; background: var(--border-strong); transition: background var(--t-click, 140ms); } .cf-chave > button > i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 99px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: transform var(--t-click, 140ms) var(--ease); } .cf-chave > .on > i { background: var(--ok); } .cf-chave > .on > i::after { transform: translateX(16px); }
+.cf-chave details, .cf-nada { padding: 0 12px 12px 54px; } .cf-nada { margin: 0; font-size: 12px; line-height: 18px; color: var(--text-3); } .cf-chave summary { font-size: 12px; overflow-wrap: anywhere; }
+.cf-chave ul { margin: 8px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; } .cf-chave label { display: flex; align-items: flex-start; gap: 9px; padding: 4px 6px; margin: 0 -6px; border-radius: 8px; font-size: 12.5px; line-height: 18px; cursor: pointer; } .cf-chave label:hover { background: var(--hover); } .cf-chave input { flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--accent); } .cf-chave code { font: 12px/18px var(--mono); overflow-wrap: anywhere; color: var(--text-2); } .cf-chave label small { font-size: 12px; line-height: 16px; color: var(--text-3); } .cf-chave .fr-botoes { margin-bottom: 8px; }
+
+/* por dentro da tarefa, no Workspace */
+.dt-confere .cf-passos { gap: 7px; } .dt-confere .cf-passos > li { grid-template-columns: 22px minmax(0, 1fr); } .dt-confere .cf-nome code { display: none; } .dt-confere .cf-diz { grid-column: 2; text-align: left; font-size: 12px; line-height: 16px; }
+.dt-confere > p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+
+html[data-fr-letra] :is(.cf > p, .cf-passos > li, .cf-fala p, .cf-fala header, .cf-atalhos) { font-size: calc(12.5px * var(--fr-letra)); line-height: calc(18px * var(--fr-letra)); }
+html[data-fr-letra] .cf-passos > :is(.e-falhou, .e-antes, .e-pulou) > .cf-diz { grid-column: 2 / -1; text-align: left; }
+@keyframes cf-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cf-passos > .e-rodando > i svg, .cf-fala.viva > i svg { animation: none; } }

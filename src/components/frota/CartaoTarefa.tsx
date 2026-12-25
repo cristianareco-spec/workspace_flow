@@ -3,11 +3,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import type { RespostaFrota, TarefaFrota } from '../../platform';
 import { NOME_FROTA } from '../../data/agentesFrota';
+import { dizAndamento } from '../../data/conserto';
 import { situacao, tempoCurto, type Situacao } from '../../data/frota';
 import { useOutroPronto } from '../../data/quemFaz';
 import { Icon } from '../ui';
 import { MotorLogo } from '../NoveloUI';
-import { acertar, continuar, juntar, passar, responder } from './acoes';
+import { acertar, continuar, juntar, passar, pedirConserto, responder } from './acoes';
+import { SeloConferencia } from './Conferencia';
 import { SeloParecer } from './Parecer';
 
 export const Linhas = ({ mais, menos }: { mais: number; menos: number }) => <>{mais > 0 && <b className="mais">+{mais}</b>}{menos > 0 && <b className="menos">−{menos}</b>}</>;
@@ -66,10 +68,13 @@ export function CartaoTarefa({ t, agora, projeto, ligado, onAbrir }: { t: Tarefa
   // o limite de um plano acabou: quem tem outra assinatura não precisa esperar
   const outro = useOutroPronto(t.agente, s.id === 'falhou' && !!t.limite && !t.exemplo);
   const acao = outro ? <button className="btn sm p" disabled={indo} onClick={fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={13} mudo />Continuar com o {NOME_FROTA[outro]}</button> : s.id === 'revisar' ? <button className="btn sm" onClick={onAbrir}>Revisar</button>
+    // o trama já insistiu e parou: agora é a pessoa que olha
+    : s.id === 'quebrou' ? <><button className={`btn sm${t.confere?.estado === 'desistiu' ? ' p' : ''}`} onClick={onAbrir}>Ver a falha</button><button className={`btn sm${t.confere?.estado === 'desistiu' ? '' : ' p'}`} disabled={indo || !!t.exemplo} onClick={fazer(pedirConserto)}>Pedir o conserto</button></>
     : s.id === 'conflito' ? <button className="btn sm p" disabled={indo} onClick={fazer(acertar)}>Pedir para acertar</button>
       : s.id === 'parou' || s.id === 'falhou' || s.id === 'interrompida' ? <button className="btn sm" disabled={indo} onClick={fazer(continuar)}><Icon name="play" size={12} />Continuar</button>
         : s.id === 'conta' ? <button className="btn sm p" onClick={onAbrir}><Icon name="user" size={13} />Entrar na conta</button>
           : s.id === 'pergunta' || s.id === 'confianca' || s.id === 'sem_sinal' || s.id === 'ferramentas' || s.id === 'comeco' ? <button className="btn sm" onClick={onAbrir}><Icon name="terminal" size={13} />Responder</button> : null;
+  const fazendo = s.id === 'conferencia' ? dizAndamento(t.confere!) : s.precisa ? '' : t.fazendo;
   return (
     <article className={`fr-cartao t-${s.tom}${s.precisa ? ' precisa' : ''}${ligado ? ' ligado' : ''}`} onClick={onAbrir}>
       <header>
@@ -78,9 +83,9 @@ export function CartaoTarefa({ t, agora, projeto, ligado, onAbrir }: { t: Tarefa
       </header>
       {projeto && <span className="fr-proj ell"><Icon name="folder" size={12} />{t.projeto}</span>}
       <Sinal s={s} />
-      {t.fazendo && !s.precisa && <p className="fr-fazendo ell" title={t.fazendo}>{t.fazendo}</p>}
+      {fazendo && <p className="fr-fazendo ell" title={fazendo}>{fazendo}</p>}
       {s.nota && <p className="fr-nota">{s.nota}</p>}
-      {s.id === 'revisar' && <SeloParecer t={t} />}
+      {s.id === 'revisar' && <><SeloConferencia t={t} /><SeloParecer t={t} /></>}
       {s.id === 'permissao' && <Permissao t={t} />}
       {acao && <div className="fr-botoes" onClick={(e) => e.stopPropagation()}>{acao}{s.id === 'revisar' && !t.exemplo && <button className="btn sm p" disabled={indo} onClick={fazer(juntar)}>Juntar</button>}</div>}
       <footer><Mudou t={t} /><time dateTime={new Date(t.desde).toISOString()}>{tempoCurto(agora - (t.juntada?.em ?? t.criada))}</time></footer>

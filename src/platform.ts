@@ -264,6 +264,14 @@ type Bridge = {
     liberados: (raiz: string) => Promise<string[]>;
     /** Volta a perguntar antes dele. Devolve os que ficaram. */
     tirarLiberado: (raiz: string, cmd: string) => Promise<string[]>;
+    /** Conserto automático (0.45): o que o trama roda neste projeto quando um agente termina. */
+    conferencia: (raiz: string) => Promise<ConferenciaProjeto>;
+    /** Liga ou desliga. Ligar mostra os comandos numa pergunta que só a pessoa responde. `cmds`: os que ela escolheu. */
+    ligarConserto: (raiz: string, ligado: boolean, cmds?: string[]) => Promise<ConferenciaProjeto>;
+    /** Confere agora. Sem licença, ela vê antes o que vai rodar. false = não quis. */
+    conferir: (id: string) => Promise<boolean>;
+    /** Manda a última falha para o agente, mesmo que ele tenha fechado. */
+    consertar: (id: string) => Promise<void>;
     arquivos: (id: string) => Promise<ArquivoFrota[]>;
     /** Impressão dos arquivos mudados neste instante. */
     retrato: (id: string) => Promise<string>;
@@ -399,19 +407,55 @@ export interface TarefaFrota {
   falas?: number;
   /** O que o agente fez de verdade, na ordem (os últimos 80). */
   passos?: PassoFrota[];
+  /** A conferência do trama sobre este trabalho (0.45). Só fatos: quem escreve as frases é src/data/conserto.ts. */
+  confere?: ConfereFrota;
   /** Impressão dos arquivos mudados: troca quando qualquer um deles muda. */
   retrato?: string;
   /** Só na demonstração da versão web. */
   exemplo?: boolean;
 }
-export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'segue' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
+/** O que o trama roda quando o agente termina: electron/conserto.cjs. */
+export interface ConfereFrota {
+  estado: 'fila' | 'preparando' | 'rodando' | 'passou' | 'antes' | 'falhou' | 'desistiu' | 'licenca' | 'ambiente' | 'demorou' | 'nada' | 'parou';
+  /** Quantas vezes a falha já voltou para o agente, e o limite. */
+  vez: number; de: number;
+  /** O ponto do trabalho que foi conferido (compare com o `retrato` da tarefa). Vazio enquanto está na fila. */
+  retrato: string; em: number; passos: PassoConferencia[];
+  /** Por que acabou assim, e de que ele fala (um comando, um programa, uma porta). */
+  motivo?: string; alvo?: string; texto?: string;
+  /** A falha foi para o agente, e ele está consertando. */
+  mandou?: boolean;
+  /** Rodando a versão sem o trabalho, para separar o que já falhava. */
+  antes?: boolean;
+  /** Arquivos das bibliotecas copiados até agora. */
+  copiados?: number;
+  /** Passou, mas para isso o agente mexeu no teste ou na regra, apagou um teste, ou mandou calar um aviso. */
+  atalhos?: { id: 'teste' | 'apagou' | 'regra' | 'calou'; arquivo: string }[];
+  /** O projeto tem um .env, que não vai para a conferência. */
+  env?: boolean;
+}
+export type TipoConferencia = 'tipos' | 'lint' | 'teste' | 'build' | 'geral';
+export interface PassoConferencia {
+  cmd: string; tipo: TipoConferencia; estado: 'espera' | 'rodando' | 'passou' | 'falhou' | 'antes' | 'pulou' | 'demorou';
+  desde?: number; ms?: number; codigo?: number | null;
+  /** O que falhou, em poucas palavras, e o fim do que o comando mostrou. */
+  resumo?: string; fim?: string;
+  /** Falhas que este trabalho trouxe e as que já existiam: as primeiras doze, e quantas são. */
+  novos?: string[]; nNovos?: number; velhos?: string[]; nVelhos?: number;
+}
+/** Os comandos que o trama achou num projeto, e se o conserto automático está ligado nele. `fora`: por que um deles não vem ligado. */
+export interface ConferenciaProjeto { ligado: boolean; aceito: boolean; passos: { id: string; tipo: TipoConferencia; cmd: string; faz: string; ligado: boolean; fora?: 'aberto' | 'fora' }[] }
+/** `conserta`: o trama mandou uma falha da conferência para ele. */
+export type TipoPasso = 'voce' | 'conserta' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'segue' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
 /** `projeto`: nas próximas tarefas dele também. Só para conferências simples, como os testes. */
 export type RespostaFrota = 'sim' | 'nao' | 'sempre' | 'projeto';
 /** Uma fala da conversa de uma tarefa. */
 export interface FalaFrota {
   em: number; de: 'voce' | 'agente' | 'trama'; texto: string;
   /** Qual agente falou, ou qual assumiu a tarefa. */
-  quem?: AgenteFrota; oque?: 'passou';
+  quem?: AgenteFrota;
+  /** Uma linha do trama: outro agente assumiu, a falha foi para o agente, ou como a conferência acabou. */
+  oque?: 'passou' | 'conserta' | 'conferiu' | 'antes' | 'falhou' | 'desistiu'; vez?: number;
   /** O que ele fez nesta vez. */
   passos?: Pick<PassoFrota, 'tipo' | 'alvo' | 'vezes' | 'ok' | 'negado'>[];
   fim?: 'terminou' | 'segue' | 'falhou' | 'interrompeu' | 'caiu'; motivo?: string;
