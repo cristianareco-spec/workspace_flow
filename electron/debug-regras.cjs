@@ -146,6 +146,12 @@ function ambienteDe(url) {
 }
 
 /* ---------- o que a tela pede é conferido aqui ---------- */
+/** A API ligada a um sistema: onde ela atende, e como ela reconhece a pessoa. A chave em si não passa por aqui: mora no cofre. */
+function limpaApi(a) {
+  const u = urlDe(a?.base); if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.search || u.hash || u.href.length > 400) throw new Error('Este endereço de API não serve. Use um que comece com http:// ou https://, sem usuário, senha nem nada depois de "?".');
+  const visto = ambienteDe(u.href), chave = a.entrada === 'chave', nome = String(a.cabecalho ?? '');
+  return { base: u.href.replace(/\/+$/, ''), ambiente: visto === 'maquina' ? 'maquina' : a.ambiente === 'teste' || a.ambiente === 'producao' ? a.ambiente : visto, entrada: chave ? 'chave' : 'telas', ...(chave && /^[A-Za-z0-9-]{1,60}$/.test(nome) ? { cabecalho: nome } : {}), ...(typeof a.onde === 'string' && a.onde ? { onde: limpaTexto(/^https?:/i.test(a.onde) ? limpaUrl(a.onde) : a.onde, 300) } : {}) };
+}
 /** Um sistema como o motor aceita. O que não é esperado não entra. */
 function limpaSistema(s) {
   const id = String(s?.id ?? ''); if (!/^[a-z0-9-]{1,40}$/i.test(id)) throw new Error('Sistema inválido.');
@@ -156,8 +162,8 @@ function limpaSistema(s) {
     ambiente: visto === 'maquina' ? 'maquina' : s?.ambiente === 'teste' || s?.ambiente === 'producao' ? s.ambiente : visto,
     liberados: (Array.isArray(s?.liberados) ? s.liberados : []).filter((x) => typeof x === 'string' && x.length <= 200 && /^[A-Z]+ \S+$/.test(x)).slice(0, MAX_LISTA),
     limite: Number.isFinite(n) && n > 0 ? Math.min(LIMITE_MAX, Math.max(5, Math.round(n))) : LIMITE, lembrar: s?.lembrar === true,
-    ...(typeof s?.root === 'string' && s.root && s.root.length <= 600 ? { root: s.root } : {}),
+    ...(typeof s?.root === 'string' && s.root && s.root.length <= 600 ? { root: s.root } : {}), ...(s?.api ? { api: limpaApi(s.api) } : {}),
   };
 }
 
-module.exports = { podeAbrir, decide, rotuloPedido, limpaUrl, limpaTexto, chavesExpostas, ambienteDe, limpaSistema, graphql, LIMITE, LIMITE_MAX, MAX_TEXTO };
+module.exports = { podeAbrir, decide, rotuloPedido, limpaUrl, limpaTexto, chavesExpostas, ambienteDe, limpaSistema, limpaApi, graphql, LIMITE, LIMITE_MAX, MAX_TEXTO };

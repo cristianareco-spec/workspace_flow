@@ -155,6 +155,9 @@ contextBridge.exposeInMainWorld('trama', {
     foto: (id, k, qual) => ipcRenderer.invoke('debug:foto', id, k, qual),
     resultado: (id) => ipcRenderer.invoke('debug:resultado', id),
     guardarResultado: (id, json, fotos) => ipcRenderer.invoke('debug:resultado-guardar', id, json, fotos),
+    apiLer: (id, url, o) => ipcRenderer.invoke('debug:api-ler', id, url, o),
+    apiChave: (id, c) => ipcRenderer.invoke('debug:api-chave', id, c),
+    apiChamar: (vez, o) => ipcRenderer.invoke('debug:api-chamar', vez, o),
   },
   retratos: {
     ver: (root) => ipcRenderer.invoke('telas:retratos', root),

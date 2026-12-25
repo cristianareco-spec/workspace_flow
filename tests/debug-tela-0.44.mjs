@@ -1,7 +1,8 @@
 // O Debug na tela (0.44): o exemplo da versão web do começo ao fim, e o app com um motor de mentira (tests/apoio/debug-tela.cjs)
 // para o que depende dele: entrar no sistema, o porteiro do servidor, a palavra antes do sistema de verdade, a segurança, o
 // conserto pela Frota, o resumo da IA e as medidas. O motor de verdade é conferido em tests/debug-motor-0.44.mjs.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/debug-tela-0.44.mjs [caso ...] [--fotos pasta]
+// Uso (precisa do servidor de desenvolvimento, para abrir o navegador do trama por dentro):
+//   npx vite --port 5174 --strictPort & BASE=http://localhost:5174 node tests/debug-tela-0.44.mjs [caso ...] [--fotos pasta]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 const exige = createRequire(import.meta.url), { chromium, espera, abrirTela } = exige('./apoio/ponte-tela.cjs'), { abrirDebug, sistema } = exige('./apoio/debug-tela.cjs');

@@ -11,8 +11,11 @@ export type Sistema = {
   /** Quantas telas, no máximo, numa passada. */ limite: number;
   /** Guardar a entrada no cofre, para não entrar de novo quando o trama abrir. */ lembrar: boolean;
   /** A pasta do projeto, quando ele está neste computador: é onde um agente conserta. */ root?: string;
+  /** A API dele, quando a pessoa ligou uma. A descrição e o que se viu dela ficam com o resultado. */ api?: ApiDoSistema;
   /** Quando foi a última passada. */ visto?: number;
 };
+/** `entrada`: a API reconhece a pessoa pelo que as telas já mandam, ou por uma chave, que fica no cofre. `onde`: o endereço da descrição, para ler de novo. */
+export type ApiDoSistema = { base: string; ambiente: Ambiente; entrada: 'telas' | 'chave'; cabecalho?: string; onde?: string };
 export type Caixa = { x: number; y: number; w: number; h: number };
 export type Lugar = { arquivo: string; linha: number; coluna: number; /** A função. */ em?: string };
 export type Queixa = { t: string; n: number; pilha: Lugar[]; promessa?: boolean; /** Veio depois que o trama segurou um pedido: pode ser culpa dele. */ depois?: boolean; /** Quem reclamou, quando não foi o programa: "security", "javascript". */ regra?: string };
@@ -48,6 +51,29 @@ export type Achado = {
   /** Para quem vai consertar: a mensagem, a resposta, o arquivo. */ prova: string[];
 };
 
+/* ---------- a API ---------- */
+/** O que a descrição promete numa resposta, curto. `c`: os campos. `r`: os que não podem faltar. `i`: cada item da lista. */
+export type Forma = { t?: 'objeto' | 'lista' | 'texto' | 'numero' | 'logico'; c?: Record<string, Forma>; r?: string[]; i?: Forma };
+/** Um valor que vai no endereço. `ex`: o exemplo que a própria descrição dá. */
+export type DadoApi = { nome: string; em: 'caminho' | 'busca'; ex?: string };
+export type ChamadaApi = {
+  /** "GET /api/clientes/:id": o nome dela em toda parte. */ nome: string; metodo: string; /** "/api/clientes/{id}" */ caminho: string; grupo: string;
+  /** O que ela faz, nas palavras de quem escreveu a descrição. */ diz?: string; /** A descrição diz que ela pede entrada. */ fechada?: boolean; /** Marcada para sair de uso. */ velha?: boolean; /** A descrição diz que ela devolve uma página mesmo. */ pagina?: boolean; pede?: DadoApi[]; forma?: Forma;
+};
+export type EntradaApi = { tipo: 'bearer' | 'basico' | 'chave'; cabecalho: string };
+export type Descricao = { titulo: string; tipo: 'OpenAPI' | 'Swagger' | 'Postman'; /** Onde ela diz que atende. */ servidores: string[]; entradas: EntradaApi[]; chamadas: ChamadaApi[]; /** Passou do limite: quantas ficaram de fora. */ sobrou?: number };
+/** O que voltou quando o trama chamou a API. Os dados da resposta ficam no motor: daqui para fora só sai o que se conclui deles. */
+export type VeioApi = {
+  ms: number; status?: number; erro?: string; tamanho?: number; /** Terminou em outro endereço. */ foi?: string; /** Veio uma página no lugar dos dados. */ pagina?: boolean; /** Mandou para a página de entrar. */ pede?: boolean;
+  /** Respondeu também sem entrada nenhuma. */ aberta?: boolean; /** Onde a resposta não bate com a descrição. */ difere?: { campo: string; que: 'falta' | 'tipo'; promete: string; veio?: string }[];
+  /** O identificador do primeiro registro de uma lista, para abrir um deles em seguida. */ ids?: Record<string, string>;
+};
+/** `de`: de onde veio o valor usado no endereço. `recusa`: o motor não chamou. */
+export type RespostaApi = Omit<VeioApi, 'ids'> & { quando: number; url: string; de?: 'tela' | 'lista' | 'descricao' | ''; recusa?: string; novos?: string[]; resolvidos?: string[] };
+export type FimApi = '' | 'entrar' | 'caiu' | 'limite' | 'parada';
+/** A API ligada a um sistema: a descrição já no endereço em que ela atende, e a última conferência. */
+export type ApiLigada = Omit<Descricao, 'servidores'> & { /** De onde veio a descrição. */ onde: string; lida: number; base: string; respostas: Record<string, RespostaApi>; conferida?: number; fim?: FimApi };
+
 /* ---------- o motor ---------- */
 /** `cifrado`: no disco, com chave do próprio computador. `memoria`: só até o trama fechar. */
 export type ConfigDebug = { guardar: 'cifrado' | 'memoria'; fotos: boolean };
@@ -64,10 +90,13 @@ export type MotorDebug = {
   /** A pessoa entrou: a visita passa a usar esta mesma entrada. */ entrou: (id: string, pagina: number) => Promise<void>;
   /** O servidor pede usuário e senha antes de qualquer página. Fica só na memória. */ porteiro: (id: string, usuario: string, senha: string) => Promise<void>;
   /** Esquece a entrada neste sistema. */ sair: (id: string) => Promise<void>;
-  comecar: (id: string, o?: { /** A pessoa disse que é para olhar o sistema de verdade. */ palavra?: boolean }) => Promise<{ vez: string; vias: number; limite: number }>;
-  visitar: (vez: string, url: string, o?: { primeira?: boolean }) => Promise<Prova>;
+  comecar: (id: string, o?: { /** A pessoa disse que é para olhar o sistema de verdade. */ palavra?: boolean }) => Promise<{ vez: string; vias: number; limite: number; /** Com a API ligada. `chave`: a chave está guardada. `fresca`: uma tela foi aberta há pouco, e a entrada dela ainda serve. */ api?: { chave: boolean; fresca: boolean } }>;
+  visitar: (vez: string, url: string, o?: { primeira?: boolean; foto?: boolean }) => Promise<Prova>;
   parar: (vez: string) => Promise<void>;
   foto: (id: string, k: string, qual: 'mini' | 'inteira') => Promise<Uint8Array | null>;
   resultado: (id: string) => Promise<string | null>;
   /** `fotos`: as que ficam. Sem a lista, nenhuma é apagada. */ guardarResultado: (id: string, json: string, fotos?: string[]) => Promise<{ onde: 'disco' | 'memoria'; visto: number }>;
+  /** Procura a descrição da API: no endereço dado (serve a página de documentação), ou nos lugares de costume do sistema. */ apiLer: (id: string, url?: string, o?: { palavra?: boolean }) => Promise<{ url?: string; texto?: string; status?: number; erro?: string; /** Abriu, mas é outra coisa. */ outra?: boolean; /** Quantos lugares foram olhados. */ olhei?: number }>;
+  /** Guarda (ou esquece) a chave da API. Ela não volta para a tela. */ apiChave: (id: string, c: { tipo: 'bearer' | 'chave'; cabecalho?: string; valor: string } | null) => Promise<'disco' | 'memoria' | ''>;
+  /** Uma chamada que só lê, com o tíquete de `comecar`. */ apiChamar: (vez: string, o: { url: string; forma?: Forma; pagina?: boolean; fechada?: boolean }) => Promise<VeioApi>;
 };

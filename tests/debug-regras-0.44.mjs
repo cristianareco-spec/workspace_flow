@@ -108,4 +108,13 @@ for (const ruim of [null, {}, { id: '../x', nome: 'a', url: O }, { id: 'a', nome
 // dizer que é teste não muda um endereço deste computador, e o da máquina não vira produção
 igual(R.limpaSistema({ id: 'a', nome: '', url: 'http://localhost:3000' }), { id: 'a', nome: 'localhost:3000', url: 'http://localhost:3000/', ambiente: 'maquina', liberados: [], limite: 60, lembrar: false });
 igual(R.limpaSistema({ id: 'a', nome: 'x', url: 'https://app.exemplo.com' }).ambiente, 'producao', 'sem a pessoa dizer, é o de verdade');
+
+/* ---------- a API ligada ao sistema ---------- */
+const comApi = (api) => R.limpaSistema({ id: 'a', nome: 'x', url: `${O}/`, ambiente: 'teste', api }).api;
+igual(comApi({ base: 'https://api.staging.exemplo.com/v1/', ambiente: 'teste', entrada: 'telas', cabecalho: 'X-Chave', valor: 'segredo', onde: 'https://api.staging.exemplo.com/openapi.json?token=abc123def456' }).base, 'https://api.staging.exemplo.com/v1', 'a base fica sem a barra do fim');
+igual(!!JSON.stringify(comApi({ base: 'https://api.staging.exemplo.com', entrada: 'chave', cabecalho: 'X-Chave', valor: 'segredo-da-pessoa', onde: 'https://api.staging.exemplo.com/openapi.json?token=abc123def456' })).match(/segredo-da-pessoa|abc123def456/), false, 'a chave não entra na lista de sistemas, nem escondida no endereço da descrição');
+igual(comApi({ base: 'https://api.staging.exemplo.com', entrada: 'chave', cabecalho: 'X-Chave' }).cabecalho, 'X-Chave'); igual(comApi({ base: 'https://api.staging.exemplo.com', entrada: 'chave', cabecalho: 'X\r\nCookie: a' }).cabecalho, undefined, 'nome de cabeçalho com quebra de linha não passa');
+igual(comApi({ base: 'https://api.staging.exemplo.com', entrada: 'qualquer' }).entrada, 'telas', 'só há dois jeitos de reconhecer'); igual(comApi({ base: 'http://localhost:4000/api', ambiente: 'producao' }).ambiente, 'maquina'); igual(comApi({ base: 'https://api.exemplo.com' }).ambiente, 'producao', 'sem a pessoa dizer, a API é a de verdade');
+for (const base of ['', 'api', 'file:///x', 'https://ana:1@api.exemplo.com', 'https://api.exemplo.com/?x=1', 'https://api.exemplo.com/#x']) { n++; assert.throws(() => comApi({ base }), /endereço de API/, base); }
+igual(comApi(undefined), undefined, 'sem API, nada muda');
 console.log(`debug-regras: ${n} conferências, tudo certo`);

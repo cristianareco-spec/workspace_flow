@@ -36,5 +36,6 @@ export const motorExemplo: MotorDebug = {
   parar: async (vez) => { valendo.delete(vez); },
   foto: async (_id, k, qual) => foto(k, qual),
   resultado: async () => resultado,
+  apiLer: async () => ({ olhei: 0 }), apiChave: async () => '', apiChamar: async () => { throw new Error('A visita parou.'); },
   guardarResultado: async (_id, json) => { resultado = json; const visto = Date.now(); sistema = { ...sistema, visto }; return { onde: 'memoria', visto }; },
 };

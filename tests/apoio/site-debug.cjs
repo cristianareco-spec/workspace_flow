@@ -77,6 +77,8 @@ async function sobe({ porteiro = '' } = {}) {
     if (u.pathname === '/app/config.js') { r.writeHead(200, { 'content-type': 'text/javascript' }); return r.end(`window.CONFIG = { moeda: 'BRL', chave: '${CHAVE}' };`); }
     if (!dentro) return u.pathname.startsWith('/api/') ? json(401, { erro: 'entre' }) : html(302, '', { location: `/entrar?volta=${encodeURIComponent(u.pathname)}` });
     if (u.pathname === '/letra.woff2') { r.writeHead(200, { 'content-type': 'font/woff2' }); return r.end(fs.readFileSync(LETRA_CASA)); }
+    // a página de erro no lugar da foto, em pedaços: o navegador vê que não é imagem e desiste antes do fim
+    if (u.pathname === '/fotos/tenis.png') { r.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }); r.write(`<!doctype html><title>404</title>${'<p>não achei</p>'.repeat(200)}`); return setTimeout(() => r.end('<p>fim</p>'), 700); }
     if (u.pathname === '/fotos/bolsa.png') { r.writeHead(200, { 'content-type': 'image/png' }); return r.end(PIXEL); }
     if (u.pathname === '/baixar') { r.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="tudo.bin"' }); return r.end('abc'); }
     if (u.pathname === '/para-fora') return html(302, '', { location: `${urlFora}/x` });

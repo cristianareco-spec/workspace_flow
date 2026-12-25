@@ -60,7 +60,8 @@ igual(c['/promessa'].erros.map((e) => [e.t, e.promessa]), [['Error: aviso sem do
 certo(/blocked by CORS/.test(c['/cors'].avisos[0]?.t ?? '') && c['/cors'].pedidos[0]?.erro === 'ERR_FAILED', 'o outro endereço que recusa esta tela');
 
 /* ---------- só olha ---------- */
-igual(c['/grava'].segurados.map((s) => [s.porque, s.pedido]), [['grava', 'POST /api/visitas/salvar'], ['grava', 'PUT /api/preferencias'], ['grava', 'DELETE /api/clientes/:id'], ['grava', 'POST /graphql'], ['metrica', 'POST /api/uso']], 'o que gravaria fica segurado, e a prova diz o quê');
+// a ordem em que os pedidos saem da página muda de um computador para outro
+igual(c['/grava'].segurados.map((s) => [s.porque, s.pedido]).sort((a, b) => a.join().localeCompare(b.join())), [['grava', 'DELETE /api/clientes/:id'], ['grava', 'POST /api/visitas/salvar'], ['grava', 'POST /graphql'], ['grava', 'PUT /api/preferencias'], ['metrica', 'POST /api/uso']], 'o que gravaria fica segurado, e a prova diz o quê');
 igual(c['/grava'].chegou.filter((x) => !x.startsWith('GET')), ['POST /api/pedidos/buscar', 'POST /graphql'], 'ao sistema só chega o que consulta');
 igual([c['/grava'].erros, c['/grava'].avisos.map((a) => a.depois)], [[], [true]], 'a reclamação do programa depois de o trama segurar vem marcada');
 igual(Object.values(c).flatMap((v) => v.chegou ?? []).filter((x) => /^(PUT|PATCH|DELETE)/.test(x)), [], 'em nenhuma visita chegou um pedido de mudar ou apagar');

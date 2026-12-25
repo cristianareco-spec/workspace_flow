@@ -43,10 +43,11 @@ function posto(ses) {
       const uma = d.webContentsId === undefined || d.webContentsId < 0 ? janelas.values().next().value : null;
       cb(uma && uma.trava(d) ? { cancel: true } : {});
     });
+    ses.webRequest.onSendHeaders((d) => { janelas.get(d.webContentsId)?.saiu(d); });
     ses.webRequest.onCompleted((d) => { janelas.get(d.webContentsId)?.depois(d); });
     ses.webRequest.onErrorOccurred((d) => { janelas.get(d.webContentsId)?.depois(d); });
   };
-  const desliga = () => { try { ses.webRequest.onBeforeRequest(null); ses.webRequest.onCompleted(null); ses.webRequest.onErrorOccurred(null); } catch { /* a sessão já foi embora */ } };
+  const desliga = () => { try { ses.webRequest.onBeforeRequest(null); ses.webRequest.onSendHeaders(null); ses.webRequest.onCompleted(null); ses.webRequest.onErrorOccurred(null); } catch { /* a sessão já foi embora */ } };
   p = { entra(id, j) { if (!janelas.size) liga(); janelas.set(id, j); }, sai(id) { if (janelas.delete(id) && !janelas.size) desliga(); } };
   postos.set(ses, p); return p;
 }
@@ -77,9 +78,9 @@ function carregar(wc, url, v) {
 /**
  * `ses`: a sessão em que a pessoa entrou no sistema. `origem`: o endereço do sistema; a janela não sai dele.
  * `regras()`: o que vale agora para os pedidos (`liberados`, `estrito`). `semente`: programa que roda antes do da página, em
- * toda página. `umaVez`: só na primeira visita.
+ * toda página. `umaVez`: só na primeira visita. `aprende(origem, cabecalhos)`: com que cabeçalhos a tela pediu os dados dela.
  */
-function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '', umaVez = '' }) {
+function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '', umaVez = '', aprende = () => undefined }) {
   let win = null, soltar = () => undefined, vez = null, casa = origem, primeiro = ''; // `vez`: a visita em curso
   const lidos = new Set(), chaves = []; // os arquivos de programa já olhados, e o que havia neles
   const fechar = () => { const w = win; win = null; soltar(); soltar = () => undefined; if (w && !w.isDestroyed()) w.destroy(); };
@@ -105,10 +106,12 @@ function janelaDe({ BrowserWindow, ses, origem, regras = () => ({}), semente = '
       if (v.vivos.size < 500) v.vivos.set(d.id, { t0: d.timestamp, tipo: d.resourceType, url: d.url, metodo: d.method });
       return false;
     },
+    saiu(d) { if (vez && d.resourceType === 'xhr' && /^https?:/.test(d.url)) aprende(new URL(d.url).origin, d.requestHeaders); },
     depois(d) {
       const v = vez, a = v?.vivos.get(d.id); if (!a) return;
       v.vivos.delete(d.id);
-      const erro = d.error && d.error !== 'net::OK' ? String(d.error).replace(/^net::/, '').slice(0, 60) : '', dados = a.tipo === 'xhr';
+      // a página de erro no lugar de uma foto: o navegador vê que não é imagem e larga o resto. O servidor já tinha respondido
+      const largou = d.error === 'net::ERR_ABORTED' && d.statusCode >= 400, erro = d.error && d.error !== 'net::OK' && !largou ? String(d.error).replace(/^net::/, '').slice(0, 60) : '', dados = a.tipo === 'xhr';
       // desistiu, fomos nós, ou o navegador só olhou na memória dele: a letra de um site é procurada lá primeiro, e o pedido de verdade vem em seguida
       if (/ERR_ABORTED|ERR_BLOCKED_BY_CLIENT|ERR_CACHE_MISS/.test(erro)) return;
       const falhou = !!erro || d.statusCode >= 400;

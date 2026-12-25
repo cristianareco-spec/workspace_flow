@@ -1,0 +1,50 @@
+/** O sistema de mentira do ensaio da API do Debug (tests/debug-api-motor-0.44.mjs): as telas num endereço, com a API delas junto, e outra API noutro endereço, que pede a ficha e a empresa. */
+const http = require('node:http');
+const cli = [{ id: 41, nome: 'Marta Reis', criado_em: '2026-01-02' }, { id: 42, nome: 'Davi Lopes', criado_em: '2026-01-03' }];
+const DESCRICAO = { openapi: '3.0.1', info: { title: 'API do ensaio' }, servers: [{ url: '/api' }], paths: { '/clientes': { get: { responses: { 200: {} } }, post: { responses: {} } } } };
+/** `chegou`: tudo o que os dois receberam, com os cabeçalhos que importam. */
+async function sobe() {
+  // outro nome, e não só outra porta: o cookie de um computador vale em todas as portas dele
+  const chegou = [], abre = (nome, trata) => new Promise((ok) => { const s = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); trata(q, r, u, { json: (c, j, h = {}) => { r.writeHead(c, { 'content-type': 'application/json', ...h }); r.end(JSON.stringify(j)); }, html: (c, t, h = {}) => { r.writeHead(c, { 'content-type': 'text/html; charset=utf-8', ...h }); r.end(t); } }); }); s.listen(0, '127.0.0.1', () => ok({ s, url: `http://${nome}:${s.address().port}` })); });
+  const fora = await abre('api.exemplo.test', (q, r, u, { json }) => {
+    r.setHeader('access-control-allow-origin', q.headers.origin ?? '*'); r.setHeader('access-control-allow-headers', 'authorization, x-empresa'); if (q.method === 'OPTIONS') { r.writeHead(204); return r.end(); }
+    chegou.push({ onde: 'fora', o: `${q.method} ${u.pathname}`, auth: q.headers.authorization, empresa: q.headers['x-empresa'], chave: q.headers['x-api-key'], cookie: q.headers.cookie });
+    if (q.headers['x-api-key'] === 'chave-da-pessoa') return json(200, [{ id: 7 }]);
+    return q.headers.authorization === 'Bearer ficha-1' && q.headers['x-empresa'] === '7' ? json(200, { data: [{ id: 'P-9', total: 80 }] }) : json(401, { erro: 'entre' });
+  });
+  const casa = await abre('127.0.0.1', (q, r, u, { json, html }) => {
+    const dentro = /(^|;\s*)sessao=1/.test(q.headers.cookie ?? ''); chegou.push({ onde: 'casa', o: `${q.method} ${u.pathname}`, cookie: q.headers.cookie, auth: q.headers.authorization, chave: q.headers['x-api-key'] });
+    const p = u.pathname;
+    if (p === '/entrar' && q.method === 'POST') { q.resume(); return html(302, '', { location: '/', 'set-cookie': 'sessao=1; Path=/; HttpOnly; SameSite=Strict' }); }
+    if (p === '/entrar') return html(200, '<!doctype html><title>Entrar</title><form method="post"><input type="password" name="s"><button>Entrar</button></form>');
+    if (p === '/logout') return html(302, '', { location: '/entrar', 'set-cookie': 'sessao=; Path=/; Max-Age=0' });
+    // a página de documentação, de quatro jeitos, e a descrição atrás da entrada
+    if (p === '/docs') return html(200, `<!doctype html><title>Docs</title><div id="swagger-ui"></div><script>const ui = SwaggerUIBundle({ url: '/guardada/openapi.json', dom_id: '#swagger-ui' })</script>`);
+    if (p === '/express') return html(200, '<!doctype html><title>Swagger UI</title><script src="./swagger-ui-bundle.js"></script><script src="./swagger-ui-init.js"></script>');
+    if (p === '/swagger-ui-init.js') { r.writeHead(200, { 'content-type': 'application/javascript' }); return r.end(`window.onload = function() { var options = {"swaggerDoc": ${JSON.stringify({ ...DESCRICAO, info: { title: 'Com "aspas" e { chave }' } })}, "customOptions": {} }; }`); }
+    if (p === '/spring') return html(200, '<html><script src="./swagger-initializer.js"></script></html>');
+    if (p === '/swagger-initializer.js') { r.writeHead(200, { 'content-type': 'application/javascript' }); return r.end('window.ui = SwaggerUIBundle({ url: "https://petstore.swagger.io/v2/swagger.json", "configUrl" : "/v3/api-docs/swagger-config" });'); }
+    if (p === '/v3/api-docs/swagger-config') return json(200, { configUrl: '/v3/api-docs/swagger-config', url: '/escondida' }); if (p === '/escondida') return json(200, DESCRICAO);
+    if (p === '/redoc-page') return html(200, `<html><redoc spec-url='${fora.url}/openapi.json'></redoc></html>`);
+    if (p === '/guardada/openapi.json') return dentro ? json(200, DESCRICAO) : html(302, '', { location: '/entrar' });
+    if (p === '/swagger/v1/swagger.json') return dentro ? json(200, DESCRICAO) : json(401, {});
+    if (p.startsWith('/api/')) {
+      if (p === '/api/aberta') return json(200, cli); if (p === '/api/aberta-vazia') return json(200, []); if (p === '/api/aberta-hora') return json(200, { agora: Date.now() + Math.random(), quem: 'todos' });
+      if (p === '/api/esconde') return dentro ? json(200, cli) : json(200, { erro: 'faça login' });
+      if (!dentro) return json(401, { erro: 'entre' });
+      if (p === '/api/clientes') return json(200, { total: 2, itens: cli }); if (p === '/api/clientes/41') return json(200, { ...cli[0], endereco: null, telefone: 5 });
+      if (p === '/api/pagina') return html(200, '<!doctype html><title>Loja</title><div id="root"></div>'); if (p === '/api/cai') return json(500, { erro: 'banco' }); if (p === '/api/negado') return json(403, {});
+      if (p === '/api/para-entrar') return html(302, '', { location: '/entrar' }); if (p === '/api/para-sair') return html(302, '', { location: '/logout' }); if (p === '/api/para-fora') return html(302, '', { location: `${fora.url}/x` }); if (p === '/api/para-certa') return html(307, '', { location: '/api/clientes' });
+      if (p === '/api/enorme') { r.writeHead(200, { 'content-type': 'application/json' }); const b = Buffer.alloc(1e6, 'a'); let n = 0; const vai = () => { if (r.destroyed) return; if (n++ < 9) { r.write(b, vai); } else r.end(); }; return vai(); }
+      if (p === '/api/ao-vivo') { r.writeHead(200, { 'content-type': 'text/event-stream' }); return void r.write('data: 1\n\n'); }
+      if (p === '/api/corta') { r.writeHead(200, { 'content-type': 'application/json', 'content-length': '900' }); r.write('{"a":'); return void setTimeout(() => r.destroy(), 60); }
+      if (p === '/api/muda') return void 0;
+      return json(404, { erro: 'não tem' });
+    }
+    if (!dentro) return html(302, '', { location: '/entrar' });
+    if (p === '/') return html(200, `<!doctype html><title>Início</title><h1>Início</h1><p id="n">…</p><script>sessionStorage.setItem('f', 'ficha-1'); fetch('${fora.url}/v1/pedidos', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('f'), 'x-empresa': '7' } }).then((x) => x.json()).then((j) => { document.getElementById('n').textContent = j.data.length + ' pedido em aberto nesta semana'; });</script>`);
+    return html(404, '<!doctype html><title>404</title><p>Não tem.</p>');
+  });
+  return { casa: casa.url, fora: fora.url, chegou, fecha: () => { for (const x of [casa, fora]) { x.s.closeAllConnections?.(); x.s.close(); } } };
+}
+module.exports = { sobe, NOMES: cli.map((c) => c.nome) };

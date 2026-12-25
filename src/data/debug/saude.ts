@@ -3,8 +3,10 @@
  * desde a passada anterior e o resumo em palavras. Nada de nota mágica: são contagens, e a pessoa vê de onde cada uma saiu.
  */
 import { achadosDe, falhaDe, PESO, seg, type Conta } from './achados.ts';
+import { achadosApi } from './api.ts';
+import { chamadaDe, enderecoDa, porqueNao } from './descricao.ts';
 import { abertas, vistas, naFila, type Passada, type TelaDebug } from './passada.ts';
-import type { Achado, Ambiente, Pedido, Prova } from './tipos.ts';
+import type { Achado, Ambiente, ApiLigada, ChamadaApi, Pedido, Prova, RespostaApi } from './tipos.ts';
 
 /** `fora`: a tela leva para outro endereço. `entrada`: pede para entrar. `pulada`: não é uma tela (baixa um arquivo). */
 export type Saude = 'quebrada' | 'atencao' | 'boa' | 'fila' | 'vendo' | 'fora' | 'entrada' | 'pulada';
@@ -55,13 +57,20 @@ export function contas(telas: TelaPronta[]): Contas {
   for (const t of telas) { if (t.estado !== 'vista') { c.fila++; continue; } c.vistas++; if (t.saude === 'boa' || t.saude === 'atencao' || t.saude === 'quebrada') c[t.saude]++; else c.outras++; }
   return c;
 }
-/** O mesmo problema em várias telas (o menu com um texto cortado, a API que falha em todas) é um problema só. */
-export type Problema = { id: string; achado: Achado; telas: string[]; novo: boolean };
-export function problemas(telas: TelaPronta[]): Problema[] {
+/** O mesmo problema em várias telas (o menu com um texto cortado, a API que falha em todas) é um problema só. `api`: a chamada, quando a API está ligada. */
+export type Problema = { id: string; achado: Achado; telas: string[]; novo: boolean; api?: string };
+export function problemas(telas: TelaPronta[], api?: ApiLigada | null): Problema[] {
   const m = new Map<string, Problema>();
-  for (const t of telas) for (const a of t.achados) { const k = `${a.regra}\n${a.itens.map((i) => i.marca).sort().join('\n')}`, x = m.get(k), novo = t.novos.includes(a.id); if (x) { x.telas.push(t.chave); x.novo ||= novo; } else m.set(k, { id: k, achado: a, telas: [t.chave], novo }); }
+  for (const t of telas) for (const a of t.achados) {
+    const k = `${a.regra}\n${a.itens.map((i) => i.marca).sort().join('\n')}`, x = m.get(k), novo = t.novos.includes(a.id); if (x) { x.telas.push(t.chave); x.novo ||= novo; continue; }
+    const p = api && a.api ? t.prova?.pedidos.find((y) => y.nome === a.api) : undefined, c = p && chamadaDe(api!, p.metodo, p.url); m.set(k, { id: k, achado: a, telas: [t.chave], novo, ...(c ? { api: c.nome } : {}) });
+  }
+  // o que só a conferência da API viu. O erro que uma tela também mostrou é o mesmo problema, contado uma vez
+  const ja = new Set([...m.values()].map((x) => `${x.achado.regra}\n${x.api}`));
+  for (const c of api?.chamadas ?? []) { const r = api!.respostas[c.nome]; if (r) for (const a of achadosApi(c, r)) if (!ja.has(`${a.regra}\n${c.nome}`)) m.set(a.id, { id: a.id, achado: a, telas: telasQuePedem(telas, api!, c), novo: !!r.novos?.includes(a.id), api: c.nome }); }
   return [...m.values()].sort((a, b) => PESO[a.achado.peso] - PESO[b.achado.peso] || b.telas.length - a.telas.length);
 }
+const telasQuePedem = (telas: TelaPronta[], api: ApiLigada, c: ChamadaApi) => telas.filter((t) => t.prova?.pedidos.some((p) => chamadaDe(api, p.metodo, p.url) === c)).map((t) => t.chave);
 
 /** Uma API, como as telas a viram. */
 export type Api = { nome: string; telas: string[]; vezes: number; falhas: number; lentas: number; /** O tempo do meio, e o pior (ms). */ meio: number; pior: number; saude: 'quebrada' | 'atencao' | 'boa'; /** A última resposta que não foi boa. */ ruim?: Pedido };
@@ -74,6 +83,26 @@ export function apisDe(telas: TelaPronta[]): Api[] {
   }).sort((a, b) => ({ quebrada: 0, atencao: 1, boa: 2 })[a.saude] - ({ quebrada: 0, atencao: 1, boa: 2 })[b.saude] || b.telas.length - a.telas.length || a.nome.localeCompare(b.nome));
 }
 
+/** Uma linha da lista de APIs. `nao`: por que ela não foi conferida: grava, parece executar uma ação, falta um valor, ou ainda não chegou a vez. */
+export type LinhaApi = Omit<Api, 'saude'> & { saude: Api['saude'] | 'nao'; nao?: 'fila' | 'falta' | 'grava' | 'acao'; falta?: string[]; ch?: ChamadaApi; r?: RespostaApi; achados: Achado[] };
+const ORDEM = { quebrada: 0, atencao: 1, boa: 2, nao: 3 }, ORDEM_NAO = { fila: 0, falta: 1, grava: 2, acao: 3 };
+/** Uma lista só: o que as telas pediram e o que a descrição da API promete. A mesma chamada, vista dos dois jeitos, é uma linha. */
+export function juntarApis(telas: TelaPronta[], api?: ApiLigada | null): LinhaApi[] {
+  const vistas_ = apisDe(telas); if (!api) return vistas_.map((x): LinhaApi => ({ ...x, achados: [] }));
+  const vistos = telas.flatMap((t) => (t.prova?.pedidos ?? []).map((p) => p.url)), daTela = new Map<string, ChamadaApi | undefined>(), dela = new Map<ChamadaApi, Api[]>(), soltas: Api[] = [];
+  for (const t of telas) for (const p of t.prova?.pedidos ?? []) if (!daTela.has(p.nome)) daTela.set(p.nome, chamadaDe(api, p.metodo, p.url));
+  for (const x of vistas_) { const c = daTela.get(x.nome); if (c) dela.set(c, [...(dela.get(c) ?? []), x]); else soltas.push(x); }
+  const l = api.chamadas.map((ch): LinhaApi => {
+    const x = dela.get(ch) ?? [], r = api.respostas[ch.nome], achados = r ? achadosApi(ch, r) : [], porque = porqueNao(ch), e = porque || r || x.length ? null : enderecoDa(ch, api, { vistos, ids: {} }), falta = e && 'falta' in e && api.conferida ? e.falta : undefined;
+    const saudes: Api['saude'][] = [...x.map((y) => y.saude), ...(r && !r.recusa ? [achados.some((a) => a.peso === 'quebra') ? 'quebrada' as const : achados.some((a) => a.peso === 'atencao') ? 'atencao' as const : 'boa' as const] : [])];
+    const saude: LinhaApi['saude'] = saudes.length ? saudes.sort((a, b) => ORDEM[a] - ORDEM[b])[0] : 'nao', ms = [...x.map((y) => y.pior), ...(r && !r.recusa ? [r.ms] : [])];
+    return { nome: ch.nome, telas: [...new Set(x.flatMap((y) => y.telas))], vezes: x.reduce((s, y) => s + y.vezes, 0), falhas: x.reduce((s, y) => s + y.falhas, 0), lentas: x.reduce((s, y) => s + y.lentas, 0), meio: x[0]?.meio ?? r?.ms ?? 0, pior: Math.max(0, ...ms), saude, ch, ...(r ? { r } : {}), achados, ...(x.find((y) => y.ruim) ? { ruim: x.find((y) => y.ruim)!.ruim } : {}), ...(saude === 'nao' ? { nao: porque || (falta ? 'falta' : 'fila'), ...(falta ? { falta } : {}) } : {}) };
+  });
+  return [...l, ...soltas.map((x): LinhaApi => ({ ...x, achados: [] }))].sort((a, b) => ORDEM[a.saude] - ORDEM[b.saude] || (a.nao ? ORDEM_NAO[a.nao] : 0) - (b.nao ? ORDEM_NAO[b.nao] : 0) || b.telas.length - a.telas.length || a.nome.localeCompare(b.nome));
+}
+export type ContasApi = { boa: number; atencao: number; quebrada: number; grava: number; acao: number; falta: number; fila: number };
+export function contasApi(l: LinhaApi[]): ContasApi { const c: ContasApi = { boa: 0, atencao: 0, quebrada: 0, grava: 0, acao: 0, falta: 0, fila: 0 }; for (const x of l) { if (x.saude !== 'nao') c[x.saude]++; else c[x.nao!]++; } return c; }
+
 /* ---------- em palavras ---------- */
 const n = (q: number, um: string, mais: string) => `${q} ${q === 1 ? um : mais}`;
 /** Numa tela sem problema, o que foi conferido. "Está boa" sem dizer por quê não convence ninguém. */
@@ -84,16 +113,17 @@ export function conferido(p: Prova): string[] {
 }
 export type Resumo = { titulo: string; linhas: string[]; /** A tela por onde começar. */ comece?: { chave: string; nome: string; porque: string } };
 /** O resumo do próprio trama, sem IA. `limites`: o que esta passada não viu, dito com todas as letras. */
-export function resumoDe(p: Passada, telas: TelaPronta[]): Resumo {
-  const c = contas(telas), pr = problemas(telas).filter((x) => x.achado.peso !== 'dica'), feitas = c.boa + c.atencao + c.quebrada, linhas: string[] = [];
+export function resumoDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | null): Resumo {
+  const c = contas(telas), pr = problemas(telas, api).filter((x) => x.achado.peso !== 'dica'), daApi = pr.filter((x) => x.api && !telas.some((t) => t.achados.includes(x.achado))).length, feitas = c.boa + c.atencao + c.quebrada, linhas: string[] = [];
   if (p.fim === 'caiu' && !abertas(p)) return { titulo: 'O sistema não respondeu', linhas: [telas[0]?.achados[0]?.diz ?? 'Confira se ele está no ar e veja de novo.'] };
   if (p.fim === 'entrar' && !feitas) return { titulo: 'O sistema pede para entrar', linhas: ['Entre com a sua conta de teste. O trama não vê a sua senha.'] };
   if (c.quebrada || c.atencao) linhas.push(`Abri ${n(feitas, 'tela', 'telas')}: ${[c.boa && `${c.boa} ${c.boa === 1 ? 'boa' : 'boas'}`, c.atencao && `${c.atencao} com atenção`, c.quebrada && n(c.quebrada, 'quebrada', 'quebradas')].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1')}.`);
   else if (feitas) linhas.push(`Abri ${n(feitas, 'tela', 'telas')} e não achei problema. ${feitas === 1 ? 'Ela abre, responde e aparece inteira.' : 'Todas abrem, respondem e aparecem inteiras.'}`);
-  const novos = pr.filter((x) => x.novo).length, resolvidos = telas.reduce((s, t) => s + t.resolvidos.length, 0);
+  if (api?.conferida) { const k = contasApi(juntarApis([], api)), feitasApi = k.boa + k.atencao + k.quebrada; linhas.push(daApi ? `Na API, ${n(daApi, 'problema', 'problemas')} em ${n(feitasApi, 'chamada conferida', 'chamadas conferidas')}.` : `A API respondeu bem ${feitasApi === 1 ? 'na chamada conferida' : `nas ${feitasApi} chamadas conferidas`}.`); }
+  const novos = pr.filter((x) => x.novo).length, resolvidos = telas.reduce((s, t) => s + t.resolvidos.length, 0) + Object.values(api?.respostas ?? {}).reduce((s, r) => s + (r.resolvidos?.length ?? 0), 0);
   if (novos || resolvidos) linhas.push(`Desde a passada anterior: ${[resolvidos && n(resolvidos, 'resolvido', 'resolvidos'), novos && n(novos, 'novo', 'novos')].filter(Boolean).join(' e ')}.`);
   const pior = pr[0], onde = pior && telas.find((t) => t.chave === pior.telas[0]);
-  return { titulo: !feitas ? 'Nenhuma tela aberta ainda' : c.quebrada ? n(c.quebrada, 'tela quebrada', 'telas quebradas') : c.atencao ? n(c.atencao, 'tela pede atenção', 'telas pedem atenção') : 'Tudo funcionando', linhas, ...(onde ? { comece: { chave: onde.chave, nome: onde.nome, porque: pior.achado.titulo } } : {}) };
+  return { titulo: !feitas ? 'Nenhuma tela aberta ainda' : c.quebrada ? n(c.quebrada, 'tela quebrada', 'telas quebradas') : c.atencao ? n(c.atencao, 'tela pede atenção', 'telas pedem atenção') : daApi ? n(daApi, 'problema na API', 'problemas na API') : 'Tudo funcionando', linhas, ...(onde ? { comece: { chave: onde.chave, nome: onde.nome, porque: pior.achado.titulo } } : {}) };
 }
 /** O que a passada não cobre. Dizer que está tudo certo sem dizer o que não foi visto seria mentira. */
 export function limitesDe(p: Passada, telas: TelaPronta[]): string[] {

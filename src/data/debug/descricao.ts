@@ -1,0 +1,161 @@
+/**
+ * A descrição de uma API vira a lista do que ela sabe fazer (0.44). Serve OpenAPI 3, Swagger 2 (JSON ou YAML) e coleção do Postman.
+ *
+ * O arquivo vem de fora: é lido como dado, com limite em tudo (quantas chamadas, quão fundo vai um tipo). Uma coleção do Postman
+ * costuma levar a chave de quem a exportou: dela só saem nomes, endereços e exemplos que não parecem segredo.
+ */
+import { perigoso } from '../mapear.ts';
+import { ambienteDe } from './sistema.ts';
+import type { ApiLigada, ChamadaApi, DadoApi, Descricao, EntradaApi, Forma } from './tipos.ts';
+
+export const MAX_CHAMADAS = 400;
+type O = Record<string, unknown>;
+const obj = (x: unknown): O => (x && typeof x === 'object' && !Array.isArray(x) ? (x as O) : {}), itens = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+const txt = (x: unknown, n = 120) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+const exemplo = (...l: unknown[]) => { const x = l.find((v) => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number' || typeof v === 'boolean'); return x === undefined ? undefined : String(x).slice(0, 120); };
+/** Um valor com este nome pode ser a chave de alguém: nem como exemplo ele entra. */
+const SEGREDO = /token|senha|pass|pwd|secret|segredo|api[-_]?key|chave|auth|jwt|signature|assinatura|credential|session|sess[aã]o/i;
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** O grupo de uma chamada sem grupo: o assunto do endereço dela. "/v1/notas-fiscais/{id}" é "Notas fiscais". */
+const assunto = (caminho: string) => maiuscula((caminho.split('/').find((p) => p && !/^(api|rest|v\d+(\.\d+)?)$/i.test(p) && !p.includes('{')) ?? 'Geral').replace(/[-_]+/g, ' ').slice(0, 40));
+const PARAM = /\{([^{}/]{1,60})\}/g, barra = (s: string) => s.replace(/\/+$/, '');
+
+/* ---------- ler ---------- */
+/** O arquivo, ou a página, que a pessoa deu. O erro já vem na voz do trama. */
+export async function lerDescricao(texto: string): Promise<Descricao> {
+  const t = texto.replace(/^\uFEFF/, '').trim(); if (/^<(!doctype|html|\?xml|head|body)/i.test(t)) throw new Error('Isto é uma página, e não a descrição da API.');
+  let doc: unknown; const json = /^[[{]/.test(t);
+  try { doc = json ? JSON.parse(t) : (await import('js-yaml')).load(t); } catch { throw new Error(json ? 'O arquivo está quebrado: falta um pedaço dele.' : 'Isto não parece a descrição de uma API. Serve OpenAPI, Swagger ou uma coleção do Postman.'); }
+  const d = obj(doc), col = d.collection ? obj(d.collection) : d;
+  const r = /^3/.test(txt(d.openapi)) || /^2/.test(String(d.swagger ?? '')) ? deOpenApi(d) : Array.isArray(col.item) ? dePostman(col) : null;
+  if (!r) throw new Error('Isto não parece a descrição de uma API. Serve OpenAPI, Swagger ou uma coleção do Postman.');
+  if (!r.chamadas.length) throw new Error('A descrição abriu, mas não traz nenhuma chamada.');
+  const sobrou = r.chamadas.length - MAX_CHAMADAS; return sobrou > 0 ? { ...r, chamadas: r.chamadas.slice(0, MAX_CHAMADAS), sobrou } : r;
+}
+
+/** Segue "#/components/…" até o que ele aponta. O que aponta para fora do arquivo, ou em círculo, não vale. */
+function seguir(raiz: O, x: unknown): O {
+  let a = obj(x);
+  for (let i = 0; i < 12 && typeof a.$ref === 'string'; i++) { if (!a.$ref.startsWith('#/')) return {}; let y: unknown = raiz; for (const p of a.$ref.slice(2).split('/').slice(0, 12)) y = obj(y)[p.replace(/~1/g, '/').replace(/~0/g, '~')]; a = obj(y); }
+  return typeof a.$ref === 'string' ? {} : a;
+}
+const TIPO: Record<string, Forma['t']> = { object: 'objeto', array: 'lista', string: 'texto', number: 'numero', integer: 'numero', boolean: 'logico' };
+/** O tipo prometido, curto: até quatro andares e trezentos campos. Onde há mais de uma possibilidade, nada é prometido. */
+function formaDe(raiz: O, x: unknown, andar: number, gasto: { n: number }): Forma | undefined {
+  const s = seguir(raiz, x); if (andar > 4 || ++gasto.n > 300) return undefined;
+  const partes = itens(s.allOf);
+  if (partes.length) {
+    const { allOf: _a, ...resto } = s, l = [resto, ...partes.slice(0, 12)].map((p) => formaDe(raiz, p, andar, gasto)).filter((f) => f?.t === 'objeto'), c = Object.assign({}, ...l.map((f) => f!.c ?? {})) as Record<string, Forma>, r = [...new Set(l.flatMap((f) => f!.r ?? []))];
+    return l.length ? { t: 'objeto', ...(Object.keys(c).length ? { c } : {}), ...(r.length ? { r } : {}) } : undefined;
+  }
+  const uma = [...itens(s.oneOf), ...itens(s.anyOf)].filter((y) => obj(y).type !== 'null'); if (uma.length) return uma.length === 1 ? formaDe(raiz, uma[0], andar, gasto) : undefined;
+  const tipos = itens(s.type).filter((y) => y !== 'null'), nome = Array.isArray(s.type) ? (tipos.length === 1 ? tipos[0] : '') : s.type, t = TIPO[String(nome)] ?? (s.properties ? 'objeto' : s.items ? 'lista' : undefined); if (!t) return undefined;
+  if (t === 'lista') { const i = formaDe(raiz, s.items, andar + 1, gasto); return { t, ...(i ? { i } : {}) }; }
+  if (t !== 'objeto') return { t };
+  const c: Record<string, Forma> = {}; for (const [k, v] of Object.entries(obj(s.properties)).slice(0, 60)) { const f = formaDe(raiz, v, andar + 1, gasto); if (f) c[k.slice(0, 80)] = f; }
+  const r = itens(s.required).filter((k): k is string => typeof k === 'string').map((k) => k.slice(0, 80)).slice(0, 60); return { t, ...(Object.keys(c).length ? { c } : {}), ...(r.length ? { r } : {}) };
+}
+const unicas = (l: EntradaApi[]) => l.filter((e, i) => e.cabecalho && l.findIndex((x) => x.cabecalho === e.cabecalho && x.tipo === e.tipo) === i).slice(0, 6);
+
+function deOpenApi(d: O): Descricao {
+  const v2 = !d.openapi, info = obj(d.info), geral = d.security, chamadas: ChamadaApi[] = [];
+  const pedeEntrada = (s: unknown) => { const l = itens(s); return l.length > 0 && !l.some((x) => !Object.keys(obj(x)).length); };
+  const servidores = v2 ? [`${txt(d.host) ? `${txt(itens(d.schemes)[0]) || 'https'}://${txt(d.host)}` : ''}${barra(txt(d.basePath)) || (txt(d.host) ? '' : '/')}`]
+    : itens(d.servers).slice(0, 12).map((s) => { const x = obj(s), v = obj(x.variables); return txt(x.url, 300).replace(PARAM, (m, k: string) => exemplo(obj(v[k]).default) ?? m); }).map((u) => (u === '/' ? u : barra(u))).filter(Boolean);
+  const entradas = Object.values(obj(v2 ? d.securityDefinitions : obj(d.components).securitySchemes)).slice(0, 20).flatMap((e): EntradaApi[] => {
+    const s = seguir(d, e), t = txt(s.type).toLowerCase(), q = txt(s.scheme).toLowerCase();
+    return t === 'apikey' ? (s.in === 'header' ? [{ tipo: 'chave', cabecalho: txt(s.name, 60) }] : []) : t === 'basic' || q === 'basic' ? [{ tipo: 'basico', cabecalho: 'Authorization' }] : /^(http|oauth2|openidconnect)$/.test(t) ? [{ tipo: 'bearer', cabecalho: 'Authorization' }] : [];
+  });
+  for (const [caminho, x] of Object.entries(obj(d.paths))) {
+    if (!caminho.startsWith('/') || caminho.length > 400) continue; const item = seguir(d, x);
+    for (const m of ['get', 'post', 'put', 'patch', 'delete']) {
+      if (!item[m] || typeof item[m] !== 'object') continue; const op = obj(item[m]), pede = new Map<string, DadoApi>();
+      for (const y of [...itens(item.parameters), ...itens(op.parameters)].slice(0, 60)) {
+        const q = seguir(d, y), nome = txt(q.name, 60), sc = seguir(d, q.schema); if (!nome || (q.in !== 'path' && !(q.in === 'query' && q.required === true))) continue;
+        const ex = SEGREDO.test(nome) ? undefined : exemplo(q.example, obj(Object.values(obj(q.examples))[0]).value, q['x-example'], sc.example, itens(sc.examples)[0], q.default, sc.default, itens(q.enum)[0], itens(sc.enum)[0]);
+        pede.set(`${String(q.in)} ${nome}`, { nome, em: q.in === 'path' ? 'caminho' : 'busca', ...(ex !== undefined ? { ex } : {}) });
+      }
+      for (const [, nome] of caminho.matchAll(PARAM)) if (!pede.has(`path ${nome}`)) pede.set(`path ${nome}`, { nome, em: 'caminho' }); // a descrição esqueceu de dizer
+      const resp = obj(op.responses), boa = seguir(d, resp['200'] ?? resp[Object.keys(resp).find((k) => /^2/.test(k)) ?? ''] ?? resp.default), tipos = obj(boa.content), sc = v2 ? boa.schema : obj(tipos[Object.keys(tipos).find((k) => /json/i.test(k)) ?? '']).schema, forma = m === 'get' && sc ? formaDe(d, sc, 0, { n: 0 }) : undefined, diz = txt(op.summary) || txt(op.description);
+      chamadas.push({ nome: '', metodo: m.toUpperCase(), caminho, grupo: txt(itens(op.tags)[0], 40) || assunto(caminho), ...(diz ? { diz } : {}), ...(pedeEntrada(op.security ?? geral) ? { fechada: true } : {}), ...(op.deprecated === true ? { velha: true } : {}), ...(Object.keys(tipos).length && Object.keys(tipos).every((k) => /html/i.test(k)) ? { pagina: true } : {}), ...(pede.size ? { pede: [...pede.values()] } : {}), ...(forma ? { forma } : {}) });
+      if (chamadas.length > 5000) return { titulo: txt(info.title, 60) || 'API', tipo: v2 ? 'Swagger' : 'OpenAPI', servidores, entradas: unicas(entradas), chamadas };
+    }
+  }
+  return { titulo: txt(info.title, 60) || 'API', tipo: v2 ? 'Swagger' : 'OpenAPI', servidores, entradas: unicas(entradas), chamadas };
+}
+
+/** Uma coleção do Postman: pastas, e em cada uma os pedidos que alguém guardou. O valor de cabeçalho, corpo e entrada nunca é lido. */
+function dePostman(col: O): Descricao {
+  const vars = new Map(itens(col.variable).slice(0, 200).map((v) => [txt(obj(v).key), txt(obj(v).value, 300)] as const)), servidores = new Map<string, number>(), chamadas = new Map<string, ChamadaApi>(), entradas: EntradaApi[] = []; let n = 0;
+  const jeito = (a: unknown): string => { const x = obj(a), t = txt(x.type); if (t === 'bearer' || t === 'oauth2') entradas.push({ tipo: 'bearer', cabecalho: 'Authorization' }); else if (t === 'basic') entradas.push({ tipo: 'basico', cabecalho: 'Authorization' }); else if (t === 'apikey') entradas.push({ tipo: 'chave', cabecalho: txt(obj(itens(x.apikey).find((y) => obj(y).key === 'key')).value, 60) }); return t; };
+  const valor = (nome: string, v: unknown) => { const x = exemplo(v)?.replace(/^\{\{([^{}]{1,80})\}\}$/, (_m, k: string) => (SEGREDO.test(k) ? '' : vars.get(k) ?? '')); return x && !SEGREDO.test(nome) && !x.includes('{{') ? x : undefined; };
+  const anda = (l: unknown[], grupo: string, entrada: string, fundo: number) => {
+    for (const y of l) {
+      if (++n > 5000) return; const x = obj(y), nome = txt(x.name, 120);
+      if (Array.isArray(x.item)) { if (fundo < 8) anda(x.item, grupo || nome.slice(0, 40), x.auth ? jeito(x.auth) : entrada, fundo + 1); continue; }
+      const q = obj(x.request), u = q.url ?? x.request, partes = obj(u), cru = (typeof u === 'string' ? u : txt(partes.raw, 2000)) || '', [antes, busca = ''] = cru.split('#')[0].split(/\?(.*)/s), m = /^(\{\{[^{}]{1,80}\}\}|[a-z][a-z0-9+.-]*:\/\/[^/]*|[^/{]*)(.*)$/is.exec(antes.trim()); if (!m) continue;
+      const metodo = (txt(q.method) || 'GET').toUpperCase(); if (!/^(GET|POST|PUT|PATCH|DELETE)$/.test(metodo)) continue;
+      const casa = barra(m[1].replace(/^\{\{(.*)\}\}$/, (_z, k: string) => vars.get(k) ?? '')), dado = new Map(itens(partes.variable).map((v) => [txt(obj(v).key), obj(v).value])), pede: DadoApi[] = [];
+      const caminho = `/${m[2].split('/').filter(Boolean).slice(0, 30).map((p) => { const k = /^:([\w-]{1,60})$/.exec(p)?.[1] ?? /^\{\{([^{}/]{1,60})\}\}$/.exec(p)?.[1]; if (!k) return p.slice(0, 120); const ex = valor(k, p.startsWith(':') ? dado.get(k) : vars.get(k)); pede.push({ nome: k, em: 'caminho', ...(ex ? { ex } : {}) }); return `{${k}}`; }).join('/')}`;
+      const buscas: [string, unknown][] = Array.isArray(partes.query) ? partes.query.filter((z) => obj(z).disabled !== true).map((z) => [txt(obj(z).key, 60), obj(z).value]) : [...new URLSearchParams(busca)];
+      for (const [k, v] of buscas.slice(0, 40)) { const ex = k ? valor(k, v) : undefined; if (ex) pede.push({ nome: k, em: 'busca', ex }); }
+      if (casa) servidores.set(casa, (servidores.get(casa) ?? 0) + 1);
+      const k = `${metodo} ${caminho}`, e = q.auth ? jeito(q.auth) : entrada; if (!chamadas.has(k)) chamadas.set(k, { nome: '', metodo, caminho, grupo: grupo || assunto(caminho), ...(nome ? { diz: nome } : {}), ...(e && e !== 'noauth' ? { fechada: true } : {}), ...(pede.length ? { pede } : {}) });
+    }
+  };
+  anda(itens(col.item), '', col.auth ? jeito(col.auth) : '', 0);
+  return { titulo: txt(obj(col.info).name, 60) || 'API', tipo: 'Postman', servidores: [...servidores].sort((a, b) => b[1] - a[1]).map(([s]) => s).slice(0, 12), entradas: unicas(entradas), chamadas: [...chamadas.values()] };
+}
+
+/* ---------- ligar ---------- */
+/** Um pedaço do caminho com mais de um valor junto ("{ano}-{mes}") conta como um só: basta para reconhecer. */
+const molde = (caminho: string) => caminho.split('/').map((p) => { const [a, b, ...m] = p.split(PARAM); return b === undefined ? a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : m.length > 1 || a || m[0] ? '[^/]+' : '([^/]+)'; }).join('/');
+const letras = (caminho: string) => caminho.replace(PARAM, '').replace(/\//g, '').length;
+const urlDe = (u: string, base?: string) => { try { return new URL(u, base); } catch { return null; } };
+const LUGAR = { maquina: 0, teste: 0, producao: 1, '': 1 };
+/**
+ * Em que endereço a API atende, do mais provável para o menos. O que as telas chamaram vale mais do que o que está escrito: a
+ * descrição de um sistema de teste costuma citar só o endereço de verdade.
+ */
+export function basesDe(d: Pick<Descricao, 'servidores' | 'chamadas'>, { onde, casa, vistos }: { onde: string; casa: string; vistos: string[] }): string[] {
+  const votos = new Map<string, number>(), moldes = d.chamadas.filter((c) => letras(c.caminho) > 1).map((c) => ({ n: letras(c.caminho), re: new RegExp(`^(.*?)${molde(c.caminho)}/?$`) })).sort((a, b) => b.n - a.n);
+  for (const v of [...new Set(vistos)].slice(0, 200)) { const u = urlDe(v); if (!u || u.pathname.length > 600) continue; for (const m of moldes) { const x = m.re.exec(u.pathname); if (x) { const b = u.origin + barra(x[1]); votos.set(b, (votos.get(b) ?? 0) + 1); break; } } }
+  const raiz = urlDe(onde)?.href ?? casa, ditos = d.servidores.flatMap((s) => { const u = urlDe(s, raiz); return u && /^https?:$/.test(u.protocol) && !u.href.includes('%7B') ? [u] : []; }), origem = urlDe(casa)?.origin ?? '', junto = (u: URL) => u.origin + barra(u.pathname);
+  const deCasa = ditos.filter((u) => u.origin === origem).map(junto), deTeste = ditos.filter((u) => u.origin !== origem && !LUGAR[ambienteDe(u.href)]).map(junto), aqui = ditos.filter((u) => u.origin !== origem).map((u) => origem + barra(u.pathname));
+  return [...new Set([...[...votos].sort((a, b) => b[1] - a[1]).map(([b]) => b), ...deCasa, ...deTeste, ...aqui, origem, ...ditos.map(junto)])].filter(Boolean);
+}
+/** A descrição no endereço em que a API atende: cada chamada ganha o nome dela. */
+export function ligar(d: Descricao, base: string, onde: string, lida = 0): ApiLigada {
+  const { servidores: _s, chamadas, ...r } = d, b = barra(base), pre = barra(new URL(b).pathname);
+  return { ...r, onde, lida, base: b, chamadas: chamadas.map((c) => { const caminho = pre + c.caminho; return { ...c, caminho, nome: `${c.metodo} ${caminho.replace(PARAM, ':$1')}` }; }), respostas: {} };
+}
+const prontos = new WeakMap<ChamadaApi[], { c: ChamadaApi; re: RegExp }[]>();
+/** A chamada da descrição que atende este pedido. Entre "/clientes/novos" e "/clientes/{id}", ganha a mais exata. */
+export function chamadaDe(api: Pick<ApiLigada, 'base' | 'chamadas'>, metodo: string, url: string): ChamadaApi | undefined {
+  const u = urlDe(url); if (!u || u.origin !== urlDe(api.base)?.origin || u.pathname.length > 2000) return undefined;
+  let l = prontos.get(api.chamadas); if (!l) prontos.set(api.chamadas, l = api.chamadas.map((c) => ({ c, re: new RegExp(`^${molde(c.caminho)}/?$`) })).sort((a, b) => letras(b.c.caminho) - letras(a.c.caminho)));
+  return l.find((x) => x.c.metodo === metodo && x.re.test(u.pathname))?.c;
+}
+/** Por que esta chamada não é feita. `grava`: mudaria alguma coisa. `acao`: parece sair, apagar ou baixar. */
+export const porqueNao = (c: ChamadaApi): '' | 'grava' | 'acao' => (c.metodo !== 'GET' ? 'grava' : perigoso('', `http://x${c.caminho.replace(/%/g, '')}`) ? 'acao' : '');
+
+/* ---------- com que valor chamar ---------- */
+/** `vistos`: endereços que as telas pediram. `ids`: o primeiro registro que cada lista mostrou, pelo caminho dela. */
+export type Sabe = { vistos: string[]; ids: Record<string, Record<string, string>> };
+/** O valor de um pedaço do endereço, tirado da lista em que ele mora: "/clientes" mostrou o 41, e "/clientes/{id}" abre o 41. */
+function daLista(caminho: string, nome: string, ids: Sabe['ids']): string | undefined {
+  const mae = barra(caminho.slice(0, caminho.indexOf(`{${nome}}`))), l = ids[mae]; if (!l) return undefined; const id = l.id ?? l._id ?? l.uuid;
+  const resto = nome.toLowerCase(), pasta = (mae.split('/').pop() ?? '').toLowerCase();
+  return l[nome] ?? (/id$/i.test(nome) ? id : /^(codigo|code|numero|number)$/.test(resto) ? l.codigo ?? l.numero ?? id : resto.length > 3 && pasta.startsWith(resto.slice(0, 4)) ? id : undefined);
+}
+/** O endereço pronto para chamar, ou o que falta para montar um. O trama não inventa valor. */
+export function enderecoDa(c: ChamadaApi, api: Pick<ApiLigada, 'base' | 'chamadas'>, sabe: Sabe): { url: string; de: 'tela' | 'lista' | 'descricao' | '' } | { falta: string[] } {
+  const visto = sabe.vistos.find((u) => !/•|%E2%80%A2/i.test(u) && chamadaDe(api, 'GET', u) === c); if (visto) return { url: visto, de: 'tela' };
+  let caminho = c.caminho, de = '' as 'lista' | 'descricao' | ''; const falta: string[] = [], busca = new URLSearchParams(), valores = (c.pede ?? []).filter((p) => p.em === 'caminho').length;
+  for (const p of c.pede ?? []) {
+    const id = p.em === 'caminho' ? daLista(c.caminho, p.nome, sabe.ids) : undefined, v = id ?? p.ex; if (v === undefined) { falta.push(p.nome); continue; }
+    if (p.em === 'caminho') caminho = caminho.replace(`{${p.nome}}`, encodeURIComponent(v)); else busca.set(p.nome, v);
+    de = id !== undefined && de !== 'descricao' && valores < 2 ? 'lista' : 'descricao'; // dois valores que não vieram juntos podem não combinar: vale como exemplo
+  }
+  return falta.length ? { falta } : { url: `${new URL(api.base).origin}${caminho}${busca.size ? `?${busca}` : ''}`, de };
+}
