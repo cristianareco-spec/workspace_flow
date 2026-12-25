@@ -32,7 +32,7 @@ try {
   // a IA vê, lê (com a permissão da pessoa) e confere
   const v = await ia('ver_frota'), id = (t) => v.tarefas.find((x) => x.titulo.startsWith(t)).id;
   ok(v.tarefas?.length === 3 && v.arquivos_disputados?.[0].arquivo === 'src/ui/Campo.tsx' && !JSON.stringify(v).includes(proj), 'IA vê a frota sem caminhos do computador ' + JSON.stringify(v).slice(0, 200));
-  await app.evaluate(() => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 1; }); const l = await ia('ler_mudancas_frota', { tarefa: id('Busca') }); ok(l.mudancas?.length === 2 && /\+c/.test(l.mudancas.map((x) => x.texto).join()), 'lê as mudanças ' + JSON.stringify(l).slice(0, 300)); ok((await msgs()).join() === 'Deixar a IA ler este projeto?', 'pediu a permissão de leitura'); await app.evaluate(() => { globalThis.__d.resposta = 0; });
+  await app.evaluate(() => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 0; }); const l = await ia('ler_mudancas_frota', { tarefa: id('Busca') }); ok(l.mudancas?.length === 2 && /\+c/.test(l.mudancas.map((x) => x.texto).join()), 'lê as mudanças ' + JSON.stringify(l).slice(0, 300)); ok((await msgs()).join() === 'Deixar a IA ler este projeto?', 'pediu a permissão de leitura'); await app.evaluate(() => { globalThis.__d.resposta = 0; });
   await no('Busca por nome').getByText('IA conferindo…').waitFor();
   const rel = await ia('ler_mudancas_frota', { tarefa: id('Relatório') }); ok(rel.chaves?.includes('.env') && !JSON.stringify(rel.mudancas).includes('SENHA'), 'arquivo de chaves não vai para a IA');
   ok(/trabalhando/.test((await ia('dar_parecer_frota', { tarefa: id('Relatório'), veredito: 'aprovado', resumo: 'ok' })).erro), 'sem parecer no meio do trabalho');
@@ -61,12 +61,12 @@ try {
   ok(await page.locator('.tt-fio.j-feito').count() === 1, 'fio verde de quem já entrou');
 
   // sem a permissão da pessoa, a IA não lê
-  await page.evaluate(() => window.trama.agente.revogar()); await app.evaluate(() => { globalThis.__d.msgs.length = 0; }); const nega = await ia('ler_mudancas_frota', { tarefa: id('Busca') }); ok(/não liberou/.test(nega.erro) && (await msgs()).length === 1, 'recusa vale ' + JSON.stringify(nega).slice(0, 200));
+  await page.evaluate(() => window.trama.agente.revogar()); await app.evaluate(() => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 1; }); const nega = await ia('ler_mudancas_frota', { tarefa: id('Busca') }); ok(/não liberou/.test(nega.erro) && (await msgs()).length === 1, 'recusa vale ' + JSON.stringify(nega).slice(0, 200));
 
   // sair do app com agente trabalhando: "Voltar" deixa tudo funcionando
-  const perg = await app.evaluate(async ({ app: a, dialog }) => { let p = ''; dialog.showMessageBoxSync = (...x) => { p = x.at(-1).message; return 1; }; a.quit(); await new Promise((r) => setTimeout(r, 800)); return p; });
+  const perg = await app.evaluate(async ({ app: a }) => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 1; a.quit(); await new Promise((r) => setTimeout(r, 1500)); return globalThis.__d.msgs.map((m) => m.message).join(' | '); });
   ok(/ainda está trabalhando/.test(perg), 'sair pergunta ' + perg); ok((await ia('ver_frota')).tarefas?.find((x) => x.titulo.startsWith('Relatório')).situacao === 'Trabalhando', 'depois de Voltar o agente continua');
   await comando('Depois de voltar\nescrever volta.txt 1'); await no('Depois de voltar').getByText('Pronto para você revisar').waitFor();
-  await app.evaluate(({ dialog }) => { dialog.showMessageBoxSync = () => 0; });
+  await app.evaluate(() => { globalThis.__d.resposta = 0; });
 } catch (e) { await falhou(e); }
 await fechar();

@@ -12,7 +12,7 @@ const sessao = (nome) => { if (!sessoes.has(nome)) sessoes.set(nome, { nome, set
 const electron = {
   app: { whenReady: () => Promise.resolve() }, ipcMain: { handle() {} }, session: { fromPartition: sessao },
   BrowserWindow: { fromWebContents: () => null },
-  dialog: { showMessageBox: async (_w, o) => { perguntas.push(o.message); return { response: respostas.length ? respostas.shift() : 1 }; } },
+  dialog: { showMessageBox: async (...a) => { perguntas.push(a.at(-1).message); return { response: respostas.length ? respostas.shift() : 1 }; } },
 };
 const carrega = Module._load;
 Module._load = function (req, ...r) {

@@ -44,7 +44,7 @@ REGRAS (não negociáveis)
 1. Trabalhe só na janela do Trama. Não abra, não feche e não mexa em nenhum outro programa, arquivo ou site.
 2. Nunca digite senha, token ou chave. Se aparecer tela de login ou pedido de chave, pare e me avise.
 3. Use somente a pasta de teste: [COLE AQUI O CAMINHO DA PASTA DE TESTE]. Não escolha outra pasta em nenhuma janela.
-4. Não publique, não envie para o GitHub, não junte pull request, não apague espaços que já existiam e não altere base de dados. Se uma janela do sistema pedir confirmação para algo fora da pasta de teste, clique em Recusar e anote.
+4. Não publique, não envie para o GitHub, não junte pull request, não apague espaços que já existiam e não altere base de dados. Se uma pergunta do trama pedir confirmação para algo fora da pasta de teste, clique em Recusar e anote.
 5. Se algo travar por mais de 30 segundos, anote como achado e siga para a próxima missão. Não force.
 6. Se eu mexer no mouse ou apertar Esc, pare e espere.
 

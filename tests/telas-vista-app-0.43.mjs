@@ -104,7 +104,7 @@ try {
   await editor().getByRole('button', { name: 'Fechar janela' }).click(); await espera(700);
 
   /* ---------- a IA de fora: pede licença, vê as telas e abre uma no editor, sem mudar nada no projeto ---------- */
-  { await responde(1); let r = await ia('ver_telas_do_projeto'); const m0 = await perguntou();
+  { await responde(0); let r = await ia('ver_telas_do_projeto'); const m0 = await perguntou();
     ok(m0.length === 1 && m0[0].startsWith('Deixar a IA ler este projeto?') && m0[0].includes('Uma IA de fora do trama') && m0[0].includes(P), 'antes de ver as telas, a IA de fora pede licença para ler aquele projeto', m0);
     eq([r.quantas, r.telas?.map((x) => x.endereco)], [9, TODAS], 'com a licença, a IA vê as mesmas telas dos cartões'); ok(path.basename(P) === r.projeto, 'do projeto certo', r.projeto);
     eq([r.projeto_no_ar, r.telas?.map((x) => x.retrato)], [true, TODAS.map((x) => (x === '/sair' ? 'não tem' : 'tem'))], 'sabe que o projeto está no ar e de que telas há retrato');
@@ -197,7 +197,7 @@ try {
     eq([await ficou(), await editor().count()], ['/produtos', 1], 'duas telas pedidas em seguida: o app continua de pé, e a janela mostra a última');
     // a pessoa tira a licença: a IA de fora não vê mais nada, e nada abre (o terminal está na frente: o fechar do editor vai sem depender do que o cobre)
     await editor().getByRole('button', { name: 'Fechar janela' }).evaluate((x) => x.click()); await espera(700);
-    await p.evaluate(() => window.trama.agente.revogar()); await responde(0); r = await ia('ver_telas_do_projeto');
+    await p.evaluate(() => window.trama.agente.revogar()); await responde(1); r = await ia('ver_telas_do_projeto');
     ok(/não liberou a leitura/.test(r.erro ?? '') && !r.telas && (await perguntou()).length === 1, 'sem a licença, a IA de fora não vê as telas do projeto', r);
     r = await ia('abrir_tela_no_editor', { tela: '/produtos' }); await espera(500); ok(/não liberou a leitura/.test(r.erro ?? '') && await editor().count() === 0, 'nem abre tela nenhuma', r); }
   eq(bateram, [], 'do começo ao fim, ninguém bateu no site de fora');

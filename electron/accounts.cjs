@@ -4,7 +4,8 @@
 // navegador do trama. O trama nunca vê nem guarda a senha: o serviço devolve uma sessão (cookies)
 // que fica só na pasta do navegador do trama neste computador, como num Chrome comum. Para sair,
 // "Desconectar" apaga os cookies e os dados daquele serviço.
-const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
+const { app, BrowserWindow, ipcMain, session } = require('electron');
+const { perguntar } = require('./pergunta-segura.cjs');
 const { calada } = require('./retratos.cjs');
 
 const PARTITION = 'persist:trama-navegador';
@@ -62,11 +63,10 @@ function setup({ getMain, openBrowser }) {
       const key = `${origin}|${permission}`;
       if (remembered.has(key)) return callback(remembered.get(key));
       const win = BrowserWindow.fromWebContents(wc.hostWebContents || wc) || getMain();
-      dialog.showMessageBox(win, {
-        type: 'question', buttons: ['Permitir', 'Bloquear'], defaultId: 1, cancelId: 1,
-        message: `${origin.replace(/^https?:\/\//, '')} quer ${what}.`,
-        detail: 'Só permita se você confia neste site. A escolha vale até fechar o trama.',
-      }).then(({ response }) => { const ok = response === 0; remembered.set(key, ok); callback(ok); }).catch(() => callback(false));
+      perguntar({
+        titulo: `${origin.replace(/^https?:\/\//, '')} quer ${what}.`, detalhe: 'Só permita se você confia neste site. A escolha vale até fechar o trama.',
+        sim: 'Permitir', nao: 'Bloquear', licenca: true, icone: { media: 'mic', notifications: 'bell' }[permission] ?? 'globe',
+      }, win).then((ok) => { remembered.set(key, ok); callback(ok); }).catch(() => callback(false));
     });
     s.setPermissionCheckHandler((wc, permission) => !calada(wc) && ALWAYS.has(permission));
     // Downloads sempre perguntam onde salvar.

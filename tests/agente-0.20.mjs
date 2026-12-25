@@ -57,8 +57,8 @@ let resposta = true, relogio = 0;
 const g = create({ confirm: async (p) => { perguntas.push(p); return resposta; }, agora: () => relogio });
 const proj = path.join(os.tmpdir(), 'meu-projeto');
 r.perguntaUmaVez = (await g.permitir(proj, 'ler', 'mcp')) === true && (await g.permitir(proj, 'ler', 'mcp')) === true && perguntas.length === 1;
-r.textoDaPergunta = /de fora do trama/.test(perguntas[0].mensagem) && perguntas[0].detalhe.includes(proj) && /\.env/.test(perguntas[0].detalhe);
-r.lerNaoLiberaEditar = (await g.permitir(proj, 'editar', 'app')) === true && perguntas.length === 2 && /ALTERAR/.test(perguntas[1].mensagem) && /chat do trama/.test(perguntas[1].mensagem) && /ponto de restauração/.test(perguntas[1].detalhe);
+r.textoDaPergunta = /de fora do trama/.test(perguntas[0].detalhe) && perguntas[0].codigo === proj && /\.env/.test(perguntas[0].nota);
+r.lerNaoLiberaEditar = (await g.permitir(proj, 'editar', 'app')) === true && perguntas.length === 2 && /ALTERAR/.test(perguntas[1].detalhe) && /chat do trama/.test(perguntas[1].detalhe) && /ponto de restauração/.test(perguntas[1].nota);
 r.rodarEhSeparado = (await g.permitir(proj, 'rodar', 'app')) === true && perguntas.length === 3;
 const outro = path.join(os.tmpdir(), 'outro');
 r.editarCobreLer = (await g.permitir(outro, 'editar', 'mcp')) && (await g.permitir(outro, 'ler', 'mcp')) && perguntas.length === 4;
@@ -78,13 +78,13 @@ r.github = valida('github:dono/repo@claude/ramo') === 'github:dono/repo@claude/r
 {
   const vistos = []; let sim = true, sis = { id: 's1', nome: 'Loja da Ana', url: 'https://staging.loja.test/painel?x=1', ambiente: 'teste' };
   const d = create({ confirm: async (p) => { vistos.push(p); return sim; }, agora: () => relogio, sistema: async (id) => (id === sis.id ? sis : null) });
-  r.debugPergunta = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 1 && /Loja da Ana/.test(vistos[0].detalhe) && vistos[0].detalhe.includes('https://staging.loja.test') && /de fora do trama/.test(vistos[0].mensagem) && /abrir as telas de novo/.test(vistos[0].mensagem);
-  r.debugDizOQueVai = /fotos/i.test(vistos[0].detalhe) && /senha/i.test(vistos[0].detalhe) && !/arquivos de código|\.env/.test(vistos[0].detalhe + vistos[0].mensagem);
+  r.debugPergunta = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 1 && /Loja da Ana/.test(vistos[0].codigo) && vistos[0].codigo.includes('https://staging.loja.test') && /de fora do trama/.test(vistos[0].detalhe) && /abrir as telas de novo/.test(vistos[0].detalhe);
+  r.debugDizOQueVai = /fotos/i.test(vistos[0].nota) && /senha/i.test(vistos[0].nota) && !/arquivos de código|\.env/.test(vistos[0].detalhe + vistos[0].nota);
   r.debugUmaVezSo = (await d.permitir('debug:s1', 'ler', 'app')) === true && vistos.length === 1;
   sis = { ...sis, url: 'https://outro.test/' }; // a pessoa trocou o endereço: o "sim" era para o outro sistema
-  r.debugOutroEndereco = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 2 && vistos[1].detalhe.includes('https://outro.test');
+  r.debugOutroEndereco = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 2 && vistos[1].codigo.includes('https://outro.test');
   sis = { ...sis, id: 's2', url: 'https://www.loja.test/', ambiente: 'producao' };
-  await d.permitir('debug:s2', 'ler', 'mcp'); r.debugProducaoSoLe = !/abrir as telas/.test(vistos[2].mensagem);
+  await d.permitir('debug:s2', 'ler', 'mcp'); r.debugProducaoSoLe = !/abrir as telas/.test(vistos[2].detalhe);
   r.debugSoLer = (await Promise.all(['editar', 'rodar'].map((a) => d.permitir('debug:s2', a, 'mcp').catch((e) => e.message)))).every((x) => /Ação desconhecida/.test(x)) && vistos.length === 3;
   r.debugSumiu = /não está mais/.test(await d.permitir('debug:s9', 'ler', 'mcp').catch((e) => e.message)) && /inválid/.test(await d.permitir('debug:../x', 'ler', 'mcp').catch((e) => e.message));
   sim = false; sis = { ...sis, id: 's3' }; r.debugRecusou = (await d.permitir('debug:s3', 'ler', 'mcp')) === false && (await d.permitir('debug:s3', 'ler', 'mcp')) === false && vistos.length === 4;

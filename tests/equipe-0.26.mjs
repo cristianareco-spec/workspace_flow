@@ -1,12 +1,13 @@
 // Visão do gestor, espaço reservado, quem editou e botões de zoom livres (0.26).
 // Uso: npm run build && npx vite preview --port 4173 & node tests/equipe-0.26.mjs
 import { createRequire } from 'node:module';
+import { aceitarPerguntas } from './apoio/pergunta.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const b = await chromium.launch();
 const page = await (await b.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
-page.on('dialog', (d) => d.accept());
+await aceitarPerguntas(page);
 const chave = () => page.evaluate(() => Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')));
 const st = async () => page.evaluate((k) => JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state, await chave());
 await page.goto('http://localhost:4173/'); await page.waitForTimeout(500);

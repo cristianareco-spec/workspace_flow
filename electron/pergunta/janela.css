@@ -1,0 +1,47 @@
+/* A pergunta protegida, igual à pergunta da tela (src/styles/pergunta.css). As cores repetem src/styles/tokens.css:
+   esta página não carrega nada do quadro. */
+@font-face { font-family: 'Inter Variable'; src: url('inter.woff2') format('woff2'); font-weight: 100 900; }
+:root {
+  --fonte: 'Inter Variable', Inter, system-ui, sans-serif; --letra: 'Geist Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --painel: #FFFFFF; --painel-2: #F4F4F5; --borda: rgb(10 10 10 / .12); --texto: #0A0A0A; --texto-2: #52525B; --texto-3: #71717A;
+  --acento: #D93A17; --sobre: #FFFFFF; --avisa: #B45309; --avisa-bg: rgb(245 165 36 / .24); --erro: #E11D48; --erro-bg: rgb(225 29 72 / .13); --sombra: 0 24px 64px rgb(10 10 10 / .18);
+}
+:root[data-tema='dark'] {
+  color-scheme: dark; --painel: #18181B; --painel-2: #27272A; --borda: rgb(255 255 255 / .1); --texto: #FAFAFA; --texto-2: #D4D4D8; --texto-3: #B4B4BC;
+  --acento: #FF5A36; --sobre: #0A0A0A; --avisa: #F5A524; --avisa-bg: rgb(245 165 36 / .24); --erro: #FB7185; --erro-bg: rgb(251 113 133 / .13); --sombra: 0 24px 64px rgb(0 0 0 / .55);
+}
+:root[data-tema='dark'][data-puro] { --painel: #0F0F0F; --painel-2: #1C1C1C; --borda: rgb(255 255 255 / .11); --texto: #F4F4F4; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; }
+body { display: grid; place-items: center; font: 400 13.5px/20px var(--fonte); color: var(--texto); -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+.fundo { position: fixed; inset: 0; background: rgb(0 0 0 / .45); }
+.pg { position: relative; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 22px 22px 18px; border: 1px solid var(--borda); border-radius: 20px; background: var(--painel); box-shadow: var(--sombra); }
+/* até os dados chegarem não há o que mostrar */
+:root:not([data-pronta]) body { visibility: hidden; }
+:root[data-pronta] .pg { animation: abre 220ms cubic-bezier(.22, 1, .36, 1); }
+:root[data-pronta] .fundo { animation: fundo 180ms ease-out; }
+@keyframes abre { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes fundo { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { :root[data-pronta] :is(.pg, .fundo) { animation: none; } }
+
+.tit { display: flex; align-items: flex-start; gap: 12px; }
+.marca { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--avisa-bg); color: var(--avisa); }
+.marca svg { width: 19px; height: 19px; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+h1 { margin: 0; padding-top: 5px; font: 700 17px/24px var(--fonte); overflow-wrap: anywhere; }
+.det { margin: 8px 0 0 46px; color: var(--texto-2); white-space: pre-line; overflow-wrap: anywhere; }
+.cod { margin: 12px 0 0 46px; max-height: 32vh; overflow: auto; padding: 9px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel-2); color: var(--texto); font: 400 12.5px/19px var(--letra); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
+.nota { margin: 10px 0 0 46px; color: var(--texto-3); font-size: 12.5px; line-height: 18px; white-space: pre-line; overflow-wrap: anywhere; }
+.so { display: flex; align-items: center; gap: 7px; margin: 14px 0 0 46px; font-size: 12px; line-height: 16px; color: var(--texto-3); }
+.so svg { flex: none; width: 15px; height: 15px; }
+:is(.det, .cod, .nota):empty, :root:not([data-licenca]) .so { display: none; }
+.pe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+button { height: 36px; padding: 0 16px; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel); color: var(--texto); font: 600 13px/18px var(--fonte); cursor: pointer; }
+button:hover { background: var(--painel-2); }
+button:empty { display: none; }
+button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.sim { background: var(--acento); border-color: var(--acento); color: var(--sobre); }
+.sim:hover { background: var(--acento); filter: brightness(.93); }
+[data-perigo] .marca { background: var(--erro-bg); color: var(--erro); }
+[data-perigo] .sim { background: var(--erro); border-color: var(--erro); color: var(--painel); }
+[data-perigo] .sim:focus-visible { outline-color: var(--erro); }

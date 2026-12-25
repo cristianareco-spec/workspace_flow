@@ -16,7 +16,7 @@ const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 let versao = 1; let acoes = 0; const visitas = [];
 const estilo = `<style>body{font:15px sans-serif;margin:0 0 0 230px;padding:24px;color:#222}nav a{color:#C9D4EE;line-height:2}button{padding:8px 14px;margin:2px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 12px}input,select{padding:6px}</style>
 <script>document.addEventListener('click',function(e){if(e.target.closest('button'))fetch('/acao')})</script>`;
-const menu = () => `<nav style="position:fixed;left:0;top:0;bottom:0;width:190px;background:#1E2A44;padding:16px"><b style="color:#fff">SAT Gestão</b><br><br>
+const menu = () => `<nav style="position:fixed;left:0;top:0;bottom:0;width:190px;background:#1E2A44;padding:16px"><b style="color:#fff">Oficina Gestão</b><br><br>
 <a href="/">Painel</a><br><a href="/clientes">Clientes</a><br>${versao === 1 ? '<a href="/pedidos">Pedidos</a><br>' : ''}<a href="/config">Configurações</a><br>${versao === 2 ? '<a href="/estoque">Estoque</a><br>' : ''}<a href="/logout">Sair</a></nav>${estilo}`;
 const linhas = (ns) => ns.map((x, k) => `<tr><td><a href="/clientes/${k + 1}">${x}</a></td><td>Recife</td></tr>`).join('');
 const paginas = () => ({

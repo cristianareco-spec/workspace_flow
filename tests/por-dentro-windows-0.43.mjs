@@ -4,6 +4,7 @@
 // Uso: npm run build && node tests/por-dentro-windows-0.43.mjs [pasta para fotos]      (no Linux, com xvfb-run -a na frente)
 import { createRequire } from 'node:module'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { responderCamada } from './apoio/pergunta.mjs';
 const req = createRequire(import.meta.url), { _electron } = req('playwright'), raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), fotos = process.argv[2];
 const erros = [], ok = (c, m) => { if (!c) erros.push(m); console.log(`${c ? 'ok    ' : 'FALHOU'} ${m}`); }, igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) === JSON.stringify(b) ? m : `${m}: veio ${JSON.stringify(a)?.slice(0, 300)}`);
 if (fotos) fs.mkdirSync(fotos, { recursive: true });
@@ -18,7 +19,7 @@ const troca = (a, ...pares) => { let t = fs.readFileSync(no(a), 'utf8'); for (co
 const app = await _electron.launch({ executablePath: req('electron'), args: [process.env.APP_ASAR || raiz, '--no-sandbox', `--user-data-dir=${ud}`], timeout: 60000, env: { ...process.env, HOME: T, USERPROFILE: T } });
 try {
   const page = await app.firstWindow(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => ok(false, `erro na página: ${e}`));
-  await app.evaluate(({ BrowserWindow, dialog }) => { BrowserWindow.getAllWindows()[0].setContentSize(1440, 860); globalThis.__perguntas = []; dialog.showMessageBoxSync = () => 0; dialog.showMessageBox = async (_w, o) => { globalThis.__perguntas.push(o.detail); await new Promise((r) => setTimeout(r, 200)); return { response: 0 }; }; });
+  await app.evaluate(({ BrowserWindow, dialog }) => { BrowserWindow.getAllWindows()[0].setContentSize(1440, 860); globalThis.__d = { msgs: [], resposta: 0 }; dialog.showMessageBox = async (...a) => { globalThis.__d.msgs.push(a.at(-1)); return { response: 0 }; }; }); await responderCamada(app);
   const foto = async (n) => { if (fotos) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(fotos, `${n}.png`) }); } };
   const ate = async (f, m, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f().catch(() => false)) { ok(true, m); return Date.now() - t0; } await page.waitForTimeout(50); } ok(false, `${m} (esperei ${ms / 1000} s)`); return ms; };
   const ir = (o) => page.evaluate((q) => { location.hash = `#/frota${q}`; }, o ? `?${new URLSearchParams(o)}` : '');
@@ -28,7 +29,7 @@ try {
 
   /* ---------- abrir direto no mapa ---------- */
   await ir(); await page.getByRole('tab', { name: 'Workspace' }).click(); await ir({ dentro: `p:${proj}`, ver: 'mapa' });
-  await linha('Checkout').waitFor(); igual(await app.evaluate(() => globalThis.__perguntas), [proj], 'pasta nova: o app pergunta uma vez só antes de ler');
+  await linha('Checkout').waitFor(); igual(await app.evaluate(() => globalThis.__d.msgs.map((m) => [m.detail, !!m.protegida])), [[proj, true]], 'pasta nova: o app pergunta uma vez só antes de ler');
   igual([await tem(/^Entrar$/), await tem(/\/api\/pedidos$/), await tem(/^Pedido$/), await tem(/^Resend$/)], [true, true, true, true], 'telas, APIs, tabelas e serviços de fora, lidos do disco'); ok(!/segredo-da-loja/.test(await page.content()), 'a senha do .env nunca chega à tela');
   await ate(() => page.locator('.tt-leu').getByText('Ao vivo').isVisible(), 'diz que está ao vivo'); await foto('1-mapa');
 

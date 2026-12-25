@@ -5,6 +5,7 @@ import { useTrama } from '../../data/store';
 import { exportText } from '../../platform';
 import { cifrar, senhaFraca } from '../../data/cofreArquivo';
 import { corpoHtml, paginaHtml } from '../../data/manualHtml';
+import { perguntar } from '../../data/pergunta';
 import { importarEspaco, montarPacote } from '../../components/TrocaEspaco';
 import { mapaPng, type Unselect } from './extras';
 import { montarQuadroHtml } from './quadroExport';
@@ -189,8 +190,8 @@ export function ShareDialog({ space, nodes, vivos, unselect, edges, historias, r
           <div className="divider-h" />
           <div className="row" style={{ gap: 8 }}>
           <button className="btn g" onClick={() => { archiveSpace(space.id, true); navigate('/'); }} title="Tira da tela inicial sem apagar. Volta em Arquivados."><Icon name="folder" />Arquivar espaço</button>
-          <button className="btn g" style={{ color: 'var(--crit)' }} onClick={() => {
-            if (!window.confirm(`Excluir o espaço “${space.name}” deste computador? Não dá para desfazer.`)) return;
+          <button className="btn g" style={{ color: 'var(--crit)' }} onClick={async () => {
+            if (!(await perguntar({ titulo: `Excluir o espaço “${space.name}”?`, detalhe: 'Ele sai deste computador, e não dá para desfazer. Para só tirar da frente, use Arquivar.', botao: 'Excluir', perigo: true, icone: 'trash' }))) return;
             deleteSpace(space.id);
             navigate('/');
           }}><Icon name="trash" />Excluir espaço</button>

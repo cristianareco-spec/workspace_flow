@@ -44,7 +44,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     throw new Error('Conecte o GitHub: faça login no GitHub CLI (gh auth login) ou cole um token no card.');
   }
 
-  /** Escrita no GitHub (criar ramo, gravar arquivo). Só é chamada depois de confirmação numa janela do sistema (electron/nuvem.cjs). */
+  /** Escrita no GitHub (criar ramo, gravar arquivo). Só é chamada depois de confirmação numa pergunta protegida (electron/nuvem.cjs). */
   async function send(method, p, body) {
     if (!/^(PUT|POST)$/.test(method) || !/^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(contents\/[A-Za-z0-9_./%-]+|git\/refs|pulls|pulls\/\d+\/merge)$/.test(p)) throw new Error('Operação não permitida.');
     const json = JSON.stringify(body || {});

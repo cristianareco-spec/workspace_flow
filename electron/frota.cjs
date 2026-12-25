@@ -11,7 +11,7 @@
  * - Só a janela principal responde a um pedido de permissão. O passe que o agente recebe serve para avisar, não
  *   para aprovar.
  * - O texto da pessoa vai em arquivo (dentro da cópia, fora do Git). Nunca entra na linha de comando.
- * - Nada chega ao projeto sem a pessoa: juntar pede confirmação numa janela do sistema. O trama não envia nada
+ * - Nada chega ao projeto sem a pessoa: juntar pede confirmação numa pergunta protegida. O trama não envia nada
  *   para o GitHub daqui.
  * - Ganchos do Git do projeto não rodam nos commits da frota: o agente pode ter mexido neles.
  */

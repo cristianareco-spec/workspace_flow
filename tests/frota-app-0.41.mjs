@@ -59,8 +59,8 @@ try {
   await page.locator('.av-card, .aviso, [class*=av-]', { hasText: 'Pergunta de fora' }).first().waitFor(); await foto('aviso-fora');
   ok(g('worktree', 'list').trim().split('\n').length === 2 && g('status', '--porcelain') === '', 'só a cópia da tarefa aberta existe e o projeto está limpo');
   // fechar o app com agente trabalhando pergunta antes
-  const fecho = await app.evaluate(({ BrowserWindow, dialog }) => { let perg = ''; dialog.showMessageBoxSync = (_w, o) => { perg = o.message; return 1; }; const w = BrowserWindow.getAllWindows()[0]; w.close(); return { perg, vivo: !w.isDestroyed() }; });
-  ok(fecho.vivo && /ainda está trabalhando/.test(fecho.perg), 'fechar com agente trabalhando pergunta ' + JSON.stringify(fecho));
-  await app.evaluate(({ dialog }) => { dialog.showMessageBoxSync = () => 0; });
+  const fecho = await app.evaluate(async ({ BrowserWindow }) => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 1; const w = BrowserWindow.getAllWindows()[0]; w.close(); w.close(); await new Promise((r) => setTimeout(r, 1500)); return { perg: globalThis.__d.msgs.filter((m) => m.protegida).map((m) => m.message).join(' | '), vivo: !w.isDestroyed() }; });
+  ok(fecho.vivo && /^A Frota ainda está trabalhando[^|]*$/.test(fecho.perg), 'fechar com agente trabalhando pergunta uma vez, no visual do trama ' + JSON.stringify(fecho));
+  await app.evaluate(() => { globalThis.__d.resposta = 0; });
 } catch (e) { await falhou(e); }
 await fechar();

@@ -121,9 +121,9 @@ t('avaliação da prova', b.nota(5, 5, 0).passou && b.nota(5, 4, 1).passou === t
 
 // ---------- o arquivo exportado ----------
 const fotos = Object.fromEntries([...v1, ...v2].map((x) => [x.mapa.foto, 'data:image/jpeg;base64,AAAA']));
-const html = h.htmlBoletim(bol2, { nome: 'SAT <Gestão>', autor: 'Ana', recado: 'Pessoal, o sistema atualiza na segunda.\nLeiam antes.' }, fotos);
+const html = h.htmlBoletim(bol2, { nome: 'Oficina <Gestão>', autor: 'Ana', recado: 'Pessoal, o sistema atualiza na segunda.\nLeiam antes.' }, fotos);
 t('um arquivo só, sem rede', /<meta http-equiv="Content-Security-Policy" content="default-src 'none'/.test(html) && !/https?:\/\/(?!www\.w3\.org)/.test(html.replace(/<p class="end">[^<]*<\/p>/g, '')));
-t('texto perigoso é neutralizado', html.includes('SAT &lt;Gestão&gt;') && !html.includes('SAT <Gestão>'));
+t('texto perigoso é neutralizado', html.includes('Oficina &lt;Gestão&gt;') && !html.includes('Oficina <Gestão>'));
 t('recado do instrutor com quebra de linha', /Pessoal, o sistema atualiza na segunda\.<br>Leiam antes\./.test(html));
 t('só as telas do boletim', (html.match(/<article class="tela/g) || []).length === 3);
 t('antes e agora lado a lado na tela que mudou', /<figure class="antes">/.test(html) && /<figure class="agora">/.test(html));

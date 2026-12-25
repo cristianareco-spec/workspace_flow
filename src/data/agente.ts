@@ -1,6 +1,6 @@
 /**
  * Agentes no código (0.20): regras puras usadas quando uma IA lê, edita ou investiga um projeto.
- * Nada aqui toca o disco. Quem lê e grava é a ponte `proj`, depois da permissão dada numa janela do sistema.
+ * Nada aqui toca o disco. Quem lê e grava é a ponte `proj`, depois da permissão dada numa pergunta protegida.
  */
 
 /** Arquivos que um agente nunca lê nem grava: chaves, certificados e o interior do Git. */

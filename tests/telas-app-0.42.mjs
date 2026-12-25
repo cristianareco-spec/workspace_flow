@@ -58,14 +58,14 @@ try {
     const ia = async (tool, args = {}) => { const { port, token } = info(); const r = await (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-trama-token': token }, body: JSON.stringify({ tool, args }) })).json(); return r.ok ? (r.result.output ?? r.result) : { erro: r.error }; };
     // a janela de licença é do sistema: aqui o teste responde por ela (1 permite, 0 recusa) e guarda o que ela perguntou
     const perguntou = () => t.app.evaluate(() => globalThis.__d.msgs.map((m) => `${m.message}\n${m.detail}`)), responde = (n) => t.app.evaluate((_e, x) => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = x; }, n);
-    await responde(1); let r = await ia('ver_editor_de_telas', { escolher: { texto: 'Fechar pedido' } }); const m = await perguntou();
+    await responde(0); let r = await ia('ver_editor_de_telas', { escolher: { texto: 'Fechar pedido' } }); const m = await perguntou();
     ok(m.length === 1 && m[0].startsWith('Deixar a IA ler este projeto?') && m[0].includes('Uma IA de fora do trama') && m[0].includes(P), 'antes de ver a tela, a IA de fora pede licença para ler aquele projeto', { m, r });
     eq([r.escolhido?.tag, r.escolhido?.texto, r.editor?.projeto], ['button', 'Fechar pedido', 'obra'], 'com a licença, escolhe o botão pelo texto'); ok(/\.jsx, linha \d+/.test(r.escolhido?.no_codigo ?? ''), 'e sabe onde ele está no código', r.escolhido);
     const w0 = (await t.caixa('.botao')).w; r = await ia('mudar_no_editor_de_telas', { valores: { width: Math.round(w0) + 40 } }); await espera(400);
     eq([Math.round((await t.caixa('.botao')).w - Math.round(w0)), await conta(), (r.mudou ?? []).some((x) => /width/.test(x))], [40, 1, true], 'a mudança da IA aparece na tela como prévia', r); ok(le('src/app.css') === CSS && git('status', '--short') === '', 'e nada foi gravado no projeto'); await t.foto('3b-ia');
     r = await ia('mudar_no_editor_de_telas', { desfazer: true }); await espera(400); eq([Math.round((await t.caixa('.botao')).w - w0), await conta(), (await perguntou()).length], [0, 0, 1], 'a IA desfaz a própria prévia, e a licença é pedida uma vez só', r);
     // sem a licença, nada da tela sai do trama
-    await p.evaluate(() => window.trama.agente.revogar()); await responde(0); r = await ia('ver_editor_de_telas', { listar: true }); ok(/não liberou a leitura/.test(r.erro ?? '') && (await perguntou()).length === 1 && !JSON.stringify(r).includes('Fechar pedido'), 'sem a licença, a IA de fora não vê nada da tela', r);
+    await p.evaluate(() => window.trama.agente.revogar()); await responde(1); r = await ia('ver_editor_de_telas', { listar: true }); ok(/não liberou a leitura/.test(r.erro ?? '') && (await perguntou()).length === 1 && !JSON.stringify(r).includes('Fechar pedido'), 'sem a licença, a IA de fora não vê nada da tela', r);
     r = await ia('mudar_no_editor_de_telas', { valores: { width: 300 } }); await espera(300); ok(/não liberou a leitura/.test(r.erro ?? '') && await conta() === 0 && Math.round((await t.caixa('.botao')).w - w0) === 0, 'nem mexe nela', r); await responde(0); await bt('Fechar os ajustes').click().catch(() => {}); await espera(250); }
 
   /* ---------- a página não manda no trama ---------- */

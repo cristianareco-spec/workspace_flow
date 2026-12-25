@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { responderCamada } from './pergunta.mjs';
 const req = createRequire(import.meta.url); const { _electron } = req('playwright');
 export const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const WIN = process.platform === 'win32';
@@ -65,10 +66,9 @@ export async function abrirFrota(pasta, { varios = false } = {}) {
     BrowserWindow.getAllWindows()[0].setContentSize(1440, 900);
     globalThis.__d = { msgs: [], resposta: 0 };
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [proj] });
-    dialog.showMessageBoxSync = () => 0;
     dialog.showMessageBox = async (_w, o) => { globalThis.__d.msgs.push(o); return { response: globalThis.__d.resposta }; };
   }, proj);
-  await responderPerguntas(app, page);
+  await responderPerguntas(app, page); await responderCamada(app);
   const foto = async (n) => { if (pasta) { await page.waitForTimeout(450); await page.screenshot({ path: `${pasta}/${n}.png` }); } };
   await page.getByPlaceholder('Como você quer ser chamado').fill('Ana'); await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click();
   // a primeira abertura tem teste próprio (preparo-app): aqui a Frota já foi preparada

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, session, shell, webContents } = require('electron');
+const { perguntar } = require('./pergunta-segura.cjs');
 const { readerScript } = require('./page-reader.cjs');
 const debug = require('./debug.cjs');
 
@@ -386,9 +387,9 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       const ext = await loadExt(dir);
       if (!store.complementos.includes(dir)) store.complementos.push(dir);
       persist();
-      dialog.showMessageBox(win, { message: `Complemento "${ext.name}" ativado.`, detail: 'Ele vale para todas as abas do navegador do trama.' });
+      perguntar({ aviso: true, icone: 'globe', titulo: `Complemento “${ext.name}” ativado.`, detalhe: 'Ele vale para todas as abas do navegador do trama.' }, win);
     } catch (err) {
-      dialog.showMessageBox(win, { type: 'warning', message: 'Não deu para ativar este complemento.', detail: String(err?.message || err) });
+      perguntar({ aviso: true, perigo: true, titulo: 'Não deu para ativar este complemento.', detalhe: String(err?.message || err) }, win);
     }
   }
   function removeExtension(dir) {

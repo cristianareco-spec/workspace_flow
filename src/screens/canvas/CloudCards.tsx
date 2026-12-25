@@ -3,7 +3,7 @@
  * - AmbientesBody: produção, staging e prévias (Vercel, Cloudflare, GitHub). Abre cada ambiente como tela no quadro,
  *   tela por tela pelas rotas do repositório, e abre o código do ramo direto no GitHub (sem pasta no computador).
  * - BancoBody: base de dados do Supabase. Tabelas, linhas e SQL; só leitura até a pessoa ligar "Permitir alteração"
- *   (e aí cada comando pede confirmação numa janela do sistema).
+ *   (e aí cada comando pede confirmação numa pergunta protegida).
  * Os tokens são colados aqui uma vez e vão direto para o cofre do app; a tela nunca os recebe de volta.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -329,7 +329,7 @@ export function BancoBody({ id, d }: { id: string; d: DevData }) {
             <textarea value={sql} onChange={(e) => setSql(e.target.value)} placeholder="select * from pedidos where status = 'pago' limit 20" aria-label="Comando SQL" spellCheck={false} rows={2}
               onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); rodar(); } }} />
             <div className="db-act">
-              <label className={`db-wr${escrever ? ' on' : ''}`} title="Desligado: só comandos de leitura. Ligado: cada alteração pede confirmação numa janela do sistema."><input type="checkbox" checked={escrever} onChange={(e) => setEscrever(e.target.checked)} />Permitir alteração</label>
+              <label className={`db-wr${escrever ? ' on' : ''}`} title="Desligado: só comandos de leitura. Ligado: cada alteração pede confirmação numa pergunta protegida."><input type="checkbox" checked={escrever} onChange={(e) => setEscrever(e.target.checked)} />Permitir alteração</label>
               <BotaoCarregando className="op-btn p" onClick={rodar} carregando={busy} disabled={!sql.trim()}>Rodar</BotaoCarregando>
             </div>
           </div>

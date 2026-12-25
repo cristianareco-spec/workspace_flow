@@ -112,7 +112,7 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 ## 0.20 — Agentes no código, Raio-X e QA (sem servidor, publicada na 0.20.0)
 
 Feito:
-- IA lê, busca, edita e roda o projeto pelo quadro, com permissão por pasta numa janela do sistema e ponto de restauração antes da primeira edição.
+- IA lê, busca, edita e roda o projeto pelo quadro, com permissão por pasta numa pergunta protegida e ponto de restauração antes da primeira edição.
 - Arquivos de chaves, `.git` e workflows fora do alcance de qualquer agente.
 - Card Raio-X: resposta com evidências conferidas contra o arquivo real.
 - Card Relatório de QA e roteiro do agente de QA (`docs/QA-AGENTE.md`).
@@ -285,7 +285,7 @@ Pedidos do dono em 24/12/2026, ainda sem data:
 - [ ] Reuniões: levar para o trama o que o agente ouviu numa reunião.
 - [x] Quadro comum com muitos fluxos ficava lento no zoom (relato do dono). O valor do zoom morava na raiz do quadro, e cada passo refazia a aparência de tudo: 2.353 dos 2.358 elementos. Agora mora só na visão geral das fases, a única que usa: 2 por passo. Num quadro com 192 elementos e 356 ligações, de 23 para 54 quadros por segundo. Teste: `tests/zoom-leve-0.43.mjs`.
 - [x] Porta ocupada por outro programa: "Tentar de novo" não rodava nada depois de liberar a porta. Achado na rodada do Windows e consertado. Teste: `tests/terminal-porta-0.43.mjs`.
-- [ ] Outras caixas do Windows que ainda aparecem (confirmações de Novelos, Espaços, Ajustes e cards de código, e os pedidos de permissão dos agentes).
+- [x] Outras caixas do Windows que ainda apareciam: confirmações de Novelos, Espaços, Ajustes e cards de código, e os pedidos de permissão dos agentes (0.44.1).
 - [ ] Mover e reordenar partes da tela arrastando, no Editor de telas.
 
 ## 0.43.0 — Puxar o fio e história do quadro (publicada com a 0.44.0)

@@ -3,7 +3,7 @@
 // - Ambientes: produção, staging e prévias, lidos da Vercel, do Cloudflare (Pages e Workers) e das
 //   implantações registradas no GitHub. Só leitura.
 // - Base de dados (Supabase): tabelas, linhas e SQL. Só leitura por padrão; para alterar, a pessoa
-//   liga o modo de alteração e confirma cada comando numa janela do sistema.
+//   liga o modo de alteração e confirma cada comando numa pergunta protegida.
 // - Editar direto no GitHub: o editor abre um ramo do repositório sem precisar da pasta no computador.
 //   Cada "salvar" vira um commit naquele ramo. Nunca grava no ramo principal.
 //
@@ -11,7 +11,7 @@
 // - Os tokens ficam só no cofre criptografado do trama (chaves.bin, safeStorage). A tela nunca recebe
 //   o valor de volta, só "conectado / não conectado".
 // - Cada token só é enviado ao endereço oficial do próprio serviço (lista HOSTS abaixo).
-// - Tudo que altera algo fora do computador pede confirmação numa janela do sistema, que o quadro
+// - Tudo que altera algo fora do computador pede confirmação numa pergunta protegida, que o quadro
 //   (e a IA) não conseguem clicar.
 const { fetchRede } = require('./rede.cjs');
 const HOSTS = { vercel: 'https://api.vercel.com', supabase: 'https://api.supabase.com', cloudflare: 'https://api.cloudflare.com/client/v4', gcloud: 'https://run.googleapis.com' };
@@ -290,7 +290,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     if (soLeitura(q)) return { ...tabular(await sbQuery(ref, q, true)), alterou: false };
     if (!opts.escrever) throw new Error('Este comando altera a base. Ligue "Permitir alteração" no card se é isso mesmo que você quer.');
     const prod = opts.ambiente === 'producao' || !opts.ambiente;
-    const okk = await confirm({ titulo: prod ? 'Alterar a base de PRODUÇÃO' : 'Alterar a base de dados', mensagem: `${prod ? 'ATENÇÃO: esta é a base de produção (ou não foi marcada como teste). ' : ''}Rodar este comando no projeto "${String(opts.nome || ref).slice(0, 60)}"?`, detalhe: q.slice(0, 900) + (q.length > 900 ? '\n…' : '') + '\n\nIsto não pode ser desfeito pelo trama.', botao: 'Rodar o comando', perigo: true });
+    const okk = await confirm({ titulo: `Rodar este comando no projeto “${String(opts.nome || ref).slice(0, 60)}”?`, detalhe: prod ? 'É a base de PRODUÇÃO, ou ninguém marcou que ela é de teste.' : 'Ele altera a base de dados.', codigo: q, nota: 'O trama não consegue desfazer isto.', sim: 'Rodar o comando', perigo: true, icone: 'banco' });
     if (!okk) throw new Error('Cancelado. Nada foi alterado.');
     return { ...tabular(await sbQuery(ref, q, false)), alterou: true };
   }
@@ -343,7 +343,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
         if (ramo === (await padrao(o, r))) throw new Error(`"${ramo}" é o ramo principal: o que entra nele vai para produção. Crie um ramo de trabalho no card de ambientes e edite por lá.`);
         const k = `${o}/${r}@${ramo}`;
         if (!liberados.has(k)) {
-          const okk = await confirm({ titulo: 'Gravar no GitHub', mensagem: `Permitir que o trama grave no ramo "${ramo}" de ${o}/${r}?`, detalhe: 'Cada vez que você salvar um arquivo neste editor, vira um commit neste ramo. O ramo principal nunca é alterado. Vale até fechar o trama.', botao: 'Permitir' });
+          const okk = await confirm({ titulo: `Deixar o trama gravar no ramo “${ramo}”?`, detalhe: 'Cada arquivo que você salvar neste editor vira um commit neste ramo. O ramo principal nunca é alterado.', codigo: `github.com/${o}/${r}`, nota: 'Vale até fechar o trama.', sim: 'Permitir', icone: 'ramo' });
           if (!okk) throw new Error('Cancelado. Nada foi gravado no GitHub.');
           liberados.add(k);
         }
@@ -380,7 +380,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     const de = base ? String(base) : await padrao(o, r);
     const novo = String(nome || '').trim().replace(/\s+/g, '-');
     if (!REF.test(de) || !REF.test(novo) || novo.endsWith('/') || novo.endsWith('.lock')) throw new Error('Nome de ramo inválido. Use letras, números, traço e barra.');
-    const okk = await confirm({ titulo: 'Criar ramo no GitHub', mensagem: `Criar o ramo "${novo}" em ${o}/${r}?`, detalhe: `Ele nasce como cópia de "${de}". Nada muda em produção.`, botao: 'Criar ramo' });
+    const okk = await confirm({ titulo: `Criar o ramo “${novo}” no GitHub?`, detalhe: `Ele nasce como cópia de “${de}”. Nada muda em produção.`, codigo: `github.com/${o}/${r}`, sim: 'Criar ramo', icone: 'ramo' });
     if (!okk) throw new Error('Cancelado.');
     const b = await github.api(`/repos/${o}/${r}/branches/${enc(de)}`);
     await github.send('POST', `/repos/${o}/${r}/git/refs`, { ref: `refs/heads/${novo}`, sha: String(b.commit.sha) });
@@ -397,7 +397,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
   async function abrirPr(repo, ramo, titulo) {
     const { o, r } = repoDe(repo), base = await padrao(o, r), t = String(titulo || '').trim().slice(0, 200) || `Mudanças de ${ramo}`;
     if (!REF.test(String(ramo)) || ramo === base) throw new Error('Escolha um ramo de trabalho (não o principal).');
-    if (!(await confirm({ titulo: 'Abrir pull request', mensagem: `Abrir um pull request de "${ramo}" para "${base}" em ${o}/${r}?`, detalhe: `Título: ${t}\n\nIsto só pede a revisão. Nada entra em produção ainda.`, botao: 'Abrir pull request' }))) throw new Error('Cancelado.');
+    if (!(await confirm({ titulo: `Abrir um pull request para “${base}”?`, detalhe: 'Isto só pede a revisão. Nada entra em produção ainda.', codigo: `github.com/${o}/${r}\n${ramo} → ${base}\n${t}`, sim: 'Abrir pull request', icone: 'ramo' }))) throw new Error('Cancelado.');
     const p = await github.send('POST', `/repos/${o}/${r}/pulls`, { title: t, head: ramo, base, body: 'Aberto pelo trama.' });
     return { numero: Number(p.number), titulo: t, url: String(p.html_url || ''), rascunho: false };
   }
@@ -405,7 +405,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     const { o, r } = repoDe(repo), n = Number(numero); if (!Number.isInteger(n) || n < 1) throw new Error('Pull request inválido.');
     const p = await github.api(`/repos/${o}/${r}/pulls/${n}`), base = String(p?.base?.ref || '');
     if (p?.state !== 'open') throw new Error('Este pull request já foi fechado.');
-    if (!(await confirm({ titulo: 'Juntar no ramo principal', mensagem: `Juntar o pull request #${n} em "${base}" de ${o}/${r}?`, detalhe: `"${String(p.title || '').slice(0, 160)}"\n\nATENÇÃO: o que entra em "${base}" normalmente é publicado em PRODUÇÃO logo em seguida. Confira a prévia antes.`, botao: 'Juntar e publicar', perigo: true }))) throw new Error('Cancelado. Nada foi juntado.');
+    if (!(await confirm({ titulo: `Juntar o pull request #${n} em “${base}”?`, detalhe: `O que entra em “${base}” normalmente vai para PRODUÇÃO logo em seguida. Confira a prévia antes.`, codigo: `github.com/${o}/${r}\n${String(p.title || '').slice(0, 160)}`, sim: 'Juntar e publicar', perigo: true, icone: 'juntar' }))) throw new Error('Cancelado. Nada foi juntado.');
     try { await github.send('PUT', `/repos/${o}/${r}/pulls/${n}/merge`, { merge_method: 'squash' }); }
     catch (e) { throw new Error(/405|409|422/.test(String(e.message)) ? 'O GitHub não deixou juntar: pode haver conflito, checagens falhando ou uma revisão obrigatória. Abra o pull request para ver.' : String(e.message)); }
     return { ok: true, base };
@@ -416,9 +416,9 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
 }
 
 function setup({ getMain, readSecrets, writeSecrets, github, helpers }) {
-  const { ipcMain, dialog } = require('electron');
+  const { ipcMain } = require('electron'), { perguntar } = require('./pergunta-segura.cjs');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
-  const confirm = async ({ titulo, mensagem, detalhe, botao, perigo }) => (await dialog.showMessageBox(getMain(), { type: perigo ? 'warning' : 'question', buttons: ['Cancelar', botao || 'Continuar'], defaultId: 0, cancelId: 0, title: titulo, message: mensagem, detail: detalhe, noLink: true })).response === 1;
+  const confirm = (p) => perguntar({ ...p, licenca: true }, getMain());
   const n = create({ fetchFn: (...a) => fetchRede(...a), readSecrets, writeSecrets, github, confirm, helpers });
   const on = (nome, fn) => ipcMain.handle(nome, (e, ...a) => { trusted(e); return fn(...a); });
   on('nuvem:status', () => n.status());

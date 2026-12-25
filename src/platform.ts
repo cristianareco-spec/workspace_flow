@@ -106,7 +106,7 @@ type Bridge = {
     /** Esquece as fotos deste projeto: eram de outro, que respondia no endereço dele. */ esquecer: (root: string) => Promise<void>;
     /** Cada foto que chega. `andando`: a tela está sendo fotografada agora. */ onRetrato: (cb: (root: string, id: string, r: Retrato | { andando: true }) => void) => () => void;
   };
-  /** Portão dos agentes: a pessoa libera, numa janela do sistema, que uma IA leia, edite ou rode um projeto. */
+  /** Portão dos agentes: a pessoa libera, numa pergunta protegida, que uma IA leia, edite ou rode um projeto. */
   agente?: {
     permitir: (root: string, acao: 'ler' | 'editar' | 'rodar', quem: 'app' | 'mcp') => Promise<boolean>;
     lista: () => Promise<{ root: string; acoes: string[] }[]>;
@@ -118,7 +118,7 @@ type Bridge = {
     setKey: (provedor: CloudProvider, token: string) => Promise<{ ok: boolean; quem: string }>;
     projetos: () => Promise<CloudProjects>;
     ambientes: (fonte: { repo?: string; vercel?: string; vercelTime?: string; cloudflare?: string; gcloud?: boolean }) => Promise<{ ambientes: CloudEnv[]; erros: string[]; padrao?: string; at: number }>;
-    /** Pull request do ramo: ver, abrir e juntar no principal (os dois últimos pedem confirmação numa janela do sistema). */
+    /** Pull request do ramo: ver, abrir e juntar no principal (os dois últimos pedem confirmação numa pergunta protegida). */
     pr: (repo: string, ramo: string) => Promise<CloudPr | null>;
     abrirPr: (repo: string, ramo: string, titulo: string) => Promise<CloudPr>;
     juntar: (repo: string, numero: number) => Promise<{ ok: boolean; base: string }>;

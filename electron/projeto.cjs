@@ -4,7 +4,7 @@
  * quem importa quem) e permite listar, abrir, buscar e SALVAR arquivos dentro dessa pasta.
  *
  * Segurança:
- * - Só funciona em pastas que a pessoa escolheu na janela do sistema ou confirmou numa pergunta nativa.
+ * - Só funciona em pastas que a pessoa escolheu na janela do sistema ou confirmou numa pergunta protegida (electron/pergunta-segura.cjs).
  * - Todo caminho é conferido: precisa ficar dentro da pasta (inclusive depois de resolver atalhos).
  * - Nunca escreve em .git nem em node_modules. O conteúdo dos arquivos não é guardado no quadro.
  */
@@ -220,7 +220,7 @@ function inside(base, file, { write = false } = {}) {
 }
 
 function setup({ getMain, userData, remoto, copias }) {
-  const { ipcMain: ipcReal, dialog } = require('electron');
+  const { ipcMain: ipcReal, dialog } = require('electron'), { perguntar } = require('./pergunta-segura.cjs');
   // "Pasta" que começa com github: é um ramo aberto direto no GitHub (electron/nuvem.cjs). O resto é pasta do computador.
   const ipcMain = { handle: (nome, fn) => ipcReal.handle(nome, (e, root, ...a) => { const r = remoto?.(); if (r && r.eh(root)) { trusted(e); return r.chamar(nome, root, a); } return copiaDe(root) ? naCopia(nome, fn, e, root, a) : fn(e, root, ...a); }) };
   // "frota:<id>" é a cópia de um agente da Frota: a tela nunca recebe nem escolhe o caminho dela.
@@ -239,7 +239,7 @@ function setup({ getMain, userData, remoto, copias }) {
   try { allowed = new Set(JSON.parse(fs.readFileSync(store, 'utf8'))); } catch { /* primeira vez */ }
   const save = () => { try { fs.writeFileSync(store, JSON.stringify([...allowed].slice(-40))); } catch { /* */ } };
   const allow = (root) => { const p = path.resolve(root); allowed.delete(p); allowed.add(p); save(); };
-  /** Pasta liberada? Se não, pergunta numa janela do sistema (o quadro não consegue responder por você). */
+  /** Pasta liberada? Se não, faz uma pergunta protegida (o quadro não consegue responder por você). */
   /** As perguntas que estão na tela agora: quem precisa da mesma pasta espera a mesma resposta. */
   const perguntas = new Map();
   async function ensure(root) {
@@ -248,9 +248,8 @@ function setup({ getMain, userData, remoto, copias }) {
     const base = path.resolve(String(root || ''));
     if (!root || !path.isAbsolute(String(root)) || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
-    if (!perguntas.has(base)) perguntas.set(base, dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no trama', message: 'Permitir que o trama leia e edite arquivos desta pasta?', detail: base }).finally(() => perguntas.delete(base)));
-    const r = await perguntas.get(base);
-    if (r.response !== 0) throw new Error('Pasta não liberada.');
+    if (!perguntas.has(base)) perguntas.set(base, perguntar({ titulo: 'Permitir que o trama leia e edite arquivos desta pasta?', codigo: base, sim: 'Permitir', foco: 'sim', licenca: true, icone: 'folder', janela: 'Abrir pasta no trama' }, getMain()).finally(() => perguntas.delete(base)));
+    if (!(await perguntas.get(base))) throw new Error('Pasta não liberada.');
     allow(base);
     return base;
   }
@@ -347,7 +346,7 @@ function setup({ getMain, userData, remoto, copias }) {
     }
     return hits;
   });
-  /* ---------- Git local: ver o que mudou, gravar um commit e enviar (só com confirmação numa janela do sistema) ---------- */
+  /* ---------- Git local: ver o que mudou, gravar um commit e enviar (só com a resposta da pessoa numa pergunta protegida) ---------- */
   const { execFile } = require('node:child_process');
   // Dentro da cópia de um agente pode haver outro repositório, com uma configuração que manda rodar programas: o Git
   // não entra nele para olhar.
@@ -384,8 +383,8 @@ function setup({ getMain, userData, remoto, copias }) {
     const st = await status(base);
     if (!st.ramo || !/^[\w./-]+$/.test(st.ramo)) throw new Error('Ramo inválido.');
     let remoto = ''; try { remoto = (await git(base, ['remote', 'get-url', 'origin'])).trim().replace(/\/\/[^@/]+@/, '//'); } catch { throw new Error('Este projeto não tem um repositório remoto (origin).'); }
-    const r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Enviar', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Enviar para o GitHub', message: `Enviar o ramo ${st.ramo} para o repositório remoto?`, detail: `${remoto}\n${st.aFrente || 'Novos'} commit(s). Quem tem acesso ao repositório vai ver o código.` });
-    if (r.response !== 0) throw new Error('Envio cancelado.');
+    const vao = st.aFrente === 1 ? 'Vai 1 commit.' : st.aFrente > 1 ? `Vão ${st.aFrente} commits.` : 'Vão os commits novos.';
+    if (!(await perguntar({ titulo: `Enviar o ramo “${st.ramo}” para o repositório remoto?`, detalhe: `${vao} Quem tem acesso ao repositório vai ver o código.`, codigo: remoto, sim: 'Enviar', foco: 'sim', licenca: true, icone: 'upload', janela: 'Enviar para o GitHub' }, getMain()))) throw new Error('Envio cancelado.');
     await git(base, ['push', '-u', 'origin', st.ramo]);
     return status(base);
   });
@@ -412,7 +411,7 @@ function setup({ getMain, userData, remoto, copias }) {
   const { soltar } = require('./pordentro.cjs').setup({ ipcMain, trusted, ensure, send, origem: (root) => copias().referenciaDe(copiaDe(root)) });
   // os retratos das telas são do projeto que roda neste computador: nem da cópia de um agente, nem de um ramo aberto no GitHub
   require('./retratos.cjs').setup({ ipcMain: ipcReal, trusted, send, userData, vivo: () => { const w = getMain(); return !!w && !w.isDestroyed(); }, ensure: async (root) => { if (remoto?.()?.eh(root)) throw new Error('Os retratos são de um projeto deste computador.'); return ensure(root); } });
-  require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
+  require('./oficina.cjs').setup({ ipcMain, perguntar: (p) => perguntar(p, getMain()), trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
   // para o resto do app só valem pastas de verdade: a cópia de um agente não vira projeto de outra tarefa
   return { allow, soltar, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }

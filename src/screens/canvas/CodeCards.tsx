@@ -19,6 +19,7 @@ import { iconOf, visivel } from './fileIcons';
 import { AgenteIcone, temIcone } from '../../components/AgenteIcone';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
+import { perguntar } from '../../data/pergunta';
 import { EDITORES, podeFechar } from '../../data/porSalvar';
 import { useCanvasActions } from './context';
 import { abrirLink } from '../../components/NavDentro';
@@ -371,7 +372,11 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
 
   const closeTab = (f: string, semPerguntar = false) => {
     const b = bufs.get(f);
-    if (!semPerguntar && b?.dirty && !window.confirm(`Fechar ${f.split('/').pop()} sem salvar as alterações?`)) return;
+    if (!semPerguntar && b?.dirty) {
+      // a resposta demora: quem fecha é a versão da tela que estiver valendo na hora do "sim"
+      void perguntar({ titulo: `Fechar ${f.split('/').pop()} sem salvar?`, detalhe: 'O que mudou neste arquivo se perde.', botao: 'Fechar sem salvar', perigo: true, icone: 'doc' }).then((sim) => { if (sim) fecharAba.current(f, true); });
+      return;
+    }
     const i = shown.current.indexOf(f); if (i >= 0) shown.current[i] = '';
     bufs.delete(f);
     const at = tabs.indexOf(f), rest = tabs.filter((t) => t !== f);
@@ -379,6 +384,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
     const livre = rest.filter((t) => t !== file2);
     update(id, f === file ? { tabs: rest, file: livre[Math.min(at, livre.length - 1)] ?? (file2 || ''), ...(livre.length ? {} : { file2: '' }), line: 0 } : { tabs: rest });
   };
+  const fecharAba = useRef(closeTab); useEffect(() => { fecharAba.current = closeTab; });
   /** Divide o editor: o arquivo vai para o lado direito do mesmo card. */
   const dividir = (f: string) => {
     if (file2) { setFp(0); update(id, { file2: '' }); return; }
@@ -473,6 +479,10 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
     else if (e.key === 'F11' && dbg?.pausa) { e.preventDefault(); cmd(e.shiftKey ? 'sair' : 'entrar'); }
   };
   const am = AREA_META[buf?.meta.area ?? ''];
+  const recarregar = async () => {
+    if (buf?.dirty && !(await perguntar({ titulo: `Recarregar ${active.split('/').pop()} do disco?`, detalhe: 'O que mudou aqui e não foi salvo se perde.', botao: 'Recarregar', perigo: true, icone: 'history' }))) return;
+    void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true);
+  };
   const lang = buf?.meta.linguagem || (active ? iconOf(active)?.title : '') || 'Texto';
   const vivo = dbg && dbg.fim === undefined;
   useEffect(() => { EDITORES.set(id, { root, porSalvar: () => [...bufsOf(id)].filter(([, b]) => b.dirty).map(([f]) => f), largar: () => { if (vivo) cmd('parar'); BUFS.delete(id); } }); });
@@ -489,7 +499,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
         <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>
         <button className="cd-btn cd-run" title="Rodar o projeto: o trama descobre o comando certo, abre o terminal e a interface" aria-label="Rodar o projeto" onClick={() => void rodar()}><Icon name="play" size={14} /></button>
         <button className="cd-btn" title="Ver a interface ao lado (navegador no localhost)" aria-label="Ver a interface" onClick={() => void verInterface()}><Icon name="globe" size={14} /></button>
-        {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true); }}><Icon name="history" size={14} /></button>}
+        {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => void recarregar()}><Icon name="history" size={14} /></button>}
         <button className={`cd-save${dirtyN ? ' on' : ''}`} onClick={() => void save(dirtyN > 1)} disabled={!dirtyN} title={dirtyN > 1 ? 'Salvar todos (Ctrl+Shift+S)' : 'Salvar (Ctrl+S)'}>{dirtyN > 1 ? `Salvar ${dirtyN}` : 'Salvar'}</button>
         <ExpandBtn id={id} />
         <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { void podeFechar([id]).then((sim) => { if (sim) remove(id); }); }}><Icon name="x" size={14} /></button>

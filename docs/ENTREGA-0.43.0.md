@@ -213,7 +213,7 @@ testes) e o comportamento no macOS (os testes rodam em Linux e em Windows).
 - **A IA trabalha no projeto, e não na cópia de uma tarefa.** E não põe o projeto no ar: ela pede à pessoa.
 - **IA com o projeto parado.** Quando a IA abre uma tela e o projeto está parado, a janela abre na tela de entrada depois
   que a pessoa roda o projeto.
-- **A pergunta de permissão ainda é a caixa do sistema,** e não o visual do trama. Ela está na lista de caixas a converter.
+- **A pergunta de permissão ainda é a caixa do sistema,** e não o visual do trama. *Resolvido na 0.44.1: ela aparece no visual do trama, numa camada que a página, os sites e a IA não alcançam.*
 - **Depois de permitir os avisos,** a página ainda lê que não tem a permissão quando só consulta, sem pedir. É o mesmo
   comportamento do navegador do trama desde antes.
 - **Os fios não mostram o sentido.** Dizem que duas telas se ligam, sem dizer quem abre quem.

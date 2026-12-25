@@ -49,7 +49,7 @@ function symbolsOf(src, ext) {
   return out;
 }
 
-function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick }) {
+function setup({ ipcMain, perguntar, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick }) {
   const rel = (base, f) => path.relative(base, f).split(path.sep).join('/');
   /* ---------- símbolos ---------- */
   const cache = new Map(); // pasta → Map(arquivo → { mtime, syms })
@@ -90,8 +90,7 @@ function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, wa
     const base = await ensure(root);
     const full = inside(base, file, { write: true });
     if (full === base || !fs.existsSync(full)) throw new Error('Arquivo não encontrado.');
-    const r = await dialog.showMessageBox({ type: 'warning', buttons: ['Mandar para a lixeira', 'Cancelar'], defaultId: 1, cancelId: 1, title: 'Apagar', message: `Apagar ${rel(base, full)}?`, detail: 'Vai para a lixeira do sistema: dá para recuperar de lá.' });
-    if (r.response !== 0) throw new Error('Cancelado.');
+    if (!(await perguntar({ titulo: `Mandar ${fs.statSync(full).isDirectory() ? 'esta pasta' : 'este arquivo'} para a lixeira?`, detalhe: 'Dá para recuperar de lá.', codigo: rel(base, full), sim: 'Mandar para a lixeira', perigo: true, icone: 'trash', janela: 'Apagar' }))) throw new Error('Cancelado.');
     await require('electron').shell.trashItem(full);
     return { ok: true };
   });
@@ -112,8 +111,7 @@ function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, wa
     trusted(e);
     const base = await ensure(root);
     const full = inside(base, file, { write: true }); const r = rel(base, full);
-    const q = await dialog.showMessageBox({ type: 'warning', buttons: ['Desfazer', 'Cancelar'], defaultId: 1, cancelId: 1, title: 'Desfazer alterações', message: `Voltar ${r} para como estava no último commit?`, detail: 'As alterações deste arquivo que não foram gravadas em commit serão perdidas.' });
-    if (q.response !== 0) throw new Error('Cancelado.');
+    if (!(await perguntar({ titulo: 'Voltar este arquivo para o último commit?', detalhe: 'O que mudou nele e não foi gravado em commit se perde.', codigo: r, sim: 'Desfazer', perigo: true, icone: 'history', janela: 'Desfazer alterações' }))) throw new Error('Cancelado.');
     await git(base, ['checkout', 'HEAD', '--', r]);
     return status(base);
   });
@@ -145,8 +143,7 @@ function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, wa
     if (!/^[a-z0-9]+$/.test(String(id))) throw new Error('Ponto inválido.');
     const p = (await pontos(base)).find((x) => x.id === id);
     if (!p) throw new Error('Ponto não encontrado.');
-    const q = await dialog.showMessageBox({ type: 'warning', buttons: ['Voltar para este ponto', 'Cancelar'], defaultId: 1, cancelId: 1, title: 'Ponto de restauração', message: `Voltar os arquivos para "${p.nome}"?`, detail: 'Antes de voltar, o trama guarda um ponto com o estado de agora, para você poder desistir.' });
-    if (q.response !== 0) throw new Error('Cancelado.');
+    if (!(await perguntar({ titulo: `Voltar os arquivos para “${p.nome}”?`, detalhe: 'Antes de voltar, o trama guarda um ponto com o estado de agora, para você poder desistir.', sim: 'Voltar para este ponto', icone: 'history', janela: 'Ponto de restauração' }))) throw new Error('Cancelado.');
     const agora = (await git(base, ['ls-files', '-co', '--exclude-standard'])).split('\n').filter(Boolean);
     const la = new Set((await git(base, ['ls-tree', '-r', '--name-only', REF + id])).split('\n').filter(Boolean));
     await git(base, ['checkout', REF + id, '--', '.']);

@@ -8,6 +8,7 @@ import { Titulo } from '../components/Titulo';
 import { Avatar, Icon } from '../components/ui';
 import { notify } from '../components/Notice';
 import { memoriaGB, useModoLeve } from '../data/modoLeve';
+import { perguntar } from '../data/pergunta';
 import type { EscolhaLeve } from '../data/leveza';
 import { abrirPreparo } from '../data/preparoStore';
 import { useMyRole } from '../data/account';
@@ -121,7 +122,7 @@ function Perfil() {
         <div className="kv">
           <span className="t3">Aparência</span>
           <FundoOpcoes />
-          {temExemplos && <><span className="t3">Espaços de exemplo</span><span><button className="btn" onClick={() => { if (window.confirm('Apagar os espaços de exemplo e a atividade de demonstração? Os seus espaços continuam.')) clearDemo(); }}><Icon name="trash" />Apagar exemplos</button></span></>}
+          {temExemplos && <><span className="t3">Espaços de exemplo</span><span><button className="btn" onClick={() => { void perguntar({ titulo: 'Apagar os exemplos?', detalhe: 'Saem os espaços de exemplo e a atividade de demonstração. Os seus espaços continuam.', botao: 'Apagar exemplos', perigo: true, icone: 'trash' }).then((sim) => { if (sim) clearDemo(); }); }}><Icon name="trash" />Apagar exemplos</button></span></>}
         </div>
       </div>
     </section>
@@ -302,7 +303,7 @@ function Dados() {
               const parsed = JSON.parse(text);
               const st = parsed.state ?? parsed;
               if (!Array.isArray(st.spaces) || typeof st.boards !== 'object') throw new Error('Arquivo não é um backup do trama.');
-              if (!window.confirm('Substituir todos os dados deste computador pelo backup?')) return;
+              if (!(await perguntar({ titulo: 'Trocar tudo pelo backup?', detalhe: 'Os espaços, as pessoas e os ajustes deste computador dão lugar aos do arquivo.', botao: 'Restaurar backup', perigo: true, icone: 'history' }))) return;
               useTrama.setState({ people: st.people, me: st.me, spaces: st.spaces, boards: st.boards, activity: st.activity ?? [], ...(st.settings ? { settings: st.settings } : {}), aiLog: st.aiLog ?? [], chats: st.chats ?? {}, chatHistory: st.chatHistory ?? {} });
               setMsg('Backup restaurado.');
             } catch (e) { setMsg(errText(e)); }

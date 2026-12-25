@@ -1,5 +1,5 @@
-// Portão dos agentes (0.20): antes de uma IA ler, editar ou rodar um projeto, a pessoa responde
-// numa janela do sistema. A tela do app e a IA não conseguem clicar nessa janela.
+// Portão dos agentes (0.20): antes de uma IA ler, editar ou rodar um projeto, a pessoa responde numa pergunta
+// protegida (electron/pergunta-segura.cjs). A tela do app e a IA não conseguem clicar nela.
 // A permissão vale para aquela pasta, só até fechar o trama. Nada fica gravado.
 const path = require('node:path');
 
@@ -14,9 +14,10 @@ const QUEM = { app: 'A IA do chat do trama', mcp: 'Uma IA de fora do trama (Clau
 const DO_DEBUG = /^debug:([a-z0-9-]{1,40})$/i;
 const perguntaDebug = (s, quem) => ({
   titulo: 'Deixar a IA ver este sistema?',
-  mensagem: `${QUEM[quem] ?? QUEM.mcp} quer ver o que o Debug achou${s.ambiente === 'producao' ? '' : ', e abrir as telas de novo para conferir,'} em:`,
-  detalhe: `${s.nome}\n${new URL(s.url).origin}\n\nEla recebe os problemas e o nome das telas, dos botões e dos links. Senha, chave, e-mail, telefone e documento saem antes. As fotos não vão. Um nome escrito na tela pode ir.\nEla não entra na sua conta, não aperta botão e não grava nada.\n\nVale só para este sistema, até você fechar o trama.`,
-  botao: 'Permitir',
+  detalhe: `${QUEM[quem] ?? QUEM.mcp} quer ver o que o Debug achou${s.ambiente === 'producao' ? '' : ', e abrir as telas de novo para conferir'}.`,
+  codigo: `${s.nome}\n${new URL(s.url).origin}`,
+  nota: `Ela recebe os problemas e o nome das telas, dos botões e dos links. Senha, chave, e-mail, telefone e documento saem antes. As fotos não vão. Um nome escrito na tela pode ir.\nEla não entra na sua conta, não aperta botão e não grava nada.\nVale só para este sistema, até você fechar o trama.`,
+  sim: 'Permitir',
 });
 
 function valida(root) {
@@ -30,7 +31,7 @@ function valida(root) {
   return n;
 }
 
-/** Versão pura (testável): `confirm({ titulo, mensagem, detalhe, botao })` devolve true ou false. `sistema(id)`: o do Debug, lido do motor. */
+/** Versão pura (testável): `confirm({ titulo, detalhe, codigo, nota, sim })` devolve true ou false. `sistema(id)`: o do Debug, lido do motor. */
 function create({ confirm, agora = () => Date.now(), sistema = async () => null }) {
   const dados = new Map(); // root → Set de ações liberadas
   const negado = new Map(); // `${acao}\n${root}` → quando
@@ -48,9 +49,10 @@ function create({ confirm, agora = () => Date.now(), sistema = async () => null 
     if (agora() - (negado.get(k) ?? -Infinity) < 120000) return false;
     const ok = await confirm(s ? perguntaDebug(s, quem) : {
       titulo: a.titulo,
-      mensagem: `${QUEM[quem] ?? QUEM.mcp} quer ${a.oque} em:`,
-      detalhe: `${r}\n\nVale só para esta pasta, até você fechar o trama.\nArquivos de chaves e senhas (.env, certificados) ficam sempre de fora.${acao === 'editar' ? '\nAntes da primeira alteração o trama cria um ponto de restauração.' : ''}`,
-      botao: a.botao,
+      detalhe: `${QUEM[quem] ?? QUEM.mcp} quer ${a.oque}.`,
+      codigo: r,
+      nota: `Vale só para esta pasta, até você fechar o trama.\nArquivos de chaves e senhas (.env, certificados) ficam sempre de fora.${acao === 'editar' ? '\nAntes da primeira alteração o trama cria um ponto de restauração.' : ''}`,
+      sim: a.botao,
     });
     if (!ok) { negado.set(k, agora()); return false; }
     if (!dados.has(r)) dados.set(r, new Set());
@@ -63,16 +65,11 @@ function create({ confirm, agora = () => Date.now(), sistema = async () => null 
 }
 
 function setup({ getMain, sistema }) {
-  const { ipcMain, dialog } = require('electron');
+  const { ipcMain } = require('electron'), { perguntar } = require('./pergunta-segura.cjs');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const api = create({
     sistema,
-    confirm: async ({ titulo, mensagem, detalhe, botao }) => {
-      const win = getMain();
-      const opt = { type: 'warning', title: 'trama', message: titulo, detail: `${mensagem}\n${detalhe}`, buttons: ['Recusar', botao], defaultId: 0, cancelId: 0, noLink: true };
-      const r = win && !win.isDestroyed() ? await dialog.showMessageBox(win, opt) : await dialog.showMessageBox(opt);
-      return r.response === 1;
-    },
+    confirm: (p) => perguntar({ ...p, nao: 'Recusar', licenca: true }, getMain()),
   });
   ipcMain.handle('agente:permitir', (e, root, acao, quem) => { trusted(e); return api.permitir(root, acao, quem === 'app' ? 'app' : 'mcp'); });
   ipcMain.handle('agente:lista', (e) => { trusted(e); return api.lista(); });

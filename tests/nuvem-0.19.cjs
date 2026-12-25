@@ -83,7 +83,7 @@ const falha = async (f) => { try { await f(); return ''; } catch (e) { return St
   perguntas = []; const antes = chamadas.length;
   r.escritaBloqueada = /Permitir alteração/.test(await falha(() => n.sbSql('abcdefghijklmnopqrst', 'delete from pedidos', {}))) && perguntas.length === 0 && chamadas.length === antes;
   resposta = false; r.escritaCancelada = /Cancelado/.test(await falha(() => n.sbSql('abcdefghijklmnopqrst', 'delete from pedidos', { escrever: true, ambiente: 'staging' }))) && perguntas.length === 1 && chamadas.length === antes;
-  resposta = true; const w = await n.sbSql('abcdefghijklmnopqrst', 'update pedidos set ok = true', { escrever: true }); r.escritaConfirmada = w.alterou && chamadas.at(-1).body.read_only === false && /PRODUÇÃO/.test(perguntas.at(-1).titulo) && perguntas.at(-1).detalhe.includes('update pedidos');
+  resposta = true; const w = await n.sbSql('abcdefghijklmnopqrst', 'update pedidos set ok = true', { escrever: true }); r.escritaConfirmada = w.alterou && chamadas.at(-1).body.read_only === false && /PRODUÇÃO/.test(perguntas.at(-1).detalhe) && perguntas.at(-1).codigo.includes('update pedidos');
   r.sqlLeitura = (await n.sbSql('abcdefghijklmnopqrst', 'select 1', {})).alterou === false && chamadas.at(-1).body.read_only === true;
   // editar direto no GitHub
   const rm = n.remoto, raiz = 'github:acme/loja@ajuste';

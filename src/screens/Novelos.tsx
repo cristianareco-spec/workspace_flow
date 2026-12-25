@@ -20,6 +20,7 @@ import { aprovar, avisoDesfazer, desfazerTrabalho, responder } from '../ai/novel
 import { PilhaAprovacoes, pendentes } from '../components/agentes/Aprovacoes';
 import { enderecoDoNo, irAoTrabalho, porMutirao } from '../components/tear/lugar';
 import { podeReceber } from '../data/mutirao';
+import { perguntar } from '../data/pergunta';
 import { familia, raizDe } from '../data/painelNovelos';
 import '../styles/agentes-painel.css';
 import { fazerRonda } from '../ai/plantao';
@@ -172,7 +173,7 @@ export default function Novelos() {
                       ? <button className="btn p s" onClick={() => { const t = fazerRonda(n.id); if (t) notify(`Ronda feita: ${t.passos[0]?.texto ?? ''}`); }}><Icon name="reload" size={13} />Fazer ronda agora</button>
                       : <button className="btn p s" onClick={() => setLevar(n.id)}><Icon name="plus" size={13} />Chamar num espaço</button>}
                     <button className="btn s" onClick={() => setEdit(n)}><Icon name="palette" size={13} />Personalizar</button>
-                    <button className="btn s ghost" onClick={() => { if (window.confirm(`Dispensar ${n.nome}? O histórico dos trabalhos fica guardado.`)) demitir(n.id); }}>Dispensar</button>
+                    <button className="btn s ghost" onClick={() => { void perguntar({ titulo: `Dispensar ${n.nome}?`, detalhe: 'O histórico dos trabalhos fica guardado.', botao: 'Dispensar', icone: 'user' }).then((sim) => { if (sim) demitir(n.id); }); }}>Dispensar</button>
                   </div>
                 </article>
               );

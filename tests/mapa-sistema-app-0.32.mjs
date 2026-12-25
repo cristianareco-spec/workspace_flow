@@ -14,7 +14,7 @@ const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 
 // Sistema de mentira com menu, fichas, formulário, tela comprida e armadilhas (sair, excluir, download, site de fora).
 const visitas = []; let acoes = 0;
-const menu = `<nav style="position:fixed;left:0;top:0;bottom:0;width:190px;background:#1E2A44;padding:16px"><b style="color:#fff">SAT Gestão</b><br><br>
+const menu = `<nav style="position:fixed;left:0;top:0;bottom:0;width:190px;background:#1E2A44;padding:16px"><b style="color:#fff">Oficina Gestão</b><br><br>
 <a href="/">Painel</a><br><a href="/clientes">Clientes</a><br><a href="/pedidos">Pedidos</a><br><a href="/config?tab=usuarios">Configurações</a><br><a href="/relatorio.pdf">Relatório mensal</a><br><a href="https://example.com/">Site</a><br><a href="/logout">Sair</a></nav>
 <style>body{font:15px sans-serif;margin:0 0 0 230px;padding:24px;color:#222}nav a{color:#C9D4EE;line-height:2}button{padding:8px 14px;margin:2px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 12px}input,select{padding:6px}</style>
 <script>document.addEventListener('click',function(e){if(e.target.closest('button'))fetch('/acao')})</script>`;

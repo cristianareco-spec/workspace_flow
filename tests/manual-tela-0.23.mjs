@@ -2,6 +2,7 @@
 // Uso: npm run build && npx vite preview --port 4173 & node tests/manual-tela-0.23.mjs
 import { createRequire } from 'node:module';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { aceitarPerguntas } from './apoio/pergunta.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-manual-'));
@@ -24,7 +25,7 @@ const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 1500, height: 900 }, acceptDownloads: true });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
-page.on('dialog', (d) => d.accept());
+await aceitarPerguntas(page);
 await page.goto('http://localhost:4173/');
 const escolher = async (clicar, arquivo) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), clicar()]); await fc.setFiles(arquivo); };
 

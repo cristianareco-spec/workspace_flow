@@ -245,8 +245,11 @@ function setup({ getMain, DATA, pastas, iniciar, gh }) {
   h('trazer', async (l) => {
     const bons = (Array.isArray(l) ? l : []).filter((x) => achados.has(x) || conhecidos.has(x)), pede = bons.filter((x) => !achados.has(x) && !pastas.liberada(x));
     if (pede.length) {
-      const um = pede.length === 1, r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir projetos no trama', message: `Permitir que o trama leia e edite arquivos ${um ? 'deste projeto' : `destes ${pede.length} projetos`}?`, detail: pede.slice(0, 20).join('\n') + (pede.length > 20 ? `\ne mais ${pede.length - 20}` : '') });
-      if (r.response !== 0) return [];
+      const um = pede.length === 1;
+      if (!(await require('./pergunta-segura.cjs').perguntar({
+        titulo: `Permitir que o trama leia e edite arquivos ${um ? 'deste projeto' : `destes ${pede.length} projetos`}?`, codigo: pede.join('\n'),
+        sim: 'Permitir', foco: 'sim', licenca: true, icone: 'folder', janela: 'Abrir projetos no trama',
+      }, getMain()))) return [];
     }
     bons.forEach((x) => pastas.allow(x)); return bons;
   });

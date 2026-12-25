@@ -67,12 +67,12 @@ try {
 
   /* ---------- a cópia é da Frota: a tela não sabe onde ela mora ---------- */
   // e a pessoa não deixa ler uma pasta que ela não abriu. Ela demora um pouco para responder: quem mais precisar da pasta espera a mesma pergunta
-  await app.evaluate(({ dialog }) => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 1; dialog.showMessageBox = async (_w, o) => { globalThis.__d.msgs.push(o); await new Promise((r) => setTimeout(r, 250)); return { response: globalThis.__d.resposta }; }; });
+  await app.evaluate(() => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 1; });
   const porta = await page.evaluate(async (t) => {
     const P = window.trama.proj, diz = (f) => f.then((v) => ({ v }), (e) => ({ erro: String(e.message) })), l = await diz(P.sistema(`frota:${t}`, 'origem'));
     return { texto: JSON.stringify(l), vigia: await diz(P.vigiar(`frota:${t}`)), outra: await diz(P.sistema('frota:nao-existe')), fora: (await Promise.all([diz(P.vigiar('/etc')), diz(P.sistema('/etc'))])).find((x) => !x.erro) ?? { erro: 'os dois' }, sobe: await diz(P.sistema(`frota:${t}/../..`)) };
   }, id);
-  const pergunta = await app.evaluate(() => { globalThis.__d.resposta = 0; return globalThis.__d.msgs.map((m) => `${m.message} ${m.detail}`); }); igual(pergunta, ['Permitir que o trama leia e edite arquivos desta pasta? /etc'], 'pasta nova: o app pergunta antes, numa janela do sistema, e uma vez só');
+  const pergunta = await app.evaluate(() => { globalThis.__d.resposta = 0; return globalThis.__d.msgs.map((m) => `${m.message} ${m.detail}`); }); igual(pergunta, ['Permitir que o trama leia e edite arquivos desta pasta? /etc'], 'pasta nova: o app pergunta antes, fora do alcance da tela, e uma vez só');
   ok(porta.texto.includes('/api/pagamentos/pix') && !porta.texto.includes(ud) && !porta.texto.includes(proj), 'a leitura da cópia não traz o caminho dela'); ok(!porta.vigia.v, 'a cópia não entra no vigia'); ok([porta.outra, porta.fora, porta.sobe].every((x) => x.erro), `cópia que não existe, pasta que a pessoa não deixou e caminho torto são recusados: ${JSON.stringify([porta.outra, porta.fora, porta.sobe]).slice(0, 300)}`);
 
   /* ---------- a tarefa conta o que mudou no funcionamento ---------- */

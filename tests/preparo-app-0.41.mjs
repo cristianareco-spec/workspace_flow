@@ -5,6 +5,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { responderCamada } from './apoio/pergunta.mjs';
 const req = createRequire(import.meta.url), { _electron } = req('playwright'), raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), pasta = process.argv[2];
 const erros = [], ok = (v, o) => { if (!v) erros.push(o); }, igual = (a, b, o) => ok(JSON.stringify(a) === JSON.stringify(b), `${o}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`), espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-preparo-app-')), bin = path.join(T, 'bin'), ud = path.join(T, 'dados'); fs.mkdirSync(bin); fs.mkdirSync(path.join(T, 'tmp'));
@@ -26,7 +27,7 @@ const conv = path.join(T, '.claude', 'projects', antigo.replace(/[^a-zA-Z0-9]/g,
 const lancar = async () => {
   const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000, env: { ...process.env, HOME: T, TMPDIR: path.join(T, 'tmp'), SHELL: '/bin/sh', PATH: bin, GIT_SSH_COMMAND: path.join(bin, 'ssh-daqui') } }); // pasta temporária própria: o trama não mostra projetos que estão em uma
   const page = await app.firstWindow(); page.setDefaultTimeout(12000); page.on('pageerror', (e) => erros.push('erro na página: ' + e));
-  await app.evaluate(({ BrowserWindow, dialog, shell }) => { BrowserWindow.getAllWindows()[0].setContentSize(1440, 900); globalThis.__d = { msgs: [], abriu: [] }; dialog.showMessageBox = async (_w, o) => { globalThis.__d.msgs.push(o); return { response: o.buttons.findIndex((b) => /Permitir|Criar|Trazer|Abrir/.test(b)) }; }; dialog.showMessageBoxSync = () => 0; shell.openExternal = async (u) => { globalThis.__d.abriu.push(u); }; });
+  await app.evaluate(({ BrowserWindow, dialog, shell }) => { BrowserWindow.getAllWindows()[0].setContentSize(1440, 900); globalThis.__d = { msgs: [], abriu: [] }; dialog.showMessageBox = async (_w, o) => { globalThis.__d.msgs.push(o); return { response: o.buttons.findIndex((b) => /Permitir|Criar|Trazer|Abrir/.test(b)) }; }; shell.openExternal = async (u) => { globalThis.__d.abriu.push(u); }; }); await responderCamada(app);
   const fechar = async () => { await Promise.race([app.close().catch(() => {}), espera(6000).then(() => app.process().kill('SIGKILL'))]); await espera(500); };
   return { app, page, fechar, foto: async (n) => { if (pasta) { await espera(450); await page.screenshot({ path: `${pasta}/${n}.png` }); } } };
 };

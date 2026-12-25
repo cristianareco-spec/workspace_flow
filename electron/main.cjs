@@ -13,6 +13,7 @@ const { pathToFileURL } = require('node:url');
 const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
 const { verCampos } = require('./tools-novelo.cjs');
+const protegida = require('./pergunta-segura.cjs');
 
 /* ---------- Blindagem ----------
  * No app instalado, o trama não abre em modo de inspeção: sem depurador no processo principal e sem porta de
@@ -262,20 +263,26 @@ let rendererBusy = false;
 let frota = null; // agentes trabalhando seguram a atualização: reiniciar o app pararia todos
 let preparo = null; // um agente sendo atualizado também: fechar no meio deixaria a instalação dele pela metade
 let lastCheck = 0;
-/** Fechar (ou atualizar) com agentes da frota no meio do trabalho, ou um deles sendo atualizado: pergunta antes, uma vez só. */
-let saindo = false;
-function podeSair() {
+/**
+ * Fechar (ou atualizar) com agentes da frota no meio do trabalho, ou um deles sendo atualizado: pergunta antes, uma vez só.
+ * Devolve true quando já pode sair. Se precisa perguntar, devolve false na hora, e o "sim" da pessoa chama `seguir`.
+ */
+let saindo = false, perguntandoSaida = false;
+function podeSair(seguir) {
   const n = frota?.emAndamento() ?? 0, troca = !!preparo?.atualizando();
   if (saindo || (!n && !troca) || VERIFICAR) return true;
+  if (perguntandoSaida) return false;
+  perguntandoSaida = true;
   const tarefas = n === 1 ? 'A Frota ainda está trabalhando numa tarefa.' : `A Frota ainda está trabalhando em ${n} tarefas.`;
-  const [title, message, detail] = troca ? ['Agentes em dia', 'Um agente está sendo atualizado.', `Fechar agora pode deixar a instalação dele pela metade. Espere um instante.${n ? `\n\n${tarefas}` : ''}`]
-    : ['Frota do trama', tarefas, 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.'];
-  const p = { type: 'question', buttons: ['Fechar mesmo assim', 'Voltar'], defaultId: 1, cancelId: 1, title, message, detail };
-  saindo = (mainWin && !mainWin.isDestroyed() ? dialog.showMessageBoxSync(mainWin, p) : dialog.showMessageBoxSync(p)) === 0;
-  return saindo;
+  void protegida.perguntar({
+    ...(troca ? { titulo: 'Um agente está sendo atualizado.', detalhe: `Fechar agora pode deixar a instalação dele pela metade. Espere um instante.${n ? `\n\n${tarefas}` : ''}`, janela: 'Agentes em dia' }
+      : { titulo: tarefas, detalhe: 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.', janela: 'Frota do trama' }),
+    sim: 'Fechar mesmo assim', nao: 'Voltar', icone: 'alert',
+  }, mainWin).then((sim) => { perguntandoSaida = false; if (sim) { saindo = true; seguir(); } });
+  return false;
 }
 function installUpdate() {
-  if (!updater || !updateReady || !podeSair()) return;
+  if (!updater || !updateReady || !podeSair(installUpdate)) return;
   flush();
   try { fs.writeFileSync(UPDATING, 'app'); } catch { /* segue sem a marca */ }
   // Silencioso e abre o app de novo depois de instalar.
@@ -387,6 +394,7 @@ const OVERLAY = {
   dark: { color: '#00000000', symbolColor: '#FAFAFA', height: 48 },
 };
 ipcMain.on('win:theme', (e, theme, puro) => {
+  protegida.tema(theme, puro);
   const win = BrowserWindow.fromWebContents(e.sender);
   if (!win || process.platform === 'darwin') return;
   try { win.setTitleBarOverlay(OVERLAY[theme === 'dark' ? 'dark' : 'light']); } catch { /* janela sem overlay */ }
@@ -478,7 +486,7 @@ function createWindow() {
   // página recarregada (restaurar cópia, por exemplo) volta a saber se a memória está alta
   win.webContents.on('did-finish-load', () => { if (memoriaAltaAntes) win.webContents.send('memoria:alta', true); });
   saindo = false;
-  win.on('close', (e) => { if (!podeSair()) e.preventDefault(); });
+  win.on('close', (e) => { if (!podeSair(() => { if (!win.isDestroyed()) win.close(); })) e.preventDefault(); });
   win.on('closed', () => {
     if (mainWin === win) mainWin = null;
     // Fechar o app fecha também o navegador interno.
@@ -554,7 +562,7 @@ setInterval(() => {
 }, 60_000).unref();
 app.on('before-quit', (e) => {
   // a pessoa ainda pode voltar: nada é desligado antes da resposta (quem desliga usa "will-quit")
-  if (!podeSair()) { e.preventDefault(); return; }
+  if (!podeSair(() => app.quit())) { e.preventDefault(); return; }
   flush();
   try { fs.rmSync(MCP_INFO); } catch { /* já removido */ }
   // Atualização pronta instala ao fechar: avisa o servidor MCP para não segurar os arquivos.

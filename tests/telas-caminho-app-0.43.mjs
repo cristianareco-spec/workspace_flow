@@ -82,7 +82,7 @@ try {
   await editor().getByRole('button', { name: 'Fechar janela' }).click(); await espera(700);
 
   /* ---------- a IA de fora: os mesmos endereços, e a tela achada pelo endereço inteiro ---------- */
-  { await responde(1); let r = await ia('ver_telas_do_projeto'); const de = (e) => r.telas?.find((x) => x.endereco === e) ?? {};
+  { await responde(0); let r = await ia('ver_telas_do_projeto'); const de = (e) => r.telas?.find((x) => x.endereco === e) ?? {};
     eq([r.quantas, r.telas?.map((x) => x.endereco)], [5, TODAS], 'a IA vê os mesmos endereços dos cartões, sem o começo');
     eq([r.projeto_no_ar, de('/conta').abre_em, TODAS.filter((x) => de(x).encerra_sessao)], [true, '/entrar', ['/sair']], 'sabe para onde a tela da conta foi (sem o começo) e qual é a tela de sair');
     r = await ia('abrir_tela_no_editor', { tela: '/loja/produtos' }); ok(r.aberta === true && await naTela('/loja/produtos'), 'pelo endereço inteiro, com o começo, a IA acha a tela e abre', [r, await t.dentro('location.pathname').catch(() => '')]);

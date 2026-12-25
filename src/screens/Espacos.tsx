@@ -14,6 +14,7 @@ import { Estado } from '../components/MarcaMotion';
 import { Select } from '../components/Select';
 import { NewSpaceDialog } from './NewSpace';
 import { AvisoLimite, CardBloqueado } from '../components/plano';
+import { perguntar } from '../data/pergunta';
 import { useAssinatura } from '../data/planos';
 import { comEspaco, ESPACOS_GRATIS } from '../data/travas';
 import { importarEspaco } from '../components/TrocaEspaco';
@@ -59,7 +60,7 @@ export default function Espacos() {
                 : <kbd className="busca-tecla" aria-hidden>{atalho('K')}</kbd>}
             </label>
             <button className="btn" aria-label="Nova trilha" title="Nova trilha" onClick={() => comEspaco(ativos, () => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`))}><Icon name="route" /><span className="esp-rot">Nova trilha</span></button>
-            {canEdit(role) && <button className="btn" aria-label="Importar" title="Importar: abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) window.alert(m); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" /><span className="esp-rot">Importar</span></button>}
+            {canEdit(role) && <button className="btn" aria-label="Importar" title="Importar: abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) void perguntar({ aviso: true, titulo: 'Importar espaço', detalhe: m, icone: 'folder' }); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" /><span className="esp-rot">Importar</span></button>}
             {canEdit(role) && <button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Novo espaço</button>}
         </>} />
 
@@ -154,7 +155,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
             <span className="sp-menu float" role="menu">
               <button role="menuitem" onClick={(e) => agir(e, () => archiveSpace(s.id, !s.arquivado))}><Icon name="folder" />{s.arquivado ? 'Desarquivar' : 'Arquivar'}</button>
               {podeReservar && <button role="menuitem" onClick={(e) => agir(e, () => updateSpace(s.id, { reservado: !s.reservado }))} title="Reservado: só você, o Dono e os Admins veem este espaço neste computador"><Icon name="lock" />{s.reservado ? 'Liberar para a equipe' : 'Reservar'}</button>}
-              <button role="menuitem" className="perigo" onClick={(e) => agir(e, () => { if (window.confirm(`Excluir o espaço “${s.name}” deste computador? Não dá para desfazer. Para só tirar da frente, use Arquivar.`)) deleteSpace(s.id); })}><Icon name="trash" />Excluir</button>
+              <button role="menuitem" className="perigo" onClick={(e) => agir(e, () => { void perguntar({ titulo: `Excluir o espaço “${s.name}”?`, detalhe: 'Ele sai deste computador, e não dá para desfazer. Para só tirar da frente, use Arquivar.', botao: 'Excluir', perigo: true, icone: 'trash' }).then((sim) => { if (sim) deleteSpace(s.id); }); })}><Icon name="trash" />Excluir</button>
             </span>
           )}
         </span>

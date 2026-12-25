@@ -2,6 +2,7 @@
 // Uso: npm run build && npx vite preview --port 4173 & node tests/estoque-tela-0.26.mjs
 import { createRequire } from 'node:module';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { aceitarPerguntas } from './apoio/pergunta.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const pacote = { formato: 'trama-espaco', versao: 2, exportadoEm: '2026-12-19T10:00:00Z', space: { id: 'estoque-teste', name: 'Armazém teste', kind: 'Implantação', meta: 'ARMAZEM', sub: '', thumb: [2] },
@@ -15,7 +16,7 @@ const fixture = path.join(dir, 'armazem.trama.json'); fs.writeFileSync(fixture, 
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await (await b.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
-page.on('dialog', (d) => d.accept());
+await aceitarPerguntas(page);
 const st = () => page.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state; });
 await page.goto('http://localhost:4173/');
 const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Importar', exact: true }).click()]); await fc.setFiles(fixture);

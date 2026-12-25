@@ -3,7 +3,7 @@
  * (electron/tools.cjs). As contas e os textos são de data/debug/texto.ts. Vale para qualquer IA: a da conversa do trama e as de fora.
  *
  * O que vale aqui:
- *  - a IA só vê um sistema que a pessoa pôs no Debug, e só depois do "sim" dela numa janela do sistema (electron/agente.cjs);
+ *  - a IA só vê um sistema que a pessoa pôs no Debug, e só depois do "sim" dela numa pergunta protegida (electron/agente.cjs);
  *  - pôr sistema na lista, ligar a API, entrar na conta, mudar a segurança e olhar o que é de verdade é só da pessoa;
  *  - conferir de novo só olha, como na passada. O conserto é uma proposta: quem começa é a pessoa;
  *  - ela recebe a conclusão pronta, sem foto: não precisa abrir página nem procurar onde clicar;
