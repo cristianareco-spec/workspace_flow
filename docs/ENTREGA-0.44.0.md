@@ -55,11 +55,21 @@ consertar por um agente e confere de novo. Tudo só leitura.
 
 ## 3. Como foi provado
 
-Tudo foi rodado em 24 e 25/12/2026. Cada linha diz em que commit.
+Tudo foi rodado em 24 e 25/12/2026. Cada linha diz em que commit. O código final é o `e68b118`. De `24160e9` até ele, só
+mudaram o motor do Debug, o resumo do painel e o aviso do canto, e o que os testa foi refeito inteiro.
 
 | Rodada | Resultado |
 |---|---|
-| Rodadas finais | Entram aqui ao fechar a versão. |
+| Debug na tela e com a IA, no código final | `debug-tela-0.44` (266 conferências) e `debug-ia-0.44` (119): tudo passou. |
+| Motor do Debug no Electron, no código final | A janela e as travas (80), a passada inteira (44), a API (33) e o cofre (23): tudo passou. |
+| O caminho inteiro no app, no código final | `debug-app-0.44`: 60 conferências no Linux, com o app empacotado, e 63 no Windows. Lá há mais o que conferir, porque existe cofre. |
+| Os 44 ataques dos revisores, refeitos | Os 23 de segurança: nada foi apagado, pago, aprovado ou enviado, e nenhuma senha saiu. Dos 21 de acerto, dois acharam o arquivo que voltava para o cofre, contado na parte 4. Consertado, sobra em 0 de 12 e 0 de 6. |
+| Regras, sem tela (126 arquivos), no commit `37db805` | 125 passaram. `novelos-leve-0.41.mjs` é a falha antiga (3 de 206, desde a 0.41.2). As regras que mudaram depois passaram no código final. |
+| App de verdade no Linux (42 arquivos), no código final | Os 42 passaram, um de cada vez. 17 deles abriram o app empacotado (`APP_ASAR`), que é o que vai no instalador. Os outros abrem a pasta do projeto. |
+| Telas no navegador (126 arquivos), no commit `e245511` | 117 passaram com três de cada vez. Os outros nove medem tempo, e foram refeitos sozinhos em `24160e9`: os nove passaram. Dois variam nesta máquina, que ficou mais lenta no meio do trabalho: `frota-tela-0.41` passou em 3 de 4 vezes, e `passeio-quadro-0.42` em 1 de 4. A versão de antes dele não passou em nenhuma de 5. |
+| Terminal e Casa 3D | `terminal-porta-0.43` (12 conferências), `casa-acesso-0.41` (96), `casa-3d-tela-0.41` (29) e `casa-3d-mao-0.41`, em partes: tudo passou. A Casa 3D precisou de mais paciência (`ESPERA`), porque esta máquina desenha o 3D sem placa de vídeo; a versão de antes estoura o mesmo tempo aqui. A parte "leitor" passou no servidor de desenvolvimento: na versão web montada, recarregar dentro de um espaço deixa a página em branco, um defeito antigo contado na entrega da 0.42.1. |
+| Windows de verdade (GitHub), no código final | Passaram os quatro trabalhos: o instalador, a Frota, a atualização e os testes do app (Debug, Telas, Casa e navegador). O Debug deu lá os mesmos números daqui. |
+| Tipos, regras de escrita e montagem | `tsc -b`, `oxlint` nos arquivos tocados, `voz-0.38` (527 arquivos) e a montagem da versão, sem erros. |
 
 **O caminho inteiro no app** está em `tests/debug-app-0.44.mjs`: um projeto deste computador que vai do problema ao conserto
 conferido; uma loja com senha em que a pessoa entra e a caça começa sozinha; a API dela, achada pelo trama; a IA de fora,
@@ -99,8 +109,8 @@ Os três últimos saíram dos ataques dos revisores, refeitos no código pronto:
   escrever, e quem apaga espera o que está a caminho. O ensaio repete os quatro casos em três momentos, num computador lento
   de propósito (`tests/debug-motor-0.44.mjs`).
 - **"Tudo funcionando" com tela faltando.** Com a caça parada no meio, a faixa dizia quantas telas faltavam, e o título do
-  painel dizia que estava tudo certo. Agora ele diz "Sem problema até aqui" e conta o que falta, para a pessoa e para a IA. A
-  tela que pediu para entrar também não conta como vista.
+  painel dizia que estava tudo certo. Agora ele diz "Sem problema até aqui" e conta o que falta. Vale para a pessoa, para a
+  IA e para o aviso do canto. A tela que pediu para entrar também não conta como vista.
 - **Um desenho dado como tela em branco.** O link que abre uma imagem direto no navegador não é mais defeito.
 
 ## 5. A revisão independente
@@ -138,6 +148,8 @@ tela. O "Mapa do sistema" e o leitor de página, que são mais antigos, ganharam
 
 ## 6. Limites, ditos com clareza
 
+- **Ainda não rodou no sistema de uma empresa.** Tudo foi provado com lojas e sites inventados, cheios de armadilhas, e com um
+  projeto deste computador. O primeiro uso num sistema de teste de verdade é a prova que falta.
 - **O que só aparece depois de um clique não entra.** O Debug segue os links. Uma janela que abre num botão, uma etapa que
   só vem depois de preencher um formulário e uma tela que nenhum link abre ficam de fora. O painel diz isso.
 - **Um tamanho só.** Cada tela é vista em 1280 por 800. O celular fica para depois da validação.
