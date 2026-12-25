@@ -189,7 +189,7 @@ igual(apisDe(t1).map((a) => [a.nome, a.saude, a.vezes, a.falhas]), [['GET /api/c
 /* ---------- o aviso no canto, quando a pessoa está em outra parte do trama ---------- */
 { const diz = (site, q) => { const { p } = corre(site, q), t = telasProntas(p, 'maquina'); return avisoDe(p, t); }, m4 = (c) => ({ links: MENU, ...(c === '/pedidos' ? { pedidos: [ped({ status: 500 })] } : {}) });
   igual([diz(() => ({ links: MENU })), diz(() => ({ links: [] })), diz(m4)], [{ texto: 'As 4 telas funcionam.', tom: 'ok' }, { texto: 'A tela funciona.', tom: 'ok' }, { texto: '1 problema em 4 telas.', tom: 'erro' }], 'passada inteira');
-  igual(diz((c) => (c === '/pedidos' ? login() : { links: MENU })), { texto: 'As 3 telas funcionam.', tom: 'ok' }, 'a que pede a entrada não conta como tela que funciona');
+  igual(diz((c) => (c === '/pedidos' ? login() : { links: MENU })), { texto: '3 telas sem problema. 1 tela pede para entrar.', tom: 'ok' }, 'a que pede a entrada não conta como tela que funciona, e ele diz que ela ficou de fora');
   igual(diz(() => ({ links: MENU }), { p: novaPassada({ ...S, limite: 2 }, 1) }), { texto: '2 telas sem problema. Faltam 2 telas.', tom: 'ok' }, 'sobrou tela na fila: não diz que tudo funciona');
   let q1 = 0; igual(diz(() => (++q1 > 2 ? login() : { links: MENU }), { vias: 1 }), { texto: '2 telas sem problema. Parei: o sistema pede para entrar.', tom: 'erro' }, 'a entrada acabou no meio');
   let q2 = 0; igual(diz((c) => (c === '/' && !q2++ ? { links: MENU } : CAIDO), { vias: 1 }), { texto: '1 tela sem problema. Parei: o sistema deixou de responder.', tom: 'erro' }, 'o servidor caiu no meio'); }

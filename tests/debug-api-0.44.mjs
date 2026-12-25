@@ -2,7 +2,7 @@
 // Uso: node --experimental-strip-types --no-warnings tests/debug-api-0.44.mjs
 import { achadosApi, andarApi, conferidoApi } from '../src/data/debug/api.ts';
 import { basesDe, chamadaDe, enderecoDa, lerDescricao, ligar, MAX_CHAMADAS, porqueNao, soltar } from '../src/data/debug/descricao.ts';
-import { contasApi, juntarApis, limitesDe, problemas, resumoDe, telasProntas, vistosDe } from '../src/data/debug/saude.ts';
+import { avisoDe, contasApi, juntarApis, limitesDe, problemas, resumoDe, telasProntas, vistosDe } from '../src/data/debug/saude.ts';
 import { acharApi, alvosIA, apiIA, conferidoApiIA, pedidoConserto, problemasIA, sistemaIA } from '../src/data/debug/texto.ts';
 import { andar } from '../src/data/debug/andar.ts';
 import { novaPassada } from '../src/data/debug/passada.ts';
@@ -187,7 +187,8 @@ igual(juntarApis(telas, null).map((x) => x.nome), ['GET /api/clientes/:id', 'GET
   igual(contasApi(linhas), { boa: 2, atencao: 1, quebrada: 1, grava: 2, acao: 2, falta: 0, fila: 1 }, 'as contas'); }
 { const limpa = telasProntas(await andar(async (u) => prova(u), novaPassada(S, 1), { vias: 1, pausa: 0, vale: () => true }, () => undefined), 'teste'), r = resumoDe(p, limpa, lig); sim(!/Tudo funcionando/.test(r.titulo) && /API/.test(r.titulo), `com a API quebrada, o resumo não diz que está tudo certo: ${r.titulo}`); sim(resumoDe(p, limpa, null).titulo === 'Tudo funcionando', 'e sem problema, diz');
   const so = (nome) => ({ ...lig, conferida: undefined, chamadas: lig.chamadas.filter((c) => nome.includes(c.nome)), respostas: { [C]: lig.respostas[C] } }), outras = juntarApis(limpa, { ...lig, respostas: { [C]: lig.respostas[C] } }).filter((x) => x.resta).map((x) => x.nome), meia = resumoDe(p, limpa, so([C, ...outras]));
-  igual([outras.length > 1, meia.titulo, meia.linhas.at(-1), resumoDe(p, limpa, so([C, outras[0]])).linhas.at(-1), resumoDe(p, limpa, so([C])).titulo], [true, 'Sem problema até aqui', `Faltam ${outras.length} chamadas da API.`, 'Falta 1 chamada da API.', 'Tudo funcionando'], 'a conferência da API que parou no meio também é só até aqui'); }
+  igual([outras.length > 1, meia.titulo, meia.linhas.at(-1), resumoDe(p, limpa, so([C, outras[0]])).linhas.at(-1), resumoDe(p, limpa, so([C])).titulo], [true, 'Sem problema até aqui', `Faltam ${outras.length} chamadas da API.`, 'Falta 1 chamada da API.', 'Tudo funcionando'], 'a conferência da API que parou no meio também é só até aqui');
+  igual([avisoDe(p, limpa, so([C, ...outras])).texto, avisoDe(p, limpa, so([C])).texto], [`1 tela e 1 chamada da API sem problema. Faltam ${outras.length} chamadas da API.`, 'Tudo funciona: 1 tela e 1 chamada da API.'], 'e o aviso do canto diz o mesmo'); }
 
 /* ---------- trocar o endereço sem ler o arquivo de novo ---------- */
 { const outra = ligar(soltar(api), 'https://api-hml.loja.test/v2', 'x'); igual([outra.chamadas[2].nome, outra.chamadas[2].caminho, outra.titulo, Object.keys(outra.respostas).length], ['GET /v2/clientes/:clienteId', '/v2/clientes/{clienteId}', 'API da Loja', 0], 'a mesma descrição, em outro endereço');

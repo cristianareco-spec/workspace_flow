@@ -10,7 +10,7 @@ let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 async function abrir(modelo, { viewport: final, ...op } = {}) {
-  const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', ...op }); p.setDefaultTimeout(15000);
+  const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', ...op }); p.setDefaultTimeout(+process.env.ESPERA || 15000);
   p.on('pageerror', (e) => erros.push('erro na página: ' + e)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) erros.push('console: ' + m.text().slice(0, 300)); });
   await p.goto(base + '/'); await p.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await p.getByRole('button', { name: 'Começar em branco' }).click(); await p.waitForTimeout(700);
   await p.locator('.react-flow__pane').click({ button: 'right', position: { x: 500, y: 300 } }); await p.getByText('Criar aqui…').first().click(); await p.getByRole('option', { name: /^Projeto de casa\./ }).first().click(); await p.waitForTimeout(500);
