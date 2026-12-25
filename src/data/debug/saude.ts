@@ -141,7 +141,7 @@ export function conferido(p: Prova): string[] {
   l.push(`${bot || cam ? `${[bot && n(bot, 'botão', 'botões'), cam && n(cam, 'campo', 'campos')].filter(Boolean).join(' e ')} no lugar, e nada` : 'Nada'} cortado nem por cima de outro.`);
   if (o.molduras) l.push(o.molduras === 1 ? 'Um pedaço dela é outra página, e não foi olhado.' : `${o.molduras} pedaços dela são outras páginas, e não foram olhados.`); if (o.cortado) l.push('A página é grande demais: só o começo dela foi olhado.'); return l;
 }
-export type Resumo = { titulo: string; linhas: string[]; /** A tela por onde começar. Quando o pior é de uma chamada que nenhuma tela mostra, `api` é ela, e `chave` fica vazia. */ comece?: { chave: string; nome: string; porque: string; api?: string } };
+export type Resumo = { titulo: string; linhas: string[]; /** Nenhum problema no que foi visto. */ limpo?: true; /** A tela por onde começar. Quando o pior é de uma chamada que nenhuma tela mostra, `api` é ela, e `chave` fica vazia. */ comece?: { chave: string; nome: string; porque: string; api?: string } };
 /** O resumo do próprio trama, sem IA. `limites`: o que esta passada não viu, dito com todas as letras. */
 export function resumoDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | null): Resumo {
   const c = contas(telas), pr = problemas(telas, api).filter((x) => x.achado.peso !== 'dica'), daApi = pr.filter((x) => x.soApi).length, feitas = c.boa + c.atencao + c.quebrada, linhas: string[] = [];
@@ -155,8 +155,12 @@ export function resumoDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | null
   if (feitasApi) linhas.push(`Conferi ${n(feitasApi, 'chamada', 'chamadas')} da API${daApi ? `: ${n(daApi, 'problema que nenhuma tela mostra', 'problemas que nenhuma tela mostra')}` : k.atencao + k.quebrada ? ': os problemas dela já aparecem nas telas' : ' e não achei problema'}.`);
   const novos = pr.filter((x) => x.novo).length, ainda = new Set(telas.flatMap((t) => t.achados.flatMap((a) => a.itens.map((i) => i.marca)))), resolvidos = new Set(telas.flatMap((t) => t.sumiu).filter((x) => !x.split('\n').some((y) => ainda.has(y)))).size + Object.values(api?.respostas ?? {}).reduce((s, r) => s + (r.resolvidos?.length ?? 0), 0);
   if (novos || resolvidos) linhas.push(`Desde a passada anterior: ${[resolvidos && n(resolvidos, 'resolvido', 'resolvidos'), novos && n(novos, 'novo', 'novos')].filter(Boolean).join(' e ')}.`);
+  // o que ficou sem ver: dizer "tudo funcionando" com isso de fora enganaria
+  const fila = naFila(p), resta = feitasApi ? juntarApis(telas, api).filter((x) => x.resta).length : 0, porta = telas.filter((t) => t.saude === 'entrada').length, limpo = feitas > 0 && !c.quebrada && !c.atencao && !daApi;
+  if (porta) linhas.push(`${n(porta, 'tela pede', 'telas pedem')} para entrar.`);
+  if (fila || resta) linhas.push(`${fila + resta === 1 ? 'Falta' : 'Faltam'} ${[fila && n(fila, 'tela', 'telas'), resta && n(resta, 'chamada da API', 'chamadas da API')].filter(Boolean).join(' e ')}.`);
   const pior = pr[0], onde = pior && !pior.soApi && telas.find((t) => t.chave === pior.telas[0]);
-  return { titulo: !feitas ? 'Nenhuma tela aberta ainda' : c.quebrada ? n(c.quebrada, 'tela quebrada', 'telas quebradas') : c.atencao ? n(c.atencao, 'tela pede atenção', 'telas pedem atenção') : daApi ? n(daApi, 'problema na API', 'problemas na API') : 'Tudo funcionando', linhas, ...(onde ? { comece: { chave: onde.chave, nome: onde.nome, porque: pior.achado.titulo } } : pior?.soApi ? { comece: { chave: '', nome: pior.api!, porque: pior.achado.titulo, api: pior.api } } : {}) };
+  return { titulo: !feitas ? 'Nenhuma tela aberta ainda' : c.quebrada ? n(c.quebrada, 'tela quebrada', 'telas quebradas') : c.atencao ? n(c.atencao, 'tela pede atenção', 'telas pedem atenção') : daApi ? n(daApi, 'problema na API', 'problemas na API') : fila || resta || porta ? 'Sem problema até aqui' : 'Tudo funcionando', linhas, ...(limpo ? { limpo } : {}), ...(onde ? { comece: { chave: onde.chave, nome: onde.nome, porque: pior.achado.titulo } } : pior?.soApi ? { comece: { chave: '', nome: pior.api!, porque: pior.achado.titulo, api: pior.api } } : {}) };
 }
 /** O aviso no canto, para quem está em outra parte do trama. Só diz que tudo funciona quando tudo foi visto. */
 export function avisoDe(p: Passada, telas: TelaPronta[], api?: ApiLigada | null): { texto: string; tom: 'ok' | 'erro' } {

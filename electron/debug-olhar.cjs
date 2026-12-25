@@ -148,7 +148,7 @@ function olhar(o) {
 
   /* ---------- tela em branco, tela de erro, tela que não termina de carregar ---------- */
   const temForma = todos('img,canvas,svg,video,iframe,frame,input,select,textarea,button,object,embed').some((el) => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && aVista(el); });
-  const vazia = letras < 2 && !temForma && !/pdf/.test(document.contentType);
+  const vazia = letras < 2 && !temForma && /html/.test(document.contentType); // um PDF ou um desenho aberto direto não é uma tela
   // a página que mora dentro desta não é olhada por aqui: quando é do sistema, ela vira uma tela à parte. A prova diz quantas há
   const molduras = todos('iframe,frame').filter((f) => { const r = f.getBoundingClientRect(); return f.tagName === 'FRAME' || (r.width > 120 && r.height > 80 && aVista(f)); }).length;
   let erroNaTela = null;

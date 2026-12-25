@@ -16,7 +16,7 @@ let n = 0; const erros = [];
 const igual = (a, b, m) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) erros.push(`${m}: veio ${JSON.stringify(a)}, esperado ${JSON.stringify(b)}`); };
 const filho = spawn(req('electron'), [path.join(aqui, 'apoio', 'debug-motor.cjs'), '--no-sandbox', `--user-data-dir=${path.join(tmp, 'perfil')}`, `--dados=${path.join(tmp, 'dados')}`, `--saida=${saida}`], { stdio: ['ignore', 'ignore', 'pipe'] });
 let disse = ''; filho.stderr.on('data', (d) => { disse = (disse + d).slice(-4000); });
-const prazo = setTimeout(() => filho.kill(), 200_000), codigo = await new Promise((ok) => filho.on('exit', ok)); clearTimeout(prazo);
+const prazo = setTimeout(() => filho.kill(), 400_000), codigo = await new Promise((ok) => filho.on('exit', ok)); clearTimeout(prazo);
 if (!fs.existsSync(saida)) { console.error(`O motor do Debug não respondeu (saída ${codigo}).\n${disse}`); process.exit(1); }
 const o = JSON.parse(fs.readFileSync(saida, 'utf8')), marcasNoDisco = req('./apoio/marcas-no-disco.cjs');
 // com o app fechado ninguém segura arquivo nenhum: o que o disco guarda aparece inteiro, no Windows também
@@ -43,6 +43,16 @@ igual([o.semLembrar, o.lembrou, o.reaberto], [false, true, [['loja', true, true]
 igual([o.voltou.titulo, o.voltou.senha, o.voltouAba, JSON.parse(o.local)], ['Clientes', false, false, ['escuro', 'Painel · Loja']], 'o trama fechou e abriu: ela continua dentro, com o que a aba e o navegador guardavam');
 igual([o.saiuDisco, o.saiu.senha], [false, true], 'sair apaga a entrada da memória e do cofre');
 igual([o.memoria, o.apagou, o.esvaziou], [[['chave.bin', 'sistemas.bin'], '{"ok":1}'], [['porta', 'prod', 'casa', 'fingida'], 'NÃO: Este sistema não está mais na lista.'], [[], []]], 'só na memória tira do disco; apagar um não mexe nos outros; apagar tudo não deixa nada');
+
+/* ---------- a pessoa muda de ideia no meio da caça: na hora, um instante depois (a entrada já lida), e com a foto sendo gravada ---------- */
+{ const FOTOS = ['f-meio/*.bin', 'f-meio/m-*.bin'], ANTES = [false, ['entrada-meio.bin', ...FOTOS, 'r-meio.bin']], m = o.meio ?? {};
+  igual(m.lentos, [true, true, true], 'o computador do ensaio foi lento nos três pontos: ler a entrada, esquecer e gravar a foto');
+  for (const e of [0, 120, 'foto']) {
+    igual(m[`tirar ${e}`], [ANTES, []], `tirar da lista no meio da caça (${e}): não sobra arquivo nenhum do sistema`);
+    igual(m[`sair ${e}`], [ANTES, [...FOTOS, 'r-meio.bin'], true], `sair da conta no meio da caça (${e}): a entrada não volta para o cofre, nem para a visita seguinte`);
+    igual(m[`esquecer ${e}`], [ANTES, [...FOTOS, 'r-meio.bin'], false], `parar de lembrar no meio da caça (${e}): a entrada sai do cofre, e continua só na memória até fechar`);
+    igual(m[`tudo ${e}`], [ANTES, []], `apagar tudo no meio da caça (${e}): não sobra arquivo nenhum do sistema`);
+  } }
 
 /* ---------- o endereço que leva a outro, a porta trocada, a pasta, a entrada em dois passos ---------- */
 igual(o.leva, [true, [200, 'www/'], [200, 'www/clientes'], [200, 'www/'], [200, 'www/pedidos'], [200, 'www/'], [200, 'www/'], [200, 'www/clientes'], true, true], 'o endereço leva para www: a primeira visita aprende, e conferir de novo, continuar e abrir o app outra vez já vão direto para lá');

@@ -16,7 +16,9 @@ app.whenReady().then(async () => {
   try {
     const casa = new BrowserWindow({ show: false, width: 900, height: 700, webPreferences: { webviewTag: true } }); await casa.loadURL('data:text/html,<body></body>');
     /** Um trama aberto: outra chamada é o trama fechado e aberto de novo, com a mesma pasta de dados. */
-    const abre = () => { const h = {}; D.setup({ getMain: () => casa, DATA, electron: { ...electron, safeStorage: chaveiro, ipcMain: { handle: (n, f) => { h[n] = f; } } } }); const chama = async (n, ...a) => structuredClone(await h[`debug:${n}`]({ sender: casa.webContents }, ...a)); chama.de = (sender, n, ...a) => h[`debug:${n}`]({ sender }, ...a); return chama; };
+    // a janela da visita avisa na hora em que fotografa: é nesse meio que a pessoa muda de ideia, nos ensaios "no meio da caça"
+    let naFoto = null; const Janela = function (op) { const w = new BrowserWindow(op), d = w.webContents.debugger, m = d.sendCommand.bind(d); d.sendCommand = (c, ...a) => { if (c === 'Page.captureScreenshot') { const f = naFoto; naFoto = null; f?.(); } return m(c, ...a); }; return w; };
+    const abre = () => { const h = {}; D.setup({ getMain: () => casa, DATA, electron: { ...electron, BrowserWindow: Janela, safeStorage: chaveiro, ipcMain: { handle: (n, f) => { h[n] = f; } } } }); const chama = async (n, ...a) => structuredClone(await h[`debug:${n}`]({ sender: casa.webContents }, ...a)); chama.de = (sender, n, ...a) => h[`debug:${n}`]({ sender }, ...a); return chama; };
     const tenta = async (f) => { try { return await f(); } catch (e) { return `NÃO: ${e.message}`; } };
     /** A pessoa abre a página de entrada numa sessão, faz o que tem de fazer, e a página fica aberta. */
     const pagina = async (particao, url) => {
@@ -78,6 +80,26 @@ app.whenReady().then(async () => {
     await t('guardar', { id: 'casa', url: s.url, root: '/projeto' }); o.casa = (await t('entrada', 'casa')).particao; o.casaDeFora = (await t('guardar', { id: 'fingida', url: 'https://app.exemplo.test', root: '/projeto' }), (await t('entrada', 'fingida')).particao);
     /* só na memória, apagar um, apagar tudo */
     await t('config', { guardar: 'memoria', fotos: true }); o.memoria = [arquivos(), await t('resultado', 'loja')]; await t('apagar', 'loja'); o.apagou = [(await t('estado')).sistemas.map((x) => x.id), await tenta(() => t('resultado', 'loja'))]; await t('esvaziar'); o.esvaziou = [arquivos(), (await t('estado')).sistemas];
+    /* a pessoa muda de ideia no meio da caça: a gravação que já estava a caminho não põe a entrada de volta, nem no disco nem na memória */
+    {
+      const sis = { id: 'meio', nome: 'Meio', url: s.url, ambiente: 'teste', lembrar: true }, ses = session.fromPartition('trama-debug-meio'), le = ses.cookies.get.bind(ses.cookies), dele = () => arquivos().filter((x) => /meio/.test(x)).map((x) => x.replace(/[0-9a-f]{24}/, '*'));
+      // um computador lento: ler a entrada demora, o navegador esquecer demora, e gravar a primeira foto demora
+      const limpa = ses.clearStorageData.bind(ses), fsp = fs.promises, grava = fsp.writeFile.bind(fsp); let naGravacao = null, lentos = [0, 0, 0];
+      ses.cookies.get = async (q) => { const l = await le(q); lentos[0]++; await dorme(300); return l; }; ses.clearStorageData = async (...x) => { lentos[1]++; await dorme(150); return limpa(...x); };
+      fsp.writeFile = async (onde, ...x) => { if (naGravacao && /f-meio/.test(String(onde))) { const f = naGravacao; naGravacao = null; lentos[2]++; f(); await dorme(500); } return grava(onde, ...x); };
+      const decisoes = { tirar: () => t('apagar', 'meio'), sair: () => t('sair', 'meio'), esquecer: () => t('guardar', { ...sis, lembrar: false }), tudo: () => t('esvaziar') };
+      o.meio = {}; for (const [nome, decide] of Object.entries(decisoes)) for (const espera of [0, 120, 'foto']) {
+        await t('guardar', sis); await ses.cookies.set({ url: s.url, name: 'sessao', value: '1' }); const pm = await pagina('trama-debug-meio', `${s.url}/`); await pm.faz(`sessionStorage.setItem('ficha', 'ok'); 1`); await t('entrou', 'meio', pm.id); pm.wc.close();
+        v = await t('comecar', 'meio'); const a = await t('visitar', v.vez, `${s.url}/aba`, { primeira: true }); await t('resultado-guardar', 'meio', '{"ok":1}', [a.foto]); const antes = [a.olhar.senha, dele()];
+        // a tela faz assim: para a caça, guarda o que já achou sem esperar, e pede o que a pessoa decidiu
+        const decidiu = new Promise((ok) => { const agora = () => { void t('parar', v.vez); const g = t('resultado-guardar', 'meio', '{"ok":2}', [a.foto]).catch(() => null); setTimeout(() => ok(Promise.all([g, decide()])), espera === 120 ? 120 : 0); }; if (espera === 'foto') naGravacao = agora; else naFoto = agora; });
+        await t('visitar', v.vez, `${s.url}/aba`).catch(() => null); await decidiu; await dorme(900); const ficou = dele();
+        if (nome === 'tirar' || nome === 'tudo') { o.meio[`${nome} ${espera}`] = [antes, ficou]; continue; }
+        v = await t('comecar', 'meio'); const b = await t('visitar', v.vez, `${s.url}/aba`, { primeira: true, foto: false }); await t('parar', v.vez); o.meio[`${nome} ${espera}`] = [antes, ficou, b.olhar.senha];
+        await t('apagar', 'meio');
+      }
+      ses.cookies.get = le; ses.clearStorageData = limpa; fsp.writeFile = grava; await t('esvaziar'); o.meio.lentos = lentos.map((x) => x > 0);
+    }
     /* o que a tela promete sobre o disco, num projeto deste computador: a entrada, o que a aba guarda, a página e a resposta da API */
     {
       const h = require('node:http').createServer((q, r) => { const api = q.url.startsWith('/api/'); r.writeHead(200, { 'content-type': api ? 'application/json' : 'text/html; charset=utf-8', 'cache-control': 'private, max-age=600', ...(api || q.url === '/vazia' ? {} : { 'set-cookie': 'sessao=MARCA-ENTRADA-4410; Path=/; Max-Age=86400; HttpOnly' }) }); r.end(api ? '[{"id":1,"nome":"MARCA-RESPOSTA-9182"}]' : q.url === '/vazia' ? '<title>Vazia</title>' : '<title>Painel</title><h1>Painel</h1><p>MARCA-PAGINA-7731, com texto que basta.</p><script>localStorage.setItem("ficha", "MARCA-ABA-5521"); fetch("/api/clientes").then((x) => x.json()).then((x) => { document.title = x.length; })</script>'); });

@@ -62,7 +62,7 @@ function Geral({ s, c, telas, linhas, agora, ver, verApi, consertar, proposta, l
     {/* numa janela baixa, o alto e a lista rolam juntos: o alto sozinho tomava quase tudo */}
     <div className="dg-rola">
     <header className="dg-painel-hd">
-      {cacando ? <Titulo n={2} grande tom="ia" marca={<Bicho size={22} vivo />}>Caçando problemas</Titulo> : <Titulo n={2} grande {...MARCA_SAUDE[nada ? (passada.fim === 'entrar' ? 'entrada' : passada.fim === 'caiu' ? 'quebrada' : 'fila') : r.titulo === 'Tudo funcionando' ? 'boa' : pior === 'boa' ? 'atencao' : pior]}>{r.titulo}</Titulo>}
+      {cacando ? <Titulo n={2} grande tom="ia" marca={<Bicho size={22} vivo />}>Caçando problemas</Titulo> : <Titulo n={2} grande {...MARCA_SAUDE[nada ? (passada.fim === 'entrar' ? 'entrada' : passada.fim === 'caiu' ? 'quebrada' : 'fila') : r.limpo ? 'boa' : pior === 'boa' ? 'atencao' : pior]}>{r.titulo}</Titulo>}
       {vistas > 0 && !nada && <BarraSaude c={contas(telas)} />}
       {!cacando && r.linhas.filter((_, i) => i > 0 || nada || !graves.length).map((l) => <p key={l}>{l}</p>)}
       {!cacando && r.comece && <button className="dg-comece" onClick={() => (r.comece!.api ? verApi(r.comece!.api) : ver(r.comece!.chave))}><span className="rot"><Icon name="flag" size={13} />Comece por</span><b>{r.comece.nome}</b><span>{r.comece.porque}</span><Icon name="chev-r" size={15} /></button>}

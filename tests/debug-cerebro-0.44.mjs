@@ -161,6 +161,13 @@ igual(apisDe(t1).map((a) => [a.nome, a.saude, a.vezes, a.falhas]), [['GET /api/c
 { const { p } = corre((c) => (c === '/pedidos' ? login() : { links: MENU })), k = `${C}/pedidos`; igual(telasProntas(p, 'teste').find((t) => t.chave === k).saude, 'entrada', 'só esta pede a entrada'); igual(telasProntas(refez(p, k, prova({ url: k, foi: k, titulo: 'Pedidos' })), 'teste').find((t) => t.chave === k).saude, 'boa', 'a pessoa entrou e conferiu de novo: a tela deixa de pedir a entrada'); }
 { const { p } = corre(() => ({ falhou: 'ERR_CONNECTION_REFUSED', olhar: undefined, foi: undefined })), tp = telasProntas(p, 'teste'), r = resumoDe(p, tp); igual([r.titulo, /no ar/.test(r.linhas[0]), r.comece], ['O sistema não respondeu', true, undefined], 'nada respondeu: o problema é o sistema fora do ar, e não uma tela quebrada'); }
 
+// parou no meio: o que foi visto está bom, e o resto ninguém viu. "Tudo funcionando" enganaria a pessoa, e a IA também
+{ const metade = () => ({ p: novaPassada({ ...S, limite: 2 }, 1) }), le = (site, q) => { const { p } = corre(site, q), r = resumoDe(p, telasProntas(p, 'teste')); return [r.titulo, r.linhas, !!r.limpo]; }, BOAS = (n) => `Abri ${n} telas e não achei problema. Todas abrem, respondem e aparecem inteiras.`;
+  igual(le(() => ({ links: MENU }), metade()), ['Sem problema até aqui', [BOAS(2), 'Faltam 2 telas.'], true], 'sobrou tela sem abrir: o resumo diz que é só até aqui, e quantas faltam');
+  igual(le(() => ({ links: MENU })), ['Tudo funcionando', [BOAS(4)], true], 'e só com tudo visto diz que tudo funciona');
+  igual(le((c) => ({ links: MENU, ...(c === '/' ? { pedidos: [ped({ status: 500 })] } : {}) }), metade()), ['1 tela quebrada', ['Abri 2 telas: 1 boa e 1 quebrada.', 'Faltam 2 telas.'], false], 'com problema, também conta o que falta');
+  igual(le((c) => (c === '/pedidos' ? login() : { links: MENU })), ['Sem problema até aqui', [BOAS(3), '1 tela pede para entrar.'], true], 'a tela que pediu para entrar não foi vista: não vale como tudo'); }
+
 /* ---------- o que mudou ---------- */
 { const antes = paraComparar(t1, 5); const q = refez(refez(passada, `${C}/pedidos`, prova({ url: `${C}/pedidos`, foi: `${C}/pedidos`, titulo: 'Pedidos', links: MENU, olhar: olhar({ cortados: [{ t: 'Menu comprido', lado: 'direita', ...cx }] }) })), `${C}/ajuda`, prova({ url: `${C}/ajuda`, foi: `${C}/ajuda`, titulo: 'Ajuda', links: MENU, erros: [queixa('TypeError: novo')] }));
   const t2 = telasProntas(q, 'maquina', antes), v = (r) => t2.find((t) => t.chave === `${C}${r}`); igual([v('/pedidos').resolvidos, v('/pedidos').novos, v('/ajuda').novos.length, v('/ajuda').resolvidos, v('/clientes').novos, v('/clientes').resolvidos], [['Erro no programa da tela'], [], 1, [], [], []], 'resolvido, novo e o que continua igual');

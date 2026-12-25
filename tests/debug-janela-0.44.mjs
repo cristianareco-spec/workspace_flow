@@ -105,6 +105,7 @@ igual([c['/componente'].olhar.vazia, c['/componente'].olhar.estranhos.map((x) =>
 igual([c['/quadros'].olhar.vazia, c['/quadros'].links.map((l) => new URL(l.href).pathname).filter((x) => /pedidos|relatorios|quadros|clientes$/.test(x)).sort()], [false, ['/clientes', '/pedidos', '/quadros/menu', '/relatorios']], 'a tela dividida em quadros leva às de dentro, e aos links delas');
 igual([c['/moldura'].olhar.vazia, c['/moldura'].olhar.molduras, c['/moldura'].links.some((l) => l.nome === 'Clientes' && l.href.endsWith('/clientes'))], [false, 1, true], 'a página dentro de outra vira uma tela para olhar, e a prova diz que há uma');
 igual([c['/recibo'].olhar.vazia, sobras(c['/recibo'])], [false, []], 'um PDF aberto no navegador não é uma tela em branco');
+igual([c['/selo'].olhar.vazia, sobras(c['/selo'])], [false, []], 'um desenho aberto direto no navegador também não');
 for (const p of ['/metas', '/situacoes', '/dificil-2']) igual(sobras(c[p]), [], `${p}: barra de progresso, situação numa tabela, "ler mais", carrossel e letreiro não são problema`);
 certo(vazio(c['/clientes/2'].erros) && c['/clientes/2'].status === 200, 'depois de tudo isso, a janela segue visitando');
 

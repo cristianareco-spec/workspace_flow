@@ -9,7 +9,7 @@ const SAIDA = arg('saida'), FOTOS = arg('fotos'), SO = arg('so').split(',').filt
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP *.amplitude.com 127.0.0.1, MAP *.hotjar.com 127.0.0.1');
 
 const VISITAS = ['/', '/clientes', '/clientes/1', '/pedidos', '/relatorios', '/produtos', '/lenta', '/cortado', '/sobreposto', '/larga', '/perfil', '/config', '/sem-nome', '/dificil', '/nao-existe', '/vazia', '/carregando', '/promessa', '/letra', '/letra-falta', '/sem-permissao', '/trocado', '/grava', '/cors', '/janelas', '/baixar', '/para-fora', '/foge', '/sai-no-fundo', '/foge-por-dentro', '/trava', '/depois-da-trava',
-  '/barulho', '/parada', '/programa-grande', '/vencida', '/volta-uma-vez', '/volta-sempre', '/sob-demanda', '/monta-depois', '/chat-mudo', '/ao-vivo', '/sem-resposta', '/componente', '/quadros', '/moldura', '/recibo', '/metas', '/situacoes', '/dificil-2', '/medida', '/clientes/2'].filter((p) => !SO.length || SO.includes(p));
+  '/barulho', '/parada', '/programa-grande', '/vencida', '/volta-uma-vez', '/volta-sempre', '/sob-demanda', '/monta-depois', '/chat-mudo', '/ao-vivo', '/sem-resposta', '/componente', '/quadros', '/moldura', '/recibo', '/selo', '/metas', '/situacoes', '/dificil-2', '/medida', '/clientes/2'].filter((p) => !SO.length || SO.includes(p));
 
 app.whenReady().then(async () => {
   const o = { casos: {}, viu: [] }; let s, ult = Date.now(), preso = 0;

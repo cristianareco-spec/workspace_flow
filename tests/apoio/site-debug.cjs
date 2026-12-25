@@ -144,6 +144,7 @@ async function sobe({ porteiro = '', imita = false } = {}) {
     }
     if (u.pathname === '/chat-mudo') return html(200, pag('Suporte', '<p>Fale com a gente pelo chat.</p>', '', `<script async src="${urlFora}/nunca.js"></script>`));
     if (u.pathname === '/medida') return html(200, pag('Vitrine medida', '<p id="m">…</p>', `amplitude.init(); document.getElementById('m').textContent = 'Promoção da semana, com tudo pela metade do preço.';`, `<script src="http://cdn.amplitude.com:${externo.address().port}/libs/amplitude.js"></script>`));
+    if (u.pathname === '/selo') { r.writeHead(200, { 'content-type': 'image/svg+xml' }); return r.end('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="teal"/></svg>'); }
     if (u.pathname === '/recibo') { r.writeHead(200, { 'content-type': 'application/pdf' }); return r.end(PDF); }
     if (!dentro) return u.pathname.startsWith('/api/') ? json(401, { erro: 'entre' }) : html(302, '', { location: `/entrar?volta=${encodeURIComponent(u.pathname)}` });
     if (u.pathname === '/letra.woff2') { r.writeHead(200, { 'content-type': 'font/woff2' }); return r.end(fs.readFileSync(LETRA_CASA)); }

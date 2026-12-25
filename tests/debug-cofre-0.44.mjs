@@ -48,6 +48,13 @@ const SEGREDO = 'Ana Souza comprou 3 tênis';
   await c.apagar('f-loja/'); await c.apagar('r-loja'); await c.apagar('nao-tem'); igual([arquivos(d), await c.ler('r-loja')], [['chave.bin', 'f-outra/a.bin'], null], 'apagar um sistema não mexe no outro');
   const chave = fs.readFileSync(path.join(d, 'chave.bin')); await c.esvaziar(); igual([fs.existsSync(d), await c.ler('f-outra/a')], [false, null], 'apagar tudo leva até a chave'); await c.gravar('r-x', { x: 1 }); igual([await c.lerJson('r-x'), chave.equals(fs.readFileSync(path.join(d, 'chave.bin')))], [{ x: 1 }, false], 'e o próximo uso sorteia outra'); }
 
+/* ---------- apagar enquanto se grava ---------- */
+{ const d = novo(), c = cofreDe({ pasta: d, os: so() }), foto = Buffer.alloc(3_000_000, 7); await c.gravar('f-loja/velha', foto); await c.gravar('f-loja2/outra', foto);
+  const indo = Promise.allSettled([c.gravar('f-loja/m-nova', foto), c.gravar('f-loja/nova', foto), c.gravar('f-loja2/nova', foto)]); await c.apagar('f-loja/'); const foi = (await indo).map((x) => x.status); await new Promise((r) => setTimeout(r, 60));
+  igual([foi, arquivos(d), await c.ler('f-loja/nova')], [Array(3).fill('fulfilled'), ['chave.bin', 'f-loja2/nova.bin', 'f-loja2/outra.bin'], null], 'apagar a pasta espera a foto que estava a caminho, e leva ela junto; a pasta de nome parecido fica');
+  const vem = Promise.allSettled([c.gravar('f-loja/fica', foto), c.gravar('f-loja/sobra', foto)]); await c.limpar('f-loja', ['fica']); await vem; await new Promise((r) => setTimeout(r, 60));
+  igual(arquivos(d), ['chave.bin', 'f-loja/fica.bin', 'f-loja2/nova.bin', 'f-loja2/outra.bin'], 'limpar também espera: a foto que ninguém usa não chega depois da limpeza'); }
+
 /* ---------- nomes ---------- */
 { const c = cofreDe({ pasta: novo(), os: so() }); let barrou = 0; for (const nome of ['../fora', 'a/../b', '/etc/x', 'a/b/c', '', 'a\\b', 'C:x', '.x', 'a b']) try { await c.gravar(nome, {}); } catch { barrou++; } igual(barrou, 9, 'nome que sairia da pasta do cofre não passa'); }
 

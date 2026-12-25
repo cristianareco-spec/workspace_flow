@@ -59,6 +59,8 @@ function setup({ getMain, DATA, electron = require('electron') }) {
   let sistemas = null; const guardado = new Map(), prontas = new Map(), corridas = new Map(), porteiros = new Map(), tentou = new Map();
   /** Com que cabeçalhos as telas pedem os dados: por sistema, e em cada um por endereço. Só aqui, na memória. `viu`: quando foi a última tela. */
   const fichas = new Map(), viu = new Map();
+  /** A conta que vale em cada sistema. Sair troca esta marca: o que começou com a conta de antes percebe, e não grava mais. */
+  const contas = new Map();
   /** A leitura da descrição que vale em cada sistema: outra leitura, ou a folha fechada, faz a de antes parar. */
   const lendo = new Map();
   const carregar = async () => {
@@ -85,7 +87,13 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     }
     return { ses, p, pronta: prontas.get(p) ?? Promise.resolve() };
   }
-  async function lembrar(s, ses) { const g = guardado.get(s.id); await cofre.gravar(`entrada-${s.id}`, { origem: g?.origem ?? '', sessao: g?.sessao ?? {}, local: g?.local ?? {}, fichas: Object.fromEntries([...(fichas.get(s.id) ?? [])].slice(0, 20)), cookies: (await ses.cookies.get({})).slice(0, 400) }); }
+  async function lembrar(s, ses) {
+    const conta = contas.get(s.id), cookies = (await ses.cookies.get({})).slice(0, 400);
+    // ler leva um tempo. Se no meio a pessoa saiu da conta, tirou o sistema da lista ou pediu para não lembrar, nada é gravado
+    if (conta !== contas.get(s.id) || !sistemas.some((x) => x.id === s.id && x.lembrar)) return;
+    const g = guardado.get(s.id), f = [...(fichas.get(s.id) ?? [])].slice(0, 20); if (!g && !f.length && !cookies.length) { await cofre.apagar(`entrada-${s.id}`); return; }
+    await cofre.gravar(`entrada-${s.id}`, { origem: g?.origem ?? '', sessao: g?.sessao ?? {}, local: g?.local ?? {}, fichas: Object.fromEntries(f), cookies });
+  }
   async function repor(s, ses) {
     const e = await cofre.lerJson(`entrada-${s.id}`); if (!e) return; const agora = Date.now() / 1000;
     for (const c of Array.isArray(e.cookies) ? e.cookies : []) { if (c.expirationDate && c.expirationDate < agora) continue; const { hostOnly, session: _s, domain, ...r } = c; await ses.cookies.set({ ...r, url: `${c.secure ? 'https' : 'http'}://${String(domain).replace(/^\./, '')}${c.path || '/'}`, ...(hostOnly ? {} : { domain }) }).catch(() => undefined); }
@@ -94,10 +102,12 @@ function setup({ getMain, DATA, electron = require('electron') }) {
   }
   /** `tudo`: a pessoa pediu para sair. Num projeto deste computador, isso tira a entrada dele também do Editor de telas. */
   async function esquecer(s, { p = particaoDe(s), tudo = false } = {}) {
-    guardado.delete(s.id); fichas.delete(s.id); viu.delete(s.id); porteiros.delete(p); await cofre.apagar(`entrada-${s.id}`);
-    const ses = session.fromPartition(p), limpa = (o) => ses.clearStorageData(o).catch(() => undefined); await ses.clearAuthCache().catch(() => undefined);
-    if (p !== LOCAL) { await limpa(); return; } if (!tudo) return;
-    for (const origin of new Set([new URL(s.url).origin, s.casa ?? new URL(s.url).origin])) await limpa({ origin }); await ses.clearCache().catch(() => undefined);
+    await prontas.get(p); // a entrada que ainda voltava do cofre termina de chegar, para sair junto
+    const some = () => { contas.set(s.id, {}); guardado.delete(s.id); fichas.delete(s.id); viu.delete(s.id); porteiros.delete(p); return cofre.apagar(`entrada-${s.id}`); };
+    await some(); const ses = session.fromPartition(p), limpa = (o) => ses.clearStorageData(o).catch(() => undefined); await ses.clearAuthCache().catch(() => undefined);
+    if (p !== LOCAL) await limpa();
+    else if (tudo) { for (const origin of new Set([new URL(s.url).origin, s.casa ?? new URL(s.url).origin])) await limpa({ origin }); await ses.clearCache().catch(() => undefined); }
+    await some(); // quem leu a entrada antes de o navegador esquecer não a põe de volta
   }
   /** O servidor pede usuário e senha antes de qualquer página (comum em endereço de teste). Só na memória, e só para ele. */
   app.on('login', (e, wc, d, info, cb) => {
@@ -132,19 +142,22 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     const novo = R.limpaSistema(s), i = sistemas.findIndex((x) => x.id === novo.id), antes = sistemas[i];
     if (i < 0 && sistemas.length >= MAX_SISTEMAS) throw new Error('Muitos sistemas na lista. Tire algum que você não usa.');
     const mudou = !!antes && new URL(antes.url).origin !== new URL(novo.url).origin; delete novo.casa; // aonde o endereço leva quem anota é a visita
+    if (antes && !mudou) { if (antes.visto) novo.visto = antes.visto; if (antes.casa) novo.casa = antes.casa; }
+    // a lista muda antes de tudo: a gravação que já estava a caminho olha para ela, e respeita o que a pessoa acabou de pedir
+    if (i < 0) sistemas.push(novo); else sistemas[i] = novo;
     if (antes) {
       pararDe(antes.id); if (mudou || particaoDe(antes) !== particaoDe(novo)) await esquecer(antes);
       if (antes.lembrar && !novo.lembrar) await cofre.apagar(`entrada-${antes.id}`); if (novo.api?.entrada !== 'chave') await cofre.apagar(`chave-${antes.id}`);
       // outro endereço é outro sistema, nem que só a porta mude: o que se viu no de antes não vale para ele
-      if (mudou) for (const n of [`r-${antes.id}`, `f-${antes.id}/`]) await cofre.apagar(n); else { if (antes.visto) novo.visto = antes.visto; if (antes.casa) novo.casa = antes.casa; }
+      if (mudou) for (const n of [`r-${antes.id}`, `f-${antes.id}/`]) await cofre.apagar(n);
     }
-    if (i < 0) sistemas.push(novo); else sistemas[i] = novo; await gravarLista(); return novo;
+    await gravarLista(); return novo;
   });
   ouve('apagar', async (id) => {
-    const s = await pega(id); pararDe(s.id); await esquecer(s); sistemas = sistemas.filter((x) => x !== s);
+    const s = await pega(id); sistemas = sistemas.filter((x) => x.id !== s.id); pararDe(s.id); await esquecer(s);
     for (const n of [`r-${s.id}`, `chave-${s.id}`, `f-${s.id}/`]) await cofre.apagar(n); await gravarLista();
   });
-  ouve('esvaziar', async () => { pararDe(); for (const s of sistemas) await esquecer(s, { tudo: true }); sistemas = []; config = { guardar: 'cifrado', fotos: true }; await cofre.esvaziar(); });
+  ouve('esvaziar', async () => { const todos = sistemas; sistemas = []; pararDe(); for (const s of todos) await esquecer(s, { tudo: true }); config = { guardar: 'cifrado', fotos: true }; await cofre.esvaziar(); });
 
   /** Prepara a sessão e diz à tela qual usar na página de entrada. */
   ouve('entrada', async (id) => { const s = await pega(id), x = sessaoDe(s); await x.pronta; return { particao: x.p, url: s.url }; });
@@ -166,7 +179,7 @@ function setup({ getMain, DATA, electron = require('electron') }) {
     const s = await pega(id), estrito = s.ambiente === 'producao' || s.api?.ambiente === 'producao';
     if (estrito && o?.palavra !== true) throw new Error(s.ambiente === 'producao' ? 'Este é o sistema de verdade: a visita só começa com a sua palavra.' : 'Esta API é a de verdade: a visita só começa com a sua palavra.');
     pararDe(s.id); const x = sessaoDe(s); await x.pronta;
-    const vez = crypto.randomUUID(); corridas.set(vez, { s, ses: x.ses, estrito, vias: estrito ? 1 : VIAS, escrito: new URL(s.url).origin, origem: s.casa ?? new URL(s.url).origin, janelas: [], vale: true, chamando: 0, chamadas: 0 });
+    const vez = crypto.randomUUID(); corridas.set(vez, { s, ses: x.ses, conta: contas.get(s.id), estrito, vias: estrito ? 1 : VIAS, escrito: new URL(s.url).origin, origem: s.casa ?? new URL(s.url).origin, janelas: [], vale: true, chamando: 0, chamadas: 0 });
     comAJanela(); return { vez, vias: estrito ? 1 : VIAS, limite: s.limite, ...(s.api ? { api: { chave: !!await chaveDoCofre(s), fresca: Date.now() - (viu.get(s.id) ?? 0) < FRESCA } } : {}) };
   });
   ouve('visitar', async (vez, endereco, o = {}) => {
@@ -178,14 +191,14 @@ function setup({ getMain, DATA, electron = require('electron') }) {
       if (c.janelas.length >= c.vias) throw new Error('As janelas desta visita estão ocupadas.');
       // a entrada lembrada volta para o navegador uma vez só: se o sistema a recusar e apagar, ela não é posta de novo
       const g = guardado.get(c.s.id), local = g?.reposto ? planta(g, 'local') : ''; if (g) g.reposto = false;
-      j = { ocupada: false, janela: janelaDe({ BrowserWindow, ses: c.ses, origem: c.origem, pasta: R.pastaDe(c.s), semente: planta(g, 'sessao'), umaVez: local, regras: () => ({ liberados: c.s.liberados, estrito: c.estrito }), aprende: (onde, h) => anotaFicha(c.s, onde, h) }) }; c.janelas.push(j);
+      j = { ocupada: false, janela: janelaDe({ BrowserWindow, ses: c.ses, origem: c.origem, pasta: R.pastaDe(c.s), semente: planta(g, 'sessao'), umaVez: local, regras: () => ({ liberados: c.s.liberados, estrito: c.estrito }), aprende: (onde, h) => { if (c.conta === contas.get(c.s.id)) anotaFicha(c.s, onde, h); } }) }; c.janelas.push(j);
     }
     j.ocupada = true; let p; try { p = await j.janela.visitar(naCasa(c, url), { primeira, foto: o?.foto !== false, guarda: c.s.lembrar }); } finally { j.ocupada = false; }
     if (p.casa) c.origem = p.casa; if (primeira && p.status) { if (c.origem !== c.escrito) c.s.casa = c.origem; else delete c.s.casa; }
-    if (p.guardado && !p.olhar?.senha) anotaGuardado(c.s, p.guardado, c.origem); delete p.guardado; // o sistema troca a ficha de entrada de tempos em tempos: vale a última
+    if (p.guardado && !p.olhar?.senha && c.conta === contas.get(c.s.id)) anotaGuardado(c.s, p.guardado, c.origem); delete p.guardado; // o sistema troca a ficha de entrada de tempos em tempos: vale a última
     if (!c.vale) throw new Error('A visita parou.'); if (p.status) viu.set(c.s.id, Date.now());
     // cada visita tem a sua foto: se a passada parar na porta, o resultado de antes continua com as dele. A que ninguém usa sai em `resultado-guardar`
-    if (p.mini) { const k = crypto.randomBytes(12).toString('hex'), f = { nunca: !config.fotos }; await cofre.gravar(`f-${c.s.id}/m-${k}`, p.mini, f); await cofre.gravar(`f-${c.s.id}/${k}`, p.inteira, f); p.foto = k; delete p.inteira; }
+    if (p.mini) { const k = crypto.randomBytes(12).toString('hex'), f = { nunca: !config.fotos }; await Promise.all([cofre.gravar(`f-${c.s.id}/m-${k}`, p.mini, f), cofre.gravar(`f-${c.s.id}/${k}`, p.inteira, f)]); p.foto = k; delete p.inteira; }
     return p;
   });
   ouve('parar', (vez) => { parar(String(vez)); });

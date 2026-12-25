@@ -31,6 +31,8 @@ function cofreDe({ pasta, os, soMemoria = () => false }) {
   const abre = (nome, b) => { const n = CABECA.length; if (b.length < n + 28 || !b.subarray(0, n).equals(CABECA)) throw new Error('arquivo'); const d = crypto.createDecipheriv('aes-256-gcm', chave, b.subarray(n, n + 12)); d.setAAD(Buffer.from(nome)); d.setAuthTag(b.subarray(n + 12, n + 28)); return Buffer.concat([d.update(b.subarray(n + 28)), d.final()]); };
   /** Uma escrita por vez em cada arquivo: a mais nova é a que fica. */
   const naVez = (nome, f) => { const p = (filas.get(nome) ?? Promise.resolve()).then(f, f); filas.set(nome, p); void p.catch(() => undefined).finally(() => { if (filas.get(nome) === p) filas.delete(nome); }); return p; };
+  /** As gravações que já estavam a caminho nesta pasta terminaram: só depois disso dá para apagar o que há nela. */
+  const aCaminho = (dir) => Promise.allSettled([...filas].filter(([n]) => n.startsWith(dir)).map(([, p]) => p));
   const troca = async (de, para) => { for (let i = 0; ; i++) try { await fsp.rename(de, para); return; } catch (e) { if (i > 5) { await fsp.rm(de, { force: true }).catch(() => undefined); throw e; } await new Promise((r) => setTimeout(r, 60 * (i + 1))); } }; // no Windows um antivírus segura o arquivo por um instante
 
   return {
@@ -48,14 +50,14 @@ function cofreDe({ pasta, os, soMemoria = () => false }) {
       await filas.get(nome)?.catch(() => undefined); try { return abre(nome, await fsp.readFile(f)); } catch { return null; }
     },
     async lerJson(nome) { const b = await this.ler(nome); try { return b ? JSON.parse(b.toString('utf8')) : null; } catch { return null; } },
-    /** Apaga um arquivo, ou uma pasta inteira ("fotos-x/"). */
+    /** Apaga um arquivo, ou uma pasta inteira ("fotos-x/"). A gravação que já estava a caminho termina antes, e sai junto. */
     async apagar(nome) {
-      if (nome.endsWith('/')) { const p = nome.slice(0, -1); arq(p); for (const k of [...mem.keys()]) if (k.startsWith(nome)) mem.delete(k); await fsp.rm(path.join(pasta, p), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined); return; }
+      if (nome.endsWith('/')) { const p = nome.slice(0, -1); arq(p); await aCaminho(nome); for (const k of [...mem.keys()]) if (k.startsWith(nome)) mem.delete(k); await fsp.rm(path.join(pasta, p), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined); return; }
       const f = arq(nome); mem.delete(nome); await naVez(nome, () => fsp.rm(f, { force: true })).catch(() => undefined);
     },
     /** Deixa numa pasta só o que está em `ficam`. */
     async limpar(dir, ficam) {
-      arq(dir); const s = new Set(ficam); for (const k of [...mem.keys()]) if (k.startsWith(`${dir}/`) && !s.has(k.slice(dir.length + 1))) mem.delete(k);
+      arq(dir); await aCaminho(`${dir}/`); const s = new Set(ficam); for (const k of [...mem.keys()]) if (k.startsWith(`${dir}/`) && !s.has(k.slice(dir.length + 1))) mem.delete(k);
       for (const n of await fsp.readdir(path.join(pasta, dir)).catch(() => [])) if (!s.has(n.replace(/\.bin$/, ''))) await fsp.rm(path.join(pasta, dir, n), { force: true }).catch(() => undefined);
     },
     /** A pessoa pediu "só na memória": o que estava no disco passa para a memória e some de lá. `ficam`: o que continua. */

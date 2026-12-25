@@ -91,11 +91,24 @@ pela porta de verdade; e fechar e abrir. A loja anota tudo o que chega nela: nen
   pulava esse arquivo sem avisar. Agora ele diz o que não conseguiu ler e olha o disco de novo com o app fechado
   (`tests/apoio/marcas-no-disco.cjs`).
 
+Os três últimos saíram dos ataques dos revisores, refeitos no código pronto:
+
+- **A entrada que voltava para o cofre.** Com a caça andando, tirar o sistema da lista, sair da conta, parar de lembrar ou
+  apagar tudo esbarrava numa gravação que já estava a caminho, e um arquivo da entrada sobrava. Quando a pessoa pedia para
+  parar de lembrar, a entrada continuava lá, cifrada, contra a vontade dela. Agora quem grava confere de novo antes de
+  escrever, e quem apaga espera o que está a caminho. O ensaio repete os quatro casos em três momentos, num computador lento
+  de propósito (`tests/debug-motor-0.44.mjs`).
+- **"Tudo funcionando" com tela faltando.** Com a caça parada no meio, a faixa dizia quantas telas faltavam, e o título do
+  painel dizia que estava tudo certo. Agora ele diz "Sem problema até aqui" e conta o que falta, para a pessoa e para a IA. A
+  tela que pediu para entrar também não conta como vista.
+- **Um desenho dado como tela em branco.** O link que abre uma imagem direto no navegador não é mais defeito.
+
 ## 5. A revisão independente
 
 Dois revisores, separados e sem ver o trabalho um do outro, leram e atacaram o Debug pronto (commit `7e136f2`): um pela
 segurança, outro pelo acerto. Trouxeram **32 achados, com o ensaio que prova cada um**: 14 de segurança e 18 de acerto. Os 32
-foram consertados, com testes novos em cada parte, e os ensaios dos revisores foram refeitos no código novo.
+foram consertados, com testes novos em cada parte. No fim, os 44 ensaios deles que abrem o navegador, e os que só leem as
+regras, foram refeitos no código pronto.
 
 | O que acharam | Como ficou |
 |---|---|
@@ -117,9 +130,8 @@ foram consertados, com testes novos em cada parte, e os ensaios dos revisores fo
 
 **O que tentaram quebrar e não conseguiram.** Sair da janela escondida (formulário, popup, download, aviso, `file:`, `data:`,
 trabalhador, quadro com `/logout`). Fazer a chave da API voltar para a tela ou ir a outro endereço. Falar com o motor de outra
-página. Começar em produção sem a palavra. Deixar a entrada no cofre saindo da conta no meio da gravação. Descrições de API
-hostis. Endereços e respostas estranhos, cerca de 30 desenhos de tela corretos sem aviso falso, e 13 tipos de chave achados com
-15 públicas sem alarme.
+página. Começar em produção sem a palavra. Descrições de API hostis. Endereços e respostas estranhos, cerca de 30 desenhos de
+tela corretos sem aviso falso, e 13 tipos de chave achados com 15 públicas sem alarme.
 
 **O que ficou de propósito.** `/caixa/fechar`, sem número de registro, é aberto como tela: a palavra "fechar" também é nome de
 tela. O "Mapa do sistema" e o leitor de página, que são mais antigos, ganharam as mesmas travas.
