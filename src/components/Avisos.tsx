@@ -111,8 +111,8 @@ const FROTA = { id: 'frota', name: 'Frota', color: '#FF5A36', svg: '<rect x="3" 
 const svcOf = (id: string) => (id === 'frota' ? FROTA : id === 'github' ? GH : id === 'n8n' ? N8N : id === 'trama' ? TRAMA : id === 'crm' ? CRM : serviceOf(id));
 /** Nome do serviço do aviso (para a central de notificações). */
 export const nomeDoServico = (id: string) => svcOf(id)?.name;
-const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm' || id === 'frota';
-const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag' | 'terminal'> = { trama: 'clock', frota: 'terminal', crm: 'flag' };
+const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm' || id === 'frota' || id === 'debug';
+const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag' | 'terminal' | 'debug'> = { trama: 'clock', frota: 'terminal', crm: 'flag', debug: 'debug' };
 
 function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
   const dismiss = useAvisos((s) => s.dismiss);

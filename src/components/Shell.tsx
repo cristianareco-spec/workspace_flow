@@ -26,7 +26,7 @@ const NAV: [string, IconName, string][] = [
   ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
 ];
 /** A área do tramapify. dev: o que envolve desenvolvimento fica aqui, separado do resto. */
-const DEV: [string, IconName, string][] = [['Frota', 'terminal', '/frota']];
+const DEV: [string, IconName, string][] = [['Frota', 'terminal', '/frota'], ['Debug', 'debug', '/debug']];
 const OTHER: [string, IconName, string][] = [['Ajuda', 'book', '/ajuda'], ['Ajustes', 'cog', '/ajustes']];
 const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
 
@@ -112,7 +112,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
           {wide && marcaPadrao
             ? <button className="sb-dev ld-zona" onClick={abrirPlanoDev} title="Ver tudo o que o plano inclui"><LogoDev altura={20} /><Icon name="chev-r" size={14} /></button>
             : <div className="sb-sec">{wide ? 'DESENVOLVIMENTO' : '·'}</div>}
-          {DEV.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={frotaEspera || undefined} />)}
+          {DEV.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={(to === '/frota' && frotaEspera) || undefined} />)}
           {/* 0.42.1: os atalhos saíram daqui. IA, conversas, comentários, sino e tema ficam no alto de toda tela (Topo). */}
           <div className="sb-sec" style={{ marginTop: 'auto' }}>{wide ? 'OUTROS' : '·'}</div>
           <Item icon="plug" label="Integrações" wide={wide} onClick={() => useIntegrar.getState().show()} />

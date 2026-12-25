@@ -1,4 +1,5 @@
 /** Recursos do app de desktop (Electron). No navegador, `desktop` é undefined e o app usa o armazenamento do navegador. */
+import type { MotorDebug } from './data/debug/tipos';
 import type { Clone, ProjetoConhecido, RepoAchado } from './data/comecar';
 import type { Andamento, Leitura } from './data/porDentro';
 import type { Programa, ProgramaId } from './data/preparo';
@@ -95,6 +96,8 @@ type Bridge = {
     onOpenCom: (cb: (id: string) => void) => () => void;
     disconnect: (id: string) => Promise<void>;
   };
+  /** Debug (0.44): visita as telas de um sistema em que a pessoa entrou. Ele só olha, e a senha nunca chega até a tela do trama. */
+  debug?: MotorDebug;
   /** Retratos das telas do projeto (0.43): a foto de cada tela. Só de endereços deste computador, e só do projeto (nunca da cópia de um agente). */
   retratos?: {
     /** As fotos que já existem deste projeto. */ ver: (root: string) => Promise<Record<string, Retrato>>;

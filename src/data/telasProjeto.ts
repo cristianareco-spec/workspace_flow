@@ -167,22 +167,22 @@ export const LARG_TELA = 300, ALT_TELA = 262, VAO_TELA = { x: 72, y: 56 } as con
 /** Quantos cartões por linha: mais largo que alto, como uma janela. */
 export const porLinha = (n: number) => (n <= 3 ? Math.max(1, n) : n <= 8 ? 4 : n <= 15 ? 5 : 6);
 type Ponta = 'd' | 'e' | 'c' | 'b';
-export type NoTela = { id: string; type: 'tela'; position: XY; data: { altura: number; t: TelaProj } };
+export type NoTela<T = TelaProj> = { id: string; type: 'tela'; position: XY; data: { altura: number; t: T } };
 export type FioTela = { id: string; source: string; target: string; sourceHandle: Ponta; targetHandle: Ponta; type: 'fio'; data: { jeito: 'usa'; longe?: boolean } };
 
 /**
  * Cada tela num cartão, em linhas, na ordem de `telasDe`. `alturas`: o que a tela mediu de cada cartão. `movidos`: onde a
  * pessoa pôs os que ela arrastou. Ida e volta entre duas telas é um fio só, e ele sai pelo lado que olha para a outra.
  */
-export function montarTelas(l: TelaProj[], { alturas, movidos = {} }: { alturas: Map<string, number>; movidos?: Record<string, XY> }): { nos: NoTela[]; fios: FioTela[] } {
-  const nos: NoTela[] = [], fios: FioTela[] = [], k = porLinha(l.length), alt = (id: string) => alturas.get(id) ?? ALT_TELA;
+export function montarTelas<T extends { id: string; leva: { para: string }[] } = TelaProj>(l: T[], { alturas, movidos = {} }: { alturas: Map<string, number>; movidos?: Record<string, XY> }): { nos: NoTela<T>[]; fios: FioTela[] } {
+  const nos: NoTela<T>[] = [], fios: FioTela[] = [], k = porLinha(l.length), alt = (id: string) => alturas.get(id) ?? ALT_TELA;
   let y = 0;
   for (let i = 0; i < l.length; i += k) {
     const linha = l.slice(i, i + k);
     linha.forEach((t, c) => nos.push({ id: t.id, type: 'tela', position: movidos[t.id] ?? { x: c * (LARG_TELA + VAO_TELA.x), y }, data: { altura: alt(t.id), t } }));
     y += Math.max(...linha.map((t) => alt(t.id))) + VAO_TELA.y;
   }
-  const no = new Map(nos.map((n) => [n.id, n])), feitos = new Set<string>(), meio = (n: NoTela) => ({ x: n.position.x + LARG_TELA / 2, y: n.position.y + n.data.altura / 2 });
+  const no = new Map(nos.map((n) => [n.id, n])), feitos = new Set<string>(), meio = (n: NoTela<T>) => ({ x: n.position.x + LARG_TELA / 2, y: n.position.y + n.data.altura / 2 });
   for (const t of l) for (const x of t.leva) {
     const a = no.get(t.id), b = no.get(x.para), par = [t.id, x.para].sort().join('|'); if (!a || !b || feitos.has(par)) continue; feitos.add(par);
     const p = meio(a), q = meio(b), dx = q.x - p.x, dy = q.y - p.y, deitado = Math.abs(dx) >= Math.abs(dy);

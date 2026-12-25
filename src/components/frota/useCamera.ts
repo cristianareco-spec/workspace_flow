@@ -21,10 +21,13 @@ const mesmo = (a: Coberto, b: Coberto) => a.esq === b.esq && a.dir === b.dir;
 const meio = (a: number, t: number, de: number, ate: number) => Math.min(a + t, ate) - Math.max(a, de) >= t / 2;
 const escrevendo = () => { const a = document.activeElement; return !!a?.matches('input, textarea, select, [contenteditable="true"]') && !!a.closest('.react-flow__node'); };
 
-/** `doAlto`: quando nem tudo cabe num tamanho que dê para ler, o quadro começa do alto, à esquerda, como uma página (em vez de mostrar o meio). */
-export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[], tamanho: (n: NoPalco) => { width: number; height: number }, camadas?: Camadas, vigiados: string[] = [], doAlto = false) {
-  const rf = useReactFlow(), quieto = useQuieto(), cob = useContext(CobertoCtx), agora = useRef({ nos, tamanho, camadas, vigiados, cob, quieto, doAlto });
-  agora.current = { nos, tamanho, camadas, vigiados, cob, quieto, doAlto };
+/**
+ * `doAlto`: quando nem tudo cabe num tamanho que dê para ler, o quadro começa do alto, à esquerda, como uma página (em vez de mostrar o meio).
+ * `menor`: o menor zoom que a câmera escolhe sozinha.
+ */
+export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[], tamanho: (n: NoPalco) => { width: number; height: number }, camadas?: Camadas, vigiados: string[] = [], doAlto = false, menor = 0.4) {
+  const rf = useReactFlow(), quieto = useQuieto(), cob = useContext(CobertoCtx), agora = useRef({ nos, tamanho, camadas, vigiados, cob, quieto, doAlto, menor });
+  agora.current = { nos, tamanho, camadas, vigiados, cob, quieto, doAlto, menor };
   const [vez, setVez] = useState(0), [andando, setAndando] = useState(false), solta = useRef(0);
   useEffect(() => () => window.clearTimeout(solta.current), []);
   const camera = useMemo(() => {
@@ -74,7 +77,7 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
     /** O quadro todo. Ao lado da conversa, se ficaria pequeno demais para ler, só o que mais importa. `tudo`: a pessoa pediu todos. */
     const quadro = (ms = 420, tudo = false, so = false) => {
       const { nos: l, cob: { esq, dir }, camadas: menos } = agora.current; olhar = { em: tudo ? 'tudo' : 'quadro' };
-      caber([l.map((n) => n.id), ...(!tudo && (esq || dir) ? menos?.(l) ?? [] : [])], ms, tudo ? 0.25 : 0.4, so);
+      caber([l.map((n) => n.id), ...(!tudo && (esq || dir) ? menos?.(l) ?? [] : [])], ms, tudo ? 0.25 : agora.current.menor, so);
     };
     const noCartao = (n: NoPalco) => comLugar((v) => {
       const { x, y, width, height } = caixaDe(n), zoom = Math.max(LEGIVEL, Math.min(1, (v.w - (v.w < 560 ? 24 : 80)) / width, (v.h - v.topo - v.pe + 4) / height));
@@ -90,7 +93,7 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
       if (dx || dy) { ultimo = id; ir({ ...a, x: a.x + dx, y: a.y + dy }, 260, true); }
     };
     /** Um grupo inteiro na vista vale mais que letras maiores: a pessoa conta quantos são e chega perto se quiser. */
-    const juntar = (quais: Camadas, so = false) => { if (!caber(quais(agora.current.nos), 420, 0.4, so, 0.4)) return false; olhar = { em: 'grupo', quais }; return true; };
+    const juntar = (quais: Camadas, so = false) => { if (!caber(quais(agora.current.nos), 420, agora.current.menor, so, 0.4)) return false; olhar = { em: 'grupo', quais }; return true; };
     /** A pessoa pôs a câmera num lugar: ela vai para o lado com o espaço livre e leva junto o último cartão em que a pessoa mexeu. */
     const acompanhar = (de: { v: Viewport; cob: Coberto }) => {
       olhar = { em: 'livre', de }; const { cob: c } = agora.current; if (mesmo(de.cob, c)) return ir(de.v, 420, true);

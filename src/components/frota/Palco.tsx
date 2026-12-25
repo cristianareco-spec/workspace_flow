@@ -27,14 +27,17 @@ type Props = {
   tocarFio?: (alvo: string, tarefa: string, jeito: 'erro' | 'espera') => void;
   /** Alguém espera a decisão da pessoa: a câmera não sai do lugar sozinha, para o botão não fugir do cursor. */ parada?: boolean;
   /** Quando nem tudo cabe, o quadro começa do alto, à esquerda, como uma página. */ doAlto?: boolean;
+  /** O menor zoom que a câmera escolhe sozinha. Mais baixo que 0,4 só para quem tem cartão que se lê de longe. */ menor?: number;
   children?: React.ReactNode;
 };
 const FIOS = { fio: FioTeia };
+/** Abaixo disto a letra dos cartões não se lê. O quadro ganha a classe `de-longe`, e cada cartão decide o que mostrar maior. */
+const DE_LONGE = 0.62;
 const suaviza = (x: number) => 1 - (1 - x) ** 3;
 
 export function Palco(p: Props) { return <ReactFlowProvider><Cena {...p} /></ReactFlowProvider>; }
 
-function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos = 0, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, parada = false, doAlto = false, children }: Props) {
+function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos = 0, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, parada = false, doAlto = false, menor, children }: Props) {
   const zoom = useViewportStore((s) => s.transform[2]), quieto = useQuieto();
   const caixa = useRef<HTMLDivElement>(null);
   const [medidas, setMedidas] = useState<Map<string, { width: number; height: number }>>(() => new Map());
@@ -89,7 +92,7 @@ function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos
 
   /* ---------- câmera ---------- */
   // aberto, vale o tamanho que ele vai ter; fechado, o que a tela mediu
-  const { camera, vez, andando, cob } = useCamera(caixa, nos, (n) => (n.data.aberto ? undefined : medidas.get(n.id)) ?? { width: larguras(n), height: n.data.altura }, camadas, vigia?.ids, doAlto);
+  const { camera, vez, andando, cob } = useCamera(caixa, nos, (n) => (n.data.aberto ? undefined : medidas.get(n.id)) ?? { width: larguras(n), height: n.data.altura }, camadas, vigia?.ids, doAlto, menor);
   const primeira = useRef(true), enquadrado = useRef('');
   useEffect(() => {
     if (!pronto || camera.ocupada() || enquadrado.current === ids || (parada && !primeira.current)) return;
@@ -146,7 +149,7 @@ function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos
   }, [onArrastar]);
 
   return (
-    <div ref={caixa} className={`fr-ws${mexendo || andando ? ' mexendo' : ''}`} style={{ '--e': Math.max(1, Math.min(2, 1 / zoom)).toFixed(2) } as React.CSSProperties} onFocus={camera.focou} onPointerDownCapture={(e) => camera.tocou(e.target as Element)}>
+    <div ref={caixa} className={`fr-ws${mexendo || andando ? ' mexendo' : ''}${zoom < DE_LONGE ? ' de-longe' : ''}`} style={{ '--e': Math.max(1, Math.min(2, 1 / zoom)).toFixed(2) } as React.CSSProperties} onFocus={camera.focou} onPointerDownCapture={(e) => camera.tocou(e.target as Element)}>
       <ReactFlow
         nodes={nosT} edges={fiosT} nodeTypes={tipos} edgeTypes={FIOS as never} onNodesChange={mudar as never} nodesDraggable={!!onArrastar}
         onNodeDragStart={(_, n) => { pegando.current = n.id; }} onNodeDragStop={(_, n) => { pegando.current = ''; camera.soltou(); onArrastar?.(n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }, true); }}

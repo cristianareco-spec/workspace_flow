@@ -1,0 +1,38 @@
+/** Os consertos que saíram do Debug: quem está mexendo em cada tela, e em que pé está. Quem sabe do trabalho é a Frota. */
+import { useEffect, useMemo, useState } from 'react';
+import { situacao } from '../../data/frota';
+import { useFrota } from '../../data/frotaStore';
+import type { AgenteFrota, TarefaFrota } from '../../platform';
+import { useDebug, type Conserto } from './corrida';
+
+/** `consertando`: o agente trabalha. `espera`: ele precisa da pessoa na Frota. `pronto`: já entrou no projeto, e falta conferir. */
+export type EstadoConserto = { tarefa: string; agente: AgenteFrota; estado: 'consertando' | 'espera' | 'pronto' };
+/** No exemplo não há agente de verdade: o conserto leva alguns segundos e fica pronto. */
+export const TAREFA_EXEMPLO = 'exemplo-', LEVA = 5200;
+const doExemplo = (x: Conserto) => x.tarefa.startsWith(TAREFA_EXEMPLO), falta = (x?: Conserto) => (x && doExemplo(x) ? x.quando + LEVA - Date.now() : 0);
+
+/** `viu`: quando esta tela foi aberta pela última vez. Conferida depois do conserto, ela volta a ser só o que é. */
+function estadoDe(x: Conserto, viu: number, t?: TarefaFrota): EstadoConserto | null {
+  if (doExemplo(x)) return viu > x.quando ? null : { tarefa: x.tarefa, agente: 'claude', estado: falta(x) > 0 ? 'consertando' : 'pronto' };
+  if (!t || (t.juntada && viu > t.juntada.em)) return null; // descartada na Frota, ou já conferida
+  return { tarefa: t.id, agente: t.agente, estado: t.juntada ? 'pronto' : situacao(t).precisa ? 'espera' : 'consertando' };
+}
+/** Bate de novo quando o conserto do exemplo termina. */
+function useBatida(ms: number) { const [, bate] = useState(0); useEffect(() => { if (ms <= 0) return; const h = window.setTimeout(() => bate((n) => n + 1), ms + 30); return () => window.clearTimeout(h); }); }
+
+/** O conserto mais novo desta tela, enquanto ninguém a conferiu depois dele. */
+export function useConserto(id: string, chave: string): EstadoConserto | null {
+  const x = useDebug((s) => s.corridas[id]?.consertos.findLast((y) => y.telas.includes(chave))), viu = useDebug((s) => s.corridas[id]?.passada?.telas.find((t) => t.chave === chave)?.prova?.quando ?? 0), t = useFrota((s) => (x && !doExemplo(x) ? s.lista.find((y) => y.id === x.tarefa) : undefined));
+  useBatida(falta(x)); return x ? estadoDe(x, viu, t) : null;
+}
+/** O mesmo, para o sistema inteiro: por tela, e por problema pedido. */
+export function useConsertos(id: string): { telas: Map<string, EstadoConserto>; problemas: Map<string, EstadoConserto> } {
+  const consertos = useDebug((s) => s.corridas[id]?.consertos), telas = useDebug((s) => s.corridas[id]?.passada?.telas), lista = useFrota((s) => s.lista), espera = Math.max(0, ...(consertos ?? []).map(falta)), batida = consertos?.filter((x) => falta(x) > 0).length ?? 0;
+  useBatida(consertos?.map(falta).filter((ms) => ms > 0).sort((a, b) => a - b)[0] ?? espera);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `batida`: um conserto do exemplo terminou
+  return useMemo(() => {
+    const r = { telas: new Map<string, EstadoConserto>(), problemas: new Map<string, EstadoConserto>() }, viu = new Map((telas ?? []).map((t) => [t.chave, t.prova?.quando ?? 0])), por = new Map(lista.map((t) => [t.id, t]));
+    for (const x of consertos ?? []) { const l = x.telas.flatMap((c) => { const e = estadoDe(x, viu.get(c) ?? 0, por.get(x.tarefa)); if (e) r.telas.set(c, e); return e ? [e] : []; }); if (l.length) for (const q of x.quais ?? []) r.problemas.set(q, l[0]); }
+    return r;
+  }, [consertos, telas, lista, batida]);
+}

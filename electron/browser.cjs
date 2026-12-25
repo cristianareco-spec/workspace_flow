@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, session, shell, webContents } = require('electron');
 const { readerScript } = require('./page-reader.cjs');
+const debug = require('./debug.cjs');
 
 const PARTITION = 'persist:trama-navegador';
 const COM_PARTITION = 'persist:trama-conversas';
@@ -568,9 +569,10 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       prefs.contextIsolation = true;
       prefs.sandbox = true;
       prefs.webSecurity = true;
-      // Só três sessões: a do navegador, a isolada das conversas e a das páginas do projeto. Qualquer outra vira a do navegador.
+      // Só estas sessões: a do navegador, a isolada das conversas, a das páginas do projeto e a de cada sistema do Debug, que ele
+      // mesmo preparou. Qualquer outra vira a do navegador.
       // Quem vale é `prefs.partition`: o Electron lê o pedido antes deste aviso, e mudar só `params.partition` não troca a sessão.
-      const sessao = params.partition === COM_PARTITION || params.partition === LOCAL_PARTITION ? params.partition : PARTITION;
+      const sessao = params.partition === COM_PARTITION || params.partition === LOCAL_PARTITION || debug.daEntrada(params.partition) ? params.partition : PARTITION;
       params.partition = sessao; prefs.partition = sessao;
       // Nas conversas, a ponte de avisos (só repassa os avisos que o próprio site mostraria).
       if (sessao === COM_PARTITION) prefs.preload = path.join(__dirname, 'com-preload.cjs');
@@ -582,7 +584,10 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       // Links que abririam outra janela abrem na mesma tela. Nas conversas (WhatsApp, Slack…),
       // um link de outro site abre no navegador do trama, para não tirar a pessoa da conversa.
       const isCom = wc.session === session.fromPartition(COM_PARTITION);
-      wc.setWindowOpenHandler(({ url }) => {
+      // Na entrada de um sistema do Debug, "Entrar com o Google" e parecidos abrem uma janela que conversa com a página:
+      // ela precisa existir de verdade, na mesma sessão, ou a entrada não termina.
+      if (debug.paginaDeEntrada(wc)) debug.janelaDeEntrada(wc, win);
+      else wc.setWindowOpenHandler(({ url }) => {
         if (!/^https?:/i.test(url)) return { action: 'deny' };
         let same = false;
         try { same = new URL(url).hostname.split('.').slice(-2).join('.') === new URL(wc.getURL()).hostname.split('.').slice(-2).join('.'); } catch { /* endereço inválido */ }

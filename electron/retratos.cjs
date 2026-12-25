@@ -51,6 +51,8 @@ function encerra(u) {
 /** As janelas que só fotografam. A sessão não concede nem pergunta nada por elas (electron/accounts.cjs). */
 const caladas = new WeakSet();
 const calada = (wc) => !!wc && typeof wc === 'object' && caladas.has(wc);
+/** A janela do Debug (electron/debug-janela.cjs) também só olha: entra na mesma lista. */
+const calar = (wc) => { caladas.add(wc); };
 const lugarDe = (u) => { try { return new URL(u).hostname.slice(0, MAX_FATO) || 'outro endereço'; } catch { return 'outro endereço'; } };
 /**
  * O que a tela pediu, já conferido: no máximo 60 telas, cada uma com um nome curto e um endereço deste computador. A tela
@@ -349,4 +351,4 @@ function setup({ ipcMain, trusted, ensure, send, userData, camera, vivo }) {
   return m;
 }
 
-module.exports = { setup, criar, cameraDe, calada, local, encerra, pedidos, difere, PARTITION, LARG, ALT, FOTO, MAX_TELAS };
+module.exports = { setup, criar, cameraDe, calada, calar, local, encerra, pedidos, difere, ASSENTOU, PARTITION, LARG, ALT, FOTO, MAX_TELAS };

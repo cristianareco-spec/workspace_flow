@@ -1,0 +1,163 @@
+/**
+ * As travas do Debug (0.44). O trama abre as telas de um sistema para procurar problemas, e só olha: não clica, não
+ * preenche, não apaga. Aqui está o que ele pode abrir, que pedido da tela passa durante a visita e o que é escondido antes de
+ * qualquer texto sair do motor. Regras puras, sem Electron: quem usa é electron/debug.cjs, e o teste é
+ * tests/debug-regras-0.44.mjs.
+ */
+const MAX_TEXTO = 600, MAX_URL = 2000, MAX_LISTA = 100, LIMITE = 60, LIMITE_MAX = 120, MAX_CORPO = 200_000;
+const sem = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const decodifica = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+const urlDe = (u) => { try { return new URL(String(u)); } catch { return null; } };
+
+/* ---------- que endereço pode ser aberto ---------- */
+/** Encerra a sessão de quem entrou. Vale a palavra inteira, em qualquer pedaço do endereço. */
+const SAI = /^(sair|deslogar|desconectar|log[-_]?(out|off)|sign[-_]?(out|off)|end[-_]?session|encerrar[-_]?sessao|(global|single)[-_]?logout)$/;
+/** Parece executar uma ação. A mesma lista de `perigoso` (src/data/mapear.ts): o teste confere que as duas dizem o mesmo. */
+const ACAO = /(^|[^a-z])(encerrar|excluir|apagar|deletar|delete|remover|remove|destroy|cancelar|desativar|revogar|revoke|download|baixar|exportar|export|imprimir|print|unsubscribe)([^a-z]|$)/;
+const ARQUIVO = /\.(pdf|zip|rar|csv|xlsx?|docx?|pptx?|png|jpe?g|gif|svg|mp4|mp3|exe|dmg|apk)$/i;
+const pedacos = (u) => sem(decodifica(u.pathname + u.search + u.hash)).split(/[/=&?#]+/).filter(Boolean).map((p) => p.replace(/\.[a-z0-9]{2,5}$/, ''));
+const encerra = (u) => pedacos(u).some((p) => SAI.test(p));
+/** '' quando pode. `fora`: não é deste sistema. `sair`: tiraria a pessoa da conta. `acao`: parece apagar, baixar ou imprimir. */
+function podeAbrir(url, origem) {
+  const u = urlDe(url);
+  if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.origin !== origem || u.href.length > MAX_URL) return 'fora';
+  if (encerra(u)) return 'sair';
+  return ACAO.test(sem(decodifica(u.pathname + u.search + u.hash)).replace(/[_/=&?#.]+/g, ' ')) || ARQUIVO.test(u.pathname) ? 'acao' : '';
+}
+
+/* ---------- que pedido da tela passa durante a visita ---------- */
+/** Contadores de visita e de erro: a passada do trama não pode entrar nas métricas do sistema. */
+const METRICA_HOST = /(^|\.)(google-analytics\.com|analytics\.google\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|clarity\.ms|hotjar\.(com|io)|segment\.(io|com)|mixpanel\.com|amplitude\.com|posthog\.com|sentry\.io|datadoghq\.(com|eu)|browser-intake-[\w-]+\.com|nr-data\.net|newrelic\.com|fullstory\.com|logrocket\.(io|com)|smartlook\.com|plausible\.io|heapanalytics\.com|rudderstack\.com|bat\.bing\.com|analytics\.tiktok\.com|px\.ads\.linkedin\.com|cloudflareinsights\.com)$/;
+const METRICA_CAMINHO = /^\/(_vercel\/(insights|speed-insights)|cdn-cgi\/rum)(\/|$)/;
+const metrica = (u, tipo) => tipo === 'ping' || tipo === 'cspReport' || METRICA_HOST.test(u.hostname) || METRICA_CAMINHO.test(u.pathname) || (/(^|\.)facebook\.com$/.test(u.hostname) && /^\/tr(\/|$)/.test(u.pathname));
+/** O programa e o estilo da página: um arquivo chamado logout.js é só código, e não encerra nada. */
+const PARADO = new Set(['script', 'stylesheet', 'image', 'font', 'media', 'webSocket']);
+
+const LE = new Set('search busca buscar pesquisa pesquisar consult consulta consultar query list lista listar listagem find filter filtro filtrar get obter fetch load carregar report reports relatorio relatorios grid datatable paginate paged pagina lookup autocomplete suggest sugerir count contar stats read ler view exists preview previa calculate calcular simulate simular session sessao me whoami profile perfil verify check status health ping'.split(' '));
+const GRAVA = new Set('create criar insert inserir add adicionar incluir novo nova new update atualizar edit editar alterar save salvar gravar store put set delete deletar excluir apagar remove remover cancel cancelar approve aprovar reject reprovar rejeitar send enviar pay pagar checkout charge cobrar refund estornar upload import importar sync sincronizar publish publicar register registrar cadastrar signup mark marcar toggle assign atribuir confirm confirmar submit finish finalizar close fechar open abrir start iniciar stop parar reset resetar zerar limpar clear generate gerar execute executar run rodar process processar transfer transferir invite convidar notify notificar'.split(' '));
+/** Renovar a entrada ou combinar a conexão: sem isto, a tela perde a sessão no meio da visita. */
+const RENOVA = /^(token|refresh|refresh[-_]?token|renew|renovar|userinfo|introspect|negotiate|csrf|csrf[-_]?token|accounts:lookup)$/;
+const palavras = (caminho) => decodifica(caminho).split('/').flatMap((p) => p.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^A-Za-zÀ-ÿ0-9]+/)).map(sem).filter(Boolean);
+
+/** O que um pedido GraphQL faz: `le`, `grava` ou '' quando não dá para saber. */
+function graphql(corpo) {
+  if (typeof corpo !== 'string' || !corpo || corpo.length > MAX_CORPO) return '';
+  let j; try { j = JSON.parse(corpo); } catch { return ''; }
+  const lote = Array.isArray(j) ? j : [j]; if (!lote.length || lote.length > 100) return '';
+  let le = true;
+  for (const x of lote) {
+    if (typeof x?.query === 'string') {
+      // fora de comentário e de texto, uma mudança no primeiro nível é uma gravação, qualquer que seja o nome pedido
+      const q = x.query.replace(/"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"/g, '""').replace(/#[^\n\r]*/g, ''); let nivel = 0, achou = false;
+      for (const m of q.matchAll(/[{}]|\b(query|mutation|subscription|fragment)\b/g)) { if (m[0] === '{') { if (!nivel++) achou = true; } else if (m[0] === '}') nivel--; else if (!nivel && m[0] === 'mutation') return 'grava'; }
+      if (!achou) le = false;
+    } else {
+      // consulta guardada no servidor: só o nome chega aqui
+      const p = palavras(String(x?.operationName ?? '')); if (p.some((w) => GRAVA.has(w))) return 'grava'; if (!p.some((w) => LE.has(w))) le = false;
+    }
+  }
+  return le ? 'le' : '';
+}
+/** O nome de um pedido, sem número nem código: "POST /api/clientes/:id". De outro endereço, leva o endereço na frente. */
+function rotuloPedido(metodo, url, origem) {
+  const u = urlDe(url); if (!u) return '';
+  const p = u.pathname.split('/').map((s) => (/^\d+$/.test(s) || /^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(s) || /^[0-9a-f]{16,}$/i.test(s) || (/\d/.test(s) && s.length > 14) ? ':id' : s)).join('/');
+  return `${String(metodo).toUpperCase()} ${origem && u.origin !== origem ? u.host : ''}${p}`.slice(0, 200);
+}
+/**
+ * O pedido da tela passa ('') ou fica segurado? `grava`: mudaria alguma coisa no sistema. `sair`: encerraria a sessão.
+ * `metrica`: contaria a visita do trama. `liberados`: o que a pessoa disse que só lê. `estrito` (produção): o POST que parece
+ * consulta também espera a palavra dela.
+ */
+function decide({ metodo, url, corpo, tipo = '', liberados = [], estrito = false, origem }) {
+  const u = urlDe(url), m = String(metodo || 'GET').toUpperCase();
+  if (!u || !/^https?:$/.test(u.protocol)) return ''; // data:, blob: e a conexão ao vivo (ws:) não gravam por si
+  if (!PARADO.has(tipo) && encerra(u)) return 'sair';
+  if (metrica(u, tipo)) return 'metrica';
+  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return '';
+  if (liberados.includes(rotuloPedido(m, url, origem))) return '';
+  if (m !== 'POST') return 'grava';
+  if (/(^|\/)(graphql|gql)(\/|$)/i.test(u.pathname)) return graphql(corpo) === 'le' ? '' : 'grava';
+  if (u.hostname === 'firestore.googleapis.com') return /(\/Listen\/channel|:(runQuery|runAggregationQuery|batchGet|listCollectionIds|partitionQuery))$/.test(u.pathname) ? '' : 'grava';
+  if (RENOVA.test(sem(u.pathname.split('/').filter(Boolean).pop() ?? '')) || /^\/__(next|vite)/.test(u.pathname)) return '';
+  if (estrito) return 'grava';
+  const p = palavras(u.pathname);
+  return p.some((w) => LE.has(w)) && !p.some((w) => GRAVA.has(w)) ? '' : 'grava';
+}
+
+/* ---------- o que é escondido ---------- */
+const JWT = /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, SEGREDO = /token|senha|pass(word|wd)?$|pwd|secret|segredo|api[-_]?key|^key$|chave|^code$|^state$|session|^sid$|auth|jwt|assinatura|signature|^sig$|credential|^cpf$|e-?mail/i;
+const aleatorio = (s) => s.length >= 32 && /\d/.test(s) && /[a-z]/i.test(s) && /^[\w.~+/=-]+$/.test(s);
+/** O endereço sem usuário, senha, token nem código de entrada. */
+function limpaUrl(url) {
+  const u = urlDe(url); if (!u) return '';
+  const q = [...u.searchParams].slice(0, 20).map(([k, v]) => `${k}${v ? `=${SEGREDO.test(k) || aleatorio(v) || /eyJ[\w-]{8,}\./.test(v) ? '•••' : v.slice(0, 120)}` : ''}`).join('&');
+  const h = u.hash && (/^#!?\//.test(u.hash) ? u.hash.replace(JWT, '•••').slice(0, 200) : /[=&]/.test(u.hash) || aleatorio(u.hash.slice(1)) ? '#•••' : u.hash.slice(0, 60));
+  const p = u.pathname.split('/').map((s) => (/^eyJ/.test(s) || (s.length >= 40 && aleatorio(s) && !/^[0-9a-f-]+$/i.test(s) && !/\.[a-z0-9]{1,5}$/i.test(s)) ? '•••' : s)).join('/');
+  return `${u.origin === 'null' ? u.protocol : u.origin}${p}${q ? `?${q}` : ''}${h}`.slice(0, 400);
+}
+const digitos = (s) => s.replace(/\D/g, '');
+const cpf = (s) => { const d = digitos(s); if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; const dv = (n) => { let t = 0; for (let i = 0; i < n; i++) t += Number(d[i]) * (n + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === Number(d[9]) && dv(10) === Number(d[10]); };
+const cartao = (s) => { const d = digitos(s); if (d.length < 13 || d.length > 19 || !/^[3-6]/.test(d)) return false; let t = 0; for (let i = 0; i < d.length; i++) { let x = Number(d[d.length - 1 - i]); if (i % 2) { x *= 2; if (x > 9) x -= 9; } t += x; } return t % 10 === 0; };
+/** Texto que veio da página, sem dado de pessoa nem credencial. Vale para o que vai à IA, à tarefa e ao arquivo. */
+function limpaTexto(t, max = MAX_TEXTO) {
+  let s = String(t ?? '').slice(0, max * 4);
+  s = s.replace(JWT, '•••').replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{8,}/gi, '$1 •••');
+  for (const [, re] of CHAVES) s = s.replace(re, '•••');
+  s = s.replace(/[\w.%+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}/g, '•••@•••')
+    .replace(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, '•••').replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '•••')
+    .replace(/\b\d{11}\b/g, (m) => (cpf(m) ? '•••' : m)).replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => (cartao(m) ? '•••' : m))
+    .replace(/(?:\+55\s?)?\(\d{2}\)\s?9?\d{4}[- ]\d{4}\b|\+55\s?\d{2}\s?9?\d{4}[- ]?\d{4}\b|\b\d{2}\s9\d{4}-\d{4}\b/g, '•••');
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+/* ---------- chave secreta à mostra ---------- */
+// Chaves que dão poder sobre a conta de um serviço. As públicas (pk_live_, anon do Supabase, AIza do Google) são feitas para
+// aparecer no navegador, e não entram.
+const CHAVES = [
+  ['Stripe (secreta)', /\b[sr]k_live_[0-9A-Za-z]{16,}/g], ['Stripe (secreta, de teste)', /\b[sr]k_test_[0-9A-Za-z]{16,}/g],
+  ['AWS', /\bAKIA[0-9A-Z]{16}\b/g], ['Supabase (secreta)', /\bsb_secret_[\w-]{20,}/g],
+  ['Anthropic', /\bsk-ant-[\w-]{30,}/g], ['OpenAI', /\bsk-(?:proj-|svcacct-)[\w-]{30,}|\bsk-[0-9A-Za-z]{40,}/g],
+  ['GitHub', /\bgh[pousr]_[0-9A-Za-z]{30,}|\bgithub_pat_\w{30,}/g], ['Slack', /\bxox[abprs]-[\w-]{12,}/g], ['SendGrid', /\bSG\.[\w-]{16,}\.[\w-]{16,}/g],
+  ['Asaas', /\$aact_[\w:+/=-]{20,}/g], ['Mercado Pago (secreta)', /\bAPP_USR-\d{10,}-\d{6}-[0-9a-f]{20,}-\d+/g],
+  ['Chave privada', /-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----(?:\\r|\\n|\s){0,4}[A-Za-z0-9+/=]{6,}/g],
+  ['Banco de dados com senha', /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'`:/@<>${}]{1,80}:[^\s"'`/@<>${}]{3,120}@[\w.-]+/g],
+];
+/** As chaves secretas escritas neste texto. O aviso leva só o começo de cada uma. */
+function chavesExpostas(texto) {
+  const t = String(texto ?? ''), out = new Map(), poe = (tipo, valor, n = 8) => { const k = `${tipo}\n${valor}`; if (!out.has(k) && out.size < 10) out.set(k, { tipo, comeco: `${valor.slice(0, n)}•••` }); };
+  for (const [tipo, re] of CHAVES) for (const m of t.matchAll(re)) poe(tipo, m[0], tipo.startsWith('Banco') ? m[0].indexOf('://') + 3 : tipo === 'Chave privada' ? 11 : 8);
+  // a chave do Supabase que ignora as permissões tem a mesma cara da pública: só o conteúdo dela diz qual é
+  let vistos = 0;
+  for (const m of t.matchAll(JWT)) { if (++vistos > 200) break; try { if (JSON.parse(Buffer.from(m[0].split('.')[1], 'base64url').toString('utf8'))?.role === 'service_role') poe('Supabase (service_role)', m[0], 6); } catch { /* não é um JWT de verdade */ } }
+  return [...out.values()];
+}
+
+/* ---------- é o de verdade? ---------- */
+const DE_TESTE = /^(staging|stage|stg|homolog|homologa|homologacao|hml|hmg|hom|dev|develop|development|test|teste|testes|testing|qa|uat|sandbox|preview|previa|demo|canary|local)\d*$/;
+/** `maquina`: este computador. `teste`: parece staging, homologação ou rede de dentro. Na dúvida, `producao`: é o de verdade. */
+function ambienteDe(url) {
+  const u = urlDe(url); if (!u || !/^https?:$/.test(u.protocol)) return '';
+  const h = u.hostname.toLowerCase();
+  if (/^(([a-z0-9-]+\.)*localhost|127(\.\d{1,3}){3}|\[::1\])$/.test(h)) return 'maquina';
+  if (/^(10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|169\.254(\.\d{1,3}){2})$/.test(h) || /\.(local|test|internal|lan|corp|home|intranet)$/.test(h) || (!h.includes('.') && !h.startsWith('['))) return 'teste';
+  if (/-git-.+\.vercel\.app$/.test(h)) return 'teste';
+  return h.split('.').slice(0, -1).join('.').split(/[.-]/).some((p) => DE_TESTE.test(p)) ? 'teste' : 'producao';
+}
+
+/* ---------- o que a tela pede é conferido aqui ---------- */
+/** Um sistema como o motor aceita. O que não é esperado não entra. */
+function limpaSistema(s) {
+  const id = String(s?.id ?? ''); if (!/^[a-z0-9-]{1,40}$/i.test(id)) throw new Error('Sistema inválido.');
+  const u = urlDe(s?.url); if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.href.length > MAX_URL) throw new Error('Este endereço não serve. Use um que comece com http:// ou https://, sem usuário nem senha.');
+  const visto = ambienteDe(u.href), n = Number(s?.limite);
+  return {
+    id, nome: String(s?.nome ?? '').trim().slice(0, 60) || u.host, url: u.href,
+    ambiente: visto === 'maquina' ? 'maquina' : s?.ambiente === 'teste' || s?.ambiente === 'producao' ? s.ambiente : visto,
+    liberados: (Array.isArray(s?.liberados) ? s.liberados : []).filter((x) => typeof x === 'string' && x.length <= 200 && /^[A-Z]+ \S+$/.test(x)).slice(0, MAX_LISTA),
+    limite: Number.isFinite(n) && n > 0 ? Math.min(LIMITE_MAX, Math.max(5, Math.round(n))) : LIMITE, lembrar: s?.lembrar === true,
+    ...(typeof s?.root === 'string' && s.root && s.root.length <= 600 ? { root: s.root } : {}),
+  };
+}
+
+module.exports = { podeAbrir, decide, rotuloPedido, limpaUrl, limpaTexto, chavesExpostas, ambienteDe, limpaSistema, graphql, LIMITE, LIMITE_MAX, MAX_TEXTO };

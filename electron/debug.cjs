@@ -1,0 +1,158 @@
+/**
+ * O Debug (0.44): a pessoa entra num sistema (neste computador ou de teste), e o trama abre cada tela dele para dizer o que
+ * está quebrado. Aqui ficam as mãos: a sessão em que ela entrou, as janelas escondidas que visitam (electron/debug-janela.cjs),
+ * o que pode passar (electron/debug-regras.cjs) e o cofre (electron/debug-cofre.cjs). Quem decide a ordem das telas e tira as
+ * conclusões é a tela do trama (src/data/debug).
+ *
+ * Quem entra é a pessoa, na página do próprio sistema. O trama não lê nem guarda a senha. Cada sistema tem a sua sessão, longe
+ * das contas do navegador do trama, e ela some quando o app fecha. Lembrar a entrada é escolha dela, e fica no cofre.
+ *
+ * Nada aqui grava no sistema visitado. No sistema de verdade (produção) cada visita pede a palavra da pessoa.
+ */
+const crypto = require('node:crypto'), path = require('node:path');
+const { cofreDe } = require('./debug-cofre.cjs'), { janelaDe, LE_GUARDADO } = require('./debug-janela.cjs'), R = require('./debug-regras.cjs');
+
+/** As páginas do projeto deste computador (Editor de telas, Frota): quem entrou por lá já está dentro aqui. */
+const LOCAL = 'persist:trama-local';
+const VIAS = 2, MAX_SISTEMAS = 60, MAX_RESULTADO = 32e6;
+/** As sessões que uma página de entrada pode usar: só as que o Debug preparou (electron/browser.cjs confere). */
+const entradas = new Set(), daEntrada = (particao) => entradas.has(particao);
+/** Esta página embutida é a de entrada de um sistema com sessão própria? */
+const paginaDeEntrada = (wc) => { const { session } = require('electron'); return [...entradas].some((p) => p !== LOCAL && session.fromPartition(p) === wc.session); };
+/** A janela de "Entrar com…" que a página de entrada abre: comum, sem poder nenhum, e uma só (dela não sai outra). */
+function janelaDeEntrada(wc, mae) {
+  const pode = (u) => /^https:/i.test(u) || u === 'about:blank' || R.ambienteDe(u) === 'maquina';
+  wc.setWindowOpenHandler(({ url }) => (pode(url) ? { action: 'allow', overrideBrowserWindowOptions: { parent: mae, width: 520, height: 700, minWidth: 360, minHeight: 420, autoHideMenuBar: true, title: 'Entrar', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true } } } : { action: 'deny' }));
+  wc.on('did-create-window', (w) => { w.setMenu(null); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', (e, u) => { if (!pode(u)) e.preventDefault(); }); wc.once('destroyed', () => { if (!w.isDestroyed()) w.close(); }); });
+}
+
+/** A página de entrada ainda pede alguma coisa? */
+const LE_ENTRADA = `(() => { const v = (s) => [...document.querySelectorAll(s)].some((e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }); return v('input[type=password]') ? 'senha' : v('input[autocomplete=one-time-code],input[name*=otp i],input[name*=codigo i],input[id*=otp i]') ? 'codigo' : ''; })()`;
+/** Põe de volta o que a aba da pessoa tinha: há sistema que guarda a entrada só na aba (sessionStorage), e aba nova nasce vazia. */
+const planta = (g, onde) => (g && Object.keys(g[onde] ?? {}).length ? `(() => { try { if (location.origin !== ${JSON.stringify(g.origem)} || top !== self) return; const g = ${onde === 'sessao' ? 'sessionStorage' : 'localStorage'}, o = ${JSON.stringify(g[onde])}; for (const k of Object.keys(o)) if (g.getItem(k) === null) g.setItem(k, o[k]); } catch (e) {} })()` : '');
+const texto = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'string').slice(0, 400)) : {});
+
+function setup({ getMain, DATA, electron = require('electron') }) {
+  const { app, ipcMain, session, BrowserWindow, safeStorage, webContents } = electron;
+  const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
+  let config = { guardar: 'cifrado', fotos: true };
+  // no Linux sem um chaveiro o Electron "cifra" com uma senha fixa: isso não protege, e conta como não ter
+  const cofre = cofreDe({ pasta: path.join(DATA, 'debug'), soMemoria: () => config.guardar === 'memoria', os: { pode: () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'), cifra: (s) => safeStorage.encryptString(s), decifra: (b) => safeStorage.decryptString(b) } });
+
+  /* ---------- os sistemas ---------- */
+  let sistemas = null; const guardado = new Map(), prontas = new Map(), corridas = new Map(), porteiros = new Map(), tentou = new Map();
+  const carregar = async () => {
+    if (sistemas) return sistemas;
+    const j = await cofre.lerJson('sistemas'), l = []; if (j?.config) config = { guardar: j.config.guardar === 'memoria' ? 'memoria' : 'cifrado', fotos: j.config.fotos !== false };
+    for (const s of Array.isArray(j?.sistemas) ? j.sistemas : []) try { l.push({ ...R.limpaSistema(s), ...(Number(s.visto) ? { visto: Number(s.visto) } : {}) }); } catch { /* um registro estragado não derruba os outros */ }
+    return sistemas ??= l;
+  };
+  const gravarLista = () => cofre.gravar('sistemas', { config, sistemas }, { sempre: true });
+  const pega = async (id) => { const s = (await carregar()).find((x) => x.id === String(id)); if (!s) throw new Error('Este sistema não está mais na lista.'); return s; };
+  const daMaquina = (s) => !!s.root && s.ambiente === 'maquina';
+  const particaoDe = (s) => (daMaquina(s) ? LOCAL : `trama-debug-${s.id}`);
+
+  /* ---------- a sessão em que a pessoa entra ---------- */
+  function sessaoDe(s) {
+    const p = particaoDe(s), ses = session.fromPartition(p); entradas.add(p);
+    if (p !== LOCAL && !prontas.has(p)) {
+      require('./identity.cjs').apply(ses); // o mesmo navegador comum das outras abas do trama
+      ses.setPermissionRequestHandler((_wc, _pede, cb) => cb(false)); ses.setPermissionCheckHandler(() => false);
+      ses.on('will-download', (e) => e.preventDefault());
+      prontas.set(p, s.lembrar ? repor(s, ses).catch(() => undefined) : Promise.resolve());
+    }
+    return { ses, p, pronta: prontas.get(p) ?? Promise.resolve() };
+  }
+  async function lembrar(s, ses) { const g = guardado.get(s.id); await cofre.gravar(`entrada-${s.id}`, { origem: g?.origem ?? '', sessao: g?.sessao ?? {}, local: g?.local ?? {}, cookies: (await ses.cookies.get({})).slice(0, 400) }); }
+  async function repor(s, ses) {
+    const e = await cofre.lerJson(`entrada-${s.id}`); if (!e) return; const agora = Date.now() / 1000;
+    for (const c of Array.isArray(e.cookies) ? e.cookies : []) { if (c.expirationDate && c.expirationDate < agora) continue; const { hostOnly, session: _s, domain, ...r } = c; await ses.cookies.set({ ...r, url: `${c.secure ? 'https' : 'http'}://${String(domain).replace(/^\./, '')}${c.path || '/'}`, ...(hostOnly ? {} : { domain }) }).catch(() => undefined); }
+    if (e.origem) guardado.set(s.id, { origem: String(e.origem), sessao: texto(e.sessao), local: texto(e.local), reposto: true });
+  }
+  const esquecer = async (s) => { guardado.delete(s.id); porteiros.delete(particaoDe(s)); await cofre.apagar(`entrada-${s.id}`); if (!daMaquina(s)) await session.fromPartition(particaoDe(s)).clearStorageData().catch(() => undefined); };
+  /** O servidor pede usuário e senha antes de qualquer página (comum em endereço de teste). Só na memória, e só para ele. */
+  app.on('login', (e, wc, d, info, cb) => {
+    if (info.isProxy || !wc) return; const p = [...entradas].find((x) => session.fromPartition(x) === wc.session), dele = p && porteiros.get(p); if (!dele) return;
+    let host = ''; try { host = new URL(d.url).host; } catch { return; } const k = `${wc.id}\n${host}`;
+    if (host !== dele.host || Date.now() - (tentou.get(k) ?? 0) < 4000) return; // recusou agora: tentar de novo não muda nada
+    tentou.set(k, Date.now()); e.preventDefault(); cb(dele.usuario, dele.senha);
+  });
+
+  /* ---------- a visita ---------- */
+  const anotaGuardado = (s, g, origem) => { if (g && g.origem === origem) guardado.set(s.id, { origem, sessao: texto(g.sessao), local: texto(g.local) }); };
+  const pararDe = (id) => { for (const [vez, c] of corridas) if (!id || c.s.id === id) parar(vez); };
+  function parar(vez) { const c = corridas.get(vez); if (!c) return; corridas.delete(vez); c.vale = false; for (const j of c.janelas) j.janela.fechar(); }
+  const fotoDe = (url) => crypto.createHash('sha256').update(String(url)).digest('hex').slice(0, 24);
+  const vigiadas = new WeakSet(), comAJanela = () => { const w = getMain(); if (!w || vigiadas.has(w)) return; vigiadas.add(w); w.once('closed', () => pararDe()); };
+  app.on('before-quit', () => { pararDe(); });
+
+  const ouve = (nome, f) => ipcMain.handle(`debug:${nome}`, async (e, ...a) => { trusted(e); await carregar(); return f(...a); });
+  ouve('estado', () => ({ protegido: cofre.protegido(), config, sistemas }));
+  ouve('config', async (c) => {
+    const antes = config.guardar; config = { guardar: c?.guardar === 'memoria' ? 'memoria' : 'cifrado', fotos: c?.fotos !== false };
+    if (antes !== config.guardar && config.guardar === 'memoria') await cofre.tirarDoDisco(['sistemas']);
+    await gravarLista(); return config;
+  });
+  ouve('guardar', async (s) => {
+    const novo = R.limpaSistema(s), i = sistemas.findIndex((x) => x.id === novo.id), antes = sistemas[i];
+    if (i < 0 && sistemas.length >= MAX_SISTEMAS) throw new Error('Muitos sistemas na lista. Tire algum que você não usa.');
+    if (antes) { pararDe(antes.id); if (new URL(antes.url).origin !== new URL(novo.url).origin || particaoDe(antes) !== particaoDe(novo)) await esquecer(antes); if (antes.lembrar && !novo.lembrar) await cofre.apagar(`entrada-${antes.id}`); if (antes.visto) novo.visto = antes.visto; }
+    if (i < 0) sistemas.push(novo); else sistemas[i] = novo; await gravarLista(); return novo;
+  });
+  ouve('apagar', async (id) => {
+    const s = await pega(id); pararDe(s.id); await esquecer(s); sistemas = sistemas.filter((x) => x !== s);
+    await cofre.apagar(`r-${s.id}`); await cofre.apagar(`f-${s.id}/`); await gravarLista();
+  });
+  ouve('esvaziar', async () => { pararDe(); for (const s of sistemas) await esquecer(s); sistemas = []; config = { guardar: 'cifrado', fotos: true }; await cofre.esvaziar(); });
+
+  /** Prepara a sessão e diz à tela qual usar na página de entrada. */
+  ouve('entrada', async (id) => { const s = await pega(id), x = sessaoDe(s); await x.pronta; return { particao: x.p, url: s.url }; });
+  /** A página de entrada ainda pede senha ou código? Só vale para uma página aberta na sessão deste sistema. */
+  const daPagina = async (id, wcId) => { const s = await pega(id), wc = webContents.fromId(Number(wcId)); if (!wc || wc.isDestroyed() || wc.hostWebContents !== getMain()?.webContents || wc.session !== session.fromPartition(particaoDe(s))) throw new Error('Esta página não é a deste sistema.'); return { s, wc }; };
+  const roda = (wc, code) => Promise.race([wc.executeJavaScriptInIsolatedWorld(1717, [{ code }], false), new Promise((_, x) => { setTimeout(() => x(new Error('A página não respondeu.')), 4000); })]);
+  ouve('entrada-olhar', async (id, wcId) => { const { wc } = await daPagina(id, wcId); const pede = await roda(wc, LE_ENTRADA).catch(() => ''); return { pede: pede === 'senha' || pede === 'codigo' ? pede : '', url: wc.getURL(), recusou: require('./browser.cjs').recusouEntrada(wc.getURL()) }; });
+  /** A pessoa entrou: a visita usa a mesma sessão, com o que a aba dela guardou. Se ela pediu para lembrar, vai para o cofre. */
+  ouve('entrou', async (id, wcId) => {
+    const { s, wc } = await daPagina(id, wcId); anotaGuardado(s, await roda(wc, LE_GUARDADO).catch(() => null), new URL(wc.getURL()).origin);
+    await wc.session.cookies.flushStore().catch(() => undefined); if (s.lembrar && !daMaquina(s)) await lembrar(s, wc.session);
+  });
+  ouve('porteiro', async (id, usuario, senha) => { const s = await pega(id); if (!usuario) { porteiros.delete(particaoDe(s)); return; } porteiros.set(particaoDe(s), { host: new URL(s.url).host, usuario: String(usuario).slice(0, 200), senha: String(senha ?? '').slice(0, 500) }); tentou.clear(); });
+  ouve('sair', async (id) => { const s = await pega(id); pararDe(s.id); await esquecer(s); });
+
+  ouve('comecar', async (id, o = {}) => {
+    const s = await pega(id), estrito = s.ambiente === 'producao';
+    if (estrito && o?.palavra !== true) throw new Error('Este é o sistema de verdade: a visita só começa com a sua palavra.');
+    pararDe(s.id); const x = sessaoDe(s); await x.pronta;
+    const vez = crypto.randomUUID(); corridas.set(vez, { s, ses: x.ses, estrito, vias: estrito ? 1 : VIAS, origem: new URL(s.url).origin, janelas: [], vale: true });
+    comAJanela(); return { vez, vias: estrito ? 1 : VIAS, limite: s.limite };
+  });
+  ouve('visitar', async (vez, url, o = {}) => {
+    const c = corridas.get(String(vez)); if (!c?.vale) throw new Error('A visita parou.');
+    let j = c.janelas.find((x) => !x.ocupada);
+    if (!j) {
+      if (c.janelas.length >= c.vias) throw new Error('As janelas desta visita estão ocupadas.');
+      // a entrada lembrada volta para o navegador uma vez só: se o sistema a recusar e apagar, ela não é posta de novo
+      const g = guardado.get(c.s.id), local = g?.reposto ? planta(g, 'local') : ''; if (g) g.reposto = false;
+      j = { ocupada: false, janela: janelaDe({ BrowserWindow, ses: c.ses, origem: c.origem, semente: planta(g, 'sessao'), umaVez: local, regras: () => ({ liberados: c.s.liberados, estrito: c.estrito }) }) }; c.janelas.push(j);
+    }
+    j.ocupada = true; let p; try { p = await j.janela.visitar(String(url), { primeira: o?.primeira === true, guarda: c.s.lembrar }); } finally { j.ocupada = false; }
+    if (p.guardado && !p.olhar?.senha) anotaGuardado(c.s, p.guardado, c.origem); delete p.guardado; // o sistema troca a ficha de entrada de tempos em tempos: vale a última
+    if (!c.vale) throw new Error('A visita parou.'); if (p.casa) c.origem = p.casa;
+    if (p.mini) { const k = fotoDe(url), f = { nunca: !config.fotos }; await cofre.gravar(`f-${c.s.id}/m-${k}`, p.mini, f); await cofre.gravar(`f-${c.s.id}/${k}`, p.inteira, f); p.foto = k; delete p.inteira; }
+    return p;
+  });
+  ouve('parar', (vez) => { parar(String(vez)); });
+  ouve('foto', async (id, k, qual) => { const s = await pega(id); return cofre.ler(`f-${s.id}/${qual === 'mini' ? 'm-' : ''}${String(k)}`); });
+
+  ouve('resultado', async (id) => { const s = await pega(id), b = await cofre.ler(`r-${s.id}`); return b ? b.toString('utf8') : null; });
+  ouve('resultado-guardar', async (id, json, fotos) => {
+    const s = await pega(id); if (typeof json !== 'string' || json.length > MAX_RESULTADO) throw new Error('O resultado passou do tamanho.'); JSON.parse(json);
+    const onde = await cofre.gravar(`r-${s.id}`, Buffer.from(json)); s.visto = Date.now(); await gravarLista();
+    if (Array.isArray(fotos)) await cofre.limpar(`f-${s.id}`, fotos.flatMap((k) => [String(k), `m-${k}`]));
+    if (s.lembrar && !daMaquina(s) && prontas.has(particaoDe(s))) await lembrar(s, session.fromPartition(particaoDe(s))).catch(() => undefined);
+    return { onde, visto: s.visto };
+  });
+  return { pararTudo: () => pararDe(), sistemas: carregar };
+}
+
+module.exports = { setup, daEntrada, paginaDeEntrada, janelaDeEntrada, LOCAL };

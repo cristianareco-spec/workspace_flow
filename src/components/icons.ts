@@ -78,6 +78,8 @@ export const ICONS = {
   'fit': '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"></path>',
   'flag': '<path d="M5 22V4M5 4h12l-2.5 4L17 12H5"></path>',
   'chart': '<path d="M4 20h16"></path><path d="M7 16v-5M12 16V5M17 16V9"></path>',
+  // o bicho do Debug: o corpo é o novelo do trama, com o fio dando a volta
+  'debug': '<circle cx="12" cy="13.6" r="5.4"></circle><path d="M8.1 17.3c.4-3.6 3-6.9 7-8.2M11.7 19c.2-2.8 2-5.6 5.5-7.1"></path><path d="M9.6 8.7C9.4 6.9 8.4 5.5 6.9 4.7M14.4 8.7c.2-1.8 1.2-3.2 2.7-4"></path><path d="M6.7 12.4 3.5 11M6.8 15.6l-3.2 1.5M17.3 12.4l3.2-1.4M17.2 15.6l3.2 1.5"></path>',
   'terminal': '<rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="m7 9 3 3-3 3M12.5 15H17"></path>',
   'folder': '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path>',
   'frame': '<path d="M22 6H2M22 18H2M6 2v20M18 2v20"></path>',
@@ -86,6 +88,7 @@ export const ICONS = {
   'img': '<rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-5-5L5 21"></path>',
   'link': '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path>',
   'media': '<rect x="2" y="5" width="15" height="14" rx="2"></rect><path d="m22 8-5 4 5 4z"></path>',
+  'eye': '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="2.8"></circle>',
   'minus': '<path d="M5 12h14"></path>',
   'more': '<circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle>',
   'note': '<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"></path><path d="M15 3v6h6"></path>',

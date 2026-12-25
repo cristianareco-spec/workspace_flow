@@ -402,6 +402,8 @@ let nuvem = null;
 const projeto = require('./projeto.cjs');
 const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto, copias: () => frota });
 const trocando = (agente) => !!preparo?.trocando(agente);
+// Debug: visita as telas de um sistema em que a pessoa entrou e diz o que está quebrado (0.44).
+require('./debug.cjs').setup({ getMain: () => mainWin, DATA });
 const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
 const perguntar = require('./pergunta.cjs').setup({ getMain: () => mainWin });
