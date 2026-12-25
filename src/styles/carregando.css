@@ -129,10 +129,10 @@
 .cm-thread.destaque { border-color: var(--accent-line, var(--accent)); box-shadow: 0 0 0 3px var(--accent-bg); }
 .cm-thread.resolvido { background: var(--surface-2); }
 .cm-thread.resolvido > .cm-texto { color: var(--text-2); }
-.cm-hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cm-quem { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
-.cm-quem b { font-size: 13px; font-weight: 600; }
-.cm-quem time { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.cm-thread .cm-hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cm-thread .cm-quem { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.cm-thread .cm-quem b { font-size: 13px; font-weight: 600; }
+.cm-thread .cm-quem time { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
 .cm-resolver { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text-3); cursor: pointer; }
 .cm-resolver:hover { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
 .cm-resolver.on { background: var(--ok); border-color: var(--ok); color: #fff; }
@@ -146,8 +146,8 @@
 .cm-resolvido { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ok); }
 .cm-respostas { display: flex; flex-direction: column; gap: 8px; margin-left: 10px; padding-left: 12px; border-left: 2px solid var(--border); }
 .cm-resp { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
-.cm-dobra { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 0; color: var(--text-2); font: 600 12px var(--font); cursor: pointer; }
-.cm-dobra:hover { color: var(--text); }
+.cm-thread .cm-dobra { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 0; color: var(--text-2); font: 600 12px var(--font); cursor: pointer; }
+.cm-thread .cm-dobra:hover { color: var(--text); }
 .cm-responder { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 6px; margin: -2px 0 -4px -6px; border-radius: 6px; color: var(--text-3); font: 500 12px var(--font); cursor: pointer; }
 .cm-responder:hover { color: var(--text); background: var(--surface-2); }
 

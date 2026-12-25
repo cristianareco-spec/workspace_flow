@@ -51,7 +51,7 @@ ${notas.length ? `<section class="grp inst"><h3>Explicações do instrutor <smal
 
 const CSS = `
 :root{--bg:#FAFAFA;--sf:#fff;--tx:#0A0A0A;--t2:#52525B;--t3:#71717A;--bd:#E7E7E9;--ac:#D93A17;--acb:#FFF3F0}
-[data-tema=escuro]{--bg:#111318;--sf:#1A1D24;--tx:#ECEEF2;--t2:#B3B8C4;--t3:#7C8290;--bd:#2A2E38;--ac:#8AA4FF;--acb:#1E2740}
+[data-tema=escuro]{--bg:#111318;--sf:#1A1D24;--tx:#ECEEF2;--t2:#B3B8C4;--t3:#7C8290;--bd:#2A2E38;--ac:#FF7A5C;--acb:#3F2727}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -85,7 +85,7 @@ main{margin-left:290px;padding:34px 44px 90px;max-width:1180px}
 .mk.fora{display:none}
 .filtros{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:4}
 .fl{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--bd);background:var(--sf);font-size:13px}
-.fl.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.fl.on{background:var(--ac);border-color:var(--ac);color:#fff}[data-tema=escuro] .fl.on{color:#0A0A0A}
 .grp{margin:0 0 20px}.grp h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--t3);margin:0 0 8px}.grp h3 small{font-weight:400}
 .its{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .it{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--bd);border-radius:11px;background:var(--sf);scroll-margin-top:70px}

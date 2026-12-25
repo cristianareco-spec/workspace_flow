@@ -205,11 +205,11 @@ export function montarRascunho(r0: Rascunho): { els: Record<string, unknown>[]; 
 }
 
 /** Processos montados no Novo espaço, guardados até o quadro abrir (?modelo=pp-montado-…). */
-const montados = new Map<string, { name: string; desc: string; els: Record<string, unknown>[]; links: Record<string, unknown>[] }>();
+const montados = new Map<string, { name: string; desc: string; els: Record<string, unknown>[]; links: Record<string, unknown>[]; daPessoa: true }>();
 export function guardarMontado(r: Rascunho) {
   const id = 'pp-montado-' + Date.now().toString(36);
   const n = normRascunho(r);
-  montados.set(id, { name: n.processos.map((p) => p.nome).join(' → ') || 'Processos', desc: 'Montado no Novo espaço', ...montarRascunho(n) });
+  montados.set(id, { name: n.processos.map((p) => p.nome).join(' → ') || 'Processos', desc: 'Montado no Novo espaço', ...montarRascunho(n), daPessoa: true });
   return id;
 }
 export function pegarMontado(id: string) { const t = montados.get(id); montados.delete(id); return t; }

@@ -26,6 +26,8 @@
 .show-ports .react-flow__handle,
 .react-flow__handle.connectingfrom, .react-flow__handle.connectingto { opacity: 1; }
 .react-flow__node-phase .react-flow__handle { display: none; }
+/* o quadro desenha a própria borda do grupo: a que vem da biblioteca (reta, cinza) aparecia atrás dos cantos redondos */
+.react-flow__node-group { border: 0; }
 
 /* Elemento (card) */
 .el { position: relative; transition: opacity var(--t-click), box-shadow var(--t-fast) var(--ease), border-color var(--t-fast); }
@@ -357,7 +359,7 @@
 @keyframes live-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
 
 /* ---------- Tela ao vivo: painel embutido ---------- */
-.live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--canvas); }
+.live[role='dialog'] { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--canvas); }
 .live-hd { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px; border-bottom: 1px solid var(--border); background: var(--surface); flex: none; }
 .live-hd .ttl { font-weight: 600; font-size: 14px; max-width: 220px; }
 .live-tabs { display: flex; align-items: flex-end; gap: 2px; height: 100%; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
@@ -1282,7 +1284,7 @@ textarea.sp-input { height: auto; }
 /* o ícone do próprio programa (0.41): fundo neutro, para a cor da marca aparecer igual em todo lugar */
 .dv-logo.real, .ss-ag.real { background: var(--surface-2); color: var(--text); box-shadow: none; }
 .ic-agente { flex: none; display: block; object-fit: contain; }
-.ag-chip { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--text); }
+span.ag-chip { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--text); }
 .term-t { display: flex; flex-direction: column; min-width: 60px; max-width: 34%; flex: 0 1 auto; }
 .term-t b { font-size: 12.5px; color: #F2F3F7; }
 .term-t small { font-size: 10.5px; color: #929295; }

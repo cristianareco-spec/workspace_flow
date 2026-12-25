@@ -472,7 +472,10 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
   let pickCb: ((id: string | null) => void) | null = null, moveCb: ((id: string, x: number, z: number, done: boolean) => void) | null = null, viewCb: ((v: { az: number; el: number; zoom: number }) => void) | null = null;
   let selected: string | null = null, animate = true;
   let amb: Ambiente | null = null;
-  const selBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#2F6FED')); selBox.visible = false;
+  // O contorno do que está escolhido usa a cor de destaque do trama (sem a luz da cena mudar a cor), como no projeto de casa.
+  const tinta = getComputedStyle(host).getPropertyValue('--accent').trim();
+  const selBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(/^(#|rgb|hsl)/.test(tinta) ? tinta : '#D93A17')); selBox.visible = false;
+  (selBox.material as THREE.LineBasicMaterial).toneMapped = false;
   let labels: { el: HTMLElement; a: Built['anchors'][number] }[] = [];
   let lastKey = '';
 

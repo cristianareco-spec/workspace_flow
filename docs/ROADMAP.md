@@ -225,6 +225,17 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.44.1 — As quatro pendências da lista (publicada)
+
+Pedido do dono em 25/12/2026: fazer o que estava anotado como limite, e publicar.
+
+- [x] Versão web: recarregar dentro de um espaço não deixa mais a página em branco.
+- [x] Contas do navegador do trama cifradas no disco, sem ninguém precisar entrar de novo.
+- [x] As últimas caixas do Windows saíram: as licenças aparecem numa camada do trama que só a pessoa responde.
+- [x] Fotos antigas do guia tiradas de novo, com as telas de hoje.
+- [x] Novelos: o agente do trama lê a ficha do cartão Casa.
+- [x] O que as fotos mostraram: o projeto da pessoa abre com os números dele, escolher um card não mexe no que está dentro, e os cards cujos estilos brigavam entre si.
+
 ## 0.44.0 — Debug: cada tela do sistema, e o que está quebrado nela (publicada)
 
 Pedido do dono em 24/12/2026: entrar num sistema, mapear todas as telas no workspace, caçar o que está quebrado em cada uma e acompanhar a saúde de tela, interface e API, com segurança, para a pessoa e para a IA.

@@ -22,7 +22,7 @@ function useLargura<T extends HTMLElement>(inicial = 300) {
   const [w, setW] = useState(inicial);
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    const medir = () => { const x = Math.round(el.getBoundingClientRect().width); if (x > 0) setW(x); };
+    const medir = () => { const x = el.clientWidth; if (x > 0) setW(x); }; // o tamanho do card, sem o zoom do quadro
     medir();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(medir); ro.observe(el);
@@ -98,7 +98,7 @@ function Cartesiano({ series, rotulos, altura = 160, unidade, eixo = true, grade
   return (
     <div className={`gf gf-cart${compacto ? ' compacto' : ''}`} ref={ref}>
       <div className="gf-area nodrag" style={{ height: altura }} tabIndex={compacto ? -1 : 0} role="img" aria-label={resumo}
-        onPointerMove={(e) => mover(e.clientX - e.currentTarget.getBoundingClientRect().left)} onPointerLeave={() => setFoco(-1)} onKeyDown={tecla} onBlur={() => setFoco(-1)}>
+        onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); mover(((e.clientX - r.left) * e.currentTarget.clientWidth) / (r.width || 1)); }} onPointerLeave={() => setFoco(-1)} onKeyDown={tecla} onBlur={() => setFoco(-1)}>
         <svg width={W} height={altura} viewBox={`0 0 ${W} ${altura}`} aria-hidden="true">
           <defs>
             {vis.map((s) => (

@@ -8,7 +8,7 @@
 
 /* ---------- Commits da sessão: trilha (commit-trail) e ramos (agent-branches) ---------- */
 .cm { flex: 1; min-height: 0; display: flex; flex-direction: column; --cm-azul: var(--c-azul-ln); }
-.cm-hd { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px 4px; }
+.cm .cm-hd { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px 4px; }
 .cm-abas { display: inline-flex; gap: 2px; }
 .cm-abas button { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--cd-mu, var(--text-3)); font: 500 11px/1 var(--font); cursor: pointer; }
 .cm-abas button.on { border-color: var(--cd-ln, var(--border)); color: var(--cd-tx, var(--text)); background: var(--cd-bg2, var(--surface-2)); }
@@ -31,12 +31,12 @@
 .cm-meta { display: flex; align-items: center; gap: 6px; } .cm-meta small, .cm-dobrados small { font-size: 10px; color: var(--cd-mu, var(--text-3)); margin-left: auto; }
 .cm-tag { font: 600 9.5px/1 var(--font); font-style: normal; padding: 3px 6px; border-radius: 99px; color: var(--tc); background: color-mix(in srgb, var(--tc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tc) 35%, transparent); white-space: nowrap; }
 .cm-det { display: flex; flex-direction: column; gap: 5px; margin: 0 6px 6px; padding: 8px; border-radius: 8px; background: var(--cd-bg2, var(--surface-2)); border: 1px solid var(--cd-ln, var(--border)); animation: cm-entra .2s var(--tr-ease-out) both; }
-.cm-quem { display: flex; flex-wrap: wrap; gap: 4px; }
+.cm .cm-quem { display: flex; flex-wrap: wrap; gap: 4px; }
 .cm-pessoa, .cm-agente { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 99px; font-size: 10.5px; background: var(--cd-ln, var(--hover)); color: var(--cd-tx, var(--text)); }
 .cm-agente { background: color-mix(in srgb, var(--cm-azul) 18%, transparent); }
 .cm-hash { font-size: 10px; color: var(--cd-mu, var(--text-3)); }
 .cm-corpo { margin: 0; white-space: pre-wrap; font-size: 11px; line-height: 1.45; color: var(--cd-mu, var(--text-2)); max-height: 140px; overflow: auto; }
-.cm-dobra { margin: 0 0 4px 4px; }
+.cm .cm-dobra { margin: 0 0 4px 4px; }
 .cm-dobra-b { display: inline-flex; align-items: center; gap: 3px; padding: 3px 6px; border: 1px dashed color-mix(in srgb, var(--cm-azul) 55%, transparent); border-radius: 6px; background: none; color: var(--cm-azul); font: 500 10.5px/1 var(--font); cursor: pointer; }
 .cm-dobrados { margin: 4px 0 0 8px; padding: 0 0 0 10px; list-style: none; border-left: 2px dashed color-mix(in srgb, var(--c-verde-ln) 60%, transparent); }
 .cm-dobrados li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 11px; color: var(--cd-tx, var(--text)); min-width: 0; }

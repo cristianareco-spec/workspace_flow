@@ -12,14 +12,14 @@ import { TEMPLATES_VENDAS } from './templatesVendas';
 import { TEMPLATES_PIPES } from './templatesPipes';
 import { config } from '../../config';
 import { desktop } from '../../platform';
-import { semDadosDeExemplo } from './semExemplos';
+import { elementosDo } from './semExemplos';
 
 /**
  * Modelos prontos: escritos no mesmo formato das ferramentas da IA (tipo, ref, raia, x_m...),
  * montados por buildElements. Assim o que a IA sabe fazer e o que os modelos fazem é uma coisa só.
  */
 type El = Record<string, unknown>;
-export type Template = { id: string; name: string; cat: string; desc: string; mode?: LayoutMode; gap?: { x: number; y: number }; els: El[]; links?: El[] };
+export type Template = { id: string; name: string; cat: string; desc: string; mode?: LayoutMode; gap?: { x: number; y: number }; els: El[]; links?: El[]; /** Montado com dados da própria pessoa: os números ficam (ver semExemplos). */ daPessoa?: true };
 export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento', 'Horta e sítio', 'Dados e TI', 'Energia solar', 'Logística', 'Dev e produto', 'Marketing', 'Gestão de projetos', 'Automações'] as const;
 
 const f = (ref: string, text: string, more: El = {}): El => ({ ref, tipo: 'forma', forma: 'round', texto: text, ...more });
@@ -611,6 +611,6 @@ export const TEMPLATES: Template[] = [
 /** Só a demonstração web traz os modelos com dados de exemplo. */
 const COM_DADOS_DE_EXEMPLO = config.demo && !desktop;
 export function buildTemplate(tp: Template): { nodes: TramaNode[]; edges: TramaEdge[] } {
-  const r = buildElements([], COM_DADOS_DE_EXEMPLO ? tp.els : semDadosDeExemplo(tp.els), tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 } });
+  const r = buildElements([], elementosDo(tp, COM_DADOS_DE_EXEMPLO), tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 } });
   return { nodes: r.created, edges: r.edges };
 }

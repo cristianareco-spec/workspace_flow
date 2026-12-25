@@ -23,3 +23,8 @@ export function semDadosDeExemplo(els: El[]): El[] {
   });
 }
 
+/**
+ * Os elementos de um modelo, do jeito que vão para o quadro. O que foi montado com dados da própria pessoa
+ * (o projeto de código dela, a estratégia que ela respondeu) vai inteiro: só o modelo pronto perde os exemplos.
+ */
+export const elementosDo = (tp: { els: El[]; daPessoa?: true }, comExemplos: boolean): El[] => (comExemplos || tp.daPessoa ? tp.els : semDadosDeExemplo(tp.els));

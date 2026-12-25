@@ -300,6 +300,6 @@ export function estrategia(b: Brief): { name: string; desc: string; els: El[]; l
 }
 
 /** Estratégias montadas pelo assistente, guardadas até o quadro abrir (?modelo=id). */
-const geradas = new Map<string, { name: string; desc: string; els: El[]; links: El[] }>();
-export function guardarEstrategia(b: Brief) { const id = 'mk-gerada-' + Date.now().toString(36); geradas.set(id, estrategia(b)); return id; }
+const geradas = new Map<string, { name: string; desc: string; els: El[]; links: El[]; daPessoa: true }>();
+export function guardarEstrategia(b: Brief) { const id = 'mk-gerada-' + Date.now().toString(36); geradas.set(id, { ...estrategia(b), daPessoa: true }); return id; }
 export function pegarEstrategia(id: string) { const t = geradas.get(id); geradas.delete(id); return t; }

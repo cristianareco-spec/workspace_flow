@@ -68,11 +68,11 @@ Tudo foi rodado no código desta versão, em 24/12/2026.
 - **"Mandar agora" depois de "O agente não confirmou o recado".** O agente pode ter recebido. Mandar de novo pode repetir o pedido. O aviso manda olhar o terminal antes.
 - **Mover e reordenar partes da tela arrastando** ainda não existe no Editor de telas.
 - **Sem alça para puxar:** quando nenhum lado responde, a pessoa só descobre o motivo ao digitar um tamanho.
-- **Outras caixas do Windows** continuam: as confirmações de Novelos, Espaços, Ajustes e dos cards de código, e os pedidos de permissão dos agentes.
-- **Fotos antigas no guia:** cerca de 35 fotos de tópicos antigos ainda são de antes da marca nova, com os botões azuis. Elas não têm rotina que as refaça.
-- **`tests/novelos-leve-0.41.mjs`** falha em 3 de 206 conferências desde a 0.41.2: o card "casa" não tem ficha para os novelos. Não é desta versão.
-- **Quadro comum com muitos fluxos** fica lento no zoom. O dono relatou. Ainda não foi medido.
-- **Versão web, recarregar dentro de um espaço:** a página fica em branco. O site construído procura os arquivos ao lado do endereço (`base: './'` em `vite.config.ts`, desde a 0.39), e num endereço com duas partes, como `/espacos/abc`, eles não estão lá. Não acontece no app do computador. Não foi mexido nesta versão: o dono decide.
+- **Outras caixas do Windows** continuam: as confirmações de Novelos, Espaços, Ajustes e dos cards de código, e os pedidos de permissão dos agentes. *Resolvido na 0.44.1.*
+- **Fotos antigas no guia:** cerca de 35 fotos de tópicos antigos ainda são de antes da marca nova, com os botões azuis. Elas não têm rotina que as refaça. *Resolvido na 0.44.1.*
+- **`tests/novelos-leve-0.41.mjs`** falha em 3 de 206 conferências desde a 0.41.2: o card "casa" não tem ficha para os novelos. Não é desta versão. *Resolvido na 0.44.1.*
+- **Quadro comum com muitos fluxos** fica lento no zoom. O dono relatou. Ainda não foi medido. *Resolvido na 0.43.0.*
+- **Versão web, recarregar dentro de um espaço:** a página fica em branco. O site construído procura os arquivos ao lado do endereço (`base: './'` em `vite.config.ts`, desde a 0.39), e num endereço com duas partes, como `/espacos/abc`, eles não estão lá. Não acontece no app do computador. Não foi mexido nesta versão: o dono decide. *Resolvido na 0.44.1.*
 
 ## 5. Onde está o código
 

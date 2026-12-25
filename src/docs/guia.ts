@@ -701,7 +701,7 @@ export const GUIA: Topic[] = [
     what: 'Traga o processo que você já tem: o trama lê o CSV exportado de outro sistema (ou a base do Notion conectado), reconhece cada coluna e monta as fases e os cards no quadro.',
     img: '/guia/pipe-importar.png', imgAlt: 'Importação de um CSV do Jira: cada coluna com o papel que vai ter, a escolha entre pipe novo ou pipe existente e a prévia das fases',
     steps: [
-      'Na barra de cima, clique em "Importar pipe" (ou em "Importar" na tabela, ou no ⋯ da fase).',
+      'Na barra de baixo do quadro, clique em "Importar pipe" (ou em "Importar" na tabela, ou no ⋯ da fase).',
       'Escolha "Arquivo CSV" ou, no aplicativo, uma base do Notion conectado. A janela explica como exportar de cada sistema.',
       'Confira o que cada coluna vira: título, fase, responsáveis, prazo, tags, anotações ou uma propriedade nova. Troque o que quiser.',
       'Escolha entre colocar os cards num pipe que já existe ou criar um pipe novo, veja a prévia e clique em "Importar".',
@@ -788,14 +788,14 @@ export const GUIA: Topic[] = [
   {
     id: 'modelos-software', title: 'Modelos prontos: central de desenvolvimento com IA e sistema financeiro seguro', icon: 'stack', version: '0.34',
     what: 'Dois modelos novos em Novo espaço → Dev e software. A central acompanha quem desenvolve com IA: o que entrou (bugs, tarefas, pendências, PRs, deploys), o caminho de um pedido até a produção com revisão humana, as sessões dos agentes e os tipos de software (web, celular, desktop, API). O sistema financeiro mostra as camadas até o cofre de chaves, quem pode o quê, o livro-razão de dupla entrada e uma transferência Pix passo a passo.',
-    img: '/guia/modelos-software.png', imgAlt: 'Modelo Central de desenvolvimento com IA: painel com PRs, prazo, código por IA e bugs, a base do Notion separada por tipo, o caminho até a produção e os tipos de software',
+    img: '/guia/modelos-software.png', imgAlt: 'Modelo Central de desenvolvimento com IA aberto no quadro: painel com PRs, prazo, código por IA e bugs, a base do Notion separada por tipo e o caminho de um pedido até a produção',
     steps: [
       'Clique em Novo espaço, escolha a área Dev e software.',
       'Escolha "Central de desenvolvimento com IA" ou "Sistema financeiro seguro (arquitetura e chaves)".',
-      'Troque os números e nomes de exemplo pelos do seu projeto; peça à IA para completar o que faltar.',
+      'Coloque os números e nomes do seu projeto; peça à IA para completar o que faltar.',
     ],
     tips: [
-      'Os números do painel são de exemplo: ligue-os às suas fontes ou edite à mão.',
+      'No aplicativo, os cards do painel chegam sem números: ligue-os às suas fontes ou escreva à mão. Na versão web de demonstração, eles vêm com números de exemplo.',
       'O modelo financeiro já traz as regras de segurança (LGPD, Resolução CMN 4.893, PCI DSS) como checklist para conferir.',
     ],
     ideas: [
@@ -805,7 +805,7 @@ export const GUIA: Topic[] = [
   {
     id: 'agentes-fluxo', title: 'Sessões dos agentes: pull request, interface ao vivo e fluxo das telas', icon: 'route', version: '0.33',
     what: 'No card Sessões dos agentes, a conversa do Claude Code, Codex, Gemini, Cursor ou Antigravity vira trabalho no quadro: abra o pull request do ramo da sessão sem sair do trama, veja a interface do projeto rodando (clicável) e desenhe as telas como fluxograma, cada uma ligada ao código que o agente mexeu.',
-    img: '/guia/agentes-fluxo.png', imgAlt: 'Três telas do projeto ao vivo no quadro (checkout, início e conta), com a seta LEVA A entre elas e a seta CÓDIGO ligando a tela ao arquivo que o agente editou',
+    img: '/guia/agentes-fluxo.png', imgAlt: 'Card Sessões dos agentes com o pull request aberto e, embaixo, três telas do projeto ao vivo (pagar, início e conta), com a seta LEVA A entre elas, MUDOU saindo da sessão e CÓDIGO indo até o arquivo que o agente editou',
     steps: [
       'Abra um projeto de código (Novo espaço → Dev e software → Começar mapeando meu projeto) e escolha uma sessão no card Sessões dos agentes.',
       'No topo da conversa aparece o pull request: "Abrir pull request" (o trama confirma antes), "Enviar ramo" se o ramo ainda não está no GitHub, ou "PR #n aberto" para abrir no navegador.',
@@ -869,7 +869,7 @@ export const GUIA: Topic[] = [
     img: '/guia/cores-espaco.png', imgAlt: 'Quadro com o painel Fundo e cores aberto: aparência clara ou escura em cima e, embaixo, as cores deste espaço, com as setas em verde e as etapas em roxo',
     steps: [
       'Abra um espaço e clique no ícone de paleta, no alto à direita.',
-      'Em cima, escolha a aparência: Claro, Branco, Escuro ou Preto.',
+      'Em cima, clique em uma das quatro miniaturas: claro, branco, escuro ou preto.',
       'Em "Cores deste espaço", clique no quadradinho de Setas, Etapa ou outro tipo e escolha a cor.',
       'Para desfazer uma cor, clique no x ao lado dela. "Voltar às cores do trama" desfaz todas.',
     ],
@@ -969,7 +969,7 @@ export const GUIA: Topic[] = [
   {
     id: 'nav-dentro', title: 'Links abrem dentro do trama, ao lado do quadro', icon: 'globe', version: '0.32',
     what: 'Qualquer link aberto pelo trama agora aparece em um painel dentro do próprio aplicativo, ao lado do quadro, e não em uma janela separada. Você pode expandir para a tela toda ou levar a página para o quadro.',
-    img: '/guia/nav-dentro.png', imgAlt: 'Página aberta em um painel à direita do quadro, com os botões No quadro, Expandir, Abrir em janela separada e Fechar',
+    img: '/guia/nav-dentro.png', imgAlt: 'Página aberta em um painel à direita do quadro, com os botões No quadro, Caçar problemas, Expandir, Abrir em janela separada e Fechar',
     steps: [
       'Clique em qualquer link ou no botão Navegador.',
       'A página abre no painel ao lado. Use Expandir para ocupar a tela toda.',
@@ -1062,7 +1062,7 @@ export const GUIA: Topic[] = [
   {
     id: 'estoque', title: 'Estoque na cena: a pilha de caixas acompanha o número', icon: 'stack', version: '0.26',
     what: 'Palete, caixas e estante da Cena 3D mostram a quantidade de verdade. O número pode ser digitado ou vir de uma tabela ou checklist do próprio quadro. Quando o número muda, a pilha muda junto, no estúdio e no card.',
-    img: '/guia/estoque.png', imgAlt: 'Estúdio da cena com um palete de caixas, o painel de estoque ligado a uma checklist, a barra de nível e o aviso Hora de repor',
+    img: '/guia/estoque.png', imgAlt: 'Estúdio da cena com dois paletes de caixas; no escolhido, o painel de estoque ligado a uma checklist, a barra de nível e o aviso Hora de repor',
     steps: [
       'Abra a cena e clique num palete, numa pilha de caixas, numa caixa ou numa estante.',
       'No painel da direita, ligue Mostrar estoque.',
@@ -1134,10 +1134,10 @@ export const GUIA: Topic[] = [
   {
     id: 'aparencia', title: 'Aparência: preto de verdade, branco de verdade, com ou sem pontos', icon: 'palette', version: '0.25',
     what: 'Quatro aparências: Claro, Branco, Escuro e Preto. O Preto é preto mesmo, sem tom azulado, e o Branco é branco puro. Os pontos do fundo do quadro ligam e desligam.',
-    img: '/guia/aparencia.png', imgAlt: 'Quadro em fundo preto com o seletor de aparência aberto, mostrando Claro, Branco, Escuro e Preto e a opção de pontos',
+    img: '/guia/aparencia.png', imgAlt: 'Quadro em fundo preto com o painel da paleta aberto: quatro miniaturas (claro, branco, escuro e preto, com o preto marcado) e a opção Pontos no fundo do quadro',
     steps: [
       'No topo do espaço, clique no ícone de paleta (ao lado da busca).',
-      'Escolha Claro, Branco, Escuro ou Preto. A troca vale para o app inteiro.',
+      'Clique em uma das quatro miniaturas: claro, branco, escuro ou preto. A troca vale para o app inteiro.',
       'Marque ou desmarque Pontos no fundo do quadro para ter o fundo pontilhado ou liso.',
       'A mesma escolha fica em Ajustes, em Perfil e aparência.',
     ],
@@ -1210,7 +1210,7 @@ export const GUIA: Topic[] = [
   {
     id: 'transferencias', title: 'Progresso ao enviar e exportar arquivos', icon: 'upload', version: '0.24',
     what: 'Ao soltar um arquivo no quadro ou exportar um manual, aparece um cartão no canto com o nome, a barra de progresso, o tamanho e o aviso de concluído.',
-    img: '/guia/transferencias.png', imgAlt: 'Quadro com um cartão no canto inferior direito mostrando manual-do-executor.pdf, barra verde cheia, Concluído e 2,5 MB guardado neste computador',
+    img: '/guia/transferencias.png', imgAlt: 'Quadro de um projeto de arquitetura com um cartão no canto inferior direito mostrando planta-de-situacao.pdf, barra verde cheia, Concluído e 2,5 MB guardado neste computador',
     steps: [
       'Arraste um arquivo para o quadro (ou use Enviar arquivo). O cartão mostra quanto já foi lido.',
       'Quando termina, a barra fica verde e aparece Concluído, com o tamanho guardado.',
@@ -1252,7 +1252,7 @@ export const GUIA: Topic[] = [
   {
     id: 'dev-pronto', title: 'Espaço de dev pronto: tudo ligado à mesma pasta', icon: 'folder', version: '0.22',
     what: 'Ao abrir seu projeto de código, o trama já monta a bancada inteira: Arquivos, Editor, Terminal, Interface e Raio-X, todos apontando para a mesma pasta. Você escolhe a pasta uma vez só.',
-    img: '/guia/dev-pronto.png', imgAlt: 'Bancada com o editor de código, o terminal, as sessões na nuvem, a interface do app rodando e o card Raio-X lado a lado',
+    img: '/guia/dev-pronto.png', imgAlt: 'Bancada com os arquivos, o editor de código, o terminal, a tela do app rodando e o card Raio-X lado a lado',
     steps: [
       'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta.',
       'O trama lê o projeto e monta: números e tecnologias, Arquivos, Editor no arquivo de entrada, Terminal, Interface e Raio-X. Mais abaixo, a arquitetura e o fluxo de telas.',
@@ -1331,7 +1331,7 @@ export const GUIA: Topic[] = [
   {
     id: 'agente-codigo', title: 'Agente no código: a IA lê, edita e roda o projeto', icon: 'spark', version: '0.20',
     what: 'A IA do chat, o Claude Desktop ou outro agente conectado trabalha no seu projeto pelo trama: abre cards, lê e altera o código, sobe o projeto e mostra a tela. Você libera cada tipo de acesso numa pergunta protegida.',
-    img: '/guia/agente-codigo.png', imgAlt: 'Quadro com um card Relatório de QA com dois achados e um card Raio-X com a resposta, uma evidência e uma dúvida, criados pela IA',
+    img: '/guia/agente-codigo.png', imgAlt: 'Quadro com o editor de código e um card Raio-X criado pela IA; no chat ao lado, o que ela fez: buscou, leu, registrou a investigação e editou o arquivo',
     steps: [
       'Deixe um projeto no quadro: clique direito → Criar aqui → Dev → Arquivos do projeto, e escolha a pasta. O agente só trabalha em pastas que estão em cards.',
       'Peça no chat do trama (ou no Claude Desktop conectado em Ajustes → Conexões): "leia o projeto e me explique", "troque a cor do botão de entrar", "rode o projeto e abra a tela".',
@@ -1356,7 +1356,7 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'qa-agente', title: 'Relatório de QA: um agente testa e anota', icon: 'check', version: '0.20',
-    what: 'Um agente usa o sistema como uma pessoa (o trama, a Roomix ou outro) e grava aqui cada bug, problema de experiência e ideia de melhoria, por gravidade.',
+    what: 'Um agente usa o seu sistema como uma pessoa usaria e grava aqui cada bug, problema de experiência e ideia de melhoria, por gravidade.',
     img: '/guia/qa-agente.png', imgAlt: 'Card escuro Relatório de QA com filtros Todos, Bug, Experiência e Melhoria; o primeiro achado, de gravidade alta, aberto com passos, esperado, aconteceu e sugestão',
     steps: [
       'Clique direito no quadro → Criar aqui → Dev → Relatório de QA. Ou deixe o agente criar: ele abre o card no primeiro achado.',
@@ -1369,7 +1369,7 @@ export const GUIA: Topic[] = [
   {
     id: 'workspace-codigo', title: 'Workspace de programação', icon: 'terminal', version: '0.19',
     what: 'Abra a pasta de um projeto e o trama monta o quadro inteiro: números, linguagens, arquitetura colorida por área (front, back, dados), arquivos, editor, terminal e as telas. Projetos grandes são lidos aos poucos, com uma tela de carregamento.',
-    img: '/guia/workspace-codigo.png', imgAlt: 'Quadro com explorador de arquivos, métricas, rosca de linguagens, editor escuro, terminal, cards de arquitetura ligados e telas do app',
+    img: '/guia/workspace-codigo.png', imgAlt: 'Quadro montado a partir da pasta: arquivos, números, rosca de linguagens, editor escuro, terminal e, embaixo, os cards da arquitetura ligados entre si',
     steps: [
       'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta e confirme a liberação (o trama só lê e grava dentro dela).',
       'No card Arquivos do projeto, clique num arquivo: ele abre como aba no editor. Alt+clique abre num card separado.',
@@ -1467,7 +1467,7 @@ export const GUIA: Topic[] = [
   {
     id: 'cronograma-colunas', title: 'Cronograma em duas colunas', icon: 'panel', version: '0.19',
     what: 'O cronograma é o espaço em lista: o que vem primeiro, quem faz e o que falta. Agora ocupa a tela inteira, com uma coluna principal e uma lateral.',
-    img: '/guia/cronograma-colunas.png', imgAlt: 'Cronograma com a coluna Resumo à esquerda e a lista do que há no quadro à direita',
+    img: '/guia/cronograma-colunas.png', imgAlt: 'Cronograma com a coluna Resumo à esquerda (saúde, marcos e quem faz o quê) e, à direita, as fases em barras e a lista de pendências',
     steps: [
       'No topo do espaço, clique em Cronograma.',
       'Principal: À esquerda ou À direita escolhe o lado da coluna principal.',
@@ -1479,7 +1479,7 @@ export const GUIA: Topic[] = [
   {
     id: 'painel-operacao', title: 'Painel de operação com alertas', icon: 'target', version: '0.19',
     what: 'Um painel escuro onde cada frente do seu plano vira uma placa com o número em cima. A que está abaixo do esperado acende em vermelho e já sugere o que fazer.',
-    img: '/guia/painel-operacao.png', imgAlt: 'Painel escuro com placas inclinadas; a placa E-mail está vermelha e mostra o cartão Abaixo do esperado com o botão Criar tarefa',
+    img: '/guia/painel-operacao.png', imgAlt: 'Painel escuro com placas inclinadas; a placa E-mail está vermelha e mostra o cartão E-mail abaixo do esperado, com os botões Criar tarefa e Avisar',
     steps: [
       'Novo espaço → Vendas e criação → Painel de operação do plano. Ou no quadro: + → Widgets → Painel de operação.',
       'Dois cliques no painel e escreva um item por linha: Nome | valor | status.',
@@ -1581,7 +1581,7 @@ export const GUIA: Topic[] = [
   {
     id: 'automacoes', title: 'Automações com o n8n', icon: 'conn', version: '0.17',
     what: 'Desenhe a automação no quadro (gatilho, WhatsApp, planilha, condição, IA…) e envie para o seu n8n, que executa. Liga, desliga, executa e mostra se deu certo, sem sair do trama.',
-    img: '/guia/automacoes-n8n.png', imgAlt: 'Passos de automação ligados no quadro: webhook, condição com Sim e Não, planilha, WhatsApp e Slack, e o card do n8n',
+    img: '/guia/automacoes-n8n.png', imgAlt: 'Passos de automação ligados no quadro: webhook, condição com Sim e Não, planilha, WhatsApp e Slack, e o card do n8n com a automação ligada e as últimas execuções',
     steps: [
       'Em Ajustes → Automações (n8n), cole o endereço do seu n8n e a chave da API (n8n → Settings → n8n API).',
       'No quadro, clique no + e abra o grupo Automação. Comece por um gatilho (Webhook, Agendamento, Formulário…) e ligue os próximos passos.',
@@ -1795,13 +1795,13 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'novo-espaco', title: 'Novo espaço com modelos recomendados', icon: 'plus', version: '0.13',
-    what: 'Ao criar um espaço, diga que tipo de projeto é (software, imóvel, energia solar, logística, dados, horta ou geral) e comece por um modelo pronto, ou em branco.',
+    what: 'Ao criar um espaço, diga que tipo de projeto é e comece por um modelo pronto, ou em branco. São 12 áreas: software, processos, automações, vendas, gestão de projetos, imóvel e obra, energia solar, marketing e outras.',
     img: '/guia/novo-espaco.png', imgAlt: 'Janela Novo espaço com as áreas à esquerda e os modelos recomendados para energia solar',
     steps: [
       'Em Espaços, clique em Novo espaço.',
       'Dê um nome (opcional) e escolha a área do projeto à esquerda.',
       'Clique num dos modelos recomendados: o espaço já abre com ele no quadro. Ou clique em Começar em branco.',
-      'Em Dev e software, o cartão Mapear meu projeto de código abre o espaço e desenha as telas da pasta que você escolher.',
+      'Em Dev e software, o cartão Abrir meu projeto de código abre o espaço e desenha as telas da pasta que você escolher.',
     ],
     tips: ['Todo modelo é editável: troque textos, cores e peças à vontade.', 'A IA também monta a partir deles: "use o modelo de usina solar e troque por 2 baterias".'],
   },
@@ -1833,7 +1833,7 @@ export const GUIA: Topic[] = [
   {
     id: 'modo-dev', title: 'Modo desenvolvedor: mapear o código', icon: 'folder', version: '0.13',
     what: 'Escolha a pasta de um projeto no seu computador e o trama desenha cada tela, as rotas, as ligações entre telas, as APIs e as tabelas do banco.',
-    img: '/guia/modo-dev.png', imgAlt: 'Mapa de um projeto Next.js com quatro telas, uma API e duas tabelas',
+    img: '/guia/modo-dev.png', imgAlt: 'Mapa de um projeto Next.js com quatro telas, duas APIs e duas tabelas',
     steps: [
       'Em Modelos → Dev e produto, clique em Mapear projeto de código de uma pasta (ou crie um espaço na área Dev e software).',
       'Escolha a pasta do projeto. O trama só lê os arquivos: nada é alterado nem enviado.',

@@ -8,7 +8,7 @@ import { newNote, newTab, sameScreen, shortUrl, wid } from './web';
 import { useTrama } from '../../data/store';
 import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, novidades, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
 import type { Treino } from '../../data/types';
-import { chaveTela, contagem, escolherLinks, guardarTela, ligarTelas, pareceLogin, perigoso, type Leitura } from '../../data/mapear';
+import { chaveTela, contagem, escolherLinks, guardarTela, ligarTelas, NOME_REGIAO, pareceLogin, perigoso, type Leitura } from '../../data/mapear';
 import { ManualSistema } from './ManualSistema';
 import { Boletim } from './Boletim';
 import { compararSistema, concluir, marcarFora, quemSaiu, referencia, resumoBoletim, vazio, type Conferida } from '../../data/boletim';
@@ -44,7 +44,7 @@ const descreve = (it: PageItem) => {
     filtro: 'Filtro: restringe o que aparece na lista.', campo: 'Campo para preencher.', opcao: 'Opção que liga ou desliga um comportamento.',
     indicador: 'Indicador com um número ou estado importante.', secao: 'Bloco da tela com informações relacionadas.',
   };
-  return base[it.tipo] + (it.valor ? ` Valor atual: ${it.valor}.` : '') + (it.regiao ? ` Fica em ${it.regiao}.` : '');
+  return base[it.tipo] + (it.valor ? ` Valor atual: ${it.valor}.` : '') + (it.regiao ? ` Fica em ${NOME_REGIAO[it.regiao] ?? 'Conteúdo'}.` : '');
 };
 
 /**

@@ -75,5 +75,5 @@ export function projectTemplate(p: Omit<ProjectScan, 'scripts'> & { scripts?: un
   if (!screens.length && !p.apis.length && !p.tables.length) {
     els.push({ tipo: 'nota', x: 0, y: 0, largura: 360, altura: 140, cor: 'amarelo', rotulo: 'NADA ENCONTRADO', texto: 'Não achei telas, rotas, APIs nem tabelas nesta pasta. Escolha a pasta raiz do projeto (onde fica o package.json).' });
   }
-  return { id: 'proj-' + Date.now().toString(36), cat: 'Dev e produto', name: p.name, desc: p.frameworkLabel, els, links };
+  return { id: 'proj-' + Date.now().toString(36), cat: 'Dev e produto', name: p.name, desc: p.frameworkLabel, els, links, daPessoa: true };
 }

@@ -74,7 +74,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   background: var(--surface-2); color: var(--text-2);
   white-space: nowrap;
 }
-.tag.step { color: var(--k-step); background: var(--accent-bg); }
+/* o fundo segue a cor que o espaço escolheu para a Etapa */
+.tag.step { color: var(--k-step); background: color-mix(in srgb, var(--k-step) 7%, transparent); }
+[data-theme='dark'] .tag.step { background: color-mix(in srgb, var(--k-step) 16%, transparent); }
 .health {
   display: inline-flex; align-items: center; gap: 4px;
   height: 22px; padding: 0 8px; border-radius: var(--r-tag);
@@ -308,8 +310,9 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .os-darwin .cv-header { padding-left: 84px; }
 
 /* Seleção própria (Select / Combobox) */
-.sel { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 8px 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 400 14px var(--font); cursor: pointer; transition: border-color var(--t-fast), background var(--t-fast); }
-.sel:hover { border-color: var(--border-strong); }
+/* A caixa de lista (Select). Nos cards do quadro, `sel` também quer dizer "escolhido": por isso a regra só vale para o botão que abre a lista. */
+.sel:where([aria-haspopup='listbox']) { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 32px; padding: 0 8px 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 400 14px var(--font); cursor: pointer; transition: border-color var(--t-fast), background var(--t-fast); }
+.sel:where([aria-haspopup='listbox']):hover { border-color: var(--border-strong); }
 .sel[aria-expanded='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
 .sel:disabled { opacity: .5; cursor: default; }
 .sel .sel-chev { color: var(--text-3); transition: transform var(--t-click) var(--ease); }

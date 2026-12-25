@@ -3,7 +3,7 @@
  * grupo de serviços (com portas por linha), pin de dispositivo e widgets de painel.
  */
 import { GraficoDoWidget } from '../../components/agentes/Graficos';
-import { LiveBadge, useLiveData } from '../../data/liveData';
+import { LiveBadge, PrimeiraBusca, useLiveData } from '../../data/liveData';
 import { PhotoPick } from './PhotoPick';
 import { CropArt } from './cropArt';
 import { CROP_INFO, type CropKey } from '../../data/crops';
@@ -64,7 +64,7 @@ export function sparkPath(values: number[], w: number, h: number, pad = 2) {
   return values.map((v, i) => `${i ? 'L' : 'M'}${(pad + i * step).toFixed(1)} ${(h - pad - ((v - min) / span) * (h - pad * 2)).toFixed(1)}`).join(' ');
 }
 
-/** Botão de recolher/expandir o ramo (só aparece quando há descendentes). */
+/** Botão de recolher/expandir o ramo (só aparece quando há descendentes). No card, fica fora dele: metade passa da borda e alguns estilos cortam. */
 function BranchToggle({ id, collapsed, side = 'r' }: { id: string; collapsed?: boolean; side?: 'r' | 'b' }) {
   const n = useCanvasUI((s) => s.branch[id] ?? 0);
   const { toggleBranch } = useCanvasActions();
@@ -194,8 +194,8 @@ export const CardNode = memo(function CardNode({ id, data, selected, width, heig
             {people.length > 0 && <People names={people} />}
           </div>
         )}
-        <BranchToggle id={id} collapsed={data.collapsed} />
       </div>
+      <BranchToggle id={id} collapsed={data.collapsed} />
     </>
   );
 });
@@ -1051,7 +1051,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       <Resizer selected={selected && !data.locked} minWidth={150} minHeight={70} />
       <div className={`el wg-el sel-able wg-${k}${empty ? ' is-empty' : ''}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
-        <LiveBadge d={data} st={liveSt} />
+        <PrimeiraBusca d={data} st={liveSt} />
         {!['cartaz', 'pessoa', 'midia', 'cultivos', 'persona', 'agenda', 'habito', 'mes', 'dia', 'operacao'].includes(k) && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>
@@ -1059,6 +1059,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         </div>}
         {editing ? <WidgetEditor data={{ ...data, kind: k }} onDone={(p) => { if (p) update(id, p); setEditing(null); }} /> : body}
       </div>
+      <LiveBadge d={data} st={liveSt} />
     </>
   );
 });

@@ -132,12 +132,12 @@
 .nv-trab-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .nv-trab-txt b { font-size: 13px; font-weight: 500; }
 .nv-trab-txt small { font-size: 11.5px; }
-.nv-st { display: inline-flex; align-items: center; height: auto; line-height: 1.35; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--text-2); white-space: nowrap; width: max-content; }
-.nv-st.st-rodando { background: var(--c-azul-bg); color: var(--c-azul-fg); }
-.nv-st.st-esperando { background: var(--warn-bg); color: var(--warn); }
-.nv-st.st-revisao { background: var(--c-roxo-bg); color: var(--c-roxo-fg); }
-.nv-st.st-aprovado, .nv-st.st-concluido { background: var(--c-verde-bg); color: var(--c-verde-fg); }
-.nv-st.st-falhou { background: var(--crit-bg); color: var(--crit); }
+span.nv-st { display: inline-flex; align-items: center; height: auto; line-height: 1.35; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--text-2); white-space: nowrap; width: max-content; }
+span.nv-st.st-rodando { background: var(--c-azul-bg); color: var(--c-azul-fg); }
+span.nv-st.st-esperando { background: var(--warn-bg); color: var(--warn); }
+span.nv-st.st-revisao { background: var(--c-roxo-bg); color: var(--c-roxo-fg); }
+span.nv-st.st-aprovado, span.nv-st.st-concluido { background: var(--c-verde-bg); color: var(--c-verde-fg); }
+span.nv-st.st-falhou { background: var(--crit-bg); color: var(--crit); }
 
 /* Janela de contratar e personalizar */
 .nv-fundo { position: fixed; inset: 0; z-index: 1300; background: rgb(var(--ink-rgb) / .32); display: grid; place-items: center; padding: 24px; }

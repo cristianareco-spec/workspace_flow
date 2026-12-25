@@ -326,7 +326,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Nota com texto automático**: no tamanho **A** (padrão) o texto cresce e diminui junto com a nota.
 - **Editor em pop-up**: o painel de estilo abre ao lado do elemento selecionado, sem cortar e sem barra de rolagem.
 - **Arquivo conectado** (`G` ou o botão de tomada): cole o link ou escolha o serviço (Google Docs/Planilhas/Apresentações/Drive/Looker Studio, Word/Excel/PowerPoint/OneDrive/Teams/Power BI, Notion, Trello, Jira, Figma, Miro, Airtable ou qualquer site). Clique duas vezes para editar dentro do card; tela cheia com o botão de expandir.
-- **Contas conectadas** (Ajustes › Contas conectadas): o login acontece na página oficial, no navegador do Trama. O Trama **nunca guarda senha**, só a sessão local; desconectar apaga a sessão daquela conta.
+- **Contas conectadas** (Ajustes › Contas conectadas): o login acontece na página oficial, no navegador do Trama. O Trama **nunca guarda senha**, só a sessão local, que desde a 0.44.1 fica cifrada no disco; desconectar apaga a sessão daquela conta.
 - **Usar minha conta de IA** (Ajustes): Claude Code, Codex (ChatGPT) e Gemini CLI instalados e logados no computador aparecem no chat, usando a sua assinatura e as ferramentas do Trama.
 - **Servidores MCP extras**: Google Stitch, GitHub, Notion ou um comando local; as chaves ficam no cofre do app.
 - **Guia de uso** (menu Ajuda): passo a passo com prints de cada recurso novo.
@@ -618,6 +618,19 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 ⌘D duplicar · ⌘C/⌘V copiar e colar elementos · ⌘A selecionar tudo · ⌘J conversa com a IA
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
+
+## Licenças no visual do trama, contas cifradas e guia em dia (0.44.1, publicada)
+
+- **Licenças no visual do trama:** liberar uma pasta, a IA, um site ou um comando perguntava na caixa do Windows. Agora é uma camada do trama por cima da janela, com o texto inteiro. Só a pessoa responde: a camada é outra página, em outro processo, e nem o quadro, nem um site, nem a IA leem ou clicam nela. Os botões acordam depois de meio segundo, Esc é "não", e a pergunta feita por causa de uma IA começa no "não".
+- **Contas do navegador do trama, cifradas:** o que mantém a pessoa dentro de cada site passa a ficar cifrado no disco, com a chave que o Windows guarda para a conta dela. As contas já salvas são gravadas de novo uma vez só, e ninguém entra outra vez. Não tem volta: uma versão mais antiga, instalada por cima desta, não lê essas contas.
+- **Versão web:** recarregar dentro de um espaço não deixa mais a página em branco.
+- **Novelos:** o agente do trama agora sabe ler a ficha do cartão Casa.
+- **Guia:** 52 fotos antigas foram tiradas de novo, com as telas de hoje.
+- **O seu projeto abre com os números dele:** no app instalado, o quadro montado a partir da pasta (e o do assistente de marketing) abria com os gráficos zerados.
+- **Escolher um card não mexe mais no que está dentro dele:** fase, card do pipe, CRM, novelo e pino empurravam o conteúdo, e a aba Equipe do novelo ficava vazia.
+- **Cards que brigavam entre si:** duas peças com o mesmo nome de estilo se atrapalhavam na linha do tempo, na equipe, nas aprovações, nos comentários, nos commits, no Raio-X, nas Sessões e nos Ambientes. Um teste novo não deixa isso voltar.
+
+Testes: `tests/pergunta-segura-0.44.mjs`, `tests/contas-cifradas-0.44.mjs`, `tests/web-recarregar-0.44.mjs`, `tests/cards-certos-0.44.mjs` e `tests/estilos-sem-choque-0.44.mjs`. Limites e provas em `docs/ENTREGA-0.44.1.md`.
 
 ## Debug: cada tela do sistema, e o que está quebrado nela (0.44.0, publicada)
 

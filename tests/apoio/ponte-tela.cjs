@@ -23,7 +23,7 @@ function ponte(cfg) {
   const progs = new Set(), clones = new Set(), copia = (x) => JSON.parse(JSON.stringify(x));
   F.programa = (id, x) => { const p = F.programas.find((y) => y.id === id); Object.assign(p, x); if (x.rodando === null) delete p.rodando; for (const cb of progs) cb(copia(p)); return copia(p); };
   F.clonar = (x) => { F.clone = { ...F.clone, ...x }; for (const cb of clones) cb(copia(F.clone)); if (x.estado && x.estado !== 'indo') F.fimClone?.(copia(F.clone)); };
-  let salvo = JSON.stringify({ state: { people: { EU: { name: 'Ana' } }, me: 'EU', owner: 'EU', welcomed: true, spaces: cfg.spaces || [], boards: cfg.boards || {}, activity: [], settings: { provider: 'anthropic', models: { anthropic: 'x', openai: '', gemini: '' }, theme: cfg.tema || 'light' }, aiLog: [], chats: {}, chatHistory: {}, library: [], novelos: [], trabalhos: [], conta: { id: 'c1', criadaEm: agora } }, version: 2 });
+  let salvo = JSON.stringify({ state: { people: { EU: { name: 'Ana' } }, me: 'EU', owner: 'EU', welcomed: true, spaces: cfg.spaces || [], boards: cfg.boards || {}, activity: [], settings: { provider: 'anthropic', models: { anthropic: 'x', openai: '', gemini: '' }, theme: cfg.tema || 'light' }, aiLog: [], chats: {}, chatHistory: {}, library: [], novelos: cfg.novelos || [], trabalhos: cfg.trabalhos || [], conta: { id: 'c1', criadaEm: agora } }, version: 2 });
   const guarda = (v) => { salvo = v; };
   window.trama = {
     desktop: true, platform: 'linux', win: parte(), state: { load: () => salvo, save: guarda, saveNow: guarda }, saveFile: () => Promise.resolve(''),

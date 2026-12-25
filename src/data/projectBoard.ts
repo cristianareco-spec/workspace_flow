@@ -38,7 +38,7 @@ export function workspaceTemplate(p: ProjectIndex): Template {
   const nums: [string, number, string, string][] = [['Arquivos', p.arquivos, 'azul', ''], ['Linhas de código', p.linhas, 'roxo', ''], ['Dependências', p.dependencias, 'laranja', ''], ['Telas', p.screens.length, 'verde', ''], ['APIs', p.apis.length, 'rosa', ''], ['Pendências (TODO)', p.todos, 'amarelo', '']];
   nums.forEach(([titulo, valor, cor], i) => els.push({ tipo: 'widget', widget: 'metrica', x: 340 + i * 214, y: 0, largura: 200, altura: 124, titulo, valor, cor }));
   if (p.linguagens.length) els.push({ tipo: 'widget', widget: 'rosca', x: 340, y: 144, largura: 414, altura: 250, titulo: 'Linguagens (linhas)', cor: 'azul', linhas: p.linguagens.slice(0, 6).map((l) => ({ nome: l.nome, valor: String(l.linhas || l.arquivos) })) });
-  if (p.modulos.length) els.push({ tipo: 'widget', widget: 'ranking', x: 768, y: 144, largura: 414, altura: 250, titulo: 'Maiores partes do projeto', unidade: 'linhas', cor: 'roxo', linhas: p.modulos.slice(0, 5).map((m) => ({ nome: m.nome, valor: String(m.linhas) })) });
+  if (p.modulos.length) els.push({ tipo: 'widget', widget: 'ranking', x: 768, y: 144, largura: 414, altura: 250, titulo: 'Maiores partes do projeto', unidade: 'linhas', cor: 'roxo', linhas: [...p.modulos].sort((a, b) => b.linhas - a.linhas).slice(0, 5).map((m) => ({ nome: m.nome, valor: String(m.linhas) })) });
   if (p.areas.length) els.push({ tipo: 'widget', widget: 'barras', x: 1196, y: 144, largura: 414, altura: 250, titulo: 'Onde está o código (arquivos)', cor: 'verde', valores: p.areas.slice(0, 6).map((a) => a.arquivos), rotulos: p.areas.slice(0, 6).map((a) => AREA[a.id]?.tag ?? a.id) });
   if (p.tecnologias.length) els.push({ tipo: 'grupo', ref: 'tec', titulo: `Tecnologias (${p.tecnologias.length})`, icone: 'camadas', cor: 'azul', x: 340, y: 414, largura: 300, linhas: p.tecnologias.slice(0, 14).map((t) => ({ nome: t.nome, detalhe: AREA[t.area]?.tag ?? '' })) });
   // Gerenciador faltando (ex.: pnpm): o aviso vai no título e o card fica amarelo, sem virar uma linha de comando (0.29.1).
@@ -94,7 +94,7 @@ export function workspaceTemplate(p: ProjectIndex): Template {
     links.push(...(flow.links ?? []));
   }
   if (p.cortado) els.push({ tipo: 'nota', x: 0, y: -260, largura: 360, altura: 130, cor: 'amarelo', rotulo: 'PROJETO GRANDE', texto: 'Li os primeiros 25 mil arquivos. O explorador mostra todas as pastas mesmo assim.' });
-  return { id: 'ws-' + Date.now().toString(36), cat: 'Dev e produto', name: p.name, desc: p.frameworkLabel || 'Projeto de código', els, links };
+  return { id: 'ws-' + Date.now().toString(36), cat: 'Dev e produto', name: p.name, desc: p.frameworkLabel || 'Projeto de código', els, links, daPessoa: true };
 }
 
 /** Projeto de exemplo, para ver o workspace no navegador (sem pasta de verdade). */

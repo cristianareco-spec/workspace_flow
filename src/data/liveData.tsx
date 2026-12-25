@@ -127,22 +127,18 @@ export function useLiveData(id: string, d: WidgetData) {
 
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** Selo no canto do gráfico: AO VIVO (com a hora) ou o motivo de não estar. */
+/** Selo no canto do gráfico: AO VIVO (com a hora) ou o motivo de não estar. Sobe acima da borda: fica fora do card, que corta o que passa dela. */
 export function LiveBadge({ d, st }: { d: WidgetData; st: ReturnType<typeof useLiveData> }) {
   if (!d.src) return null;
   const p = providerOf(d.src.p);
   const live = st.state === 'live';
   if (d.src.p === 'quadro') return <span className={`wg-live ${live ? 'live' : st.state}`} title={st.msg} style={{ ['--src' as string]: p?.color }}><i />{live ? 'Do quadro' : 'Sem base'}</span>;
-  const title0 = live ? `Dados reais de ${p?.label}${d.src.contaNome ? ` · ${d.src.contaNome}` : ''}` : st.msg || (d.live ? `Última cópia de ${hhmm(d.live.at)}` : 'Ainda sem dados reais');
-  const title = title0;
-  // Primeira busca (ainda sem nenhuma cópia real): o formato do gráfico cobre os números de exemplo.
-  const primeira = st.state === 'carregando' && !d.live;
+  const title = live ? `Dados reais de ${p?.label}${d.src.contaNome ? ` · ${d.src.contaNome}` : ''}` : st.msg || (d.live ? `Última cópia de ${hhmm(d.live.at)}` : 'Ainda sem dados reais');
   return (
-    <>
-      {primeira && <EsqueletoGrafico sobre tipo={d.kind === 'linha' ? 'linha' : 'barras'} />}
-      <span className={`wg-live ${st.state}`} title={title} style={{ ['--src' as string]: p?.color }}>
-        <i />{live ? `AO VIVO · ${p?.label}` : st.state === 'carregando' ? 'Buscando…' : st.state === 'erro' ? `${p?.label}: sem acesso` : d.live ? `Cópia ${hhmm(d.live.at)}` : `${p?.label} · sem dados`}
-      </span>
-    </>
+    <span className={`wg-live ${st.state}`} title={title} style={{ ['--src' as string]: p?.color }}>
+      <i />{live ? `AO VIVO · ${p?.label}` : st.state === 'carregando' ? 'Buscando…' : st.state === 'erro' ? `${p?.label}: sem acesso` : d.live ? `Cópia ${hhmm(d.live.at)}` : `${p?.label} · sem dados`}
+    </span>
   );
 }
+/** Primeira busca (ainda sem nenhuma cópia real): o formato do gráfico cobre os números de exemplo. Fica dentro do card. */
+export const PrimeiraBusca = ({ d, st }: { d: WidgetData; st: ReturnType<typeof useLiveData> }) => (d.src && d.src.p !== 'quadro' && st.state === 'carregando' && !d.live ? <EsqueletoGrafico sobre tipo={d.kind === 'linha' ? 'linha' : 'barras'} /> : null);
