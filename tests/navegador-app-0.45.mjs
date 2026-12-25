@@ -38,7 +38,9 @@ const PAGINAS = {
   'contas.exemplo.test/escolher': () => folha('Escolha uma conta', '<button id="ana">Ana</button><a id="termos" href="/termos" target="_blank">Termos</a>', `document.cookie = 'conta=1'; ana.onclick = () => { opener.postMessage({ nome: 'Ana' }, '*'); close(); };`),
   'contas.exemplo.test/termos': () => folha('Termos', '<p>Regras.</p>'),
 };
-const srv = http.createServer((q, r) => { const f = PAGINAS[(/^localhost:/.test(q.headers.host) ? 'loja.exemplo.test' : q.headers.host) + q.url.split('?')[0]]; r.writeHead(f ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); r.end(f ? f() : folha('Não existe', '')); });
+/** `LENTO` (ms): os sites demoram para responder, como num computador mais fraco. */
+const LENTO = Number(process.env.LENTO) || 0;
+const srv = http.createServer((q, r) => { const f = PAGINAS[(/^localhost:/.test(q.headers.host) ? 'loja.exemplo.test' : q.headers.host) + q.url.split('?')[0]]; setTimeout(() => { r.writeHead(f ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); r.end(f ? f() : folha('Não existe', '')); }, LENTO); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 /** O cartão só mostra site com cadeado ou deste computador: a loja, no cartão, atende neste endereço. */
 const AQUI = `http://localhost:${srv.address().port}`;
@@ -64,6 +66,7 @@ async function abre() {
   await p.evaluate(() => { localStorage.setItem('trama-preparo', '{"v":1,"visto":true}'); location.hash = '#/espacos/e1'; }); await p.reload(); await p.locator('.react-flow__node').first().waitFor({ timeout: 30000 });
   await p.addStyleTag({ content: '.primeiros, .pp-bolha, .pp, .bv-lista { display: none !important }' }); await p.locator('.abertura').waitFor({ state: 'detached', timeout: 20000 });
   const fecha = async () => { await app.close().catch(() => {}); fs.rmSync(T, { recursive: true, force: true }); };
+  const ate = async (f, oque, ms = 8000) => { const fim = Date.now() + ms; for (;;) { const v = await Promise.resolve().then(f).catch(() => null); if (v) return v; if (Date.now() > fim) { erros.push('não aconteceu: ' + oque); return null; } await espera(100); } };
   /** Uma página de dentro: a que está em `caixa` (o `<webview>`) ou, sem caixa, a aba da janela separada do navegador. */
   const dentro = async (caixa) => {
     const id = caixa ? await caixa.evaluate(async (w) => { for (let i = 0; i < 100; i++) { try { if (w.getURL() && w.getURL() !== 'about:blank' && !w.isLoading()) return w.getWebContentsId(); } catch { /* ainda chegando */ } await new Promise((r) => setTimeout(r, 100)); } return 0; }) : 0;
@@ -72,23 +75,32 @@ async function abre() {
     return { id, js, url: () => js("document.readyState === 'complete' ? location.href : ''"),
       /** Clique de mouse de verdade no botão da página, pelo mesmo caminho do mouse da pessoa. `dentro`: um ponto contado do canto do elemento. */
       clica: async (sel, dentro) => {
+        // A página terminou, mas ainda precisa ser desenhada: antes disso ninguém a vê, e o clique cai no vazio.
+        await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))'); await espera(150);
         const r = await js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x + ${dentro ? dentro[0] : 'b.width / 2'}, y: b.y + ${dentro ? dentro[1] : 'b.height / 2'}, w: innerWidth }; })()`);
-        if (caixa) { const c = await caixa.boundingBox(), k = c.width / r.w; await p.mouse.click(c.x + r.x * k, c.y + r.y * k); return; }
+        if (caixa) {
+          const c = await caixa.boundingBox(), k = c.width / r.w, x = c.x + r.x * k, y = c.y + r.y * k;
+          // Quem clica está vendo a página: enquanto o desenho de carregamento, ou a gaveta que ainda desliza, está por cima, ninguém clica.
+          await ate(() => caixa.evaluate((w, [x, y]) => document.elementFromPoint(x, y) === w, [x, y]), `a página aparece para receber o clique em ${sel}`);
+          await p.mouse.click(x, y); return;
+        }
         await app.evaluate(({ BrowserWindow, webContents }, [id, onde, x, y]) => { const wc = new Function('id', 'webContents', 'BrowserWindow', 'return ' + onde)(id, webContents, BrowserWindow), m = { x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 }; wc.focus(); wc.sendInputEvent({ type: 'mouseMove', x: m.x, y: m.y }); wc.sendInputEvent({ type: 'mouseDown', ...m }); wc.sendInputEvent({ type: 'mouseUp', ...m }); }, [id, onde, r.x, r.y]);
       } };
   };
-  const ate = async (f, oque, ms = 8000) => { const fim = Date.now() + ms; for (;;) { const v = await Promise.resolve().then(f).catch(() => null); if (v) return v; if (Date.now() > fim) { erros.push('não aconteceu: ' + oque); return null; } await espera(100); } };
   const foto = async (nome) => { if (pasta) fs.writeFileSync(`${pasta}/${nome}.png`, Buffer.from(await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows().find((w) => /app\.html/.test(w.webContents.getURL())).webContents.capturePage()).toPNG().toString('base64')), 'base64')); };
   const janelas = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
-  /** Espera a janelinha que o clique abre. */
-  const abreJanela = async (clica, ms = 6000) => { const vem = app.waitForEvent('window', { timeout: ms }).catch(() => null); await clica(); return vem; };
+  /** Espera a janelinha que o clique abre. As páginas de dentro também contam como janela para quem testa: elas ficam de fora. */
+  const abreJanela = async (clica, ms = 6000 + LENTO) => {
+    const antes = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.id)), nova = async (w) => (await app.browserWindow(w)).evaluate((b, antes) => !!b && !antes.includes(b.id), antes).catch(() => false);
+    const vem = app.waitForEvent('window', { timeout: ms, predicate: nova }).catch(() => null); await clica(); return vem;
+  };
   return { app, p, dentro, ate, foto, janelas, abreJanela, fecha, fora: () => app.evaluate(() => globalThis.__fora) };
 }
 
 /** As três formas de dentro do app: como abre, onde mora a página, como fecha. */
 const FORMAS = {
   'Tela ao vivo': { abrir: async (p) => { await p.locator('.web-el .web-shot').dblclick(); const v = p.locator('.live[role=dialog]'); await v.waitFor(); return v; }, pagina: 'webview', fechar: (p) => p.locator('.live-hd').getByRole('button', { name: /Fechar \(Esc\)/ }).click() },
-  'cartão em tela cheia': { abrir: async (p) => { await p.locator('.emb-el').hover(); await p.locator('.emb-el').getByRole('button', { name: 'Abrir em tela cheia' }).click(); const v = p.locator('.emb-full'); await v.waitFor(); return v; }, pagina: 'webview', fechar: (p) => p.keyboard.press('Escape') },
+  'cartão em tela cheia': { abrir: async (p) => { await p.locator('.emb-el').hover(); await p.locator('.emb-el').getByRole('button', { name: 'Abrir em tela cheia' }).click(); const v = p.locator('.emb-full'); await v.waitFor(); return v; }, pagina: 'webview', fechar: (p) => p.locator('.emb-full-bar').getByRole('button', { name: /Voltar ao canvas/ }).click() },
   gaveta: { abrir: async (p) => { await p.getByRole('button', { name: 'Navegador e capturas' }).first().click(); const v = p.locator('.navd'); await v.waitFor(); const e = v.getByLabel('Endereço'); await e.fill(LOJA + '/entrar'); await e.press('Enter'); await espera(600); return v; }, pagina: 'webview', fechar: (p) => p.getByRole('button', { name: 'Fechar navegador' }).click() },
 };
 /** O que é clicável em `v` e encosta na área dos botões da janela. A área vem do próprio sistema. */
