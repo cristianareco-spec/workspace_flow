@@ -20,8 +20,10 @@ const LARG = 1280, ALT = 800, ALT_MAX = 3600, MUNDO = 1717;
 // ESPERA: até a tela montar. SOBRA: montada, quanto ainda se espera um arquivo que não termina. PEDIDO: quanto se espera uma
 // resposta que a tela pediu. GIRA: quanto se dá a mais para quem ainda mostra "Carregando", ou ainda não mostra nada. FOLGA:
 // quanto a trava ainda fica depois que a janela fecha, porque o que a página mandou no último instante chega depois dela. PARADA: a
-// partir de quanto tempo sem responder a nada a tela é dita parada.
-const ESPERA = 20000, SOBRA = 5000, QUIETA = 7500, PEDIDO = 9000, GIRA = 7000, FOLGA = 1500, TROCAS = 5, PARADA = 4000, MAX_PROGRAMA = 6e6;
+// partir de quanto tempo sem responder a nada a tela é dita parada. LIGA: quanto se espera uma conexão ao vivo dizer se
+// abriu, desde a primeira tentativa. No Windows, a porta em que ninguém atende só diz não depois de uns 2 segundos. NEGADAS: depois
+// de quantas conexões ao vivo seguidas sem abrir a janela troca de processo.
+const ESPERA = 20000, SOBRA = 5000, QUIETA = 7500, PEDIDO = 9000, GIRA = 7000, FOLGA = 1500, TROCAS = 5, PARADA = 4000, LIGA = 3000, NEGADAS = 6, MAX_PROGRAMA = 6e6;
 const MAX_ERROS = 20, MAX_PEDIDOS = 80, MAX_FALHAS = 40;
 /** O que a página guardou no navegador, do endereço dela. Roda num mundo separado do programa dela. Só o processo principal vê. */
 const LE_GUARDADO = `(() => { const pega = (g) => { const o = {}; let n = 0; try { for (let i = 0; i < g.length; i++) { const k = g.key(i), v = g.getItem(k); n += k.length + v.length; if (n > 1e6) break; o[k] = v; } } catch (e) {} return o; }; return { origem: location.origin, sessao: pega(sessionStorage), local: pega(localStorage) }; })()`;
@@ -94,11 +96,11 @@ function carregar(wc, url, v) {
  * toda página. `umaVez`: só na primeira visita. `aprende(origem, cabecalhos)`: com que cabeçalhos a tela pediu os dados dela.
  */
 function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}), semente = '', umaVez = '', aprende = () => undefined }) {
-  let win = null, soltar = () => undefined, vez = null, casa = origem, primeiro = '', imita = false; // `vez`: a visita em curso
+  let win = null, soltar = () => undefined, vez = null, casa = origem, primeiro = '', imita = false, negadas = 0; // `vez`: a visita em curso. `negadas`: as conexões ao vivo que não abriram neste processo
   const lidos = new Set(), lendo = new Set(), chaves = []; // os arquivos de programa já olhados, o que está sendo lido, e o que havia neles
   const fundos = new Set(); // os programas de fundo (service workers) do sistema que estão rodando
   /** A janela foi embora. A trava dela só sai depois: solta antes, a página que grava sem parar aproveitaria o último instante. */
-  const larga = () => { const f = soltar; soltar = () => undefined; win = null; setTimeout(f, FOLGA).unref?.(); };
+  const larga = () => { const f = soltar; soltar = () => undefined; win = null; negadas = 0; setTimeout(f, FOLGA).unref?.(); };
   const fechar = () => {
     const w = win; larga(); if (!w || w.isDestroyed()) return;
     // o programa de fundo sobrevive à janela, e mandaria de novo o que ficou segurado: para junto com ela. A próxima página o acorda
@@ -126,12 +128,13 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
       const v = vez; if (!v) return true; // entre uma tela e outra nada mais sai
       if (d.resourceType === 'mainFrame' && barraIda(v, d.url)) return true;
       const porque = trava(d); if (porque) { segura(v, d, porque); return true; }
-      if (v.vivos.size < 500) { const url = d.url.slice(0, 2000); v.vivos.set(d.id, { t0: d.timestamp, tipo: d.resourceType, url, metodo: d.method, chave: `${d.method} ${semRelogio(url)}` }); }
+      if (v.vivos.size < 500) { const url = d.url.slice(0, 2000), chave = `${d.method} ${semRelogio(url)}`; v.vivos.set(d.id, { t0: d.timestamp, tipo: d.resourceType, url, metodo: d.method, chave }); if (d.resourceType === 'webSocket') { negadas++; if (!v.ligou.has(chave)) v.ligou.set(chave, d.timestamp); } }
       return false;
     },
     saiu(d) {
+      const a = vez?.vivos.get(d.id); if (a) a.saiu = true;
       if (!vez || d.resourceType !== 'xhr' || !/^https?:/.test(d.url)) return;
-      const a = vez.vivos.get(d.id); if (a && /event-stream/i.test(d.requestHeaders?.Accept ?? '')) a.fluxo = true;
+      if (a && /event-stream/i.test(d.requestHeaders?.Accept ?? '')) a.fluxo = true;
       aprende(new URL(d.url).origin, d.requestHeaders);
     },
     /** A resposta começou a chegar. A que vem aos poucos, sem fim, não é esperada. */
@@ -139,6 +142,8 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
     depois(d) {
       const v = vez, a = v?.vivos.get(d.id); if (!a) return;
       v.vivos.delete(d.id);
+      // a conexão ao vivo que ABRIU: o Electron conta isto com nome de erro, e resposta 101. Se ela tinha falhado antes, a nova tentativa resolveu
+      if (d.error === 'net::ERR_WS_UPGRADE') { const url = R.limpaUrl(d.url); negadas = 0; v.ligou.delete(a.chave); v.arquivos = v.arquivos.filter((x) => x.tipo !== 'webSocket' || x.url !== url); return; }
       // a página de erro no lugar de uma foto: o navegador vê que não é imagem e larga o resto. O servidor já tinha respondido
       const largou = d.error === 'net::ERR_ABORTED' && d.statusCode >= 400, erro = d.error && d.error !== 'net::OK' && !largou ? String(d.error).replace(/^net::/, '').slice(0, 60) : '', dados = a.tipo === 'xhr';
       // desistiu, fomos nós, ou o navegador só olhou na memória dele: a letra de um site é procurada lá primeiro, e o pedido de verdade vem em seguida
@@ -153,6 +158,18 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
     },
   };
 
+  /**
+   * O que não veio. A conexão ao vivo que não abre chega à escuta dos pedidos sempre com o mesmo nome (ERR_FAILED), até quando foi a
+   * tela que a largou: fechou antes de abrir (o modo estrito do React faz isto em toda tela), ou foi para outro endereço. Quem sabe é a
+   * escuta de dentro da página (`fios`). A que falhou na mão da tela conta. A que a tela fechou só conta se durou: ou ela esperou e ninguém
+   * atendeu, ou o servidor recusou depois (o navegador põe em fila as conexões ao mesmo servidor, e a fechada pode segurar a vez da outra:
+   * por isso vale metade do prazo). A que essa escuta não vê (worker, quadro de outra casa) conta como falha.
+   */
+  const naoVieram = (v) => v.arquivos.flatMap((a) => {
+    const l = a.tipo === 'webSocket' ? [...v.fios.values()].filter((f) => f.url === a.url) : []; if (!l.length) return [a];
+    const f = l.find((x) => x.falhou) ?? (a.ms >= LIGA / 2 ? l.find((x) => x.largou) : null); return f ? [{ ...a, ...(f.quem ? { quem: f.quem } : {}) }] : [];
+  });
+
   /* ---------- o que o programa da tela disse ---------- */
   const lugar = (f) => ({ arquivo: R.limpaUrl(f.url).slice(0, 300), linha: num(f.lineNumber) + 1, coluna: num(f.columnNumber) + 1, ...(f.functionName ? { em: String(f.functionName).slice(0, 80) } : {}) });
   const anota = (mapa, v, texto, quadros, extra) => {
@@ -161,7 +178,10 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
     mapa.set(k, { t, n: 1, pilha: (quadros ?? []).filter((f) => /^https?:/.test(f.url)).slice(0, 12).map(lugar), ...(v.segurou ? { depois: true } : {}), ...extra });
   };
   const ouve = (_e, metodo, p) => {
-    if (metodo.startsWith('Network.')) return; // a escuta dos pedidos é outra (`posto`)
+    // dos pedidos quem cuida é a outra escuta (`posto`). Da conexão ao vivo ela não sabe que programa a abriu, nem se foi a tela que a largou
+    if (metodo === 'Network.webSocketCreated' && vez && vez.fios.size < 500) { const quem = p.initiator?.stack?.callFrames?.[0]?.url; vez.fios.set(p.requestId, { url: R.limpaUrl(p.url), ...(quem ? { quem: R.limpaUrl(quem).slice(0, 300) } : {}) }); }
+    else if (metodo === 'Network.webSocketFrameError') { const f = vez?.fios.get(p.requestId); if (f) f[/closed before the connection is established/.test(p.errorMessage ?? '') ? 'largou' : 'falhou'] = true; }
+    if (metodo.startsWith('Network.')) return;
     if (metodo === 'ServiceWorker.workerVersionUpdated') {
       for (const x of (p.versions ?? []).slice(0, 50)) {
         let u; try { u = new URL(x.scriptURL); } catch { continue; } if (u.origin !== casa) continue;
@@ -219,8 +239,8 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
 
   /** A tela ainda faz uma conta boba? A que travou não faz nenhuma. A que está trocando de endereço responde com um erro, e não travou. */
   const responde = (wc) => comPrazo(wc.debugger.sendCommand('Runtime.evaluate', { expression: '1' }), 2500, 'mudo').then(() => true, (e) => e?.message !== 'mudo');
-  /** O que ainda falta para dar para olhar: os dados, e o pedaço do programa que a tela foi buscar. Não conta o que fica aberto de propósito, nem o painel que pergunta de novo o que já respondeu. */
-  const falta = (v) => [...v.vivos.values()].filter((x) => !x.fluxo && !x.dito && (x.tipo === 'xhr' ? !FICA_ABERTO.test(x.url) && !v.respondeu.has(x.chave) : x.tipo === 'script' && x.url.startsWith(`${casa}/`) && Date.now() - x.t0 < SOBRA));
+  /** O que ainda falta para dar para olhar: os dados, o pedaço do programa que a tela foi buscar, e a conexão ao vivo que ainda não disse se abriu. Não conta o que fica aberto de propósito, o painel que pergunta de novo o que já respondeu, nem a tentativa que o navegador segura porque a tela já falhou muitas vezes. */
+  const falta = (v) => [...v.vivos.values()].filter((x) => !x.fluxo && !x.dito && (x.tipo === 'xhr' ? !FICA_ABERTO.test(x.url) && !v.respondeu.has(x.chave) : x.tipo === 'webSocket' ? x.saiu && Date.now() - v.ligou.get(x.chave) < LIGA : x.tipo === 'script' && x.url.startsWith(`${casa}/`) && Date.now() - x.t0 < SOBRA));
   /** Espera a tela parar de mexer, e o que ela pediu responder. Falso: ela travou, ou não para de trocar de endereço. */
   async function assenta(wc, v) {
     const t0 = Date.now();
@@ -297,7 +317,7 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
     async visitar(url, { primeira = false, foto = true, guarda = false } = {}) {
       const nao = R.podeAbrir(url, casa, pasta); if (nao) throw new Error(nao === 'fora' ? 'Só telas deste sistema.' : nao === 'sair' ? 'Esta tela encerra a sessão: não é visitada.' : 'Este endereço parece executar uma ação: não é visitado.');
       if (vez) throw new Error('Esta janela já está numa visita.');
-      const v = vez = { primeira, erros: new Map(), avisos: new Map(), pedidos: [], arquivos: [], segurados: new Map(), vivos: new Map(), respondeu: new Set(), trocas: 0, programas: [], chaves: [] };
+      const v = vez = { primeira, erros: new Map(), avisos: new Map(), pedidos: [], arquivos: [], segurados: new Map(), vivos: new Map(), ligou: new Map(), fios: new Map(), respondeu: new Set(), trocas: 0, programas: [], chaves: [] };
       const p = { url: R.limpaUrl(url), quando: Date.now() }; let presa = false, wc;
       try {
         wc = (await abre()).webContents;
@@ -321,10 +341,13 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
       } finally { vez = null; presa = !!(v.travou || v.demorou || v.recarrega || v.caiu || v.sairia); }
       for (const k of ['status', 'fora', 'falhou', 'caiu']) if (v[k]) p[k] = v[k];
       for (const k of ['demorou', 'travou', 'recarrega', 'sairia', 'acao', 'baixa']) if (v[k]) p[k] = true;
-      p.erros = [...v.erros.values()].map(({ id: _i, ...x }) => x); p.avisos = [...v.avisos.values()]; p.pedidos = v.pedidos; p.arquivos = v.arquivos; p.segurados = [...v.segurados.values()]; p.chaves = v.chaves; p.ms = Date.now() - p.quando;
+      p.erros = [...v.erros.values()].map(({ id: _i, ...x }) => x); p.avisos = [...v.avisos.values()]; p.pedidos = v.pedidos; p.arquivos = naoVieram(v); p.segurados = [...v.segurados.values()]; p.chaves = v.chaves; p.ms = Date.now() - p.quando;
       // a janela de uma tela que travou vai embora: fechar é o que solta o programa dela
       if (primeiro && win && !win.isDestroyed()) { const id = primeiro; primeiro = ''; await comPrazo(win.webContents.debugger.sendCommand('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }), 2000, 'x').catch(() => undefined); }
-      if (presa) fechar(); else if (win && !win.isDestroyed()) { try { win.webContents.stop(); await comPrazo(win.webContents.loadURL('about:blank'), 3000, 'x'); } catch { fechar(); } }
+      // o navegador castiga o processo que junta conexões ao vivo que falham: segura as próximas por segundos, e a falha das outras telas chegaria tarde
+      // demais. A página vazia de outra casa troca de processo, e o que o sistema guardou nesta janela fica. Processo novo começa frio: só quando precisa
+      const troca = negadas >= NEGADAS; if (troca) negadas = 0;
+      if (presa) fechar(); else if (win && !win.isDestroyed()) { try { win.webContents.stop(); await comPrazo(win.webContents.loadURL(troca ? 'data:text/html,' : 'about:blank'), 3000, 'x'); } catch { fechar(); } }
       return p;
     },
     fechar,

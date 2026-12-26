@@ -80,6 +80,14 @@ igual([curto(ach({ segurados: [{ porque: 'metrica', pedido: 'POST /track', n: 1 
 igual(curto(ach({ erros: [queixa('GeolocationPositionError: User denied Geolocation', { promessa: true }), queixa('NotAllowedError: Permission denied', { promessa: true })], avisos: [queixa('Notification permission denied')] })), [], 'o trama não dá permissão nenhuma à página: o que ela reclama disso não conta');
 { const x = ach({ arquivos: [ped({ tipo: 'webSocket', url: 'ws://localhost:5173/ao-vivo', status: undefined, erro: 'ERR_CONNECTION_REFUSED' })] }); igual([curto(x), x[0].titulo, x[0].itens[0].t], [['atencao:ao-vivo'], 'A conexão ao vivo não abriu', '/ao-vivo'], 'a conversa ao vivo que não abre não é "um arquivo de apoio"'); }
 
+/* ---------- a conexão ao vivo ---------- */
+const vivo = (url, quem, o = {}) => ped({ tipo: 'webSocket', url, status: undefined, erro: 'ERR_FAILED', ...(quem ? { quem } : {}), ...o }), ligar = (l) => l.map(([url, quem]) => curto(ach({ arquivos: [vivo(url, quem)] })).join());
+const abriuBem = vivo('ws://localhost:5173/?token=•••', '', { status: 101, erro: 'ERR_WS_UPGRADE' }), doVite = [{ arquivo: `${C}/@vite/client`, linha: 234, coluna: 9 }], doSistema = [{ arquivo: `${C}/src/avisos.ts`, linha: 3, coluna: 1 }];
+igual(curto(ach({ arquivos: [abriuBem] })), [], 'o Electron conta com nome de erro a conexão que ABRIU: o resultado guardado pelo 0.44 traz isso, e não é problema');
+igual(ligar([['ws://localhost:5173/?token=•••', `${C}/@vite/client`], ['ws://localhost:5173/_nuxt/?token=•••', `${C}/_nuxt/@vite/client`], ['ws://localhost:3000/ws', 'webpack-internal:/node_modules/webpack-dev-server/client/clients/WebSocketClient.js'], ['ws://localhost:3000/_next/webpack-hmr'], ['ws://localhost:4200/ng-cli-ws'], ['ws://localhost:3000/sockjs-node/1/ab/websocket']]), ['', '', '', '', '', ''], 'a recarga da ferramenta de desenvolvimento que falha não é problema do sistema');
+igual(ligar([['ws://localhost:5173/'], ['ws://localhost:5173/?token=•••', `${C}/src/avisos.ts`], ['ws://localhost:3000/ws', `${C}/static/js/bundle.js`], ['ws://localhost:3000/sockjs/1/ab/websocket'], ['wss://homolog.exemplo.com/next/hmr']]), Array(5).fill('atencao:ao-vivo'), 'na dúvida, a conexão é do sistema: o endereço parecido não basta');
+igual([doVite, [...doVite, ...doSistema], doSistema].map((pilha) => curto(ach({ erros: [queixa('Error: WebSocket closed without opened.', { promessa: true, pilha })] })).join()), ['', 'atencao:programa', 'atencao:programa'], 'o erro que ficou todo dentro da ferramenta não é do programa da tela; com uma linha do sistema no caminho, é');
+
 /* ---------- a passada ---------- */
 const S = { id: 'loja', nome: 'Loja', url: `${C}/`, ambiente: 'maquina', liberados: [], limite: 60, lembrar: false };
 const link = (nome, h, regiao = 'menu') => ({ nome, href: `${C}${h}`, regiao });

@@ -36,6 +36,13 @@ const nosso = (u: string, casa: string) => donoDe(u) === donoDe(casa);
 const nossoLugar = (p: Lugar[], casa: string) => p.find((l) => nosso(l.arquivo, casa) && !DE_FORA.test(l.arquivo)) ?? p.find((l) => nosso(l.arquivo, casa)) ?? p[0];
 /** O programa é de outro dono (anúncio, chat, medidor): o defeito não é deste sistema. */
 const programaDeFora = (q: Queixa, casa: string) => q.pilha.length > 0 && q.pilha.every((l) => !nosso(l.arquivo, casa));
+/**
+ * A ferramenta que serve o projeto enquanto alguém programa (Vite, webpack, Next) abre uma conexão ao vivo só dela, para a tela se refazer
+ * a cada mudança no código. Quem usa o sistema nunca a tem: se ela falha, nada para. Só vale o sinal que não pode ser de outra coisa, o
+ * programa da própria ferramenta ou um endereço que só ela usa. Na dúvida ("/ws", "/"), a conexão é do sistema.
+ */
+const FERRAMENTA = /\/@vite\/client(\?|$)|\/node_modules\/(webpack-dev-server|@rspack\/dev-server)\/client\//, RECARGA = /\/(_next\/(webpack-)?hmr|ng-cli-ws|rsbuild-hmr|sockjs-node)(\/|$)/;
+const daFerramenta = (a: Pedido) => a.tipo === 'webSocket' && (FERRAMENTA.test(a.quem ?? '') || RECARGA.test(arquivoCurto(a.url)));
 
 /* ---------- a tela não abriu ---------- */
 function porqueNaoAbriu(cod: string): string {
@@ -55,9 +62,9 @@ const NA_TELA: Record<ErroNaTela, [string, string, Peso]> = {
 };
 
 /* ---------- as APIs ---------- */
-/** O que deu errado num pedido. Vazio quando ele respondeu bem. */
+/** O que deu errado num pedido. Vazio quando ele respondeu bem. ERR_WS_UPGRADE é a conexão ao vivo que ABRIU: o motor já não anota isto, mas o resultado guardado pelo 0.44 traz. */
 export function falhaDe(p: Pedido): string {
-  if (p.erro === 'SEM_RESPOSTA') return 'sem-resposta'; if (p.erro) return 'nao-conectou'; const s = p.status ?? 0;
+  if (p.erro === 'ERR_WS_UPGRADE') return ''; if (p.erro === 'SEM_RESPOSTA') return 'sem-resposta'; if (p.erro) return 'nao-conectou'; const s = p.status ?? 0;
   return s >= 500 ? 'servidor' : s === 401 || s === 403 ? 'permissao' : s === 404 || s === 410 ? 'nao-existe' : s === 429 ? 'limite' : s >= 400 ? 'recusou' : '';
 }
 const DA_API: Record<string, (p: Pedido) => [string, string, Peso]> = {
@@ -133,6 +140,7 @@ export function achadosDe(p: Prova, { ambiente, casa }: Conta): Achado[] {
   const daVez = (l: Queixa[]) => l.filter((q) => !q.depois && !BARULHO.test(q.t)), contou = new Set<string>();
   for (const q of daVez(p.erros)) {
     if (DA_REDE.test(q.t) && (grupos.size || p.segurados.length)) continue; // a API que falhou já está na lista, e o que o trama segurou não é defeito dela
+    if (q.pilha.length && q.pilha.every((l) => FERRAMENTA.test(l.arquivo))) continue; // quebrou dentro da ferramenta de desenvolvimento, e não do sistema: ela mesma conta no console
     const fora = programaDeFora(q, casa), l = nossoLugar(q.pilha, casa), quando = q.n > 1 ? ` Aconteceu ${q.n} vezes.` : ''; contou.add(q.t.replace(/^Uncaught (\(in promise\) )?/, ''));
     const defeito = !q.promessa || /^(Uncaught )?(\(in promise\) )?(Type|Reference|Syntax|Range)Error/.test(q.t);
     poe(fora ? 'programa-de-fora' : 'programa', fora ? 'dica' : defeito ? 'quebra' : 'atencao', fora ? `Erro num programa de fora (${hostDe(q.pilha[0].arquivo)})` : 'Erro no programa da tela', `${fora ? 'Não é do seu sistema: é de um serviço que ele carrega.' : 'Alguma coisa nesta tela para de funcionar quando isto acontece.'}${quando}`, um('programa', q.t).map((i) => ({ ...i, t: q.t })), { ...(l ? { lugar: l } : {}), prova: [q.t, ...q.pilha.slice(0, 5).map((x) => `em ${lugarCurto(x)}`)] });
@@ -153,7 +161,7 @@ export function achadosDe(p: Prova, { ambiente, casa }: Conta): Achado[] {
   if (politica.length) poe('barrado', 'atencao', 'A regra de segurança do site barrou um pedaço da tela', 'O próprio sistema diz de onde aceita arquivos, e este não está na lista.', politica.map((q) => ({ marca: marca('barrado', q.t), t: q.t })), { prova: politica.slice(0, 4).map((q) => q.t) });
 
   /* ---------- os arquivos ---------- */
-  const imgs = new Set((o?.imagens ?? []).map((i) => i.url)), faltou = p.arquivos.filter((a) => falhaDe(a) && !/\/favicon[^/]*\.(ico|png|svg)$/i.test(a.url.split('?')[0]) && !imgs.has(a.url));
+  const imgs = new Set((o?.imagens ?? []).map((i) => i.url)), faltou = p.arquivos.filter((a) => falhaDe(a) && !daFerramenta(a) && !/\/favicon[^/]*\.(ico|png|svg)$/i.test(a.url.split('?')[0]) && !imgs.has(a.url));
   const prog = faltou.filter((a) => (a.tipo === 'script' || a.tipo === 'stylesheet') && nosso(a.url, casa)), vivo = faltou.filter((a) => a.tipo === 'webSocket'), resto = faltou.filter((a) => !prog.includes(a) && !vivo.includes(a) && a.tipo !== 'image');
   const dosArquivos = (r: string, l: Pedido[]): Item[] => [...new Map(l.map((a) => [arquivoCurto(a.url), { marca: marca(r, arquivoCurto(a.url)), t: arquivoCurto(a.url) }])).values()], doArquivo = (l: Pedido[]) => l.slice(0, 6).map((a) => `${a.url} ${a.status ? `respondeu ${a.status}` : `falhou: ${a.erro}`}`);
   if (prog.length) poe('arquivo', 'quebra', qtd(prog.length, 'Um arquivo do programa não veio', 'arquivos do programa não vieram'), 'Sem ele, uma parte da tela não funciona ou aparece sem estilo.', dosArquivos('arquivo', prog), { prova: doArquivo(prog) });
