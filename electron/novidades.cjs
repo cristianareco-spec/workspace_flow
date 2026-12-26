@@ -169,7 +169,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
 
   /* ---------- a conta ---------- */
   async function contar(c) {
-    const { casa, aqui, remoto } = c, vazio = { tem: true, lugar: remoto.lugar, github: remoto.github, ramo: c.ramo, la: c.la, quantas: 0, minhas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, prefixo: c.prefixo, jeito: 'em-dia', aqui };
+    const { casa, aqui, remoto } = c, vazio = { tem: true, lugar: remoto.lugar, github: remoto.github, ramo: limpo(c.ramo, 120), la: limpo(c.la, 120), quantas: 0, minhas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, prefixo: c.prefixo, jeito: 'em-dia', aqui };
     const novo = (await meu(casa, ['rev-parse', '-q', '--verify', `${c.ref}^{commit}`])).out.trim(); if (!novo) return { ...vazio, jeito: '' };
     const [minhas, quantas] = (await certo(casa, ['rev-list', '--left-right', '--count', `${aqui}...${novo}`])).split(/\s+/).map(Number);
     if (!quantas) return { ...vazio, minhas, novo };
@@ -201,7 +201,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
       const antes = estados.get(base), c = await contexto(base); if (!c) return guardar(base, { ...NADA });
       const conta = async (rede) => {
         for (let vez = 0; ; vez++) try {
-          await arrumar(c); let q = null; if (rede) { guardar(base, { ...(antes ?? { ...NADA, tem: true, lugar: c.remoto.lugar, github: c.remoto.github, ramo: c.ramo }), olhando: true }); q = await vaga(() => buscar(c, !forca)); }
+          await arrumar(c); let q = null; if (rede) { guardar(base, { ...(antes ?? { ...NADA, tem: true, lugar: c.remoto.lugar, github: c.remoto.github, ramo: limpo(c.ramo, 120) }), olhando: true }); q = await vaga(() => buscar(c, !forca)); }
           const e = await contar(c); return { e, q };
         } catch (err) { if (vez || fechado) throw err; await jogar(c.casa); } // o repositório do trama estragou: começa outro
       };
