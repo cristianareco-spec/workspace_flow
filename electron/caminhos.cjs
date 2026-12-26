@@ -235,8 +235,8 @@ const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); ret
  */
 const fechados = new WeakSet();
 function fecharTerminal(p) { if (WIN && fechados.has(p)) return; fechados.add(p); try { p.kill(); } catch { /* já fechou */ } }
-/** Fecha programas pelo número, com tudo o que cada um abriu. */
-const fecharArvores = (pids) => { if (pids.length) spawnSync('taskkill', [...pids.flatMap((x) => ['/PID', String(x)]), '/T', '/F'], { windowsHide: true, timeout: 3000, stdio: 'ignore' }); };
+/** Fecha o programa de cada terminal e quem mais está nele. Quem a pessoa abriu em outra janela continua aberto (terminal-fim.cjs). */
+const fecharQuemEsta = (pids) => { if (pids.length) spawnSync(process.execPath, [path.join(__dirname, 'terminal-fim.cjs'), ...pids.map(String)], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, timeout: 4000, stdio: 'ignore' }); };
 /** Antes do Windows 11 24H2, o terminal que fecha nem sempre leva junto um programa que ainda está escrevendo nele. */
 const ANTIGO = WIN && Number(os.release().split('.')[2]) < 26100;
 /**
@@ -246,13 +246,13 @@ const ANTIGO = WIN && Number(os.release().split('.')[2]) < 26100;
  *    só termina depois que o trama lê tudo. Fechando, ninguém lê mais: um esperava o outro, e o app ficava preso em segundo
  *    plano, sem janela e sem deixar abrir outro. O fio é solto antes da ordem porque, nas versões antigas, ela mesma espera a
  *    última leitura.
- * 2. Nas versões antigas, fechar os programas pelo número (ANTIGO).
+ * 2. Nas versões antigas, fechar antes quem está dentro de cada terminal (ANTIGO).
  * 3. Mandar fechar. O "kill" da biblioteca fica na fila até o programa escrever a primeira letra, e o programa só nasce um
  *    instante depois de o terminal abrir. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
  *
  * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o que faltava ler se perde.)
  */
-function encerrarTerminais(lista, fecharProgramas = ANTIGO ? fecharArvores : null) {
+function encerrarTerminais(lista, fecharProgramas = ANTIGO ? fecharQuemEsta : null) {
   const agente = (p) => (WIN ? p._agent : null);
   for (const p of lista) try { agente(p)?.outSocket?.destroy(); } catch { /* já soltou */ }
   fecharProgramas?.(lista.map((p) => agente(p)?.innerPid).filter((x) => x > 0));

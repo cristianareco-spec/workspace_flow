@@ -1,6 +1,6 @@
 name: Saída no Windows
 
-# Medida temporária: fechar o trama no Windows novo e no antigo, e a Frota inteira no antigo. Sai do repositório depois.
+# Medida temporária: fechar terminais no Windows novo e no antigo. Sai do repositório depois.
 on:
   push:
     branches: ['claude/**']
@@ -19,7 +19,7 @@ jobs:
         include:
           - { os: windows-latest, codigo: agora }
           - { os: windows-2022, codigo: agora }
-          - { os: windows-2022, codigo: sem-arvore }
+          - { os: windows-2022, codigo: arvore }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,66 +28,6 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: node .github/variante.cjs ${{ matrix.codigo }}
-      - run: node tests/terminal-saida-0.45.cjs 8
-
-  saida:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, espera: 0 }
-          - { os: windows-latest, espera: 400 }
-          - { os: windows-2022, espera: 0 }
-          - { os: windows-2022, espera: 400 }
-    env:
-      CDB: C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe
-      CDB_SIMBOLOS: srv*C:\sym*https://msdl.microsoft.com/download/symbols;srv*C:\sym*https://symbols.electronjs.org
-      PILHAS: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx vite build
-      - run: npm install --no-save playwright@1.63.0
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - run: node tests/saida-app-0.45.mjs 45 ${{ matrix.espera }}
-
-  # O motor e o app da Frota num Windows anterior ao 24H2, onde os terminais fecham de outro jeito.
-  antigo:
-    runs-on: windows-2022
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx vite build
-      - run: npm install --no-save playwright@1.63.0
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-        shell: powershell
-        continue-on-error: true
-      - run: mkdir fotos
-      - if: ${{ !cancelled() }}
-        run: node tests/apoio/motor-todos.cjs
-      - if: ${{ !cancelled() }}
-        run: node tests/terminal-fechar-0.41.cjs
+      - run: node tests/terminal-saida-0.45.cjs 6
       - if: ${{ !cancelled() }}
         run: node tests/terminal-parar-0.45.cjs 6
-      - if: ${{ !cancelled() }}
-        run: node tests/fechar-app-0.41.mjs 6
-      - if: ${{ !cancelled() }}
-        run: node tests/frota-app-0.41.mjs fotos
-      - if: ${{ !cancelled() }}
-        run: node tests/conversa-tarefa-app-0.41.mjs fotos
-      - if: ${{ !cancelled() }}
-        run: node tests/conserto-app-0.45.mjs fotos

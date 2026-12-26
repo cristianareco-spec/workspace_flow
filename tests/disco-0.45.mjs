@@ -10,7 +10,8 @@ const req = createRequire(import.meta.url), raiz = path.join(import.meta.dirname
 /** Só mexem nos dados e nos programas do próprio trama: podem usar o fs comum. */
 const LIVRES = new Set(['browser', 'caminhos', 'cifra-contas', 'debug-cofre', 'disco', 'main', 'mcp-stdio', 'preparo', 'sso', 'versoes']);
 const todos = ['electron', 'electron/sistema'].flatMap((d) => fs.readdirSync(path.join(raiz, d)).filter((f) => f.endsWith('.cjs')).map((f) => path.join(d, f)));
-for (const f of todos) { const s = fs.readFileSync(path.join(raiz, f), 'utf8'), comum = /require\(['"](?:node:)?fs(?:\/promises)?['"]\)/.test(s); ok(!comum || LIVRES.has(path.basename(f, '.cjs')), `${f} usa o fs comum: num projeto com um .asar, o arquivo fica preso até o app fechar. Use require('./disco.cjs')`); ok(!/original-fs/.test(s) || f.endsWith('disco.cjs'), `${f}: o original-fs só em disco.cjs`); }
+for (const f of todos) { const s = fs.readFileSync(path.join(raiz, f), 'utf8'), comum = /require\(['"](?:node:)?fs(?:\/promises)?['"]\)/.test(s); ok(!comum || LIVRES.has(path.basename(f, '.cjs')), `${f} usa o fs comum: num projeto com um .asar, o arquivo fica preso até o app fechar. Use require('./disco.cjs')`); ok(!/original-fs/.test(s) || f.endsWith('disco.cjs'), `${f}: o original-fs só em disco.cjs`);
+  ok(!comum || f.endsWith('disco.cjs') || !/rmSync\([^;]*recursive/.test(s), `${f} apaga uma pasta inteira com o fs comum: ele para no primeiro arquivo só de leitura e atravessa um atalho. Use require('./disco.cjs')`); }
 
 /** Uma pasta com o que atrapalha: um arquivo só de leitura e um atalho para fora. Depois de `apaga`: ela saiu? E o de fora (2 arquivos), ficou? */
 async function provaApagar(apaga, fs, { leitura = true, atalho = true } = {}) {

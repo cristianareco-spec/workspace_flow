@@ -1,3 +1,3 @@
-// Medida temporária (saida-windows.yml): refaz o código sem o passo que fecha os programas pelo número.
-const fs = require('fs'), f = 'electron/caminhos.cjs', de = 'fecharProgramas = ANTIGO ? fecharArvores : null'; let s = fs.readFileSync(f, 'utf8'); if (!s.includes(de)) throw new Error('o código mudou');
-if (process.argv[2] === 'sem-arvore') { s = s.replace(de, 'fecharProgramas = null'); fs.writeFileSync(f, s); } console.log(process.argv[2], require('os').release());
+// Medida temporária (saida-windows.yml): refaz o código com outro jeito de fechar os programas de cada terminal.
+const fs = require('fs'), f = 'electron/caminhos.cjs', de = "spawnSync(process.execPath, [path.join(__dirname, 'terminal-fim.cjs'), ...pids.map(String)], {"; let s = fs.readFileSync(f, 'utf8'); if (!s.includes(de)) throw new Error('o código mudou');
+if (process.argv[2] === 'arvore') { s = s.replace(de, "spawnSync('taskkill', [...pids.flatMap((x) => ['/PID', String(x)]), '/T', '/F'], {"); fs.writeFileSync(f, s); } console.log(process.argv[2], require('os').release());
