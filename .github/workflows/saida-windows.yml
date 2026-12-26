@@ -1,6 +1,6 @@
 name: Saída no Windows
 
-# Medida temporária: num Windows anterior ao 24H2, um programa que demora a sair prende o trama? Sai do repositório depois.
+# Medida temporária: o programa montado, num Windows anterior ao 24H2. Sai do repositório depois.
 on:
   push:
     branches: ['claude/**']
@@ -10,37 +10,32 @@ permissions:
   contents: read
 
 jobs:
-  medida:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, windows-latest]
+  pacote:
+    runs-on: windows-2022
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      # antes: o fechamento como estava no envio anterior, com os testes de agora
-      - run: git checkout HEAD~1 -- electron/caminhos.cjs electron/terminal-quem.cjs
-      - continue-on-error: true
-        run: node tests/terminal-parar-0.45.cjs 2 demorando
-      - continue-on-error: true
-        run: node tests/terminal-parar-0.45.cjs 2 teimando
-      - continue-on-error: true
-        run: node tests/terminal-saida-0.45.cjs 4 velhos
-      - continue-on-error: true
-        run: node tests/terminal-saida-0.45.cjs 4 velhosFilhos
-      # depois
-      - run: git checkout HEAD -- electron
+      - run: npm run build
+      - run: npx electron-builder --win dir --publish never
+      - run: node .github/sonda.cjs
+      - run: npm install --no-save playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: mkdir fotos
       - if: ${{ !cancelled() }}
-        run: node tests/terminal-parar-0.45.cjs 3
+        run: node tests/fechar-app-0.41.mjs 4
+        env:
+          APP_ASAR: ${{ github.workspace }}\release\win-unpacked\resources\app.asar
       - if: ${{ !cancelled() }}
-        run: node tests/terminal-saida-0.45.cjs 3
+        run: node tests/saida-app-0.45.mjs 8
+        env:
+          APP_ASAR: ${{ github.workspace }}\release\win-unpacked\resources\app.asar
       - if: ${{ !cancelled() }}
-        run: node tests/saida-antiga-0.45.cjs
+        run: node tests/frota-app-0.41.mjs fotos
+        env:
+          APP_ASAR: ${{ github.workspace }}\release\win-unpacked\resources\app.asar
