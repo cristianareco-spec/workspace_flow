@@ -42,6 +42,8 @@ async function vez(prompt) {
   }
   await sinal('Stop', { last_assistant_message: fala });
 }
+// todo agente de verdade desenha a tela ao abrir. Num Windows anterior ao 24H2, o terminal só entrega o que o trama digita depois disso
+process.stdout.write('\x1b[1mAgente de teste\x1b[m\r\n');
 if (process.env.PERGUNTA_CONFIANCA) process.stdout.write('\x1b[1mTrust\x1b[1Cthis\x1b[1Crepository?\r\n');
 process.stdin.setRawMode(true);
 let linha = '';
