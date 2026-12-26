@@ -15,7 +15,7 @@ const LENTA: Record<Ambiente, number> = { maquina: 8000, teste: 4000, producao: 
 export const seg = (ms: number) => (ms < 950 ? `${Math.max(1, Math.round(ms / 10)) * 10} ms` : `${(ms / 1000).toFixed(ms < 9950 ? 1 : 0).replace('.', ',')} s`);
 const qtd = (n: number, um: string, mais: string) => (n === 1 ? um : `${n} ${mais}`);
 /** O mesmo texto com outro número é o mesmo problema: "Pedido 12" e "Pedido 13". */
-const marca = (regra: string, t: string) => `${regra}|${t.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 140)}`;
+export const marca = (regra: string, t: string) => `${regra}|${t.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 140)}`;
 const caixa = ({ x, y, w, h }: Caixa): Caixa => ({ x, y, w, h });
 const origemDe = (u: string) => { try { return new URL(u).origin; } catch { return ''; } };
 const hostDe = (u: string) => { try { return new URL(u).host; } catch { return ''; } };

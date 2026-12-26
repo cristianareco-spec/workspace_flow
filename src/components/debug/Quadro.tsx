@@ -6,22 +6,20 @@
  */
 import { createContext, memo, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { NOME_FROTA } from '../../data/agentesFrota';
-import type { AgenteFrota } from '../../platform';
 import { seg } from '../../data/debug/achados';
 import { marcasDe, montarDebug } from '../../data/debug/quadro';
 import { nomeSaude, rotaDe, type Saude, type TelaPronta } from '../../data/debug/saude';
 import type { Sistema } from '../../data/debug/tipos';
 import { LARG_TELA, type XY } from '../../data/telasProjeto';
-import { AgenteVivo } from '../AgenteVivo';
 import { Palco, type FioPalco, type NoPalco } from '../frota/Palco';
 import { Pontas } from '../frota/Nos';
 import { TextoAnimado } from '../MarcaMotion';
 import { Tecendo } from '../plano/desenhos';
 import { Titulo } from '../Titulo';
 import { Icon } from '../ui';
-import { useConserto } from './consertos';
+import { PUBLICADO, REINICIE, useConserto, type EstadoConserto, type Tentado } from './consertos';
 import { mover, useDebug, type Corrida } from './corrida';
-import { hostDe, LogoIA } from './partes';
+import { hostDe, LogoIA, Marca } from './partes';
 import { MARCA_SAUDE } from './saudes';
 
 type Ficha = TelaPronta & { id: string };
@@ -49,7 +47,7 @@ const largura = () => LARG_TELA;
 
 /* ---------- a aba de uma tela ---------- */
 const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
-  const c = useContext(DebugCtx)!, k = t.prova?.foto ?? '', foto = useDebug((s) => s.corridas[c.id]?.fotos[k] ?? ''), refaz = useDebug((s) => !!s.corridas[c.id]?.refazendo.includes(t.chave)), quem = useDebug((s) => s.corridas[c.id]?.quem), conserto = useConserto(c.id, t.chave), jaVai = useDebug((s) => !!s.corridas[c.id]?.esperando), falta = conserto?.estado === 'pronto' && !jaVai;
+  const c = useContext(DebugCtx)!, k = t.prova?.foto ?? '', foto = useDebug((s) => s.corridas[c.id]?.fotos[k] ?? ''), refaz = useDebug((s) => !!s.corridas[c.id]?.refazendo.includes(t.chave)), quem = useDebug((s) => s.corridas[c.id]?.quem), conserto = useConserto(c.id, t.chave), falta = conserto?.estado === 'pronto' && !conserto.vai;
   const vendo = t.estado === 'vendo' || refaz, saude: Saude = vendo ? 'vendo' : t.saude, m = MARCA_SAUDE[saude], rota = rotaDe(t), graves = t.achados.filter((a) => a.peso !== 'dica'), p = t.prova;
   const frase = t.estado === 'fila' ? (c.andando ? 'Entra assim que uma janela ficar livre.' : 'Falta abrir esta tela.') : t.estado === 'vendo' ? 'Abrindo a tela e olhando por dentro.' : t.recusa ? t.recusa : saude === 'entrada' ? 'O sistema pede para entrar antes dela.' : t.achados[0]?.titulo ?? (saude === 'fora' ? `Leva para ${hostDe(p?.fora) || 'outro endereço'}.` : saude === 'pulada' ? 'O endereço baixa um arquivo.' : 'Abre, responde e aparece inteira.');
   return (
@@ -67,7 +65,7 @@ const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
           {vendo ? <span className="dg-tramando"><Tecendo tam={84} /><span className="dg-quem">{quem && <LogoIA q={quem} size={20} />}<TextoAnimado as="b" texto={refaz ? 'Conferindo de novo' : 'Tramando'} /></span></span>
             : !foto && <span className="dg-sem"><Icon name={t.estado === 'fila' ? 'clock' : m.icone} size={18} /><span>{t.estado === 'fila' ? 'Na fila' : 'Sem foto'}</span></span>}
         </button>
-        {conserto && !vendo ? <Conserto c={conserto} jaVai={jaVai} /> : <p className="dg-frase" title={frase}>{graves.length > 1 && <b>{graves.length}</b>}<span>{frase}</span></p>}
+        {conserto && !vendo ? <Conserto c={conserto} /> : <p className="dg-frase" title={frase}>{graves.length > 1 && <b>{graves.length}</b>}<span>{frase}</span></p>}
         <div className="dg-acoes nodrag">
           {t.estado !== 'vista' ? <span className="dg-veio">{t.de ? <><Icon name="arrow" size={12} />Achada pelo caminho</> : 'A primeira tela'}</span> : <>
             {saude === 'entrada' && c.entrar ? <button className="btn sm p" onClick={c.entrar}><Icon name="lock" size={12} />Entrar</button> : <button className="btn sm" onClick={() => c.ver(t.chave)}><Icon name="eye" size={13} />Ver</button>}
@@ -82,7 +80,12 @@ const Aba = memo(function Aba({ data: { t } }: { data: { t: Ficha } }) {
 const TIPOS = { tela: Aba };
 
 /** Quem está consertando esta tela, com a logo de verdade se mexendo enquanto trabalha. */
-export function Conserto({ c, jaVai }: { c: { agente: AgenteFrota; estado: 'consertando' | 'espera' | 'pronto' }; /** O trama vai conferir sozinho, em instantes. */ jaVai?: boolean }) {
-  const n = NOME_FROTA[c.agente];
-  return <p className={`dg-frase dg-conserto e-${c.estado}`}><AgenteVivo a={c.agente} size={17} /><span>{c.estado === 'consertando' ? `${n} está consertando.` : c.estado === 'espera' ? `${n} espera você na Frota.` : `Conserto no projeto. ${jaVai ? 'Confiro já' : 'Falta conferir'}.`}</span></p>;
+export function Conserto({ c }: { c: EstadoConserto }) {
+  const n = c.agente ? NOME_FROTA[c.agente] : 'O agente';
+  return <p className={`dg-frase dg-conserto e-${c.estado}`}><Marca a={c.agente} size={17} /><span>{c.estado === 'consertando' ? `${n} está consertando.` : c.estado === 'espera' ? `${n} espera você na Frota.` : `Conserto no projeto. ${c.vai ? 'Confiro já' : c.fora ? 'Confira depois de publicar' : 'Falta conferir'}.`}</span></p>;
+}
+/** Por dentro da tela ou da chamada: alguém já tentou consertar isto. O erro que vem de fora não é culpa do conserto. */
+export function Resiste({ s, t: { n, publicar } }: { s: Sistema; t: Tentado }) {
+  const linha = (b: string, resto: string) => <p className="dg-resiste"><Icon name="alert" size={14} /><span><b>{b}</b> {resto}</span></p>;
+  return <>{n > 0 && linha(n === 1 ? 'O conserto entrou, e o problema continua.' : `${n} consertos entraram, e o problema continua.`, s.ambiente === 'maquina' ? REINICIE : PUBLICADO)}{publicar > 0 && linha(publicar === 1 ? 'O conserto entrou.' : `${publicar} consertos entraram.`, publicar === 1 ? PUBLICADO : 'Aqui eles só chegam depois de publicados.')}</>;
 }

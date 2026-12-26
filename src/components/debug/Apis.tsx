@@ -7,31 +7,34 @@ import { haQuanto } from '../../data/central';
 import { conferidoApi } from '../../data/debug/api';
 import { seg } from '../../data/debug/achados';
 import { porqueNao } from '../../data/debug/descricao';
-import { contasApi, nomeSaude, NOME_SAUDE, problemas, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
+import { chaveLinha, contasApi, nomeSaude, NOME_SAUDE, problemas, type LinhaApi, type Problema, type TelaPronta } from '../../data/debug/saude';
 import type { QuemIA } from '../../data/debug/quem';
 import type { Sistema } from '../../data/debug/tipos';
-import { AgenteVivo } from '../AgenteVivo';
 import { Titulo } from '../Titulo';
 import { Icon } from '../ui';
 import { Bloco, UmAchado } from './Achado';
 import { Bicho } from './Bicho';
-import { useConsertos, type EstadoConserto } from './consertos';
+import { doProblema, jaTentado, maisTentado, noConserto, useConsertos, useTentado, type EstadoConserto, type Tentado } from './consertos';
 import type { Corrida } from './corrida';
-import { BarraSaude, LogoIA, semHttp, vezes } from './partes';
-import { Conserto } from './Quadro';
+import { BarraSaude, LogoIA, Marca, semHttp, vezes } from './partes';
+import { Conserto, Resiste } from './Quadro';
 import { MARCA_NAO, MARCA_SAUDE } from './saudes';
 
 /** O que o painel precisa saber fazer com a API. */
-export type MaosApi = { /** Abre uma chamada por dentro, ou volta (vazio). `de`: a tela de onde a pessoa veio. */ verApi: (nome: string, de?: string) => void; /** Abre a folha de ligar e configurar. */ ligar: () => void; conferirApi: (quais: string[] | 'todas') => void; entrar?: () => void };
-type Props = MaosApi & { s: Sistema; c: Corrida; linhas: LinhaApi[]; agora: number };
+export type MaosApi = { /** Abre uma chamada por dentro (`chaveLinha`), ou volta (vazio). `de`: a tela de onde a pessoa veio. */ verApi: (linha: string, de?: string) => void; /** Abre a folha de ligar e configurar. */ ligar: () => void; conferirApi: (quais: string[] | 'todas') => void; entrar?: () => void };
+type Props = MaosApi & { s: Sistema; c: Corrida; linhas: LinhaApi[]; agora: number; /** Os problemas do sistema, e o que já foi tentado para cada um. */ pr: Problema[]; tentado: (x: Problema) => Tentado };
+/** Os problemas desta chamada. O que uma tela também mostrou é o mesmo problema: o conserto vale para as duas. As telas podem pedir a mesma chamada em outro endereço, e aí são duas linhas, cada uma com o que é dela. */
+const daChamada = (pr: Problema[], l: LinhaApi) => pr.filter((x) => x.achado.peso !== 'dica' && (l.ch ? x.api === l.nome : !x.api && x.achado.api === l.nome));
+/** O conserto dela: o da chamada, ou, quando só uma tela a conhece, o do problema que a tela mostrou. */
+const consertoDela = (k: ReturnType<typeof useConsertos>, l: LinhaApi, pr: Problema[]) => (l.ch && k.apis.get(l.nome)) || pr.map((x) => doProblema(k.problemas, x)).find((e) => !!e);
 
 /** O que se diz de uma chamada em poucas palavras. */
 const frase = (l: LinhaApi) => (l.saude === 'nao' ? MARCA_NAO[l.nao!].diz : l.achados.find((a) => a.peso !== 'dica')?.titulo ?? (l.falhas ? `Falhou ${l.falhas === l.vezes ? (l.vezes === 1 ? 'na única vez' : `nas ${l.vezes} vezes`) : `${l.falhas} de ${l.vezes} vezes`}` : l.lentas ? 'Demora para responder' : 'Responde bem'));
 
-export function AbaApis({ s, c, linhas, agora, verApi, ligar, conferirApi, entrar }: Props) {
+export function AbaApis({ s, c, linhas, agora, pr, tentado, verApi, ligar, conferirApi, entrar }: Props) {
   const api = c.api, conta = useMemo(() => contasApi(linhas), [linhas]), consertos = useConsertos(s.id), feitas = conta.boa + conta.atencao + conta.quebrada, vivas = linhas.filter((l) => l.saude !== 'nao' || l.nao === 'fila'), nao = linhas.filter((l) => l.saude === 'nao' && l.nao !== 'fila');
   const andando = c.andando === 'api', aviso = c.aviso?.tipo === 'api' ? c.aviso : null, fila = linhas.filter((l) => l.resta).map((l) => l.nome), passo = aviso?.faz, vistasApi = Object.values(api?.respostas ?? {}).filter((r) => !r.recusa).length, faltam = vistasApi > 0 && fila.length > 0;
-  const linha = (l: LinhaApi) => <Linha key={l.nome} l={l} ligada={!!api} chamando={c.chamando.includes(l.nome)} quem={c.quem} conserto={consertos.apis.get(l.nome)} abrir={() => verApi(l.nome)} />;
+  const linha = (l: LinhaApi) => { const dela = daChamada(pr, l); return <Linha key={chaveLinha(l.nome, !!l.ch)} l={l} ligada={!!api} chamando={c.chamando.includes(l.nome)} quem={c.quem} conserto={consertoDela(consertos, l, dela)} tentado={maisTentado(dela.map(tentado))} abrir={() => verApi(chaveLinha(l.nome, !!l.ch))} />; };
   return (<>
     {!api ? c.andando !== 'passada' && <section className="dg-ligue">
       <Titulo tom="codigo" icone="plug">{s.api ? 'Leia a API de novo' : 'Ligue a API do sistema'}</Titulo>
@@ -52,12 +55,13 @@ export function AbaApis({ s, c, linhas, agora, verApi, ligar, conferirApi, entra
   </>);
 }
 
-function Linha({ l, ligada, chamando, quem, conserto, abrir }: { l: LinhaApi; ligada: boolean; chamando: boolean; /** A IA que mandou conferir. */ quem?: QuemIA; conserto?: EstadoConserto; abrir: () => void }) {
+function Linha({ l, ligada, chamando, quem, conserto, tentado, abrir }: { l: LinhaApi; ligada: boolean; chamando: boolean; /** A IA que mandou conferir. */ quem?: QuemIA; conserto?: EstadoConserto; tentado: Tentado; abrir: () => void }) {
   const icone = chamando ? 'debug' : l.saude === 'nao' ? MARCA_NAO[l.nao!].icone : MARCA_SAUDE[l.saude].icone, usa = l.telas.length ? vezes(l.telas.length, 'tela', 'telas') : ligada && l.saude === 'boa' ? 'nenhuma tela usa' : '';
-  const diz = chamando ? 'Conferindo' : conserto ? (conserto.estado === 'consertando' ? 'Consertando' : conserto.estado === 'espera' ? 'Espera você na Frota' : 'Falta conferir o conserto') : frase(l);
+  // cabe pouco: em que pé está o conserto vem no lugar do defeito, que está por dentro
+  const pe = chamando ? 'Conferindo' : conserto ? noConserto(conserto) : jaTentado(tentado), diz = pe ? `${pe.charAt(0).toUpperCase()}${pe.slice(1)}` : frase(l);
   return (
     <li><button className="dg-li" onClick={abrir}>
-      {conserto && !chamando ? <i className="dg-mk" aria-hidden><AgenteVivo a={conserto.agente} size={16} /></i> : chamando && quem ? <i className="dg-mk" aria-hidden><LogoIA q={quem} size={16} /></i> : <i className={`dg-mk s-${chamando ? 'vendo' : l.saude}`} aria-hidden><Icon name={icone} size={13} /></i>}
+      {conserto && !chamando ? <i className="dg-mk" aria-hidden><Marca a={conserto.agente} size={16} /></i> : chamando && quem ? <i className="dg-mk" aria-hidden><LogoIA q={quem} size={16} /></i> : <i className={`dg-mk s-${chamando ? 'vendo' : l.saude}`} aria-hidden><Icon name={icone} size={13} /></i>}
       <span><code className="ell cheio" title={l.nome}>{l.nome}</code><small className="ell">{[diz, usa].filter(Boolean).join(' · ')}</small></span><em>{l.saude === 'nao' ? '' : seg(l.pior)}</em>
     </button></li>
   );
@@ -65,10 +69,9 @@ function Linha({ l, ligada, chamando, quem, conserto, abrir }: { l: LinhaApi; li
 
 const VALOR = { tela: 'Com um valor que uma tela já usou.', lista: 'Com um registro que a própria lista mostrou.', descricao: 'Com o exemplo que está na descrição.', '': '' };
 export function UmaApi({ s, c, l, telas, veio, agora, ver, verApi, conferirApi, consertar }: Pick<Props, 's' | 'c' | 'agora' | 'verApi' | 'conferirApi'> & { l: LinhaApi; telas: TelaPronta[]; veio: string; ver: (chave: string) => void; consertar: (quais: Problema[]) => void }) {
-  const vai = c.chamando.includes(l.nome), conserto = useConsertos(s.id).apis.get(l.nome), r = l.r, m = l.saude === 'nao' ? { tom: 'neutro' as const, icone: MARCA_NAO[l.nao!].icone } : MARCA_SAUDE[l.saude], estado = vai ? 'Conferindo' : l.saude === 'nao' ? MARCA_NAO[l.nao!].diz : NOME_SAUDE[l.saude];
+  const vai = c.chamando.includes(l.nome), consertos = useConsertos(s.id), r = l.r, m = l.saude === 'nao' ? { tom: 'neutro' as const, icone: MARCA_NAO[l.nao!].icone } : MARCA_SAUDE[l.saude], estado = vai ? 'Conferindo' : l.saude === 'nao' ? MARCA_NAO[l.nao!].diz : NOME_SAUDE[l.saude];
   const deTela = telas.find((t) => t.chave === veio), usam = l.telas.flatMap((k) => telas.find((t) => t.chave === k) ?? []), graves = l.achados.filter((a) => a.peso !== 'dica'), dicas = l.achados.filter((a) => a.peso === 'dica'), chama = !!l.ch && !porqueNao(l.ch);
-  // o que uma tela também mostrou é o mesmo problema: o conserto vale para as duas
-  const daqui = useMemo(() => problemas(telas, c.api).filter((x) => x.achado.peso !== 'dica' && (x.api === l.nome || x.achado.api === l.nome)), [telas, c.api, l.nome]), achado = (a: (typeof l.achados)[number], i: number) => <UmAchado key={a.id} a={a} n={i + 1} novo={!!r?.novos?.includes(a.id)} />;
+  const daqui = useMemo(() => daChamada(problemas(telas, c.api), l), [telas, c.api, l]), conserto = consertoDela(consertos, l, daqui), tentado = useTentado(c, telas, daqui), tent = maisTentado(conserto ? [] : daqui.map(tentado)), soFalta = tent.publicar > 0 && !tent.n, achado = (a: (typeof l.achados)[number], i: number) => <UmAchado key={a.id} a={a} n={i + 1} novo={!!r?.novos?.includes(a.id)} />;
   return (<>
     <header className="dg-painel-hd">
       <button className="btn g sm dg-volta" onClick={() => (deTela ? ver(deTela.chave) : verApi(''))}><Icon name="back" size={13} /><span className="ell">{deTela ? `Voltar para ${deTela.nome}` : 'Voltar'}</span></button>
@@ -77,6 +80,7 @@ export function UmaApi({ s, c, l, telas, veio, agora, ver, verApi, conferirApi, 
     </header>
     <div className="dg-corre">
       {conserto && !vai && <Conserto c={conserto} />}
+      {!vai && <Resiste s={s} t={tent} />}
       {!!r?.resolvidos?.length && <Bloco tom="ok" icone="ok" titulo={r.resolvidos.length === 1 ? 'Resolvido' : `${r.resolvidos.length} resolvidos`}><ul className="dg-feito">{r.resolvidos.map((x) => <li key={x}>{x}</li>)}</ul></Bloco>}
       {l.saude === 'nao' && <p className="fr-dica">{l.falta?.length ? `Para chamar, falta ${l.falta.length === 1 ? 'o valor de' : 'os valores de'} “${l.falta.join('”, “')}”. O trama não inventa valor.` : MARCA_NAO[l.nao!].porque}</p>}
       {r?.recusa && <p className="fr-dica">{r.recusa}</p>}
@@ -89,8 +93,8 @@ export function UmaApi({ s, c, l, telas, veio, agora, ver, verApi, conferirApi, 
       <Bloco tom="neutro" icone="grid" titulo="Telas que usam">{usam.length ? <ul className="dg-liga">{usam.slice(0, 16).map((t) => <li key={t.chave}><button onClick={() => ver(t.chave)} title={`${t.nome}: ${nomeSaude(t)}`}><i className={`dg-mk s-${t.saude}`} aria-hidden><Icon name={MARCA_SAUDE[t.saude].icone} size={11} /></i><span className="ell">{t.nome}</span><span className="dg-so-leitor">: {nomeSaude(t)}</span></button></li>)}</ul> : <p className="fr-dica">Nenhuma das telas que abri pede esta chamada.</p>}</Bloco>
     </div>
     {(daqui.length > 0 || chama) && <footer className="dg-painel-pe">
-      {daqui.length > 0 && !conserto && <button className="btn p" onClick={() => consertar(daqui)}><Icon name="spark" size={14} />Mandar consertar</button>}
-      {chama && <button className={`btn${conserto?.estado === 'pronto' ? ' p' : ''}`} disabled={!!c.andando || l.nao === 'falta'} onClick={() => conferirApi([l.nome])}><Icon name="reload" size={14} />{r ? 'Conferir de novo' : 'Conferir agora'}</button>}
+      {daqui.length > 0 && !conserto && <button className={`btn${soFalta ? '' : ' p'}`} onClick={() => consertar(daqui)}><Icon name="spark" size={14} />{tent.n || tent.publicar ? 'Mandar de novo' : 'Mandar consertar'}</button>}
+      {chama && <button className={`btn${soFalta || (conserto?.estado === 'pronto' && !conserto.vai) ? ' p' : ''}`} disabled={!!c.andando || l.nao === 'falta'} onClick={() => conferirApi([l.nome])}><Icon name="reload" size={14} />{r ? 'Conferir de novo' : 'Conferir agora'}</button>}
     </footer>}
   </>);
 }

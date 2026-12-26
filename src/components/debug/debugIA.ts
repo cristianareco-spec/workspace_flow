@@ -16,14 +16,14 @@ import { projetosDaFrota, useFrota } from '../../data/frotaStore';
 import { recusaDaIA } from '../../data/travas';
 import { desktop } from '../../platform';
 import { abertas, vistas } from '../../data/debug/passada';
-import { alvosDoConserto, confereSozinho, jaTentaram, naoBastaram } from '../../data/debug/conserto';
+import { alvosDoConserto, faltaPublicar, jaTentaram, naoBastaram } from '../../data/debug/conserto';
 import { tudoLimpo } from '../../data/debug/limpeza';
 import { juntarApis, nomeSaude, NOME_SAUDE, type Problema, type TelaPronta } from '../../data/debug/saude';
 import { deVerdade } from '../../data/debug/sistema';
 import { acharApi, acharSistema, acharTela, alvosIA, apiIA, conferidoApiIA, conferidoIA, DO_SISTEMA, numerar, pedidoConserto, problemasIA, refDaTela, refDoProblema, sistemaIA, sistemasIA, telaIA, telasQueHa, type Numeros } from '../../data/debug/texto';
 import { quemE } from '../../data/debug/quem';
 import type { Sistema } from '../../data/debug/tipos';
-import { consertosDe } from './consertos';
+import { consertosDe, doProblema, haAlvo, sozinho } from './consertos';
 import { abrirDebug, cacar, conferir, corridaDe, lerCorrida, telasDe, useDebug } from './corrida';
 import { EXEMPLO } from './motorExemplo';
 
@@ -64,11 +64,13 @@ async function um(args: Rec, via: Via, faz: (s: Sistema) => void): Promise<Siste
 /** Em que pé estão os consertos: o que já foi proposto, o que um agente está mexendo e o que falta conferir. */
 function andamento(s: Sistema, telas: TelaPronta[], num: Numeros) {
   const c = corridaDe(s.id), k = consertosDe(c.consertos, c.passada?.telas, useFrota.getState().lista, c.api), pr = problemasIA(telas, c.api), ref = (x: Problema) => refDoProblema(num, x.id);
-  const ativos = pr.flatMap((x) => { const e = k.problemas.get(x.id); return e && e.estado !== 'pronto' ? [{ x, e }] : []; }), pedidos = new Set(useFrotaIA.getState().propostas.flatMap((p) => (p.debug?.sistema === s.id ? p.debug.quais : []))), propostos = pr.filter((x) => pedidos.has(x.id));
-  const mexendo = ativos.map(({ x, e }) => `${ref(x)} · ${NOME_FROTA[e.agente]} ${e.estado === 'espera' ? 'espera a pessoa na Frota' : 'está consertando'}`), pronto = (m: typeof k.telas) => [...m].flatMap(([q, e]) => (e.estado === 'pronto' ? [q] : [])), falta = [...pronto(k.telas).map((q) => refDaTela(num, q)), ...pronto(k.apis)].filter(Boolean);
+  const ativos = pr.flatMap((x) => { const e = doProblema(k.problemas, x); return e && e.estado !== 'pronto' ? [{ x, e }] : []; }), pedidos = new Set(useFrotaIA.getState().propostas.flatMap((p) => (p.debug?.sistema === s.id ? p.debug.quais : []))), propostos = pr.filter((x) => pedidos.has(x.id));
+  const mexendo = ativos.map(({ x, e }) => `${ref(x)} · ${e.agente ? NOME_FROTA[e.agente] : 'um agente'} ${e.estado === 'espera' ? 'espera a pessoa na Frota' : 'está consertando'}`), pronto = (m: typeof k.telas) => [...m].flatMap(([q, e]) => (e.estado === 'pronto' ? [q] : [])), falta = [...pronto(k.telas).map((q) => refDaTela(num, q)), ...pronto(k.apis)].filter(Boolean);
   // o conserto entrou no projeto, a tela foi olhada depois, e o problema continua lá
-  const resistem = pr.flatMap((x) => { const n = k.problemas.has(x.id) ? 0 : naoBastaram(c.consertos, x, telas, c.api, useFrota.getState().lista).length; return n ? [`${ref(x)} · ${conta(n, 'conserto', 'consertos')}`] : []; });
-  return { ocupados: new Set([...ativos.map(({ x }) => x.id), ...propostos.map((x) => x.id)]), diz: { ...(mexendo.length ? { em_conserto: mexendo } : {}), ...(propostos.length ? { conserto_proposto: propostos.map(ref) } : {}), ...(falta.length ? { falta_conferir: falta } : {}), ...(c.esperando ? { confere_sozinho: 'O conserto acabou de entrar no projeto, e o trama confere sozinho em instantes. Chame ver_debug de novo daqui a pouco.' } : {}), ...(resistem.length ? { continua_depois_do_conserto: resistem } : {}) } };
+  const resistem = pr.flatMap((x) => { const n = !!doProblema(k.problemas, x) ? 0 : naoBastaram(c.consertos, x, telas, c.api, useFrota.getState().lista).length; return n ? [`${ref(x)} · ${conta(n, 'conserto', 'consertos')}`] : []; });
+  // o conserto está no projeto deste computador, e o erro vem de outro endereço: não é que ele não bastou
+  const publicar = pr.filter((x) => doProblema(k.problemas, x)?.fora || (!doProblema(k.problemas, x) && faltaPublicar(c.consertos, x, telas, c.api, useFrota.getState().lista).length)).map(ref);
+  return { ocupados: new Set([...ativos.map(({ x }) => x.id), ...propostos.map((x) => x.id)]), diz: { ...(mexendo.length ? { em_conserto: mexendo } : {}), ...(propostos.length ? { conserto_proposto: propostos.map(ref) } : {}), ...(falta.length ? { falta_conferir: falta } : {}), ...(c.esperando ? { confere_sozinho: 'O conserto acabou de entrar no projeto, e o trama confere sozinho em instantes. Chame ver_debug de novo daqui a pouco.' } : {}), ...(resistem.length ? { continua_depois_do_conserto: resistem } : {}), ...(publicar.length ? { espera_a_publicacao: publicar } : {}) } };
 }
 /** O que está acontecendo agora, e o que só a pessoa resolve. */
 function agora(s: Sistema): Rec {
@@ -111,8 +113,11 @@ async function consertar(args: Rec, via: Via): Promise<Saida> {
   // o sistema deste computador já diz a pasta dele, mesmo que a Frota nunca tenha trabalhado nela. Sem isso e sem a IA dizer o projeto, a pessoa escolhe: ninguém adivinha onde mexer
   const pedido = txt(args.projeto), dele = s.root ? [[s.root, nomeDaRaiz(s.root)] as [string, string]] : [], nome = pedido || (dele[0]?.[1] ?? ''), todos = pedido ? projetosDaFrota() : dele;
   const [p] = normPropostas({ projeto: nome, tarefas: [{ titulo: quais.length === 1 ? quais[0].achado.titulo : `${quais[0].achado.titulo} e mais ${quais.length - 1}`, pedido: pedidoConserto(s, telas, quais, jaTentaram(corridaDe(s.id).consertos, quais, telas, corridaDe(s.id).api, useFrota.getState().lista)), agente: args.agente }] }, nome ? todos : [], Date.now());
-  useFrotaIA.getState().propor([{ ...p, debug: { sistema: s.id, ...alvosDoConserto(quais) } }]);
-  return { output: { proposta: p.titulo, problemas: quais.map(ref), projeto: p.projeto || 'a pessoa escolhe', proximo_passo: `A proposta está no Debug e na Frota. A pessoa começa, ajusta ou dispensa. ${confereSozinho(s) ? 'Quando o conserto entrar no projeto, o trama confere sozinho: veja em ver_debug.' : 'Quando o conserto estiver no projeto, chame conferir_debug com os mesmos números.'}` }, summary: `Propôs o conserto de ${conta(quais.length, 'problema', 'problemas')}` };
+  const alvos = alvosDoConserto(quais), d = corridaDe(s.id), so = sozinho(s, alvos, telas, d.api), resta = so.telas.length < alvos.telas.length || so.apis.length < alvos.apis.length;
+  useFrotaIA.getState().propor([{ ...p, debug: { sistema: s.id, ...alvos } }]);
+  // quem olha depois: o trama, no que mora neste computador; ela, no que só chega publicado; a pessoa, no que é de verdade
+  const depois = haAlvo(so) ? `Quando o conserto entrar no projeto, o trama confere sozinho: veja em ver_debug.${resta ? ' O que fica em outro endereço só muda depois de publicado: aí chame conferir_debug.' : ''}` : deVerdade(s) ? 'Quando o conserto estiver no projeto, quem confere é a pessoa, no Debug.' : 'Quando o conserto estiver no projeto e publicado, chame conferir_debug com os mesmos números.';
+  return { output: { proposta: p.titulo, problemas: quais.map(ref), projeto: p.projeto || 'a pessoa escolhe', proximo_passo: `A proposta está no Debug e na Frota. A pessoa começa, ajusta ou dispensa. ${depois}` }, summary: `Propôs o conserto de ${conta(quais.length, 'problema', 'problemas')}` };
 }
 
 async function conferirDeNovo(args: Rec, via: Via, de?: string): Promise<Saida> {

@@ -3,6 +3,7 @@
  * (public/debug-exemplo), e o teste manda no resto por `window.__f.debug`. A página de entrar também é de mentira: o
  * `webview` só existe no app, então aqui ele ganha os mesmos avisos e métodos que a tela usa.
  * `pedeEntrada`: true para o sistema inteiro, ou a lista dos caminhos que pedem. `responde`: a prova de um caminho, no lugar da do exemplo.
+ * `naoAbre`: os caminhos em que a janela do trama falha, sem que o sistema tenha culpa.
  */
 const { abrirTela } = require('./ponte-tela.cjs');
 
@@ -22,7 +23,7 @@ function motorDeMentira(F, cfg) {
     porteiro: async (id, u) => { F.reg('debug.porteiro', id, u); D.status = 200; }, sair: async (id) => { F.reg('debug.sair', id); },
     comecar: async (id, o) => { F.reg('debug.comecar', id, copia(o)); await dorme(10); if (D.negaComecar) throw new Error(D.negaComecar); const vez = `v${++n}`; valendo.set(vez, id); const a = acha(id).api; return { vez, vias: 2, limite: acha(id).limite, ...(a ? { api: { chave: a.entrada !== 'chave' || D.temChave, fresca: D.fresca } } : {}) }; },
     visitar: async (vez, url) => {
-      const p = await provas, c = new URL(url).pathname; D.visitas.push(c); await dorme(typeof D.visita === 'number' ? D.visita : D.visita[c] ?? 60); if (!valendo.has(vez)) throw new Error('A visita parou.');
+      const p = await provas, c = new URL(url).pathname; D.visitas.push(c); await dorme(typeof D.visita === 'number' ? D.visita : D.visita[c] ?? 60); if (!valendo.has(vez)) throw new Error('A visita parou.'); if (D.naoAbre?.includes(c)) throw new Error('O trama não conseguiu abrir esta tela.');
       const base = acha(valendo.get(vez)).url, casa = new URL(base).origin;
       if (D.pedeEntrada === true || D.pedeEntrada?.includes?.(c)) return { url, quando: Date.now(), ms: 100, status: 200, foi: `${casa}/entrar`, olhar: { letras: 30, vazia: false, senha: true, larg: 1280, alt: 800, resposta: 20, montou: 40, cortados: [], vazando: [], porCima: [], imagens: [], estranhos: [], semNome: [], nSemNome: 0, apagados: [], nApagados: 0 }, links: [], erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [] };
       if (D.responde?.[c]) return { url, quando: Date.now(), ms: 100, status: 200, foi: url, links: [], erros: [], avisos: [], pedidos: [], arquivos: [], segurados: [], chaves: [], ...copia(D.responde[c]) };
