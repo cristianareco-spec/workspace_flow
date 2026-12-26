@@ -11,7 +11,6 @@ on:
       - 'electron/conserto*.cjs'
       - 'electron/digitado.cjs'
       - 'electron/disco.cjs'
-      - 'electron/saida.cjs'
       - 'electron/oficina.cjs'
       - 'electron/rodar.cjs'
       - 'electron/sistema/**'
@@ -26,12 +25,12 @@ on:
       - 'tests/conserto-regras-0.45.mjs'
       - 'tests/digitado-0.45.mjs'
       - 'tests/disco-0.45.mjs'
-      - 'tests/saida-0.45.cjs'
+      - 'tests/saida-*'
       - 'tests/pergunta-relogio-0.45.cjs'
       - 'tests/conserto-app-0.45.mjs'
       - 'tests/frota-app-0.41.mjs'
       - 'tests/fechar-app-0.41.mjs'
-      - 'tests/terminal-fechar-0.41.cjs'
+      - 'tests/terminal-*.cjs'
       - 'tests/apoio/**'
       - '.github/workflows/frota-windows.yml'
   workflow_dispatch:
@@ -67,6 +66,10 @@ jobs:
       - if: ${{ !cancelled() }}
         run: node tests/terminal-fechar-0.41.cjs
       - if: ${{ !cancelled() }}
+        run: node tests/terminal-saida-0.45.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/terminal-parar-0.45.cjs
+      - if: ${{ !cancelled() }}
         run: node tests/apoio/motor-todos.cjs
 
   # O app inteiro: quadro, terminais, permissões, conflito, junção, conversa, e fechar com oito agentes trabalhando.
@@ -91,6 +94,13 @@ jobs:
       - run: mkdir fotos
       - if: ${{ !cancelled() }}
         run: node tests/fechar-app-0.41.mjs 6
+      # Se uma saída travar, o registro mostra em que ponto do programa cada linha parou.
+      - if: ${{ !cancelled() }}
+        run: node tests/saida-app-0.45.mjs 16
+        env:
+          CDB: C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe
+          CDB_SIMBOLOS: srv*C:\sym*https://msdl.microsoft.com/download/symbols;srv*C:\sym*https://symbols.electronjs.org
+          PILHAS: '1'
       - if: ${{ !cancelled() }}
         run: node tests/frota-app-0.41.mjs fotos
       - if: ${{ !cancelled() }}

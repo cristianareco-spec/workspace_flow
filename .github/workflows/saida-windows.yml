@@ -1,7 +1,7 @@
 name: Saída no Windows
 
-# Medida temporária: fecha o trama muitas vezes, sem a ferramenta de teste ligada nele, e mostra onde ele para quando trava.
-# "antes" = sem o conserto da saída; "agora" = com o vigia; "sem-vigia" = o de agora sem o vigia. Sai do repositório depois.
+# Medida temporária: compara o conserto da saída com o código sem ele. Sai do repositório depois.
+# "sem-corte" = o trama não solta o fio; "depois" = solta depois de mandar fechar; "agora" = solta antes, como está no código.
 on:
   push:
     branches: ['claude/**']
@@ -11,33 +11,49 @@ permissions:
   contents: read
 
 jobs:
+  terminal:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+        codigo: [sem-corte, depois, agora]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node .github/variante.cjs ${{ matrix.codigo }}
+      - run: node tests/terminal-saida-0.45.cjs 5
+
   saida:
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        codigo: [antes, agora, sem-vigia]
-        espera: [0, 400]
+        include:
+          - { os: windows-latest, codigo: agora, espera: 0 }
+          - { os: windows-latest, codigo: agora, espera: 400 }
+          - { os: windows-latest, codigo: depois, espera: 0 }
+          - { os: windows-latest, codigo: depois, espera: 400 }
+          - { os: windows-2022, codigo: agora, espera: 400 }
+          - { os: windows-2022, codigo: depois, espera: 400 }
     env:
       CDB: C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe
       CDB_SIMBOLOS: srv*C:\sym*https://msdl.microsoft.com/download/symbols;srv*C:\sym*https://symbols.electronjs.org
       PILHAS: '1'
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 30
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: Test-Path $env:CDB; Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers' -ErrorAction SilentlyContinue | Select-Object Name
-        continue-on-error: true
-      - if: ${{ matrix.codigo == 'antes' }}
-        run: git checkout 3385ac8 -- electron
-      - if: ${{ matrix.codigo == 'sem-vigia' }}
-        run: node -e "const fs=require('fs'),f='electron/saida.cjs';fs.writeFileSync(f,'module.exports = { vigiarSaida() {} };')"
+      - run: node .github/variante.cjs ${{ matrix.codigo }}
       - run: npx vite build
       - run: npm install --no-save playwright@1.63.0
         env:

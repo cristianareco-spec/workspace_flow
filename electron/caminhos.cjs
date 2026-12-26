@@ -239,11 +239,16 @@ function fecharTerminal(p) { if (WIN && fechados.has(p)) return; fechados.add(p)
  * Encerra um terminal quando o trama vai fechar. No Windows, o "kill" da biblioteca (node-pty) fica na fila até o programa
  * escrever a primeira letra, e o programa só nasce um instante depois de o terminal abrir. Fechando o trama nesse meio-tempo,
  * o agente continuava rodando sozinho. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
- * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o aviso de fim não chega.)
+ *
+ * O que o programa escreve chega por um ajudante da biblioteca, que corre dentro do próprio trama e só termina depois que o
+ * trama lê tudo. Fechando, ninguém lê mais: o ajudante esperava o trama, o trama esperava o ajudante, e o app ficava preso em
+ * segundo plano, sem janela e sem deixar abrir outro. Por isso o trama solta primeiro a ponta dele, e só então manda fechar.
+ * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o que faltava ler se perde.)
  */
 function encerrarTerminal(p) {
-  const a = WIN && !p._isReady ? p._agent : null, pid = a?.innerPid;
-  if (!a?.kill) fecharTerminal(p);
+  const a = WIN ? p._agent : null, pid = p._isReady ? 0 : a?.innerPid;
+  try { a?.outSocket?.destroy(); } catch { /* já soltou */ }
+  if (!a?.kill || p._isReady) fecharTerminal(p);
   else { p._deferreds = []; fechados.add(p); try { a.kill(); } catch { /* já fechou */ } } // a ordem que esperava na fila seria a segunda
   if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
 }
