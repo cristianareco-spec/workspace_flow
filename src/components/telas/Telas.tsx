@@ -4,12 +4,14 @@
  */
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { desktop, type RunCmd } from '../../platform';
+import { nomeDaRaiz } from '../../data/comecar';
 import { soltarCodigo, encaixarCodigo, useAbertos, type DadoCard } from '../../data/frotaAbertos';
 import { enderecoLocal, type Aba } from '../../data/telas/gente';
 import type { Sessao } from '../../data/telas/sessao';
 import { abrirEditor, abrirTerminal, IrCtx } from '../frota/Abertos';
 import { Estado } from '../MarcaMotion';
 import { abrirLink } from '../NavDentro';
+import { NovidadesRepo } from '../NovidadesRepo';
 import { BotaoCarregando, CarregandoTrama } from '../plano';
 import { Icon } from '../ui';
 import type { IconName } from '../icons';
@@ -82,6 +84,7 @@ export function Telas({ id, d, de, mudar }: { id: string; d: DadoCard; de: strin
         <div className="seg" role="radiogroup" aria-label="O que o clique faz">{([['editar', 'Editar', 'cursor', 'O clique escolhe uma parte da tela para mexer'], ['usar', 'Usar', 'hand', 'O clique usa a página: abre links, menus e telas']] as const).map(([x, t, i, q]) => <button key={x} role="radio" aria-checked={v.modo === x} className={v.modo === x ? 'on' : ''} title={q} disabled={!noAr} onClick={() => s.modo(x)}><Icon name={i} size={14} /><span>{t}</span></button>)}</div>
         {rotas.length > 1 && noAr && <label className="tl-rota" title="Ir para outra tela"><Icon name="route" size={13} /><select aria-label="Tela aberta" value={rotas.some((x) => x.rota === rota) ? rota : ''} onChange={(x) => { const u = enderecoLocal(new URL(x.target.value, pagina).href) || (desktop?.proj ? '' : new URL(x.target.value, pagina).href); if (!u) return; setPagina(u); mudar({ url: u }); }}>{!rotas.some((x) => x.rota === rota) && <option value="">{rota || '/'}</option>}{rotas.map((x) => <option key={x.rota} value={x.rota}>{x.nome}</option>)}</select></label>}
         {todas && root && <button className="btn i g tl-todas" onClick={() => todas(root)} aria-label="Ver todas as telas do projeto" title="Ver todas as telas do projeto, cada uma num cartão"><Icon name="grid" size={15} /></button>}
+        {root && !root.startsWith('frota:') && <NovidadesRepo root={root} nome={nomeDaRaiz(root)} compacto />}
         <span className="tl-voltas"><button className="btn i g" disabled={!v.desfaz || v.fase !== 'pronta'} onClick={() => void s.desfazer()} aria-label="Desfazer" title="Desfazer (Ctrl+Z)"><Icon name="undo" size={15} /></button><button className="btn i g" disabled={!v.refaz || v.fase !== 'pronta'} onClick={() => void s.refazer()} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)"><Icon name="redo" size={15} /></button></span>
         <span className="grow" />
         {v.mudancas > 0 && <span className="tl-conta" aria-live="polite">{vezes(v.mudancas, 'mudança', 'mudanças')}</span>}

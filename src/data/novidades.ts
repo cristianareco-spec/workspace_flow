@@ -109,11 +109,11 @@ export function telasQueMudam(ix: Indice | undefined, e: Pick<NovidadesRepo, 'ar
 
 /* ---------- o sino ---------- */
 /** O que o sino conta: um projeto com o nome dele, ou vários numa frase só. Cada versão nova é contada uma vez. */
-export function avisoDeNovidades(l: { root: string; nome: string; e: NovidadesRepo }[], jaDisse: Record<string, string>): { title: string; body: string; root?: string; disse: Record<string, string> } | null {
+export function avisoDeNovidades(l: { root: string; nome: string; e: NovidadesRepo }[], jaDisse: Record<string, string>): { title: string; body: string; root?: string; /** Todos moram no GitHub: o aviso leva a marca dele. */ github: boolean; disse: Record<string, string> } | null {
   const novas = l.filter(({ root, e }) => e.tem && e.quantas > 0 && !!e.novo && jaDisse[igualar(root)] !== e.novo); if (!novas.length) return null;
-  const disse = Object.fromEntries(novas.map(({ root, e }) => [igualar(root), e.novo!]));
-  if (novas.length > 1) return { title: `Novidades em ${novas.length} projetos`, body: `${novas.slice(0, 3).map((x) => `${x.nome} (${x.e.quantas})`).join(', ')}${novas.length > 3 ? ` e mais ${novas.length - 3}` : ''}. Abra o projeto para atualizar.`, disse };
-  const [{ root, nome, e }] = novas; return { title: `Novidades em ${nome}`, body: `${vezes(e.quantas, 'versão nova', 'versões novas')} no ${casaDe(e)}. A mais recente: ${e.commits[0]?.titulo ?? 'sem título'}`, root, disse };
+  const disse = Object.fromEntries(novas.map(({ root, e }) => [igualar(root), e.novo!])), github = novas.every((x) => !!x.e.github);
+  if (novas.length > 1) return { title: `Novidades em ${novas.length} projetos`, body: `${novas.slice(0, 3).map((x) => `${x.nome} (${x.e.quantas})`).join(', ')}${novas.length > 3 ? ` e mais ${novas.length - 3}` : ''}. Abra o projeto para atualizar.`, github, disse };
+  const [{ root, nome, e }] = novas; return { title: `Novidades em ${nome}`, body: `${vezes(e.quantas, 'versão nova', 'versões novas')} no ${casaDe(e)}. A mais recente: ${e.commits[0]?.titulo ?? 'sem título'}`, root, github, disse };
 }
 
 /* ---------- o exemplo da versão web ---------- */

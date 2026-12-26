@@ -38,6 +38,12 @@ function ponte(cfg) {
       scan: (r) => sai(200).then(() => ({ root: r, name: r.split('/').pop(), linhas: 12000, arquivos: 80, testes: 4, todos: 2, linguagens: [{ nome: 'TypeScript', linhas: 9000, cor: '#3178c6', arquivos: 60 }], pastas: [], areas: [], modulos: [], ligacoes: [] })),
       read: (r, f) => Promise.resolve({ texto: F.textos[f] ?? 'linha um\nlinha dois\nlinha tres\n', mtime: 1, tamanho: 10, ext: 'ts', linguagem: 'TypeScript', cor: '#3178c6', area: 'front' }),
       write: (r, f, t) => { F.reg('write', r, f, t); F.textos[f] = t; return Promise.resolve({ mtime: 2 }); },
+      // as novidades do repositório (0.46). F.novidades[raiz]: o que o app sabe dele (sem nada, o selo não aparece). F.chegou(raiz, x): o app avisa que mudou.
+      // F.aoOlhar(raiz) e F.aoAtualizar(raiz): o teste faz o papel do motor. F.novidadesErro, F.atualizarErro: a recusa.
+      novidades: async (r, forca) => { F.reg('novidades', r, !!forca); await sai(forca ? F.demoraOlhar ?? 60 : 10); if (forca && F.novidadesErro) throw new Error(F.novidadesErro); if (forca) F.aoOlhar?.(r); return copia(F.novidades?.[r] ?? null); },
+      atualizar: async (r, novo, gravar) => { F.reg('atualizar', r, novo, !!gravar); await sai(F.demoraAtualizar ?? 60); if (F.atualizarErro) throw new Error(F.atualizarErro); return copia(F.aoAtualizar?.(r) ?? { ok: true, arquivos: 1 }); },
+      prepararJuncao: async (r, gravar) => { F.reg('prepararJuncao', r, !!gravar); await sai(60); if (F.atualizarErro) throw new Error(F.atualizarErro); return { ramo: 'refs/trama/novidades/b2' }; },
+      onNovidades: (cb) => { F.chegou = (r, x) => { F.novidades[r] = { ...F.novidades[r], ...x }; cb({ root: r, ...copia(F.novidades[r]) }); }; return () => { F.chegou = null; }; },
     }),
     dbg: parte({ start: (...a) => { F.reg('dbg.start', ...a); return Promise.resolve({ id: 'd1' }); }, cmd: (...a) => { F.reg('dbg.cmd', ...a); return Promise.resolve(true); } }),
     dev: parte({ watch: () => Promise.resolve({ scan: { root: '', name: '', framework: '', frameworkLabel: '', mobile: false, files: 0, scripts: [], screens: [], apis: [], tables: [] }, git: null }) }),

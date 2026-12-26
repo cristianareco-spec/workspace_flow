@@ -1,0 +1,33 @@
+/* As novidades do repositório (0.46): o selo na linha do projeto e a janelinha dele. */
+.nvd { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--text-2); font: 500 12.5px var(--font); white-space: nowrap; cursor: pointer; transition: background .14s, color .14s, border-color .14s; }
+.nvd > :is(.fi, .ic) { flex: none; color: var(--text); } .nvd > b { display: none; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; } .nvd:hover, .nvd[aria-expanded=true] { background: var(--hover); color: var(--text); }
+.nvd.novo { border-color: color-mix(in srgb, var(--brand) 55%, var(--border)); background: color-mix(in srgb, var(--brand) 11%, var(--surface)); color: var(--text); font-weight: 600; } .nvd.novo:hover { background: color-mix(in srgb, var(--brand) 18%, var(--surface)); }
+.nvd.atencao { border-color: color-mix(in srgb, var(--warn-fill) 60%, var(--border)); color: var(--text); } .nvd.anda { color: var(--text); } .nvd.anda > :is(.fi, .ic) { animation: fr-pulsa 1.1s ease-in-out infinite; }
+/* na barra do editor de telas: só o ícone, e o número quando há o que trazer */
+.nvd.nvd-c { height: 32px; border: 1px solid transparent; gap: 5px; padding: 0 8px; border-radius: var(--r-ctl); } .nvd.nvd-c > b { display: inline; }
+/* O nome do projeto vem antes: numa linha apertada, o selo fica só com o ícone e o número, e a busca e o "Ao vivo" cedem o resto do lugar. */
+@container livre (max-width: 1240px) { .tt-topo > .nvd > span { display: none; } .tt-topo > .nvd > b { display: inline; } .tt-topo:has(> .nvd) > .tt-busca { width: 176px; } }
+@container livre (max-width: 1080px) { .tt-topo:has(> .nvd) > .tt-busca { width: 38px; } .tt-topo:has(> .nvd) > .tt-leu.vivo { width: 38px; padding: 0; justify-content: center; } .tt-topo:has(> .nvd) > .tt-leu.vivo > span { display: none; } }
+@container livre (max-width: 560px) { .tt-topo.com-abas > .nvd { order: 1; } }
+
+.nvd-pop { position: fixed; z-index: 1000; box-sizing: border-box; width: min(392px, calc(100vw - 24px)); padding: 16px; border-radius: 16px; overflow-y: auto; scrollbar-width: thin; } .nvd-pop:focus-visible { outline: none; box-shadow: var(--e3); }
+/* o ícone do GitHub vem solto, na cor dele: ícone de app não fica dentro de quadradinho */
+.nvd-pop .tit-m:has(> .fi) { background: none; color: var(--text); } .nvd-pop .tit-m > .fi { width: 28px; height: 28px; }
+.nvd-pop > * + * { margin-top: 14px; } .nvd-pop section > .tit { margin-bottom: 8px; }
+.nvd-pop ul, .nvd-pop ol { margin: 0; padding: 0; list-style: none; }
+.nvd-le { margin: 0; color: var(--text-2); font-size: 12.5px; line-height: 28px; }
+.nvd-telas { display: flex; flex-wrap: wrap; gap: 6px; }
+.nvd-telas li { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box; padding: 5px 10px; border-radius: 99px; background: var(--surface-2); color: var(--text); font-size: 12.5px; line-height: 18px; font-weight: 500; } .nvd-telas li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nvd-telas small { color: var(--text-2); font-size: 11.5px; } .nvd-telas .A { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); } .nvd-telas .D { background: color-mix(in srgb, var(--crit) 10%, var(--surface)); } .nvd-telas .mais { background: none; color: var(--text-2); }
+/* uma linha do tempo curta: cada versão é um nó do fio */
+.nvd-lista { position: relative; } .nvd-lista li { position: relative; display: grid; gap: 1px; padding: 0 0 10px 20px; } .nvd-lista li:last-child { padding-bottom: 0; }
+.nvd-lista li::before { content: ''; position: absolute; left: 3px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); } .nvd-lista li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 16px; bottom: -3px; width: 1px; background: var(--border-strong); } .nvd-lista .mais::before { background: var(--border-strong); }
+.nvd-lista b, .nvd-prs b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 13px; line-height: 19px; font-weight: 500; } .nvd-lista small, .nvd-prs small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 12px; line-height: 17px; }
+.nvd-pop > .nvd-diz { margin: 14px 0 0; } .nvd-diz { display: flex; gap: 8px; color: var(--text-2); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; } .nvd-diz .ic { flex: none; margin-top: 2px; } .nvd-diz:is(.atencao, .erro, .ok) { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--text); } .nvd-diz.erro .ic { color: var(--crit); } .nvd-diz.ok .ic { color: var(--ok); } .nvd-diz.atencao .ic { color: var(--warn-fill); }
+/* os botões ficam sempre à vista: numa tela baixa, a lista rola por trás deles */
+.nvd-acoes { position: sticky; bottom: -16px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: -16px; padding: 12px 0 16px; background: var(--surface); } .nvd-pop > * + .nvd-acoes { margin-top: 2px; } .nvd-acoes:not(:last-child) { margin-bottom: -14px; padding-bottom: 14px; } .nvd-acoes .nvd-faz { flex: 1 1 auto; } .nvd-pop > .nvd-faz { width: 100%; }
+.nvd-pop .btn[aria-disabled=true] { opacity: .55; cursor: default; }
+.nvd-gira { animation: nvd-gira .8s linear infinite; } @keyframes nvd-gira { to { transform: rotate(360deg); } }
+.nvd-prs { padding-top: 14px; border-top: 1px solid var(--border); } .nvd-prs ul { margin: 0 -8px; } .nvd-prs li > button { display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; width: 100%; padding: 7px 8px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; } .nvd-prs li > button:hover { background: var(--hover); } .nvd-prs li > button > span { display: grid; min-width: 0; }
+.nvd-prs i { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--text-3); } .nvd-prs i.ok { background: var(--ok); } .nvd-prs i.erro { background: var(--crit); } .nvd-prs i.anda { background: var(--warn-fill); }
+@media (prefers-reduced-motion: reduce) { .nvd-gira, .nvd.anda > :is(.fi, .ic) { animation: none; } }

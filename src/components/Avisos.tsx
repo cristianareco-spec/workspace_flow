@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import type { IconName } from './icons';
 import { Titulo } from './Titulo';
 import { Icon } from './ui';
 import { desktop, type GhRun } from '../platform';
@@ -28,6 +29,8 @@ export type Aviso = {
   ref?: string; url?: string; tone?: 'ok' | 'erro' | 'andamento';
   /** Tela do trama que o aviso abre (ex.: /novelos). */
   rota?: string;
+  /** O desenho deste aviso, no lugar do que o serviço usa sempre. */
+  icone?: IconName;
 };
 export type AvisoPrefs = {
   on: boolean; previa: boolean; som: boolean; silencio: string[]; repos: string[]; n8n: boolean;
@@ -136,7 +139,7 @@ function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <span className="av-side" />
       <div className="av-who">
-        {a.icon ? <img className="av-pic" src={a.icon} alt="" referrerPolicy="no-referrer" /> : <span className="av-pic av-ini">{isSys(a.svc) ? <Icon name={SYS_ICON[a.svc] ?? 'cpu'} size={16} /> : initials(a.title)}</span>}
+        {a.icon ? <img className="av-pic" src={a.icon} alt="" referrerPolicy="no-referrer" /> : <span className="av-pic av-ini">{isSys(a.svc) ? <Icon name={a.icone ?? SYS_ICON[a.svc] ?? 'cpu'} size={16} /> : initials(a.title)}</span>}
         {s && <span className="av-svc" title={s.name}><svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: s.color }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.svg }} /></span>}
       </div>
       <button className="av-main" onClick={() => openAviso(a)} aria-label={`Abrir: ${a.title}`}>

@@ -54,6 +54,8 @@ export default function Frota() {
   const criar = useCallback((r?: Rascunho) => comPlano('dev', () => setNova(r ?? { root: '', pedido: '' })), []);
   // "Agente solto", Jeitos de trabalhar e outros atalhos chegam pelo endereço, com a tela já aberta ou não
   useEffect(() => { if (pediram && frotaReal && temAcesso('dev')) setNova({ root: projeto, pedido: '' }); }, [projeto, pediram]);
+  // um aviso do sino abre o projeto por dentro, e isso só existe no Workspace
+  const pedeModo = params.get('modo'); useEffect(() => { if (!pedeModo) return; if (pedeModo === 'workspace') verFrota('workspace'); setParams((p) => { p.delete('modo'); return p; }, { replace: true }); }, [pedeModo, setParams]);
   // primeira vez aqui, sem nenhuma tarefa: a tela que prepara os agentes vem antes
   useEffect(() => { if (!pediram && !useBoasvindas.getState().aberto && deveAbrirPreparo(lerMarca(), { real: preparoReal && frotaReal, lida, tarefas: lista.length })) abrirPreparo(); }, [lida]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lida && frotaReal) limpar(lista.map((t) => t.id)); }, [lista, lida, limpar]);

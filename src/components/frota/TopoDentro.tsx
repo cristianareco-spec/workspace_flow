@@ -12,6 +12,7 @@ import { telasDe } from '../../data/telasProjeto';
 import { useModoLeve } from '../../data/modoLeve';
 import { novidades, procurar, rotulo, TIPO, type Indice } from '../../data/porDentro';
 import type { IconName } from '../icons';
+import { NovidadesRepo } from '../NovidadesRepo';
 import { MotorLogo } from '../NoveloUI';
 import { Icon } from '../ui';
 import { copiaDe } from './Abertos';
@@ -38,6 +39,7 @@ export function TopoDentro({ children, root, nome, tarefas, olhar, lente, ir, ag
       {root && <div className="float tt-abas" role="tablist" aria-label="Jeito de ver o projeto">{VISTAS.map(([v, n, icone, dica]) => (
         <button key={n} type="button" role="tab" aria-selected={olhar.ver === v} title={dica} onClick={() => { if (olhar.ver !== v) ir(v ? { ...olhar, ver: v } : {}); }}><Icon name={icone} size={13} /><span>{n}</span>{v === 'mudou' && novas > 0 && <em>{novas}</em>}{v === 'telas' && telas > 0 && <em aria-label={`${telas} ${telas === 1 ? 'tela achada' : 'telas achadas'}`}>{telas}</em>}</button>
       ))}</div>}
+      {root && <NovidadesRepo key={root} root={root} nome={nome} />}
       {root && olhar.ver && <>
         <span className="grow" />
         {propostas}

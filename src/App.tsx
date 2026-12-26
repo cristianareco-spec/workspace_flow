@@ -4,6 +4,7 @@ import { usePlantao } from './ai/plantao';
 import { useMutiroes } from './ai/mutirao';
 import { useRituaisLigados } from './ai/rituais';
 import { useFrotaEscuta, useFrotaTrabalhando } from './data/frotaStore';
+import { useRondaDeNovidades } from './data/novidadesStore';
 import { useNavegadorDoTrama } from './data/navegador';
 import { useTrama } from './data/store';
 import { aoGravar } from './data/gravacao';
@@ -77,6 +78,7 @@ export default function App() {
   useMutiroes();
   useRituaisLigados();
   useFrotaEscuta();
+  useRondaDeNovidades();
   useNavegadorDoTrama();
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
