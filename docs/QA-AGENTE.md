@@ -85,7 +85,7 @@ Comece em modo dry-run: me mostre o plano da missão 1 e espere eu dizer "pode a
 ## Depois
 
 - Abra o espaço **QA do Trama**: o card Relatório de QA lista tudo por gravidade. Marque o que resolver.
-- Para usar o mesmo agente em outro sistema seu (a Roomix em staging, por exemplo), troque a descrição do produto e as missões. As regras e o registro continuam iguais.
+- Para usar o mesmo agente em outro sistema seu (uma loja em ambiente de teste, por exemplo), troque a descrição do produto e as missões. As regras e o registro continuam iguais.
 
 ## Limites conhecidos
 
