@@ -40,7 +40,7 @@ function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
   // A lista vai para o disco até 0,4 s depois da mudança. Se o programa ficou parado nesse meio-tempo, quem lê pode chegar antes
   // de quem grava: aí vale a pasta com o número da tarefa, que existe desde o começo.
   const gravadas = () => { const f = path.join(DATA, 'frota.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []; };
-  const naPasta = (id) => { const p = path.join(DATA, 'frota'); return fs.readdirSync(p).map((s) => path.join(p, s, id)).find((x) => fs.existsSync(x)); };
+  const naPasta = (id) => { const p = path.join(DATA, 'frota'); return fs.readdirSync(p).filter((s) => s !== 'config').map((s) => path.join(p, s, id)).find((x) => fs.existsSync(x)); };
   m.copia = (id) => gravadas().find((x) => x.id === id)?.copia ?? naPasta(id);
   return m;
 }

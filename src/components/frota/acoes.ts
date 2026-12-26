@@ -51,14 +51,14 @@ export const juntar = (t: TarefaFrota) => tentar('juntar', async () => {
   return r.ok;
 });
 /** O que já se sabe de uma tarefa antes de ela começar (barra de comando, proposta da IA, botão do projeto). */
-export type Rascunho = { root: string; pedido: string; /** A pessoa escolheu este. Sem ele, faz quem estiver pronto neste computador. */ agente?: AgenteFrota; /** A IA sugeriu este: vale se estiver pronto. */ sugerido?: AgenteFrota; /** Veio desta proposta: some quando a tarefa começa. */ proposta?: string; /** O campo de onde o texto veio (src/data/rascunhos.ts). */ chave?: string; /** Nenhum projeto vem escolhido: a pessoa diz qual é. */ escolher?: boolean };
+export type Rascunho = { root: string; pedido: string; /** A pessoa escolheu este. Sem ele, faz quem estiver pronto neste computador. */ agente?: AgenteFrota; /** A IA sugeriu este: vale se estiver pronto. */ sugerido?: AgenteFrota; /** Veio desta proposta: some quando a tarefa começa. */ proposta?: string; /** O campo de onde o texto veio (src/data/rascunhos.ts). */ chave?: string; /** A versão que chegou do repositório: a cópia do agente já nasce com ela junto do que o projeto tem. */ juntar?: string; /** Nenhum projeto vem escolhido: a pessoa diz qual é. */ escolher?: boolean };
 /** Começa a tarefa. Devolve o id, ou '' se não deu. */
-export async function comecar({ root, pedido, agente, sugerido }: Rascunho) {
+export async function comecar({ root, pedido, agente, sugerido, juntar: vinda }: Rascunho) {
   let id = ''; if (!liberado('dev')) return id;
   await tentar('começar a tarefa', async () => {
     const quem = await quemFazAgora({ escolhido: agente, sugerido });
     if (!quem) { prepararAgente(); notify('Falta um agente neste computador. Prepare um e comece a tarefa depois.', 'info'); return; }
-    id = (await f().criar({ root, pedido, agente: quem })).id; usouAgente(quem);
+    id = (await f().criar({ root, pedido, agente: quem, ...(vinda ? { juntar: vinda } : {}) })).id; usouAgente(quem);
   });
   return id;
 }

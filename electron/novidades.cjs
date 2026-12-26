@@ -72,7 +72,7 @@ function motivo(saida, lugar) {
  * O motor. `nucleo` é o Git da Frota (sem ganchos, sem perguntas) e a fila dela: atualizar e juntar nunca acontecem ao mesmo
  * tempo no mesmo projeto. `gh` devolve o GitHub CLI quando a pessoa está logada nele.
  */
-function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['https', 'ssh'], gh = async () => null, aoMudar = () => {}, agora = Date.now, folga = 120000, limite = 300000, win = process.platform === 'win32', segredo = () => false }) {
+function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['https', 'ssh'], gh = async () => null, aoMudar = () => {}, agora = Date.now, folga = 120000, limite = 300000, win = process.platform === 'win32', segredo = () => false, instalar = () => '' }) {
   const CASA = path.join(DATA, 'novidades'), { git, naVez, autor, ramoDe, noMeio, temCommit, conferirGit } = nucleo;
   const estados = new Map(), indo = new Map(), vivos = new Set(); let fechado = false, rodando = 0; const espera = [];
   /** No máximo duas olhadas na internet ao mesmo tempo. */
@@ -136,7 +136,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
   }
   /** O que o projeto é agora: o ramo aberto, a versão em que ele está e o lugar na internet de onde ele veio. */
   async function contexto(base) {
-    const [topo, dir] = (await git(base, ['rev-parse', '--show-toplevel', '--absolute-git-dir'], { aceita: [0, 128] })).out.trim().split('\n'); if (!topo || !dir || !(await noLugar(topo, dir))) return null;
+    const [topo, dir, prefixo = ''] = (await git(base, ['rev-parse', '--show-toplevel', '--absolute-git-dir', '--show-prefix'], { aceita: [0, 128] })).out.trim().split('\n'); if (!topo || !dir || !(await noLugar(topo, dir))) return null;
     const ramo = await ramoDe(topo), aqui = await temCommit(topo); if (!ramo || !aqui) return null;
     const dito = await config(topo, `branch.${ramo}.remote`), nome = dito && dito !== '.' ? dito : 'origin', mescla = dito && dito !== '.' ? await config(topo, `branch.${ramo}.merge`) : '';
     const la = /^refs\/heads\/[^\s~^:?*[\\\p{Cc}]+$/u.test(mescla) ? mescla.slice(11) : ramo; if (/^-|[\s~^:?*[\\\p{Cc}]|\.\./u.test(la)) return null;
@@ -146,7 +146,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
     // da configuração do projeto vem só o nome da conta que a pessoa escolheu para ele: programa nenhum
     const conta = (await git(topo, ['config', '-z', '--get-regexp', '^credential\\..*(username|usehttppath)$'], { aceita: [0, 1] })).out.split('\0').filter(Boolean).slice(0, 20).map((x) => { const i = x.indexOf('\n'); return i < 0 ? [x, 'true'] : [x.slice(0, i), x.slice(i + 1)]; });
     const chave = !!(await git(topo, ['config', '--local', '--get', 'core.sshCommand'], { aceita: [0, 1] })).out.trim();
-    return { base, topo, conta, chave, casa: casaDe(topo), ramo, la, aqui, remoto, objetos, raso, formato: formato === 'sha256' ? 'sha256' : 'sha1', segue, antes, ref: `refs/novo/${resumo(`${remoto.url}\n${la}`)}` };
+    return { base, topo, prefixo, conta, chave, casa: casaDe(topo), ramo, la, aqui, remoto, objetos, raso, formato: formato === 'sha256' ? 'sha256' : 'sha1', segue, antes, ref: `refs/novo/${resumo(`${remoto.url}\n${la}`)}` };
   }
 
   /* ---------- a internet ---------- */
@@ -169,7 +169,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
 
   /* ---------- a conta ---------- */
   async function contar(c) {
-    const { casa, aqui, remoto } = c, vazio = { tem: true, lugar: remoto.lugar, github: remoto.github, ramo: c.ramo, la: c.la, quantas: 0, minhas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], jeito: 'em-dia', aqui };
+    const { casa, aqui, remoto } = c, vazio = { tem: true, lugar: remoto.lugar, github: remoto.github, ramo: c.ramo, la: c.la, quantas: 0, minhas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, prefixo: c.prefixo, jeito: 'em-dia', aqui };
     const novo = (await meu(casa, ['rev-parse', '-q', '--verify', `${c.ref}^{commit}`])).out.trim(); if (!novo) return { ...vazio, jeito: '' };
     const [minhas, quantas] = (await certo(casa, ['rev-list', '--left-right', '--count', `${aqui}...${novo}`])).split(/\s+/).map(Number);
     if (!quantas) return { ...vazio, minhas, novo };
@@ -180,17 +180,17 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
       certo(casa, ['diff-tree', '-r', '-z', '--no-renames', '--name-status', '--no-commit-id', meio || aqui, novo]),
       calados ? git(c.topo, [...calados, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=dirty']) : { out: '' },
     ]);
-    const arquivos = lerArquivos(dif), muda = new Set(arquivos.map((x) => x.f)), mexidos = [...new Set(lerMexidos(st.out))].filter((f) => muda.has(f));
-    const e = { ...vazio, novo, quantas, minhas, commits: lerCommits(log), arquivos: arquivos.slice(0, NA_TELA), total: arquivos.length, bibliotecas: bibliotecas(arquivos).slice(0, 20), mexidos: mexidos.slice(0, 50), jeito: minhas ? 'junta' : 'reto' };
+    const arquivos = lerArquivos(dif), muda = new Set(arquivos.map((x) => x.f)), sujos = [...new Set(lerMexidos(st.out))], mexidos = sujos.filter((f) => muda.has(f));
+    const e = { ...vazio, novo, quantas, minhas, commits: lerCommits(log), arquivos: arquivos.slice(0, NA_TELA), total: arquivos.length, bibliotecas: bibliotecas(arquivos).slice(0, 20), mexidos: mexidos.slice(0, 50), soltos: sujos.length - mexidos.length, jeito: minhas ? 'junta' : 'reto' };
     // o histórico de lá foi refeito: a versão que estava lá da última vez não faz mais parte dele
     const refeito = !meio || (!!c.antes && c.antes !== novo && (await meu(casa, ['merge-base', '--is-ancestor', c.antes, novo])).cod === 1);
-    if (refeito) { const soDela = !c.antes || (await meu(casa, ['merge-base', '--is-ancestor', aqui, c.antes])).cod !== 0; return { ...e, jeito: 'refeito', troca: !soDela }; }
+    if (refeito) { const soDela = !c.antes || (await meu(casa, ['merge-base', '--is-ancestor', aqui, c.antes])).cod !== 0; return { ...e, jeito: 'refeito', troca: !soDela, ...(meio ? {} : { soltas: true }) }; }
     if (minhas) { const r = await meu(casa, ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', aqui, novo]); if (r.cod === 1) return { ...e, jeito: 'conflito', conflito: [...new Set(r.out.split('\0').filter(Boolean).slice(1))].slice(0, 50) }; if (r.cod !== 0) throw new Error(r.erro); }
     return e;
   }
 
   const guardar = (base, e) => { estados.set(base, e); aoMudar({ root: base, ...e }); return e; };
-  const NADA = { tem: false, lugar: '', github: '', ramo: '', quantas: 0, minhas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], jeito: '' };
+  const NADA = { tem: false, lugar: '', github: '', ramo: '', quantas: 0, minhas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, prefixo: '', jeito: '' };
   /**
    * Olha. Sem `forca`, o que foi visto há pouco vale: volta na hora, contando de novo só se o projeto andou. `sozinho` é a olhada
    * que ninguém pediu: ela nunca abre janela, e o que deu errado fica quieto.
@@ -202,7 +202,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
       const conta = async (rede) => {
         for (let vez = 0; ; vez++) try {
           await arrumar(c); let q = null; if (rede) { guardar(base, { ...(antes ?? { ...NADA, tem: true, lugar: c.remoto.lugar, github: c.remoto.github, ramo: c.ramo }), olhando: true }); q = await vaga(() => buscar(c, !forca)); }
-          const e = await contar(c); if (q && (q.fechado || q.semRede || q.sumiu) && e.jeito === '') return { e, q }; return { e, q };
+          const e = await contar(c); return { e, q };
         } catch (err) { if (vez || fechado) throw err; await jogar(c.casa); } // o repositório do trama estragou: começa outro
       };
       const fresca = !!antes?.quando && antes.ref === c.ref && agora() - antes.quando < folga;
@@ -229,6 +229,11 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
       return (await git(c.topo, [...await autor(c.topo), 'commit-tree', arvore, '-p', c.aqui, '-m', 'foto'])).out.trim();
     } finally { await fsp.rm(indice, { force: true }); }
   }
+  const semSegredo = (sujos) => { const s = lerMexidos(sujos).find(segredo); if (s) throw new Error(`Parei: ${s} parece guardar chaves ou senhas e entraria no histórico. Coloque no .gitignore antes.`); };
+  /** O que a pessoa mexeu vira uma versão dela, com o nome dela, neste computador. */
+  async function gravarDela(c) {
+    await git(c.topo, ['add', '-A', '--', '.']); await git(c.topo, [...await autor(c.topo), 'commit', '-q', '--no-verify', '-m', 'Minhas mudanças, antes de atualizar']); c.aqui = await temCommit(c.topo);
+  }
   /**
    * Atualiza o projeto para a versão que está na tela (`novo`). `gravar`: antes, grava o que a pessoa mexeu, porque a novidade
    * muda os mesmos arquivos. Devolve { ok, arquivos, bibliotecas, presos } ou { conflito }: aí nada mudou.
@@ -249,25 +254,31 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
         const sujos = (await git(c.topo, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])).out;
         if (gravar && sujos) {
           if (troca) throw new Error('Grave ou guarde o que você mudou antes de atualizar.');
-          const s = lerMexidos(sujos).find(segredo); if (s) throw new Error(`Parei: ${s} parece guardar chaves ou senhas e entraria no histórico. Coloque no .gitignore antes.`);
-          const foto = await fotografar(c);
-          const x = await J.encontro(git, c.topo, foto, novo); if (x.conflito) return x; // ainda não mudou nada
-          await git(c.topo, ['add', '-A', '--', '.']); await git(c.topo, [...await autor(c.topo), 'commit', '-q', '--no-verify', '-m', 'Minhas mudanças, antes de atualizar']); c.aqui = await temCommit(c.topo);
+          semSegredo(sujos); const x = await J.encontro(git, c.topo, await fotografar(c), novo); if (x.conflito) return x; // ainda não mudou nada
+          await gravarDela(c);
         }
         const a = await J.avancar({ git, root: c.topo, versao: novo, mensagem: `Juntar as novidades de ${c.remoto.lugar}`, autor: await autor(c.topo), reto: true, troca, verbo: 'atualizar' });
         return a.conflito ? a : { ...a, de: c.aqui };
       });
       if (r.conflito) { guardar(base, { ...e, jeito: e.minhas ? 'conflito' : e.jeito, conflito: r.conflito.slice(0, 50) }); return { ok: false, conflito: r.conflito.slice(0, 50) }; }
       await jogar(c.casa); // o que tinha chegado agora é do projeto
-      const depois = { ...e, quantas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], conflito: undefined, troca: undefined, erro: undefined, jeito: 'em-dia', aqui: r.commit, minhas: r.commit === novo ? 0 : e.minhas + 1 };
-      guardar(base, depois); return { ok: true, arquivos: e.total, bibliotecas: e.bibliotecas, telas: e.arquivos, presos: r.presos ?? [], submodulos: fs.existsSync(path.join(c.topo, '.gitmodules')) };
+      const depois = { ...e, quantas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, conflito: undefined, troca: undefined, erro: undefined, jeito: 'em-dia', aqui: r.commit, minhas: r.commit === novo ? 0 : e.minhas + 1 };
+      guardar(base, depois); return { ok: true, arquivos: e.total, bibliotecas: e.bibliotecas, mudou: e.arquivos, presos: r.presos ?? [], instalar: e.bibliotecas.length ? instalar(c.base) : '', submodulos: fs.existsSync(path.join(c.topo, '.gitmodules')) };
     })();
     indo.set(base, p.then(() => estados.get(base), () => estados.get(base))); try { return await p; } finally { indo.delete(base); }
   }
-  /** Os dois lados mexeram no mesmo lugar: deixa a versão nova ao alcance do agente que vai juntar. Nenhum arquivo muda. */
-  async function preparar(base) {
+  /**
+   * Os dois lados mexeram no mesmo lugar: deixa a versão nova ao alcance do agente que vai juntar. Nenhum arquivo muda. `gravar`: o
+   * que a pessoa mexeu vira uma versão antes, porque a cópia do agente nasce do que está gravado.
+   */
+  async function preparar(base, { gravar = false } = {}) {
     await indo.get(base); const e = estados.get(base), c = { ...(await contexto(base)), novo: e?.novo }; if (!c.topo || !c.novo || c.ref !== e.ref) throw new Error('Olhe de novo antes de pedir.');
-    await naVez(c.topo, () => passar(c)); return { ramo: c.segue.replace(/^refs\/remotes\//, '') || c.novo };
+    if (e.soltas) throw new Error('O repositório de lá não tem nada em comum com este projeto. Clone de novo em outra pasta.');
+    await naVez(c.topo, async () => {
+      if (gravar) { if (await noMeio(c.topo)) throw new Error('O projeto está no meio de outra junção. Termine essa antes.'); const sujos = (await git(c.topo, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])).out; if (sujos) { semSegredo(sujos); await gravarDela(c); } }
+      await passar(c);
+    });
+    return { ramo: c.segue.replace(/^refs\/remotes\//, '') || c.novo };
   }
 
   /** O que sobrou de projetos que não existem mais, ou que ninguém abre há dois meses. */
@@ -278,4 +289,18 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
   return { olhar, trazer, preparar, varrer, fechar, estado: (base) => estados.get(base) };
 }
 
-module.exports = { criarNovidades, lerRemoto, lerCommits, lerArquivos, lerMexidos, bibliotecas, motivo };
+/** Liga as novidades à janela do trama. */
+function setup({ getMain, DATA, pastas, nucleo, gh, segredo }) {
+  const { ipcMain, app } = require('electron'), { envComPath } = require('./caminhos.cjs');
+  const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
+  const nov = criarNovidades({ DATA, nucleo, env: envComPath, gh, segredo, instalar: require('./rodar.cjs').instalador, aoMudar: (x) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('proj:novidades', x); } });
+  const h = (nome, fn) => ipcMain.handle(nome, (e, root, ...a) => { trusted(e); return fn(String(root ?? ''), ...a); });
+  // a olhada que ninguém pediu nunca abre pergunta: a pasta que a pessoa ainda não liberou fica quieta
+  h('proj:novidades', async (root, forca) => (forca !== true && !pastas.liberada(root) ? null : nov.olhar(await pastas.ensure(root), { forca: forca === true })));
+  h('proj:novidades-trazer', async (root, novo, gravar) => nov.trazer(await pastas.ensure(root), String(novo), { gravar: gravar === true }));
+  h('proj:novidades-preparar', async (root, gravar) => nov.preparar(await pastas.ensure(root), { gravar: gravar === true }));
+  app.on('will-quit', () => nov.fechar());
+  setTimeout(() => void nov.varrer(), 20_000).unref?.();
+}
+
+module.exports = { criarNovidades, setup, lerRemoto, lerCommits, lerArquivos, lerMexidos, bibliotecas, motivo };

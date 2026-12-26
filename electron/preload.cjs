@@ -128,6 +128,11 @@ contextBridge.exposeInMainWorld('trama', {
     git: (root) => ipcRenderer.invoke('proj:git', root),
     commit: (root, mensagem) => ipcRenderer.invoke('proj:commit', root, mensagem),
     push: (root) => ipcRenderer.invoke('proj:push', root),
+    /** O que mudou no repositório da internet (0.46). Olhar não mexe no projeto; atualizar só com o clique da pessoa. */
+    novidades: (root, forca) => ipcRenderer.invoke('proj:novidades', root, forca === true),
+    atualizar: (root, novo, gravar) => ipcRenderer.invoke('proj:novidades-trazer', root, novo, gravar === true),
+    prepararJuncao: (root, gravar) => ipcRenderer.invoke('proj:novidades-preparar', root, gravar === true),
+    onNovidades: (cb) => { const h = (_e, x) => cb(x); ipcRenderer.on('proj:novidades', h); return () => ipcRenderer.removeListener('proj:novidades', h); },
     env: (root) => ipcRenderer.invoke('proj:env', root),
     run: (root) => ipcRenderer.invoke('proj:run', root),
     symbols: (root) => ipcRenderer.invoke('proj:symbols', root),

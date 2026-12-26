@@ -158,6 +158,13 @@ type Bridge = {
     git: (root: string) => Promise<ProjGit | null>;
     commit: (root: string, mensagem: string) => Promise<ProjGit>;
     push: (root: string) => Promise<ProjGit>;
+    /** O que mudou no repositório da internet desde que o projeto veio (0.46). Olhar não toca no projeto. `forca`: a pessoa pediu; sem isso, o que foi visto há pouco vale, e nada é perguntado. null = pasta ainda não liberada. */
+    novidades?: (root: string, forca?: boolean) => Promise<NovidadesRepo | null>;
+    /** Leva o projeto para a versão que está na tela. `gravar`: antes, o que a pessoa mexeu vira uma versão dela. */
+    atualizar?: (root: string, novo: string, gravar?: boolean) => Promise<Atualizou>;
+    /** Deixa a versão nova ao alcance do agente que vai juntar. Devolve o nome dela no Git ("origin/main"). */
+    prepararJuncao?: (root: string, gravar?: boolean) => Promise<{ ramo: string }>;
+    onNovidades?: (cb: (x: NovidadesRepo & { root: string }) => void) => () => void;
     env: (root: string) => Promise<{ arquivo: string; criado: boolean; ignorado: boolean; protegido: boolean }>;
     /** Botão Rodar: comando que sobe o projeto e porta onde a interface aparece (null se não reconhece). */
     run: (root: string) => Promise<RunCmd | null>;
@@ -201,7 +208,7 @@ type Bridge = {
   /** Terminais de verdade nos cards (pty). Só abrem quando a pessoa clica em Iniciar. */
   term: {
     presets: () => Promise<{ id: TermPreset; name: string; installed: boolean }[]>;
-    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar'; retomar?: { agente: AgenteSessao; id: string }; modelo?: string; esforco?: string }) => Promise<TermState>;
+    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar' | 'bibliotecas'; retomar?: { agente: AgenteSessao; id: string }; modelo?: string; esforco?: string }) => Promise<TermState>;
     attach: (id: string) => Promise<TermState>;
     write: (id: string, data: string) => void;
     resize: (id: string, cols: number, rows: number) => void;
@@ -267,7 +274,7 @@ type Bridge = {
     projeto: (root: string) => Promise<ProjetoFrota>;
     /** Cria o histórico de um projeto que não tem (pergunta antes). null = a pessoa cancelou. */
     preparar: (root: string) => Promise<ProjetoFrota | null>;
-    criar: (p: { root: string; pedido: string; agente: AgenteFrota; modelo?: string; esforco?: string }) => Promise<TarefaFrota>;
+    criar: (p: { root: string; pedido: string; agente: AgenteFrota; modelo?: string; esforco?: string; /** A versão que chegou do repositório ("origin/main"): a cópia já nasce com as duas histórias juntas. */ juntar?: string }) => Promise<TarefaFrota>;
     mandar: (id: string, texto: string) => Promise<TarefaFrota>;
     continuar: (id: string) => Promise<TarefaFrota>;
     /** Outro agente continua a mesma tarefa, na mesma cópia. */
@@ -417,6 +424,7 @@ export interface TarefaFrota {
   conflito?: string[];
   /** `outra`: a versão que entrou no projeto não é a que o trama conferiu. */
   juntada?: { em: number; commit: string; outra?: boolean };
+  /** A versão do repositório que esta tarefa está juntando com o projeto (0.46). */ vinda?: string;
   /** A pessoa apertou Esc no terminal: o agente parou no meio e espera uma nova ordem. */
   interrompida?: boolean;
   /** A tarefa já está no projeto, mas a cópia ficou no computador: por que, e o que existe só nela. */
@@ -513,6 +521,19 @@ export type ProjPoint = { id: string; sha: string; quando: string; nome: string 
 export type DbgPause = { tipo: 'pausa'; arquivo: string; linha: number; motivo: 'erro' | 'parada'; pilha: { fn: string; arquivo: string; linha: number }[]; vars: { nome: string; valor: string; onde: string }[] };
 export type DbgEvent = DbgPause | { tipo: 'saida'; texto: string; erro?: boolean } | { tipo: 'rodando' } | { tipo: 'fim'; codigo: number | null };
 export type ProjGit = { ramo: string; aFrente: number; atras: number; remoto: boolean; total: number; arquivos: { st: string; file: string; segredo: boolean }[] };
+/** O que mudou no repositório da internet, contado por electron/novidades.cjs. `jeito`: como a versão nova entra no projeto. */
+export type NovidadesRepo = {
+  /** false = o projeto não veio de um repositório da internet, ou está fora de um ramo. */ tem: boolean;
+  /** Onde ele mora, sem nenhuma chave ("github.com/ana/loja"). */ lugar: string; /** "ana/loja", quando é do GitHub. */ github: string; ramo: string; /** O nome do ramo lá. */ la?: string;
+  /** Versões que chegaram, e as que só existem aqui. */ quantas: number; minhas: number; /** A versão daqui e a de lá. */ aqui?: string; novo?: string;
+  commits: { sha: string; autor: string; quando: number; titulo: string }[]; arquivos: { f: string; st: 'A' | 'M' | 'D' }[]; total: number; bibliotecas: string[];
+  /** Arquivos que a pessoa mexeu e que mudam também lá. */ mexidos: string[]; /** Quantos ela mexeu e a novidade não toca. */ soltos?: number; /** Os dois lados mexeram no mesmo lugar destes. */ conflito?: string[];
+  /** A pasta aberta, quando ela é só um pedaço do repositório ("apps/web/"). Os nomes em `arquivos` são do repositório inteiro. */ prefixo?: string;
+  jeito: '' | 'em-dia' | 'reto' | 'junta' | 'conflito' | 'refeito'; /** Histórico refeito, e nada daqui se perde ao trocar. */ troca?: boolean; /** As duas histórias não têm nem o começo em comum. */ soltas?: boolean;
+  /** Última olhada que deu certo. */ quando?: number; olhando?: boolean; erro?: string;
+  /** Não deu para entrar. `propria`: o projeto usa uma chave só dele. */ fechado?: boolean; propria?: boolean; semRede?: boolean; /** Este ramo não existe lá. */ sumiu?: boolean;
+};
+export type Atualizou = { ok: boolean; /** Nada mudou: os dois lados mexeram no mesmo lugar. */ conflito?: string[]; arquivos?: number; mudou?: { f: string; st: 'A' | 'M' | 'D' }[]; bibliotecas?: string[]; /** O comando que instala as bibliotecas de novo. */ instalar?: string; /** Um programa aberto não deixou apagar. */ presos?: string[]; submodulos?: boolean };
 export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number; patch?: string }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
 export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string; failed?: boolean; server?: boolean; /** Rodar sem o gerenciador do projeto (0.29.1) */ aviso?: string };
 export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };

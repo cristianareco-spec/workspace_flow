@@ -65,6 +65,12 @@ function detect(base, opt = {}) {
   return null;
 }
 
+/** O comando que instala de novo as bibliotecas do projeto, quando a lista delas mudou. Só lê arquivos; '' quando não reconhece. */
+function instalador(base, existe = (b) => !!which(b)) {
+  if (has(base, 'package.json')) { const pm = has(base, 'pnpm-lock.yaml') ? 'pnpm' : has(base, 'yarn.lock') ? 'yarn' : has(base, 'bun.lockb') || has(base, 'bun.lock') ? 'bun' : 'npm'; return `${pm === 'npm' || existe(pm) ? pm : 'npm'} install`; }
+  return ([['uv.lock', 'uv sync'], ['poetry.lock', 'poetry install'], ['Pipfile', 'pipenv install'], ['requirements.txt', 'pip install -r requirements.txt'], ['composer.json', 'composer install'], ['Gemfile', 'bundle install'], ['go.mod', 'go mod download'], ['Cargo.toml', 'cargo fetch'], ['pubspec.yaml', 'flutter pub get']].find(([f]) => has(base, f)) ?? [])[1] ?? '';
+}
+
 /** Frase que o terminal escreve quando o comando falha. O app procura por ela para marcar o card como "falhou". */
 const MARCA = '[trama] O comando falhou.';
 const [M1, M2] = [MARCA.slice(0, 18), MARCA.slice(18)];
@@ -116,4 +122,4 @@ async function diagnostico(base, opt = {}) {
   return { ...d, checks: { node: js ? existe('node') : null, gerenciador: js ? !d.falta || d.falta === 'node' ? existe(d.gerenciador) : false : null, dependencias: js ? has(base, 'node_modules') : null, portaLivre: await portaLivre(d.porta) } };
 }
 
-module.exports = { detect, linha, which, portaLivre, diagnostico, MARCA, SUBIU, portaAberta };
+module.exports = { detect, instalador, linha, which, portaLivre, diagnostico, MARCA, SUBIU, portaAberta };

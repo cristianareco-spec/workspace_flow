@@ -171,7 +171,9 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     let typed = false;
     const ps = /pwsh|powershell/i.test(sh.file);
     // O aviso vai junto da linha digitada: escrito antes, some quando o PowerShell limpa a tela ao abrir (0.29.1).
-    const cmdLine = preset === 'rodar' ? linhaComAviso(aviso, rodar.linha(rodar.detect(cwd, { usar }), ps), ps) : linhaIa;
+    // "Instalar as bibliotecas", depois de atualizar o projeto (0.46): o comando sai da lista fixa do rodar.cjs
+    const instala = preset === 'shell' && opts.usar === 'bibliotecas' && !daFrota ? rodar.instalador(cwd) : '';
+    const cmdLine = preset === 'rodar' ? linhaComAviso(aviso, rodar.linha(rodar.detect(cwd, { usar }), ps), ps) : instala ? rodar.linha({ comando: instala }, ps) : linhaIa;
     s.cmdLine = cmdLine; s.porta = porta;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {

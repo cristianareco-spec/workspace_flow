@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { desktop, type AgenteFrota, type ProjetoFrota } from '../../platform';
 import { ESFORCOS, MODELOS } from '../../screens/canvas/agentesInfo';
 import { fraseDoErro } from '../../data/voz';
+import { mesmaPasta } from '../../data/comecar';
 import { nomesDeProjeto } from '../../data/frota';
 import { lembrarProjetos, ultimoProjeto, useFrota, useProjetosFrota } from '../../data/frotaStore';
 import { comModelo } from '../../data/jeitos';
@@ -48,11 +49,11 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
   const modelos = (agente && MODELOS[agente]) ?? [], esforcos = (agente && ESFORCOS[agente]) ?? [];
   const escolher = async () => { const r = await desktop!.proj.pick(); if (r) await ler(r); };
   const preparar = async () => { const esta = vez.current; setIndo('preparar'); setErro(''); try { const p = await desktop!.frota!.preparar(root); if (p && esta === vez.current) setProj(p); } catch (e) { setErro(fraseDoErro(e, 'criar o histórico')); } finally { setIndo(''); } };
-  const pode = !!proj?.pronto && !!pedido.trim() && !!agente && !indo;
+  const pode = !!proj?.pronto && !!pedido.trim() && !!agente && !indo, juntar = inicial.juntar && mesmaPasta(root, inicial.root) ? inicial.juntar : undefined; // a versão que chegou é daquele projeto: trocou de projeto, não vale mais
   const criar = async () => {
     if (!pode || !agente) return;
     setIndo('criar'); setErro('');
-    try { const t = await desktop!.frota!.criar({ root, pedido, agente, modelo, esforco }); usouAgente(agente); largarRascunho(chave); onCriada(t.id); } catch (e) { setErro(fraseDoErro(e, 'começar a tarefa')); setIndo(''); }
+    try { const t = await desktop!.frota!.criar({ root, pedido, agente, modelo, esforco, ...(juntar ? { juntar } : {}) }); usouAgente(agente); largarRascunho(chave); onCriada(t.id); } catch (e) { setErro(fraseDoErro(e, 'começar a tarefa')); setIndo(''); }
   };
 
   /** O que a pessoa já escreveu fica. O cursor vai para a primeira linha do modelo. */
@@ -78,6 +79,7 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
               <button type="button" className="btn" onClick={() => void escolher()}>{root ? 'Trocar' : 'Escolher pasta'}</button>
             </div>
             {proj && !proj.pronto && <div className="fr-aviso"><p>Este projeto ainda não tem histórico de versões. A frota precisa dele para fazer cópias e juntar o trabalho com segurança.</p><button type="button" className="btn sm" disabled={!!indo} onClick={() => void preparar()}>{indo === 'preparar' ? 'Criando…' : 'Criar histórico'}</button></div>}
+            {juntar && proj && <p className="fr-dica">A cópia já começa com as novidades do repositório. O agente resolve onde as duas versões bateram.</p>}
             {!!proj?.semGravar && <p className="fr-dica">Há {proj.semGravar === 1 ? '1 arquivo' : `${proj.semGravar} arquivos`} com mudança ainda não gravada. O agente parte da última versão gravada e não vê essas mudanças.</p>}
           </div>
           <div className="fr-campo"><div className="fr-linha fr-rot"><Rotulo icone="pen">O que você quer?</Rotulo>{comModelo(pedido) !== pedido && <button type="button" className="btn g sm" title="Quatro linhas para preencher: onde, hoje, quero e está certo quando" onClick={usarModelo}><Icon name="list" size={13} />Usar modelo de pedido</button>}</div>

@@ -46,13 +46,13 @@ rodar({
   /** Mexeu em outros arquivos: atualiza, e o que a pessoa fez continua lá, sem gravar por ela. */
   async mexido() {
     const w = mundo(); w.envia({ 'app.txt': 'novo\n' }, 'Muda o app'); poe(w.eu, { 'outro.txt': 'mexi aqui\n', 'rascunho.txt': 'meu\n' });
-    const e = await w.nov.olhar(w.eu); igual(e.mexidos, [], 'nada em comum'); await w.nov.trazer(w.eu, e.novo);
+    const e = await w.nov.olhar(w.eu); igual([e.mexidos, e.soltos, e.prefixo], [[], 2, ''], 'nada em comum, e conta o que fica como está'); await w.nov.trazer(w.eu, e.novo);
     igual([ler(w.eu, 'app.txt'), ler(w.eu, 'outro.txt'), ler(w.eu, 'rascunho.txt'), g(w.eu, 'status', '--porcelain')], ['novo\n', 'mexi aqui\n', 'meu\n', ' M outro.txt\n?? rascunho.txt\n'], 'o trabalho da pessoa fica como estava'); w.fim();
   },
   /** Mexeu nos mesmos arquivos: diz quais, não passa por cima, e com a palavra dela grava e junta. */
   async porcima() {
     const w = mundo(); w.envia({ 'app.txt': 'UM\ndois\ntrês\nquatro\ncinco\n', 'novo.txt': 'de lá\n' }, 'Muda o começo'); poe(w.eu, { 'app.txt': 'um\ndois\ntrês\nquatro\nCINCO\n' });
-    const e = await w.nov.olhar(w.eu); igual(e.mexidos, ['app.txt'], 'avisa antes'); const cabeca = versao(w.eu);
+    const e = await w.nov.olhar(w.eu); igual([e.mexidos, e.soltos], [['app.txt'], 0], 'avisa antes'); const cabeca = versao(w.eu);
     ok(/mudanças não gravadas em app\.txt\. Grave essas mudanças antes de atualizar\./.test(await deu(w.nov.trazer(w.eu, e.novo))), 'sem a palavra dela, recusa'); igual([versao(w.eu), ler(w.eu, 'app.txt'), ler(w.eu, 'novo.txt')], [cabeca, 'um\ndois\ntrês\nquatro\nCINCO\n', 'ENOENT'], 'e nada mudou');
     const r = await w.nov.trazer(w.eu, e.novo, { gravar: true }); igual([r.ok, ler(w.eu, 'app.txt'), ler(w.eu, 'novo.txt'), g(w.eu, 'status', '--porcelain')], [true, 'UM\ndois\ntrês\nquatro\nCINCO\n', 'de lá\n', ''], 'com a palavra dela, os dois ficam');
     igual(g(w.eu, 'log', '--format=%s', '-3').trim().split('\n').sort(), ['Juntar as novidades de ' + e.lugar, 'Minhas mudanças, antes de atualizar', 'Muda o começo'].sort(), 'o histórico conta o que houve'); const d = await w.nov.olhar(w.eu); igual([d.jeito, d.quantas, d.minhas], ['em-dia', 0, 2], 'em dia, com duas versões só daqui'); w.fim();
@@ -156,9 +156,39 @@ igual(e.mexidos, ['app.txt'], 'e ainda sabe o que a pessoa mexeu'); g(w.eu, '-c'
   async segredo() {
     const w = mundo(); w.envia({ 'app.txt': 'a\n' }, 'Um'); poe(w.eu, { 'app.txt': 'meu\n', '.env': 'CHAVE=1\n' }); const e = await w.nov.olhar(w.eu), cabeca = versao(w.eu); ok(/^Parei: \.env parece guardar chaves/.test(await deu(w.nov.trazer(w.eu, e.novo, { gravar: true }))), 'para e diz qual'); igual([versao(w.eu), g(w.eu, 'status', '--porcelain')], [cabeca, ' M app.txt\n?? .env\n'], 'nada mudou'); w.fim();
   },
+  /** Os dois mexeram no mesmo lugar: um agente junta na cópia dele, e o projeto só muda quando a pessoa aprova. */
+  async agente() {
+    const w = mundo({ arqs: { 'preco.txt': 'um\ndois\n' } }), nova = w.envia({ 'app.txt': 'de lá\ndois\ntrês\nquatro\ncinco\n', 'novo.txt': 'veio\n' }, 'Lá'); grava(w.eu, { 'app.txt': 'daqui\ndois\ntrês\nquatro\ncinco\n' }, 'Aqui'); poe(w.eu, { 'preco.txt': 'um\nmexido\n' });
+    const e = await w.nov.olhar(w.eu); igual(e.jeito, 'conflito', 'bateu'); await falha(w.m.f.criar({ root: w.eu, pedido: 'x', agente: 'claude', juntar: 'origin/nao-existe' }), /não está mais no projeto/, 'versão que não veio'); await falha(w.m.f.criar({ root: w.eu, pedido: 'x', agente: 'claude', juntar: '--upload-pack=x' }), /não está mais no projeto/, 'nome que é uma ordem');
+    igual(w.m.f.lista().length, 0, 'e nenhuma tarefa sobra'); const { ramo } = await w.nov.preparar(w.eu, { gravar: true }); igual([ramo, g(w.eu, 'status', '--porcelain'), g(w.eu, 'log', '-1', '--format=%s').trim(), ler(w.eu, 'app.txt').split('\n')[0]], ['origin/main', '', 'Minhas mudanças, antes de atualizar', 'daqui'], 'o que ela mexeu vira uma versão, e nada mais muda');
+    const minha = versao(w.eu), t = await w.m.f.criar({ root: w.eu, pedido: 'Junte as novidades com o que eu fiz.', agente: 'claude', juntar: ramo }); igual(t.vinda, nova, 'a tarefa sabe que versão está juntando');
+    await w.m.ate(t.id, (x) => x.atividade === 'parado', 'o agente resolve'); const copia = w.m.copia(t.id), pedido = ler(copia, '.trama', 'pedido.md');
+    ok(/^Junte as novidades com o que eu fiz\.\n\nAs novidades do repositório já estão nesta pasta, juntas com o que o projeto tinha\./.test(pedido) && /\n- app\.txt\n/.test(pedido) && /mantendo o que as duas mudanças queriam fazer/.test(pedido) && !/novo\.txt|preco\.txt/.test(pedido), 'o pedido diz onde as duas bateram, e só isso', pedido);
+    igual([ler(copia, 'app.txt'), ler(copia, 'novo.txt'), ler(copia, 'preco.txt')], ['daqui\nde lá\ndois\ntrês\nquatro\ncinco\n', 'veio\n', 'um\nmexido\n'], 'a cópia tem os dois lados'); igual([versao(w.eu), ler(w.eu, 'novo.txt')], [minha, 'ENOENT'], 'e o projeto só muda quando a pessoa aprovar');
+    const r = await w.m.f.juntar(t.id); igual([r.ok, ler(w.eu, 'app.txt'), ler(w.eu, 'novo.txt'), g(w.eu, 'status', '--porcelain')], [true, 'daqui\nde lá\ndois\ntrês\nquatro\ncinco\n', 'veio\n', ''], 'aprovou: o projeto fica com tudo');
+    const d = await w.nov.olhar(w.eu, { forca: true }); igual([d.jeito, d.quantas, d.minhas > 0], ['em-dia', 0, true], 'e o trama vê que está em dia'); w.fim();
+  },
+  /** Os outros programas leem os ganchos de dentro da cópia: o arquivo deles nunca fica com as marcas, e quem resolve sabe. */
+  async ganchos() {
+    const H = '.cursor/hooks.json', gancho = (x) => `${JSON.stringify({ version: 1, hooks: { stop: [{ command: x }] } }, null, 2)}\n`, w = mundo({ arqs: { [H]: gancho('echo um') } }); w.envia({ [H]: gancho('echo de-la') }, 'Lá'); grava(w.eu, { [H]: gancho('echo daqui') }, 'Aqui');
+    await w.nov.olhar(w.eu); const { ramo } = await w.nov.preparar(w.eu), t = await w.m.f.criar({ root: w.eu, pedido: 'Junte.', agente: 'cursor', juntar: ramo }); await w.m.ate(t.id, (x) => x.confianca, 'a pasta traz ordens: quem confia é a pessoa'); w.m.terminais[t.id].write('a'); await w.m.ate(t.id, (x) => x.atividade === 'parado', 'o Cursor avisa o trama'); const copia = w.m.copia(t.id);
+    ok(!/<{7}/.test(ler(copia, H)) && JSON.parse(ler(copia, H)).hooks.stop.some((x) => x.command === 'echo daqui'), 'o arquivo de ganchos continua inteiro'); ok(/não dá para misturar[\s\S]*\.cursor\/hooks\.json \(ficou a que o projeto tinha\)/.test(ler(copia, '.trama', 'pedido.md')), 'e o pedido conta qual ficou');
+    const r = await w.m.f.juntar(t.id), aviso = w.m.perguntas.at(-1)?.detalhe ?? ''; ok(r.ok && /a novidade do repositório não se misturou em \.cursor\/hooks\.json\. Fica o que o projeto já tinha/.test(aviso), 'antes de juntar, a pessoa fica sabendo', aviso); ok(/echo daqui/.test(ler(w.eu, H)) && !/TRAMA_SINAL|<{7}/.test(ler(w.eu, H)), 'e nada do trama entra no projeto', ler(w.eu, H)); w.fim();
+  },
+  /** Sem nada em comum: o trama diz para clonar de novo, e não oferece juntar. */
+  async soltas() {
+    const w = mundo(); g(w.bia, 'checkout', '-q', '--orphan', 'outra'); grava(w.bia, { 'app.txt': 'outro começo\n' }, 'Outro começo'); g(w.bia, 'push', '-q', '-f', 'origin', 'HEAD:main');
+    const e = await w.nov.olhar(w.eu, { forca: true }); igual([e.jeito, e.soltas], ['refeito', true], 'conta'); await falha(w.nov.preparar(w.eu), /não tem nada em comum/, 'e não manda agente'); w.fim();
+  },
+  /** O comando que instala as bibliotecas sai dos arquivos do projeto, nunca do que está escrito neles. */
+  async instalar() {
+    const { instalador, linha } = require('../electron/rodar.cjs'), d = (arqs) => { const p = fs.mkdtempSync(path.join(T, 'inst-')); poe(p, arqs); return p; }, tem = () => true, falta = () => false;
+    igual([[{ 'package.json': '{}' }, tem], [{ 'package.json': '{}', 'pnpm-lock.yaml': '' }, tem], [{ 'package.json': '{}', 'pnpm-lock.yaml': '' }, falta], [{ 'package.json': '{}', 'yarn.lock': '' }, tem], [{ 'package.json': '{}', 'bun.lock': '' }, tem], [{ 'uv.lock': '' }, tem], [{ 'requirements.txt': '' }, tem], [{ 'pubspec.yaml': '' }, tem], [{ 'leia.txt': '' }, tem]].map(([a, x]) => instalador(d(a), x)),
+      ['npm install', 'pnpm install', 'npm install', 'yarn install', 'bun install', 'uv sync', 'pip install -r requirements.txt', 'flutter pub get', ''], 'um por gerenciador'); ok(/^npm install/.test(linha({ comando: 'npm install' }, false)), 'e cabe na linha do terminal', linha({ comando: 'npm install' }, false));
+  },
   /** A pasta aberta é uma parte do repositório, e o que sobrou de projetos apagados sai. */
   async parte() {
-    const w = mundo({ arqs: { 'apps/web/a.txt': 'a\n' } }); w.envia({ 'apps/web/a.txt': 'b\n', 'app.txt': 'z\n' }, 'Os dois'); const sub = path.join(w.eu, 'apps', 'web'), e = await w.nov.olhar(sub); igual([e.quantas, e.total], [1, 2], 'olha o repositório inteiro'); await w.nov.trazer(sub, e.novo); igual([ler(sub, 'a.txt'), ler(w.eu, 'app.txt')], ['b\n', 'z\n'], 'atualiza inteiro');
+    const w = mundo({ arqs: { 'apps/web/a.txt': 'a\n' } }); w.envia({ 'apps/web/a.txt': 'b\n', 'app.txt': 'z\n' }, 'Os dois'); const sub = path.join(w.eu, 'apps', 'web'), e = await w.nov.olhar(sub); igual([e.quantas, e.total, e.prefixo], [1, 2, 'apps/web/'], 'olha o repositório inteiro, e diz que pedaço está aberto'); await w.nov.trazer(sub, e.novo); igual([ler(sub, 'a.txt'), ler(w.eu, 'app.txt')], ['b\n', 'z\n'], 'atualiza inteiro');
     w.envia({ 'app.txt': 'y\n' }, 'Mais'); await w.nov.olhar(w.eu); igual(fs.readdirSync(path.join(w.DATA, 'novidades')).length, 1, 'tem um'); await w.nov.varrer(); igual(fs.readdirSync(path.join(w.DATA, 'novidades')).length, 1, 'o projeto existe: fica'); fs.renameSync(w.eu, `${w.eu}-foi`); await w.nov.varrer(); igual(fs.readdirSync(path.join(w.DATA, 'novidades')), [], 'o projeto sumiu: sai'); w.fim();
   },
 });

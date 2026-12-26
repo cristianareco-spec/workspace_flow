@@ -79,7 +79,8 @@ function abrirCard(n: TramaNode, de: string) {
 }
 export const abrirEditor = (root: string, file: string, de: string, line?: number) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'codigo', title: file.split('/').pop() ?? file, root, file, line, tabs: [file] } } as unknown as TramaNode, de);
 export const abrirPastas = (root: string, de: string) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'arquivos', title: 'Arquivos', root } } as unknown as TramaNode, de);
-export const abrirTerminal = (root: string, de: string) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'terminal', title: 'Terminal', preset: 'shell', root, auto: true } } as unknown as TramaNode, de);
+/** `usar: 'bibliotecas'`: o terminal já abre instalando de novo o que o projeto usa. */
+export const abrirTerminal = (root: string, de: string, usar?: 'bibliotecas') => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'terminal', title: usar ? 'Instalar as bibliotecas' : 'Terminal', preset: 'shell', root, auto: true, ...(usar ? { usar } : {}) } } as unknown as TramaNode, de);
 
 /* ---------- um arquivo que o agente mudou ---------- */
 const idEditor = (tarefa: string, arquivo: string) => `ed-${tarefa}-${arquivo.replace(/[^\w]/g, '_')}`;

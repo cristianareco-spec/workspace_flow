@@ -745,7 +745,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
 
   const conhecido = (agente) => { if (!Object.hasOwn(AGENTES, agente)) throw new Error(`Escolha um destes agentes: ${Object.values(AGENTES).map((x) => x.nome).join(', ')}.`); };
 
-  async function criar({ root, pedido, agente, modelo = '', esforco = '' }) {
+  /** `juntar`: a versão que chegou da internet ("origin/main"). A cópia já nasce com as duas histórias juntas, e o agente resolve onde elas bateram. */
+  async function criar({ root, pedido, agente, modelo = '', esforco = '', juntar: chegou = '' }) {
     const texto = lerPedido(pedido);
     conhecido(agente);
     if (modelo && !MODELO_OK.test(modelo)) throw new Error('Nome de modelo inválido.');
@@ -758,6 +759,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const topo = path.resolve((await git(p.root, ['rev-parse', '--show-toplevel'])).out.trim());
     const prefixo = (await git(p.root, ['rev-parse', '--show-prefix'])).out.trim();
     const baseCommit = await temCommit(p.root);
+    const vinda = chegou ? /^[\w][^\s~^:?*[\\\p{Cc}]*$/u.test(chegou) && !String(chegou).includes('..') && (await git(p.root, ['rev-parse', '-q', '--verify', `${/^[0-9a-f]{40,64}$/.test(chegou) ? '' : 'refs/remotes/'}${chegou}^{commit}`], { aceita: [0, 1, 128] })).out.trim() : '';
+    if (chegou && !vinda) throw new Error('A versão que chegou não está mais no projeto. Olhe as novidades de novo.');
     const id = crypto.randomBytes(4).toString('hex'), titulo = R.tituloDe(texto), ramo = R.nomeRamo(titulo, id);
     const slug = R.nomeRamo(p.nome, '').slice(6).replace(/-$/, '').slice(0, 24) || 'projeto';
     const copia = path.join(PASTA, slug, id);
@@ -766,10 +769,18 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const dentro = path.join(copia, prefixo);
     if (!fs.existsSync(dentro)) { await apagarCopia({ root: topo, copia, ramo }, true); throw new Error('Esta pasta ainda não entrou no histórico do projeto. Grave uma versão dela antes.'); }
     const pasta = fs.existsSync(path.join(dentro, '.trama')) ? `.trama-${id}` : '.trama';
-    const t = { id, root: topo, raiz: p.root, projeto: p.nome, titulo, pedido: texto, agente, ...(modelo ? { modelo } : {}), ...(esforco ? { esforco } : {}), ramo, base: p.ramo, baseCommit, prefixo, copia, pasta, elo: lerElo(copia), criada: agora(), viva: false, atividade: 'saiu', desde: agora(), turnos: 0, mudou: { arquivos: 0, mais: 0, menos: 0 } };
+    const t = { id, root: topo, raiz: p.root, projeto: p.nome, titulo, pedido: texto, agente, ...(modelo ? { modelo } : {}), ...(esforco ? { esforco } : {}), ramo, base: p.ramo, baseCommit, ...(vinda ? { vinda } : {}), prefixo, copia, pasta, elo: lerElo(copia), criada: agora(), viva: false, atividade: 'saiu', desde: agora(), turnos: 0, mudou: { arquivos: 0, mais: 0, menos: 0 } };
     tarefas.set(id, t); falar(id, { primeira: true, em: t.criada, de: 'voce', texto });
     return comTrava(id, async () => {
-      try { return await lancar(id, { prompt: R.promptInicial(titulo, escrever(t, 'pedido.md', texto + conserto.nota(raizDe(t)))) }); }
+      try {
+        let junta = '';
+        if (vinda) {
+          const ficou = await misturar(t, vinda, cabeAqui(t, agente).map((x) => `${prefixo}${x.arquivo}`)), bateu = [...await abertosEm(t), ...ficou];
+          por(id, { ...pegar(id), misturados: bateu.map((arquivo) => ({ arquivo, meu: baseCommit, outra: vinda })) });
+          junta = `\n\n${await recadoDaMistura(t, bateu, ficou, baseCommit, ['As novidades do repositório já estão nesta pasta, juntas com o que o projeto tinha.', 'a que o projeto tinha', 'a que chegou'])}`;
+        }
+        return await lancar(id, { prompt: R.promptInicial(titulo, escrever(t, 'pedido.md', texto + junta + conserto.nota(raizDe(t)))) });
+      }
       catch (err) { tarefas.delete(id); conversas.esquecer(id); mudou(); await apagarCopia(t, true); throw err; }
     });
   }
@@ -941,12 +952,15 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
 
   const temMarcas = (t, f) => { try { const x = path.join(t.copia, f); return fs.lstatSync(x).isFile() && /^(<{7}|>{7}) /m.test(fs.readFileSync(x, 'latin1')); } catch { return false; } };
   const conteudo = async (t, versao, f) => (await git(t.root, ['rev-parse', '-q', '--verify', `${versao}:${f}`], { aceita: [0, 1, 128] })).out.trim();
-  /** Depois de um encontro, os arquivos em que ficou só a versão do agente: o que o projeto tinha de novo neles sai. */
-  async function soDoAgente(t, versao) {
-    const r = [];
-    for (const { arquivo, meu } of t.misturados ?? []) {
-      const [fim, dele, projeto] = await Promise.all([versao, meu, 'HEAD'].map((v) => conteudo(t, v, arquivo)));
-      if (fim === dele && fim !== projeto) r.push(arquivo);
+  /**
+   * Depois de um encontro, os arquivos em que ficou um lado só. `agente`: a versão dele, e o que o projeto tinha de novo ali sai.
+   * `aqui`: a que o projeto já tinha, e o que chegou do repositório sai.
+   */
+  async function umLadoSo(t, versao) {
+    const r = { agente: [], aqui: [] };
+    for (const { arquivo, meu, outra } of t.misturados ?? []) {
+      const [fim, dele, dela] = await Promise.all([versao, meu, outra || 'HEAD'].map((v) => conteudo(t, v, arquivo)));
+      if (fim === dele && fim !== dela) r[outra ? 'aqui' : 'agente'].push(arquivo);
     }
     return r;
   }
@@ -1017,9 +1031,9 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     // daqui em diante vale só a versão conferida, mesmo que o ramo ande
     const versao = await temCommit(t.copia), antes = await J.encontro(git, t.root, 'HEAD', versao);
     if (antes.conflito) return conflito(id, antes.conflito);
-    const n = l.length, so = await soDoAgente(t, versao), pastas = (await git(t.copia, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'])).out.split('\0').map(R.podeSerResultado).filter((x, i, a) => x && a.indexOf(x) === i);
+    const n = l.length, { agente: so, aqui } = await umLadoSo(t, versao), pastas = (await git(t.copia, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'])).out.split('\0').map(R.podeSerResultado).filter((x, i, a) => x && a.indexOf(x) === i);
     const cf = conserto.aoJuntar(pegar(id), (await git(t.copia, ['rev-parse', `${versao}^{tree}`])).out.trim());
-    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${cf.texto ? `${cf.texto}\n\n` : ''}${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}`, botao: 'Juntar', perigo: so.length > 0 || cf.ruim, icone: 'git-merge' }))) return { ok: false };
+    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${cf.texto ? `${cf.texto}\n\n` : ''}${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}${aqui.length ? `\n\nAtenção: a novidade do repositório não se misturou em ${nomes(aqui)}. Fica o que o projeto já tinha, e o que chegou ali sai.` : ''}`, botao: 'Juntar', perigo: so.length + aqui.length > 0 || cf.ruim, icone: 'git-merge' }))) return { ok: false };
     // o projeto pode ter mudado com a pergunta aberta: o encontro é refeito agora, uma junção por vez
     const r = await naVez(t.root, async () => { await conferirProjeto(); return J.avancar({ git, root: t.root, versao, titulo: t.titulo, autor: await autor(t.root) }); });
     if (r.conflito) return conflito(id, r.conflito);
@@ -1044,38 +1058,48 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     if (some.length) throw new Error(`O projeto agora guarda ${nomes(some)}, e esta cópia tem outra versão, fora do Git. Peça para o agente mudar o nome dela antes de acertar.`);
   }
   /** Traz a versão atual do projeto para a cópia e pede para o agente resolver o encontro das duas. */
+  /** Os arquivos em que duas versões bateram e ninguém resolveu ainda. */
+  const abertosEm = async (t) => (await git(t.copia, ['diff', ...DIFF, '--name-only', '--diff-filter=U', '-z'])).out.split('\0').filter(Boolean);
+  /**
+   * Traz a outra versão para a cópia, sem gravar. `delas`: arquivos que o programa lê enquanto trabalha (os ganchos): com as marcas de
+   * conflito dentro, ele pararia de avisar o trama. Esses ficam com a versão da cópia, e voltam na resposta.
+   */
+  async function misturar(t, versao, delas) {
+    await git(t.copia, [...await autor(t.copia), 'merge', '--no-ff', '--no-commit', '--no-autostash', '--no-verify-signatures', versao], { aceita: [0, 1] });
+    const ficou = (await abertosEm(t)).filter((x) => delas.includes(x));
+    for (const f of ficou) { const r = await git(t.copia, ['checkout', '--ours', '--', f]).catch(() => null); await git(t.copia, r ? ['add', '-f', '--', f] : ['rm', '-q', '-f', '--', f]); }
+    return ficou;
+  }
+  /** O que o agente lê quando duas versões se encontraram na pasta dele. `abre`: a primeira frase, e o nome de cada lado. */
+  async function recadoDaMistura(t, bateu, ficouMinha, meu, [abre, minha, outra]) {
+    const daqui = (f) => path.posix.relative(t.prefixo || '.', f); // o agente está na pasta do projeto, que pode ser uma parte do repositório
+    const com = bateu.filter((f) => temMarcas(t, f)), sem = [];
+    for (const f of bateu.filter((x) => !com.includes(x))) { // planilha, imagem, ou apagado de um lado: o Git deixa uma das versões
+      const aqui = fs.existsSync(path.join(t.copia, f)) ? (await git(t.copia, ['hash-object', '--', f]).catch(() => ({ out: '' }))).out.trim() : '';
+      sem.push(`- ${daqui(f)} (ficou ${ficouMinha.includes(f) || aqui === await conteudo(t, meu, f) ? minha : outra})`);
+    }
+    const partes = [abre];
+    if (com.length) partes.push(`Arquivos com as duas versões misturadas (entre as marcas <<<<<<< e >>>>>>>):\n${com.map((f) => `- ${daqui(f)}`).join('\n')}`, 'Resolva cada um mantendo o que as duas mudanças queriam fazer e tire as marcas.');
+    if (sem.length) partes.push(`Arquivos que não dá para misturar (não são texto, ou um dos lados apagou). Nesta pasta ficou só uma das versões:\n${sem.join('\n')}`, 'Confira se ficou a versão certa e diga na sua resposta qual ficou em cada um.');
+    if (!bateu.length) partes.push('Confira se tudo continua funcionando junto.');
+    return `${partes.join('\n\n')}\nDepois rode os testes do projeto, se houver. Não faça commit: o trama grava quando a pessoa aprovar.`;
+  }
   const acertar = (id) => comTrava(id, async () => {
     const t = pegar(id);
     if (t.juntada) throw new Error('Esta tarefa já está no projeto.');
     conferirQuieto(t);
     temCopia(t); conserto.pessoa(id);
-    const abertos = async () => (await git(t.copia, ['diff', ...DIFF, '--name-only', '--diff-filter=U', '-z'])).out.split('\0').filter(Boolean);
     const comeca = !(await noMeio(t.copia)), ficouMinha = [];
     if (comeca) {
       await gravarCopia(t); await nadaPorCima(t);
       await noIndice(id, async () => {
-        await devolverNaCopia(t); await git(t.copia, [...await autor(t.copia), 'merge', '--no-ff', '--no-commit', '--no-autostash', '--no-verify-signatures', `refs/heads/${t.base}`], { aceita: [0, 1] });
-        // o programa lê os ganchos dali enquanto trabalha: com as marcas de conflito dentro, ele pararia de avisar o trama
-        if (AGENTES[t.agente].naCopia) for (const f of (await abertos()).filter((x) => (t.nossos ?? []).some((y) => y.arquivo === x))) {
-          ficouMinha.push(f); const r = await git(t.copia, ['checkout', '--ours', '--', f]).catch(() => null);
-          await git(t.copia, r ? ['add', '-f', '--', f] : ['rm', '-q', '-f', '--', f]);
-        }
+        await devolverNaCopia(t); ficouMinha.push(...await misturar(t, `refs/heads/${t.base}`, AGENTES[t.agente].naCopia ? (t.nossos ?? []).map((y) => y.arquivo) : []));
       });
     }
-    const bateu = [...await abertos(), ...ficouMinha], meu = await temCommit(t.copia);
+    const bateu = [...await abertosEm(t), ...ficouMinha], meu = await temCommit(t.copia);
     por(id, { ...pegar(id), misturados: [...(t.misturados ?? []).filter((x) => !bateu.includes(x.arquivo)), ...bateu.map((arquivo) => ({ arquivo, meu }))] });
     if (comeca) await porNaCopia(id);
-    const daqui = (f) => path.posix.relative(t.prefixo || '.', f); // o agente está na pasta do projeto, que pode ser uma parte do repositório
-    const com = bateu.filter((f) => temMarcas(t, f)), sem = [];
-    for (const f of bateu.filter((x) => !com.includes(x))) { // planilha, imagem, ou apagado de um lado: o Git deixa uma das versões
-      const aqui = fs.existsSync(path.join(t.copia, f)) ? (await git(t.copia, ['hash-object', '--', f]).catch(() => ({ out: '' }))).out.trim() : '';
-      sem.push(`- ${daqui(f)} (ficou a ${ficouMinha.includes(f) || aqui === await conteudo(t, meu, f) ? 'sua' : 'do projeto'})`);
-    }
-    const partes = ['O projeto mudou enquanto você trabalhava, e as duas versões se encontraram nesta pasta.'];
-    if (com.length) partes.push(`Arquivos com as duas versões misturadas (entre as marcas <<<<<<< e >>>>>>>):\n${com.map((f) => `- ${daqui(f)}`).join('\n')}`, 'Resolva cada um mantendo o que as duas mudanças queriam fazer e tire as marcas.');
-    if (sem.length) partes.push(`Arquivos que não dá para misturar (não são texto, ou um dos lados apagou). Nesta pasta ficou só uma das versões:\n${sem.join('\n')}`, 'Confira se ficou a versão certa e diga na sua resposta qual ficou em cada um.');
-    if (!bateu.length) partes.push('Confira se tudo continua funcionando junto.');
-    return mandarJa(id, `${partes.join('\n\n')}\nDepois rode os testes do projeto, se houver. Não faça commit: o trama grava quando a pessoa aprovar.`, 'Junte a sua versão com o que mudou no projeto e confira de novo.');
+    return mandarJa(id, await recadoDaMistura(t, bateu, ficouMinha, meu, ['O projeto mudou enquanto você trabalhava, e as duas versões se encontraram nesta pasta.', 'a sua', 'a do projeto']), 'Junte a sua versão com o que mudou no projeto e confira de novo.');
   });
 
   /** O projeto em que esta pasta está, para a licença dos comandos. null = ainda sem histórico. */

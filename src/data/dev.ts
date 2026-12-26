@@ -41,7 +41,7 @@ export type DevData = {
   /* Raio-X (investigação com evidências) e QA (achados de quem usou o app) */
   pergunta?: string; alvo?: string; conclusao?: string; evid?: Evidencia[]; duvidas?: string[]; achados?: Achado[];
   /** Terminal: começar sozinho ao aparecer (botão Rodar). */
-  auto?: boolean; /** Rodar com npm no lugar do gerenciador que falta, ou instalando o gerenciador antes. */ usar?: 'npm' | 'instalar';
+  auto?: boolean; /** Rodar com npm no lugar do gerenciador que falta, ou instalando o gerenciador antes. `bibliotecas`: só instala de novo o que o projeto usa. */ usar?: 'npm' | 'instalar' | 'bibliotecas';
   /* Sessões dos agentes (0.29) */
   /** Terminal: retomar esta sessão de agente ao iniciar. */ retomar?: { agente: AgenteSessao; id: string };
   /** Terminal: modelo escolhido para o agente (vai como --model / -m). */ modelo?: string; /** Terminal: esforço (--effort / model_reasoning_effort). */ esforco?: string;

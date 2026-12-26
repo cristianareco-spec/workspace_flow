@@ -42,6 +42,9 @@ const TECH = [
 ];
 const PY_TECH = [['django', 'Django', 'back', '#0C4B33'], ['flask', 'Flask', 'back', '#111111'], ['fastapi', 'FastAPI', 'back', '#009688'], ['pandas', 'Pandas', 'dados', '#150458'], ['numpy', 'NumPy', 'dados', '#4D77CF'], ['sqlalchemy', 'SQLAlchemy', 'dados', '#D71F00'], ['pytest', 'Pytest', 'testes', '#0A9EDC'], ['torch', 'PyTorch', 'back', '#EE4C2C'], ['celery', 'Celery', 'back', '#37814A'], ['streamlit', 'Streamlit', 'front', '#FF4B4B']];
 
+/** Arquivo que costuma guardar chave ou senha: nunca entra numa versão sem a pessoa ver. */
+const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
+const segredo = (f) => SECRET.test(String(f));
 const extOf = (name) => { const b = name.toLowerCase(); if (b === 'dockerfile' || b.startsWith('dockerfile.')) return 'dockerfile'; if (b === 'makefile') return 'makefile'; const i = b.lastIndexOf('.'); return i < 0 ? '' : b.slice(i + 1); };
 function areaOf(rel, ext) {
   const r = '/' + rel.toLowerCase();
@@ -353,14 +356,13 @@ function setup({ getMain, userData, remoto, copias }) {
   const semEntrar = (args) => ['-c', 'core.fsmonitor=false', args[0], ...(/^(?:status|diff)$/.test(args[0]) ? ['--ignore-submodules=dirty'] : []), ...args.slice(1)];
   const git = (base, args, env) => new Promise((res, rej) => execFile('git', deAgente.has(base) ? semEntrar(args) : args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) } },
     (err, out, se) => (err ? rej(new Error(err.code === 'ENOENT' ? 'O Git não está instalado neste computador.' : String(se || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 300))) : res(String(out)))));
-  const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
   async function status(base) {
     const out = await git(base, ['status', '--porcelain=v1', '-b', '--untracked-files=all']);
     const ls = out.split('\n').filter(Boolean);
     const head = ls[0]?.startsWith('## ') ? ls.shift().slice(3) : '';
     const ramo = head.split('...')[0].replace(/^No commits yet on /, '') || '';
     const aFrente = Number((/ahead (\d+)/.exec(head) || [])[1] || 0), atras = Number((/behind (\d+)/.exec(head) || [])[1] || 0);
-    const arquivos = ls.slice(0, 300).map((l) => { const f = l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop(); return { st: l.slice(0, 2).trim() || '?', file: f, segredo: SECRET.test(f) }; });
+    const arquivos = ls.slice(0, 300).map((l) => { const f = l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop(); return { st: l.slice(0, 2).trim() || '?', file: f, segredo: segredo(f) }; });
     return { ramo, aFrente, atras, remoto: head.includes('...'), arquivos, total: ls.length };
   }
   ipcMain.handle('proj:git', async (e, root) => { trusted(e); const base = await ensure(root); if (!fs.existsSync(path.join(base, '.git'))) return null; return status(base); });
@@ -416,4 +418,4 @@ function setup({ getMain, userData, remoto, copias }) {
   return { allow, soltar, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }
 
-module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG, inside, pastaProibida };
+module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG, inside, pastaProibida, segredo };

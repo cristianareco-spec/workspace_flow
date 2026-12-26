@@ -421,6 +421,8 @@ frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, e
 let conversas = null;
 preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, DATA, terminal, frota, conversas: { usando: (id) => conversas?.usando(id) ?? 0 } });
 require('./comecar.cjs').setup({ getMain: () => mainWin, DATA, pastas, iniciar: frota.iniciar, gh: preparo.gh });
+// O repositório de onde o projeto veio mudou? O trama olha sem tocar no projeto e atualiza com um clique (0.46).
+require('./novidades.cjs').setup({ getMain: () => mainWin, DATA, pastas, nucleo: frota.nucleo, gh: preparo.gh, segredo: projeto.segredo });
 // Sessões do Claude Code, Codex, Gemini, Cursor e Antigravity neste computador (só leitura, 0.29).
 require('./sessoes.cjs').setup({ getMain: () => mainWin });
 const github = require('./github.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
