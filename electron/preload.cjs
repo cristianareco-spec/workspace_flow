@@ -77,6 +77,12 @@ contextBridge.exposeInMainWorld('trama', {
     open: (url) => ipcRenderer.invoke('browser:open', url),
     external: (url) => ipcRenderer.invoke('browser:external', url),
     makeDefault: () => ipcRenderer.invoke('browser:makeDefault'),
+    abas: () => ipcRenderer.invoke('browser:abas'),
+    onAbas: (cb) => { const h = (_e, l) => cb(l); ipcRenderer.on('browser:abas', h); return () => ipcRenderer.removeListener('browser:abas', h); },
+    ir: (id) => ipcRenderer.invoke('browser:ir', id),
+    quadro: (ids) => ipcRenderer.invoke('browser:quadro', ids),
+    sites: (lista) => ipcRenderer.send('browser:sites', lista),
+    onPedeSites: (cb) => { const h = () => cb(); ipcRenderer.on('browser:pede-sites', h); return () => ipcRenderer.removeListener('browser:pede-sites', h); },
     pagina: (id, acao) => ipcRenderer.invoke('browser:pagina', id, acao),
     onPagina: (cb) => {
       const h = (_e, aviso) => cb(aviso);

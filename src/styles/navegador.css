@@ -1,0 +1,47 @@
+/* O botão Navegador e a lista de abas (0.46). Na tela dos espaços são duas metades: abrir, e ver as abas. */
+.nvb { position: relative; flex: none; display: inline-flex; }
+.nvb.tem:not(.nvb-esp) > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.nvb:not(.nvb-esp) > .nvb-n { gap: 3px; margin-left: -1px; padding: 0 8px 0 10px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.nvb-globo { display: none; } .nvb-n b { font-weight: 600; font-variant-numeric: tabular-nums; } .nvb-esp > .nvb-n { gap: 6px; padding: 0 10px; }
+.nvb > .btn:focus-visible { z-index: 1; }
+
+.nvb-pop { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: min(360px, calc(100vw - 32px)); padding: 14px 12px 12px; border-radius: 16px; font-weight: 400; }
+.nvb:not(.nvb-esp) > .nvb-pop { left: 0; right: auto; } /* na tela dos espaços sobra lugar à direita; à esquerda, em janela estreita, ela entrava embaixo da barra lateral */
+.nvb-pop > .tit { margin: 0 4px 8px; }
+.nvb-pop ul { max-height: min(52vh, 420px); margin: 0 -4px; padding: 0 4px; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+.nvb-pop li { display: flex; align-items: center; gap: 4px; border-radius: 12px; } .nvb-pop li.atual { background: color-mix(in srgb, var(--accent) 7%, transparent); } .nvb-pop li.atual small { color: var(--text-2); }
+.nvb-aba { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; height: 46px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.nvb-aba:hover { background: var(--surface-2); } .nvb-aba > .ic { flex: none; color: var(--text-3); }
+.nvb-t { flex: 1; min-width: 0; display: grid; } .nvb-t > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nvb-t b { font-size: 13px; line-height: 18px; font-weight: 500; } .nvb-t small { font-size: 12px; line-height: 16px; color: var(--text-3); }
+.nvb-ic { flex: none; width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
+.nvb-letra { display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); font-size: 11px; font-weight: 700; }
+.nvb-abrindo { border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: nvb-gira .8s linear infinite; }
+@keyframes nvb-gira { to { transform: rotate(360deg); } }
+.nvb-pop > .nvb-nova { width: 100%; margin-top: 10px; }
+
+/* Em janela estreita, titulo.css apaga o texto de todo botão do alto: o número de abas e a lista continuam escritos. */
+.page-hd > .row > .nvb > .btn.nvb-n { font-size: 13px; } .page-hd > .row > .nvb > .nvb-pop .btn.btn { gap: 6px; font-size: 13px; }
+/* A busca não pode encolher até sumir. Primeiro "Nova trilha" e "Importar" ficam só com o ícone, depois sai a dica do atalho, e o Navegador é o
+   último a perder o nome. As outras medidas do alto estão em topo.css. */
+@container cabeca (max-width: 1120px) { .page-hd > .row > .btn > .esp-rot { display: none; } .page-hd > .row > .btn:has(> .esp-rot) { gap: 0; width: 36px; padding: 0; } }
+@container cabeca (max-width: 1000px) { .page-hd > .row:has(> .nvb) .busca-tecla { display: none; } }
+@container cabeca (max-width: 900px) { .page-hd > .row > .nvb .esp-rot { display: none; } .page-hd > .row > .nvb > .btn:first-child { gap: 0; width: 36px; padding: 0; } }
+/* A menor janela do app: com abas abertas, as duas metades viram uma só, do tamanho dos vizinhos, com o número no canto do globo. */
+@container cabeca (max-width: 720px) {
+  .page-hd > .row > .nvb.tem > .btn:first-child { display: none; }
+  .page-hd > .row > .nvb.tem > .nvb-n { width: 36px; margin: 0; padding: 0; border-radius: var(--r-ctl); } .page-hd > .row > .nvb .nvb-globo { display: block; } .page-hd > .row > .nvb .nvb-seta { display: none; }
+  .page-hd > .row > .nvb > .nvb-n > b { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text); color: var(--surface); font-size: 10px; line-height: 16px; text-align: center; }
+}
+@container cabeca (max-width: 620px) {
+  .page-hd > .row:has(> .nvb) { gap: 5px !important; } .page-hd > .row:has(> .nvb) > .btn, .page-hd > .row > .nvb.nvb > .btn { width: 33px; }
+  .page-hd > .row:has(> .nvb) > .busca:not(:focus-within) { gap: 6px; min-width: 76px; padding: 0 8px; }
+  .page-hd > .row:has(.busca:focus-within) > .nvb { display: none; }
+}
+@container cabeca (max-width: 560px) { .page-hd > .row:has(.busca input:not(:placeholder-shown)) > .nvb { display: none; } }
+/* No espaço, o botão alonga o lado direito do alto: as visões param de se centrar pela tela antes (canvas.css faz isso em 1760 px). */
+@media (max-width: 2000px) {
+  .cv-header:has(.nvb-esp) .center { position: static; transform: none; } .cv-header:has(.nvb-esp) > :is(.center, .row:last-child) { flex: none; }
+  .cv-header:has(.nvb-esp) > .row:first-child { flex: 0 1 auto; } .cv-header:has(.nvb-esp) .sp-tabs { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nvb-abrindo { animation: none; } }

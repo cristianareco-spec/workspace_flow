@@ -16,6 +16,7 @@ import { abrirJanela } from './PipeJanela';
 import { BotaoComentarios } from '../../components/agentes/PainelComentarios';
 import { BotaoNotificacoes } from '../../components/agentes/CentralNotificacoes';
 import { BotaoTema } from '../../components/Topo';
+import { BotaoNavegador } from '../../components/BotaoNavegador';
 
 /* ---------- Barra superior (48px) ---------- */
 export type View = 'mapa' | 'cronograma' | 'trilha' | 'rede';
@@ -67,6 +68,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
           ))}
         </span>
         <button className="btn g i" aria-label={`Buscar ${atalho('K')}`} title={`Buscar (${atalho('K')})`} onClick={onSearch}><Icon name="search" /></button>
+        <BotaoNavegador noEspaco />
         <BotaoNotificacoes />
         <BotaoComentarios espaco={space.id} />
         <FundoBotao spaceId={space.id} />

@@ -4,6 +4,7 @@ import type { AcaoDaFaixa, AvisoDePagina } from './data/faixas';
 import type { Clone, ProjetoConhecido, RepoAchado } from './data/comecar';
 import type { Andamento, Leitura } from './data/porDentro';
 import type { Programa, ProgramaId } from './data/preparo';
+import type { SitesDoEspaco } from './data/sitesDosEspacos';
 
 export type Provider = 'anthropic' | 'openai' | 'gemini';
 export type UpdateStatus = { status: 'checking' | 'downloading' | 'latest' | 'ready' | 'error' | 'dev'; version?: string; percent?: number; message?: string };
@@ -60,6 +61,16 @@ type Bridge = {
     onPagina?: (cb: (aviso: AvisoDePagina) => void) => () => void;
     /** `fora`: abre no navegador do computador. `voltar`: sai da entrada do Google e volta ao site. `abrir`: a janela que o site quis abrir sozinho. */
     pagina?: (webContentsId: number, acao: AcaoDaFaixa) => Promise<boolean>;
+    /** As abas abertas na janela do navegador, sem a página inicial (0.46). */
+    abas?: () => Promise<AbaNavegador[]>;
+    onAbas?: (cb: (abas: AbaNavegador[]) => void) => () => void;
+    /** Traz o navegador para a frente, nesta aba. */
+    ir?: (id: number) => Promise<boolean>;
+    /** Leva abas para o quadro aberto, como tela ao vivo. Sem números, leva todas. */
+    quadro?: (ids?: number[]) => Promise<number>;
+    /** Os sites que moram nos quadros, para a página inicial. O navegador pede por `onPedeSites`. */
+    sites?: (lista: SitesDoEspaco[]) => void;
+    onPedeSites?: (cb: () => void) => () => void;
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
     onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
     read: (req: { url: string; width?: number; height?: number; texto?: number }) => Promise<PageRead & { file: string; width: number; height: number }>;
@@ -543,6 +554,8 @@ export type PageItem = PageBox & { rotulo: string; tipo: 'secao' | 'indicador' |
 export type PageMapaItem = PageItem & { dica?: string; href?: string; obrigatorio?: boolean };
 export type PageMapa = { titulo: string; nomeDoc?: string; url: string; largura: number; altura: number; docW: number; docH: number; resumo?: string; itens: PageMapaItem[];
   links: { nome: string; href: string; regiao: string }[]; foto: { file: string; width: number; height: number; inteira: boolean; cortada?: boolean } };
+/** Uma aba do navegador do trama, do jeito que o resto do app vê: sem o endereço inteiro. */
+export type AbaNavegador = { id: number; titulo: string; site: string; icone: string; atual: boolean; som: boolean; abrindo: boolean };
 export type PageRead = { titulo: string; url: string; largura: number; altura: number; itens: PageItem[]; texto?: string };
 
 export const desktop: Bridge | undefined = (window as unknown as { trama?: Bridge }).trama;

@@ -4,6 +4,7 @@ import { usePlantao } from './ai/plantao';
 import { useMutiroes } from './ai/mutirao';
 import { useRituaisLigados } from './ai/rituais';
 import { useFrotaEscuta, useFrotaTrabalhando } from './data/frotaStore';
+import { useNavegadorDoTrama } from './data/navegador';
 import { useTrama } from './data/store';
 import { aoGravar } from './data/gravacao';
 import { desktop } from './platform';
@@ -76,6 +77,7 @@ export default function App() {
   useMutiroes();
   useRituaisLigados();
   useFrotaEscuta();
+  useNavegadorDoTrama();
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
   useEffect(() => desktop?.browser.onCaptured((shot) => {

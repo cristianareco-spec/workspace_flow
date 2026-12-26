@@ -48,11 +48,17 @@ jobs:
       # "Entrar com…" ligada à página, com sites inventados que moram no próprio teste.
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings tests/navegador-janelas-0.45.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/navegador-inicio-0.46.mjs
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: powershell
         continue-on-error: true
       - if: ${{ !cancelled() }}
         run: node tests/navegador-app-0.45.mjs todos fotos-windows
+      # O botão Navegador, as abas à vista e a página inicial (0.46), no app de verdade.
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: node tests/navegador-inicio-app-0.46.mjs todos fotos-windows
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:

@@ -18,6 +18,29 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'navegador-inicio', title: 'Navegador: página inicial e abas à vista', icon: 'globe', version: '0.46',
+    what: 'O navegador do trama ganhou porta própria. O botão Navegador fica na tela dos espaços, ao lado da busca, e abre na página inicial, com os seus favoritos, os sites dos seus espaços, as abas abertas e o que você visitou há pouco.',
+    img: '/guia/navegador-inicio.png', imgAlt: 'Página inicial do navegador do trama: o campo de busca no meio, os favoritos com o ícone de cada site, os sites de cada espaço ligados por um fio, as abas abertas e os sites visitados há pouco',
+    steps: [
+      'Na tela dos espaços, clique em "Navegador", ao lado da busca.',
+      'Digite uma pesquisa ou um endereço. As sugestões vêm dos seus favoritos e do que você já visitou.',
+      'Quer guardar um site? Clique na estrela, ou em "Adicionar" na página inicial.',
+      'Com abas abertas, o botão mostra quantas são. Clique no número para ver a lista e ir direto a uma delas.',
+      'Dentro de um espaço, o globo no alto abre a mesma lista. Dali a aba vai para o quadro, como Tela ao vivo.',
+    ],
+    tips: [
+      'Fechou o trama com abas abertas? Na volta, a página inicial oferece "Reabrir as abas da última vez". Cada site só carrega quando você chega nele.',
+      'Tirou um favorito ou um visitado sem querer? Clique em "Desfazer", que aparece na hora.',
+      'O site não abriu? A página conta o motivo. Sem internet, ela abre sozinha quando a conexão volta.',
+      'O resto do trama vê só o nome, o ícone e o site de cada aba. O endereço inteiro fica no navegador.',
+    ],
+    ideas: [
+      'Conecte ao quadro os sites que o time usa todo dia. Eles aparecem na página inicial, separados por espaço.',
+      'Comparou preços em várias abas? "Levar todas ao quadro" põe tudo lado a lado no espaço.',
+    ],
+    keys: [['Página inicial', 'Alt+Home'], ['Nova aba', 'Ctrl+T'], ['Fechar a aba', 'Ctrl+W']],
+  },
+  {
     id: 'puxar-fio', title: 'Puxar o fio: veja o caminho dentro do quadro', icon: 'route', version: '0.43',
     what: 'Você escolhe um elemento e o novelo rola pelas ligações dele. O que faz parte do caminho fica aceso, o resto apaga. Serve para entender um quadro cheio e para saber o que é afetado quando algo muda.',
     img: '/guia/puxar-fio.png', imgAlt: 'Quadro Aplicação web com um fio de lã coral indo de Usuário até Banco de dados, o novelo sentado no último elemento, os outros elementos apagados e, à direita, a ficha com os quatro passos do caminho',

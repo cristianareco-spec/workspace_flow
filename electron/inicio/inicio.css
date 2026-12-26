@@ -1,0 +1,92 @@
+/* A página inicial do navegador e a página que diz por que um site não abriu (0.46). As cores vêm de browser.html e repetem o kit do trama. */
+@font-face { font-family: 'Inter Variable'; src: url('../pergunta/inter.woff2') format('woff2'); font-weight: 100 900; }
+.capa { position: fixed; left: 0; right: 0; bottom: 0; display: none; overflow-y: auto; overflow-x: hidden; background: var(--bg); font-family: 'Inter Variable', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.capa.on { display: block; }
+.capa [hidden] { display: none !important; }
+.capa :is(h2, h3, p, ul) { margin: 0; padding: 0; } .capa ul { list-style: none; }
+.capa :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ini { width: min(920px, 100% - 48px); margin: 0 auto; padding: clamp(28px, 9vh, 88px) 0 48px; display: grid; gap: 30px; }
+
+/* o símbolo: o ponto pula enquanto o site vem */
+.ini-marca { justify-self: center; width: 46px; height: 46px; border-radius: 12px; background: #FF5A36; }
+.ini-marca svg { width: 46px; height: 46px; stroke: none; }
+.abrindo .ini-marca circle { animation: pula .72s cubic-bezier(.3, 0, .4, 1) infinite; }
+@keyframes pula { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-46px); } }
+
+/* o campo. Um fio corre em volta quando a página inicial abre, e fica correndo enquanto o site vem. */
+.ini-campo { position: relative; width: min(680px, 100%); margin: -10px auto 0; z-index: 2; }
+.ini-caixa { position: relative; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; border-radius: 28px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 10px 30px -18px rgb(0 0 0 / .28); color: var(--text-3); transition: border-color .15s, box-shadow .15s; }
+.ini-caixa:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
+.ini-caixa > svg { width: 20px; height: 20px; }
+.ini-caixa input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0 !important; padding: 0; background: transparent; color: var(--text); font: 400 16px/22px 'Inter Variable', Inter, system-ui, sans-serif; user-select: text; }
+.ini-caixa input::placeholder { color: var(--text-3); opacity: 1; }
+.ini-ir { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--accent); color: var(--accent-fg); opacity: 0; transform: scale(.8); pointer-events: none; transition: opacity .14s, transform .14s, background .14s; }
+.ini-ir:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); filter: brightness(1.08); }
+.ini-caixa:has(input:not(:placeholder-shown)) .ini-ir { opacity: 1; transform: none; pointer-events: auto; }
+.ini-fio { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); pointer-events: none; overflow: visible; }
+.ini-fio rect { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 0 100; opacity: 0; }
+.capa.entra .ini-fio rect { animation: costura .95s cubic-bezier(.5, 0, .2, 1); }
+.abrindo .ini-fio rect { animation: tece 1.5s linear infinite; }
+@keyframes costura { 0% { stroke-dasharray: 0 100; opacity: 1; } 70% { stroke-dasharray: 100 0; opacity: 1; } 100% { stroke-dasharray: 100 0; opacity: 0; } }
+@keyframes tece { 0% { stroke-dasharray: 26 74; stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dasharray: 26 74; stroke-dashoffset: -100; opacity: 1; } }
+.ini-sugs { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 8px); padding: 6px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 18px 50px -14px rgb(0 0 0 / .34); }
+.ini-sugs.on { display: block; } .ini-sugs .sug { height: 40px; border-radius: 12px; }
+
+.ini-volta { justify-self: center; margin-top: -14px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 20px; background: var(--hover); }
+.ini-volta button { height: 32px; font-weight: 500; color: var(--text); } .ini-volta button + button { min-width: 32px; padding: 0; color: var(--text-3); }
+
+/* título com marca, como no resto do trama */
+.ini-tit { display: flex; align-items: center; gap: 9px; min-height: 28px; margin-bottom: 10px; }
+.ini-tit > i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-2); }
+.ini-tit > i svg { width: 14px; height: 14px; } .ini-tit.t-voce > i { background: var(--accent-bg); color: var(--accent); }
+.ini-tit h2 { flex: 1; min-width: 0; font: 600 14px/20px 'Inter Variable', Inter, system-ui, sans-serif; color: var(--text); }
+.ini-tit button { height: 28px; font-size: 12.5px; }
+
+/* favoritos: o ícone do site, solto, e o nome */
+.ini-favs { display: grid; grid-template-columns: repeat(auto-fill, 124px); gap: 4px; margin-left: -14px; }
+.ini-fav { width: 100%; height: 88px; display: flex; flex-direction: column; gap: 9px; padding: 0 8px; border-radius: 16px; color: var(--text); }
+.ini-fav span:last-child { max-width: 100%; font-size: 12.5px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-fav.novo { color: var(--text-2); } .ini-fav.novo i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px dashed var(--border); }
+.ini-primeiro { height: 48px; gap: 10px; padding: 0 18px 0 14px; border: 1.5px dashed var(--border); border-radius: 16px; color: var(--text-2); }
+.ini-favs img, .ini-letra { border-radius: 8px; object-fit: contain; }
+.ini-letra { flex: none; display: grid; place-items: center; width: var(--t); height: var(--t); background: var(--fundo); color: var(--tinta); font: 700 calc(var(--t) * .46)/1 'Inter Variable', Inter, system-ui, sans-serif; }
+[data-theme=dark] .ini-letra { background: color-mix(in srgb, var(--fundo) 17%, var(--surface)); color: var(--fundo); }
+.capa img { flex: none; object-fit: contain; border-radius: 4px; }
+.ini-add { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.ini-add input { flex: 1 1 200px; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); outline: none; user-select: text; font-size: 13.5px; }
+.ini-add input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); outline: 0; }
+.ini-add button { height: 36px; } .ini-add p { flex-basis: 100%; color: var(--erro); font-size: 12.5px; }
+
+/* os sites que já moram nos quadros */
+.ini-esps { display: grid; gap: 4px; }
+/* o espaço é um nó, e o fio dele leva até os sites */
+.ini-esp { display: grid; grid-template-columns: minmax(110px, 200px) 1fr; align-items: start; padding: 5px 0; }
+.ini-esp > b { display: flex; align-items: center; gap: 10px; height: 34px; padding-left: 4px; font-weight: 500; color: var(--text); }
+.ini-esp > b::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #FF5A36; } .ini-esp > b::after { content: ''; flex: 1 0 18px; height: 1.5px; border-radius: 1px; background: var(--border); }
+.ini-esp > b > span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-esp ul { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; } .ini-esp li { min-width: 0; max-width: 100%; }
+.ini-chip { max-width: 230px; height: 34px; gap: 8px; padding: 0 13px 0 10px; border: 1px solid var(--border); border-radius: 17px; background: var(--surface); color: var(--text); }
+.ini-chip span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ini-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 26px 28px; }
+.ini-l { position: relative; display: flex; align-items: center; min-width: 0; border-radius: 12px; }
+.ini-l > button:first-child { flex: 1; min-width: 0; height: 42px; justify-content: flex-start; gap: 11px; padding: 0 10px; border-radius: 12px; color: var(--text); text-align: left; }
+.ini-l b { flex: 0 1 auto; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-l small { flex: 0 1 auto; min-width: 0; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ini-l time { flex: none; margin-left: auto; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ini-l .fora { position: absolute; right: 6px; width: 28px; min-width: 28px; height: 28px; padding: 0; background: var(--bg); opacity: 0; } .ini-l .fora svg { width: 13px; height: 13px; }
+.ini-l:is(:hover, :focus-within) .fora { opacity: 1; } .ini-l:is(:hover, :focus-within):has(.fora) time { visibility: hidden; }
+
+/* primeira vez: o que dá para fazer com uma página */
+.ini-dicas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.ini-dicas li { display: flex; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text-2); line-height: 19px; }
+.ini-dicas b { display: block; color: var(--text); font-weight: 600; } .ini-dicas svg { width: 20px; height: 20px; color: var(--accent); }
+
+/* não abriu: o fio partiu, e o ponto caiu */
+.nao { min-height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 32px 24px 12vh; text-align: center; }
+.nao > span > svg { width: 220px; height: 92px; margin-bottom: 14px; stroke-width: 3; color: var(--text-3); } .nao > span circle { fill: #FF5A36; stroke: none; }
+.nao h2 { font: 700 22px/29px 'Inter Variable', Inter, system-ui, sans-serif; color: var(--text); } .nao p { max-width: 440px; font-size: 14px; line-height: 21px; color: var(--text-2); overflow-wrap: anywhere; }
+.nao code { max-width: 440px; margin-top: 4px; padding: 3px 10px; border-radius: 8px; background: var(--hover); color: var(--text-3); font: 400 12px/18px 'Geist Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+.nao div { display: flex; gap: 8px; margin-top: 16px; } .nao div button { height: 38px; padding: 0 16px; border-radius: 19px; } .nao div button:not(.p) { border-color: var(--border); background: var(--surface); color: var(--text); }
+.capa.entra .nao > span circle { animation: cai .7s cubic-bezier(.4, 0, .7, .4); }
+@keyframes cai { from { transform: translateY(-44px); } }
+@media (prefers-reduced-motion: reduce) { .capa *, .capa { animation: none !important; transition: none !important; } .abrindo .ini-fio rect { stroke-dasharray: 100 0; opacity: .55; } }

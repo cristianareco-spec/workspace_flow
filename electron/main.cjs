@@ -400,6 +400,7 @@ ipcMain.on('win:theme', (e, theme, puro) => {
   try { win.setTitleBarOverlay(OVERLAY[theme === 'dark' ? 'dark' : 'light']); } catch { /* janela sem overlay */ }
   win.setBackgroundColor(theme === 'dark' ? (puro ? '#000000' : '#0A0A0A') : (puro ? '#FFFFFF' : '#FAFAFA'));
 });
+ipcMain.on('win:theme', (e, theme) => { if (e.sender === mainWin?.webContents) browser.tema(theme === 'dark'); });
 /* ---------- Navegador interno e gravação de tela ---------- */
 let mainWin = null;
 const browser = require('./browser.cjs').setup({ FILES, explain: explainForBrowser, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });

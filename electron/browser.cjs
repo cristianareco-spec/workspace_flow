@@ -8,12 +8,14 @@ const { perguntar } = require('./pergunta-segura.cjs');
 const { readerScript } = require('./page-reader.cjs');
 const debug = require('./debug.cjs');
 const janelinhas = require('./janelinhas.cjs'), { recusouEntrada, siteAntes } = janelinhas;
+const R = require('./navegador-inicio.cjs');
 
 const PARTITION = 'persist:trama-navegador';
 const COM_PARTITION = 'persist:trama-conversas';
 const LOCAL_PARTITION = 'persist:trama-local'; // as páginas do projeto: Editor de telas, janelas da Frota e a câmera dos retratos
 const TABS = 40; // faixa das abas (também a altura dos botões da janela no Windows)
 const BAR = 84; // abas + barra de endereço
+const BUSCA = 'https://www.google.com/search?q=';
 /** Sem página do site por trás, a pessoa começa pela entrada de verdade do Google, lá fora. */
 const ENTRADA_GOOGLE = 'https://drive.google.com/';
 
@@ -32,14 +34,24 @@ function setup({ FILES, getMain, overlay, explain }) {
     if (/^(https?|file|data):/i.test(s) || s === 'about:blank') return s;
     if (/^(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:\d+)?(\/.*)?$/.test(s)) return 'http://' + s;
     if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(s) || /^localhost(:\d+)?/.test(s)) return 'https://' + s;
-    return 'https://www.google.com/search?q=' + encodeURIComponent(s);
+    return BUSCA + encodeURIComponent(s);
   };
   /* ---------- Favoritos e histórico (para a barra de endereço sugerir) ---------- */
   const STORE = path.join(path.dirname(FILES), 'navegador.json');
-  let store = { favoritos: [], historico: [], telas: {}, complementos: [] };
+  let store = { favoritos: [], historico: [], telas: {}, complementos: [], ultimas: [], icones: {} };
   try { store = { ...store, ...JSON.parse(fs.readFileSync(STORE, 'utf8')) }; } catch { /* primeira vez */ }
+  for (const k of ['favoritos', 'historico', 'complementos', 'ultimas']) if (!Array.isArray(store[k])) store[k] = [];
+  for (const k of ['telas', 'icones']) if (!store[k] || typeof store[k] !== 'object') store[k] = {};
   let saveT = null;
-  const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(STORE, JSON.stringify(store)); } catch { /* */ } }, 600); };
+  const grava = () => { clearTimeout(saveT); try { fs.writeFileSync(STORE, JSON.stringify(store)); } catch { /* */ } };
+  const persist = () => { clearTimeout(saveT); saveT = setTimeout(grava, 600); };
+  /** As abas da última vez, que a página inicial oferece. `store.ultimas` já guarda as de agora, até para o caso de a luz cair. */
+  let antigas = store.ultimas;
+  /** O que a pessoa tirou dos favoritos ou dos visitados volta com "Desfazer". */
+  let antes = null;
+  const tira = (faz) => { antes = { favoritos: store.favoritos, historico: store.historico }; faz(); persist(); sendState(); };
+  /** Os sites que já moram nos quadros, por espaço. Quem conta é o quadro, quando a página inicial aparece. Ficam só na memória. */
+  let espacos = [];
   const remember = (url, title) => {
     if (!/^https?:/i.test(url)) return;
     const h = store.historico.find((x) => x.url === url);
@@ -67,11 +79,42 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   let right = 0; // painel do Copiloto
   let seq = 0;
   /** Aba esperando o servidor local: a barra mostra o endereço pedido, não a página de aviso (0.29). */
-  const urlDe = (t, wc) => { const u = wc.getURL(); return t?.espera && /^data:/i.test(u) ? t.espera : u; };
+  const urlDe = (t, wc) => { const u = t?.dorme ? t.dorme.url : wc.getURL(); return t?.espera && /^data:/i.test(u) ? t.espera : u; };
+  /** Por cima da aba aparece uma página do próprio trama: a inicial, ou a que diz por que o site não abriu. Quem desenha é browser.html. */
+  const coberta = (t) => !!t && !!(t.inicio || t.falha);
   const tabInfo = (t) => {
     const wc = t.view.webContents;
-    const url = urlDe(t, wc);
-    return { id: t.id, url, title: wc.getTitle() || (url === 'about:blank' ? 'Nova aba' : url), favicon: t.favicon || '', loading: wc.isLoading(), audible: wc.isCurrentlyAudible?.() || false };
+    const url = urlDe(t, wc), nada = R.ehInicio(url);
+    if (t.dorme) return { id: t.id, url, title: t.dorme.title || R.siteDe(url), inicio: false, dorme: true, favicon: '', loading: false, audible: false };
+    return { id: t.id, url, title: (coberta(t) ? '' : wc.getTitle()) || (nada ? 'Página inicial' : t.falha ? R.siteDe(url) || url : url), inicio: nada, favicon: t.inicio ? '' : t.favicon, icone: t.inicio ? '' : t.icone, loading: wc.isLoading(), audible: wc.isCurrentlyAudible?.() || false };
+  };
+  /* ---------- O que o resto do app vê: as abas abertas (0.46) ---------- */
+  let abasT = null, abasAntes = '[]';
+  const viva = () => !!win && !win.isDestroyed();
+  const resumo = () => (viva() ? R.resumo(tabs.map(tabInfo), current, store.icones) : []);
+  const mandaAbas = () => {
+    clearTimeout(abasT); abasT = null; const l = resumo(), k = JSON.stringify(l), main = getMain();
+    if (viva() && tabs.length) { const u = R.paraGuardar(tabs.map(tabInfo)); if (JSON.stringify(u) !== JSON.stringify(store.ultimas)) { store.ultimas = u; persist(); } }
+    if (k === abasAntes) return; abasAntes = k; if (main && !main.isDestroyed()) main.webContents.send('browser:abas', l);
+  };
+  const avisaAbas = () => { abasT ??= setTimeout(mandaAbas, 150); };
+  /** Pede ao quadro os sites dos espaços. A resposta chega por `browser:sites`. */
+  let pediuEm = 0;
+  const pedeSites = () => { const main = getMain(), agora = Date.now(); if (agora - pediuEm < 800 || !main || main.isDestroyed()) return; pediuEm = agora; main.webContents.send('browser:pede-sites'); };
+  /** O ícone do site, guardado pequeno: a página inicial abre na hora e também sem internet. */
+  async function baixaIcone(u) {
+    if (/^data:image\//i.test(u)) return u;
+    try {
+      const r = await session.fromPartition(PARTITION).fetch(u, { signal: AbortSignal.timeout(8000) }), partes = []; let n = 0;
+      if (!r.ok || !r.body) return '';
+      for await (const p of r.body) { n += p.length; if (n > R.MAX_ICONE) return ''; partes.push(Buffer.from(p)); }
+      return R.iconeEmTexto(r.headers.get('content-type'), Buffer.concat(partes));
+    } catch { return ''; }
+  }
+  const guardaIcone = async (t, url, u) => {
+    const site = R.siteDe(url); if (!R.ehSite(url) || !site || !u) return; const dado = await baixaIcone(u);
+    if (t.favicon === u && t.icone !== dado) { t.icone = dado; avisaAbas(); } // o desta aba: no mesmo site, um texto e uma planilha têm ícones diferentes
+    if (R.guardaIcone(store.icones, site, dado)) { persist(); avisaAbas(); if (viva()) win.webContents.send('nav:icones', { [site]: dado }); }
   };
   const sendState = () => {
     if (!win || win.isDestroyed()) return;
@@ -79,37 +122,45 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const wc = t?.view.webContents;
     win.webContents.send('nav:state', {
       tabs: tabs.map(tabInfo), current,
-      url: wc ? urlDe(t, wc) : '', title: wc ? wc.getTitle() : '',
+      url: wc ? urlDe(t, wc) : '', title: wc && !coberta(t) ? wc.getTitle() : '',
+      // o que aparece no lugar da página: a inicial, com os favoritos e os sites dos espaços, ou o motivo de o site não ter aberto
+      cobre: t?.falha ? { tipo: 'falha', ...t.falha } : t?.inicio ? { tipo: 'inicio', ...R.montarInicio({ ...store, ultimas: antigas }, tabs.map(tabInfo), current), espacos } : null,
       back: !!wc && wc.navigationHistory.canGoBack(), forward: !!wc && wc.navigationHistory.canGoForward(), loading: !!wc && wc.isLoading(),
       zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
       starred: !!wc && store.favoritos.some((f) => f.url === wc.getURL()),
       aviso: t?.aviso ?? null,
       favoritos: store.favoritos,
     });
-    if (wc) win.setTitle(wc.getTitle() || 'Navegador');
+    if (wc) win.setTitle((!coberta(t) && wc.getTitle()) || 'Navegador');
+    avisaAbas();
   };
   const layout = () => {
     if (!win) return;
     const [w, h] = win.getContentSize();
     for (const t of tabs) {
       t.view.setBounds({ x: 0, y: top, width: Math.max(200, w - right), height: Math.max(0, h - top) });
-      t.view.setVisible(t.id === current);
+      t.view.setVisible(t.id === current && !coberta(t));
     }
   };
+  /** Na página inicial, quem recebe o que a pessoa digita é o campo dela. */
+  const focaInicio = () => { win.webContents.focus(); win.webContents.send('nav:focus-inicio'); };
   const activate = (id) => {
     if (!tabs.some((t) => t.id === id)) return;
     current = id;
-    layout();
     const t = tabs.find((x) => x.id === id);
-    if (t && win?.isFocused()) t.view.webContents.focus();
+    if (t.dorme) { const u = t.dorme.url; t.dorme = null; t.view.webContents.loadURL(u).catch(() => {}); }
+    layout();
+    if (t.inicio) pedeSites();
+    if (win?.isFocused()) { if (t.inicio) focaInicio(); else t.view.webContents.focus(); }
     sendState();
     sendCop();
   };
   const active = () => tabs.find((x) => x.id === current)?.view.webContents;
 
-  function newTab(url, { background = false, after } = {}) {
+  /** Sem endereço, a aba nova é a página inicial. `dorme`: a aba aparece na faixa, e o site só carrega quando a pessoa chega nela. */
+  function newTab(url, { background = false, after, dorme } = {}) {
     const view = new WebContentsView({ webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } });
-    const t = { id: ++seq, view, favicon: '' };
+    const t = { id: ++seq, view, favicon: '', inicio: !url, falha: null, dorme: dorme ? { url, title: dorme.title } : null };
     const i = after != null ? tabs.findIndex((x) => x.id === after) : -1;
     if (i >= 0) tabs.splice(i + 1, 0, t); else tabs.push(t);
     win.contentView.addChildView(view);
@@ -117,10 +168,12 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     // O que a barra avisa sobre esta aba: o Google recusou a entrada, ou o site quis abrir outra janela sozinho. Vale até a página mudar.
     const avisa = (aviso) => { t.aviso = aviso; sendState(); };
     wc.on('did-navigate', (_e, u) => { const antes = recusouEntrada(u) ? siteAntes(wc) : null; t.aviso = recusouEntrada(u) ? { tipo: 'recusa', site: !!antes, volta: !!antes } : null; });
+    // A página inicial fica até o site chegar, e volta com "Voltar". O motivo de não ter aberto sai quando alguma página abre.
+    wc.on('did-navigate', (_e, u) => { const era = coberta(t), site = R.siteDe(u); if (site !== t.site) { t.site = site; t.favicon = t.icone = ''; } t.inicio = R.ehInicio(u); t.falha = null; if (era !== coberta(t)) { layout(); if (t.id === current && win?.isFocused()) { if (t.inicio) focaInicio(); else wc.focus(); } } if (t.inicio && t.id === current) pedeSites(); });
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading', 'audio-state-changed']) wc.on(ev, sendState);
     wc.on('did-navigate', (_e, u) => remember(u, wc.getTitle()));
     wc.on('page-title-updated', (_e, title) => remember(wc.getURL(), title));
-    wc.on('page-favicon-updated', (_e, icons) => { t.favicon = (icons || []).find((u) => /^(https?|data):/i.test(u)) || ''; sendState(); });
+    wc.on('page-favicon-updated', (_e, icons) => { t.favicon = (icons || []).find((u) => /^(https?|data):/i.test(u)) || ''; sendState(); void guardaIcone(t, wc.getURL(), t.favicon); });
     wc.on('found-in-page', (_e, r) => { if (t.id === current) win?.webContents.send('nav:found', { n: r.activeMatchOrdinal, total: r.matches }); });
     wc.on('zoom-changed', (_e, dir) => { wc.setZoomFactor(Math.min(3, Math.max(0.3, wc.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)))); sendState(); });
     // Janelinhas ("Entrar com…") abrem de verdade, ligadas à página. Links que abririam outra aba abrem numa aba nova, ao lado.
@@ -137,7 +190,9 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     wc.on('did-navigate-in-page', () => afterLoad(t));
     // Servidor do projeto parado (localhost recusou): em vez da página branca, um aviso que tenta de novo sozinho (0.29).
     wc.on('did-fail-load', (_e, code, _desc, url, principal) => {
-      if (!principal || code === -3 || !LOCAL.test(String(url))) return;
+      if (!principal || code === -3) return;
+      // O site não abriu: em vez da página em branco, o motivo e o que fazer.
+      if (!LOCAL.test(String(url))) { t.inicio = false; t.falha = { url: String(url), ...R.porQueNaoAbriu(code, String(url)) }; layout(); if (t.id === current && win?.isFocused()) win.webContents.focus(); sendState(); return; }
       let porta = 80; try { porta = Number(new URL(url).port) || 80; } catch { /* */ }
       t.espera = url;
       wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(paginaParado(porta))).catch(() => {});
@@ -150,7 +205,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     wc.on('destroyed', () => clearInterval(t.esperaT));
     layout();
     if (!background) activate(t.id); else { view.setVisible(false); sendState(); }
-    wc.loadURL(normalize(url || 'https://www.google.com')).catch(() => {});
+    if (!dorme) wc.loadURL(normalize(url)).catch(() => {});
     return t;
   }
   function closeTab(id) {
@@ -169,7 +224,8 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const mod = k.control || k.meta;
     const key = String(k.key || '').toLowerCase();
     const wc = active();
-    if (mod && key === 't') { newTab('https://www.google.com'); win.webContents.focus(); win.webContents.send('nav:focus-url'); return true; }
+    if (mod && key === 't') { newTab(); return true; }
+    if (k.alt && key === 'home') { irParaInicio(); return true; }
     if (mod && key === 'w') { closeTab(current); return true; }
     if (mod && key === 'l') { win.webContents.focus(); win.webContents.send('nav:focus-url'); return true; }
     if (mod && key === 'f') { win.webContents.focus(); win.webContents.send('nav:find'); return true; }
@@ -187,6 +243,8 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (key === 'escape' && wc?.isLoading()) { wc.stop(); return false; }
     return false;
   }
+  /** A aba de agora volta à página inicial. "Voltar" devolve o site. */
+  const irParaInicio = () => { const t = tabs.find((x) => x.id === current); if (t && !t.inicio) t.view.webContents.loadURL(R.INICIO).catch(() => {}); };
   function toggleStar() {
     const wc = active();
     if (!wc) return;
@@ -204,7 +262,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       items.push({ label: 'Abrir link em nova aba', click: () => newTab(p.linkURL, { background: true, after: t.id }) });
       items.push({ label: 'Copiar endereço do link', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' });
     }
-    if (p.selectionText) items.push({ label: 'Copiar', role: 'copy' }, { label: `Pesquisar "${p.selectionText.slice(0, 24)}" no Google`, click: () => newTab('https://www.google.com/search?q=' + encodeURIComponent(p.selectionText), { after: t.id }) });
+    if (p.selectionText) items.push({ label: 'Copiar', role: 'copy' }, { label: `Pesquisar "${p.selectionText.slice(0, 24)}" no Google`, click: () => newTab(BUSCA + encodeURIComponent(p.selectionText), { after: t.id }) });
     if (p.isEditable) items.push({ label: 'Recortar', role: 'cut' }, { label: 'Copiar', role: 'copy' }, { label: 'Colar', role: 'paste' }, { label: 'Selecionar tudo', role: 'selectAll' });
     if (items.length) items.push({ type: 'separator' });
     items.push(
@@ -248,6 +306,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const out = [];
     for (const t of list) {
       const wc = t.view.webContents;
+      if (t.dorme) { out.push({ url: t.dorme.url, title: t.dorme.title || t.dorme.url }); continue; }
       const url = wc.getURL();
       if (!/^https?:/i.test(url)) continue;
       let shot = {};
@@ -396,12 +455,14 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     persist();
   }
 
+  /** `R.INICIO` pede uma aba nova na página inicial; se já há uma, é ela que aparece. */
+  const abre = (url) => { if (url !== R.INICIO) { if (url) newTab(url); return; } const ja = tabs.find((t) => t.inicio); if (ja) activate(ja.id); else newTab(); };
+  const mostra = () => { if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
   function open(url) {
     ensureSession();
     if (win && !win.isDestroyed()) {
-      if (url) newTab(url);
-      win.show();
-      win.focus();
+      abre(url);
+      mostra();
       return;
     }
     const main = getMain();
@@ -420,17 +481,32 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     });
     win.loadFile(path.join(__dirname, 'browser.html'), { query: { theme: dark ? 'dark' : 'light', os: process.platform } });
     win.on('resize', layout);
-    win.webContents.on('did-finish-load', sendState);
+    win.webContents.on('did-finish-load', () => { win.webContents.send('nav:icones', store.icones); sendState(); if (tabs.find((x) => x.id === current)?.inicio) focaInicio(); });
     win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && shortcut(input)) e.preventDefault(); });
+    // Fechou a janela, ou o trama inteiro: as abas ficam guardadas para a próxima vez.
+    win.on('close', () => { if (tabs.length) store.ultimas = R.paraGuardar(tabs.map(tabInfo)); antigas = store.ultimas; grava(); });
     win.on('closed', () => {
       for (const t of tabs) { try { t.view.webContents.close(); } catch { /* */ } }
-      tabs = []; current = null; win = null; right = 0; cop.aberto = false;
+      tabs = []; current = null; win = null; right = 0; cop.aberto = false; mandaAbas();
     });
     top = BAR;
-    newTab(url || 'https://www.google.com');
+    abre(url || R.INICIO);
+  }
+
+  /** O tema mudou no trama: a janela do navegador acompanha. */
+  function tema(dark) {
+    if (!viva()) return;
+    win.webContents.send('nav:tema', dark ? 'dark' : 'light'); win.setBackgroundColor(dark ? '#000000' : '#E7E7E9');
+    if (process.platform !== 'darwin') try { win.setTitleBarOverlay({ ...overlay(dark), height: TABS }); } catch { /* janela sem overlay */ }
   }
 
   ipcMain.handle('browser:open', (_e, url) => open(url));
+  // O botão Navegador do trama: vê as abas, vai até uma delas e traz para o quadro. Só a janela principal fala por aqui.
+  const doTrama = (e) => { const m = getMain(); return !!m && !m.isDestroyed() && e.sender === m.webContents; };
+  ipcMain.handle('browser:abas', (e) => (doTrama(e) ? resumo() : []));
+  ipcMain.handle('browser:ir', (e, id) => { if (!doTrama(e) || !viva() || !tabs.some((t) => t.id === Number(id))) return false; activate(Number(id)); mostra(); return true; });
+  ipcMain.handle('browser:quadro', (e, ids) => (doTrama(e) && viva() ? sendLive(Array.isArray(ids) ? tabs.filter((t) => ids.includes(t.id)) : tabs) : 0));
+  ipcMain.on('browser:sites', (e, lista) => { if (doTrama(e)) { espacos = R.limpaEspacos(lista); sendState(); } });
   // "Abrir no Chrome": entrega o link ao navegador padrão do computador (só https).
   ipcMain.handle('browser:external', (e, url) => {
     if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.');
@@ -447,6 +523,29 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   // Barra do navegador (só a janela do navegador fala por estes canais)
   const fromBar = (e) => !!win && e.sender === win.webContents;
   ipcMain.on('nav:go', (e, url) => { if (fromBar(e)) active()?.loadURL(normalize(url)).catch(() => {}); });
+  ipcMain.on('nav:inicio', (e) => { if (fromBar(e)) irParaInicio(); });
+  ipcMain.on('nav:fundo', (e, url) => { if (fromBar(e) && R.ehSite(url)) newTab(url, { background: true, after: current }); });
+  /** Guarda um favorito escrito à mão. Palavra solta não é endereço: viraria uma busca guardada. */
+  ipcMain.handle('nav:favorita', (e, url, title) => {
+    const u = normalize(url); if (!fromBar(e)) return ''; if (!R.ehSite(u) || u.startsWith(BUSCA)) return 'endereco'; if (store.favoritos.some((f) => R.mesma(f.url) === R.mesma(u))) return 'ja';
+    store.favoritos.push({ url: u, title: String(title || '').trim().slice(0, 80) || store.historico.find((h) => R.mesma(h.url) === R.mesma(u))?.title || R.siteDe(u) }); persist(); sendState(); return 'ok';
+  });
+  ipcMain.on('nav:esquece', (e, url) => { if (fromBar(e)) tira(() => { store.historico = url ? store.historico.filter((h) => R.mesma(h.url) !== R.mesma(url)) : []; }); });
+  ipcMain.on('nav:desfaz', (e) => { if (!fromBar(e) || !antes) return; Object.assign(store, antes); antes = null; persist(); sendState(); });
+  // As abas da última vez voltam na faixa, e cada site só carrega quando a pessoa chega nele: trinta sites de uma vez travariam o computador.
+  ipcMain.on('nav:reabre', (e, sim) => {
+    if (!fromBar(e)) return; const lista = antigas; antigas = []; if (!sim || !lista.length) { sendState(); return; }
+    const vazia = tabs.find((x) => x.id === current && x.inicio), novas = lista.map((u) => newTab(u.url, { background: true, dorme: u })); activate(novas[0].id); if (vazia) closeTab(vazia.id);
+  });
+  ipcMain.on('nav:fav-menu', (e, url, x, y) => {
+    const f = fromBar(e) && store.favoritos.find((k) => k.url === url); if (!f) return;
+    Menu.buildFromTemplate([
+      { label: 'Abrir em nova aba', click: () => newTab(f.url, { after: current }) },
+      { label: 'Copiar o endereço', click: () => clipboard.writeText(f.url) },
+      { type: 'separator' },
+      { label: 'Tirar dos favoritos', click: () => { tira(() => { store.favoritos = store.favoritos.filter((k) => k.url !== url); }); win?.webContents.send('nav:tirou', `“${f.title || R.siteDe(f.url)}” saiu dos favoritos.`); } },
+    ]).popup({ window: win, x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0) });
+  });
   ipcMain.on('nav:back', (e) => { if (fromBar(e)) active()?.navigationHistory.goBack(); });
   ipcMain.on('nav:forward', (e) => { if (fromBar(e)) active()?.navigationHistory.goForward(); });
   ipcMain.on('nav:reload', (e) => { if (fromBar(e)) { const wc = active(); if (wc?.isLoading()) wc.stop(); else wc?.reload(); } });
@@ -458,9 +557,11 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const t = fromBar(e) && tabs.find((x) => x.id === current); if (!t) return;
     t.aviso = null; sendState(); if (abre) void janelinhas.abrirGuardada(t.view.webContents).catch(() => {});
   });
-  ipcMain.on('nav:new', (e, url) => { if (fromBar(e)) newTab(url ? normalize(url) : 'https://www.google.com'); });
+  ipcMain.on('nav:new', (e, url) => { if (fromBar(e)) newTab(url ? normalize(url) : ''); });
   ipcMain.on('nav:close', (e, id) => { if (fromBar(e)) closeTab(Number(id)); });
   ipcMain.on('nav:activate', (e, id) => { if (fromBar(e)) activate(Number(id)); });
+  // Da página inicial para uma aba que já existe: a vazia não fica sobrando na faixa.
+  ipcMain.on('nav:troca', (e, id) => { if (!fromBar(e)) return; const vazia = tabs.find((x) => x.id === current && x.inicio); activate(Number(id)); if (vazia && current !== vazia.id) closeTab(vazia.id); });
   ipcMain.on('nav:move', (e, id, to) => {
     if (!fromBar(e)) return;
     const i = tabs.findIndex((x) => x.id === Number(id));
@@ -479,7 +580,6 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.on('nav:find-stop', (e) => { if (fromBar(e)) active()?.stopFindInPage('keepSelection'); });
   ipcMain.on('nav:zoom', (e, d) => { if (fromBar(e)) zoomBy(Number(d) || 0); });
   ipcMain.on('nav:star', (e) => { if (fromBar(e)) toggleStar(); });
-  ipcMain.on('nav:unstar', (e, url) => { if (!fromBar(e)) return; store.favoritos = store.favoritos.filter((f) => f.url !== url); persist(); sendState(); });
   ipcMain.on('nav:devtools', (e) => { if (fromBar(e)) active()?.toggleDevTools(); });
   ipcMain.on('nav:height', (e, h) => { if (fromBar(e)) { top = Math.max(40, Math.min(200, Number(h) || BAR)); layout(); } });
   ipcMain.on('nav:right', (e, w) => { if (fromBar(e)) { right = Math.max(0, Math.min(640, Number(w) || 0)); layout(); } });
@@ -488,9 +588,9 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const t = tabs.find((x) => x.id === Number(id));
     if (!t) return;
     Menu.buildFromTemplate([
-      { label: 'Nova aba à direita', click: () => newTab('https://www.google.com', { after: t.id }) },
+      { label: 'Nova aba à direita', click: () => newTab('', { after: t.id }) },
       { label: 'Recarregar', click: () => t.view.webContents.reload() },
-      { label: 'Duplicar', click: () => newTab(t.view.webContents.getURL(), { after: t.id }) },
+      { label: 'Duplicar', click: () => { const u = urlDe(t, t.view.webContents); newTab(R.ehInicio(u) ? '' : u, { after: t.id }); } },
       { type: 'separator' },
       { label: 'Enviar esta aba como tela ao vivo', click: () => sendLive([t]) },
       { type: 'separator' },
@@ -502,7 +602,8 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (!fromBar(e)) return;
     const wc = active();
     Menu.buildFromTemplate([
-      { label: 'Nova aba', accelerator: 'CmdOrCtrl+T', click: () => newTab('https://www.google.com') },
+      { label: 'Nova aba', accelerator: 'CmdOrCtrl+T', click: () => newTab() },
+      { label: 'Página inicial', accelerator: 'Alt+Home', click: () => irParaInicio() },
       { label: 'Enviar todas as abas como tela ao vivo', click: () => sendLive(tabs) },
       { label: 'Capturar a página inteira', click: () => capture('full') },
       { type: 'separator' },
@@ -520,7 +621,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
         ...(store.complementos.length ? [{ type: 'separator' }] : []),
         ...store.complementos.map((d) => ({ label: `Remover ${path.basename(d)}`, click: () => removeExtension(d) })),
       ] },
-      { label: 'Limpar histórico de endereços', click: () => { store.historico = []; persist(); } },
+      { label: 'Limpar histórico de endereços', click: () => { tira(() => { store.historico = []; }); win?.webContents.send('nav:tirou', 'O histórico foi limpo.'); } },
       { label: `Esquecer explicações salvas (${Object.keys(store.telas).length} telas)`, enabled: Object.keys(store.telas).length > 0, click: () => { store.telas = {}; persist(); tabs.forEach((t) => { t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' }; paint(t); }); sendCop(); } },
     ]).popup({ window: win, x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0) });
   });
@@ -785,7 +886,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   }
   ipcMain.handle('browser:read', (_e, req) => readHidden(req));
 
-  return { open, guardWebviews, clear: () => session.fromPartition(PARTITION).clearStorageData() };
+  return { open, guardWebviews, tema, clear: () => session.fromPartition(PARTITION).clearStorageData() };
 }
 
 /** Editor de telas: a tecla que a pessoa apertou é um dos três atalhos que mexem no código? */

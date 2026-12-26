@@ -2,11 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: http: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <title>Navegador</title>
+<link rel="stylesheet" href="inicio/inicio.css">
 <style>
-  :root { --strip: #E7E7E9; --bg: #FAFAFA; --surface: #fff; --text: #0A0A0A; --text-2: #52525B; --text-3: #71717A; --border: #D4D4D8; --hover: rgba(10,10,10,.07); --accent: #D93A17; --accent-fg: #fff; --accent-bg: rgba(255,90,54,.14); --ok: #0E8A43; }
-  [data-theme=dark] { --strip: #000000; --bg: #18181B; --surface: #0A0A0A; --text: #FAFAFA; --text-2: #A1A1AA; --text-3: #8B8B94; --border: #27272A; --hover: rgba(255,255,255,.08); --accent: #FF5A36; --accent-fg: #0A0A0A; --accent-bg: rgba(255,90,54,.18); --ok: #22C55E; }
+  :root { --strip: #E7E7E9; --bg: #FAFAFA; --surface: #fff; --text: #0A0A0A; --text-2: #52525B; --text-3: #71717A; --border: #D4D4D8; --hover: rgba(10,10,10,.07); --accent: #D93A17; --accent-fg: #fff; --accent-bg: rgba(255,90,54,.14); --ok: #0E8A43; --erro: #BE123C; }
+  [data-theme=dark] { --strip: #000000; --bg: #18181B; --surface: #0A0A0A; --text: #FAFAFA; --text-2: #A1A1AA; --text-3: #8B8B94; --border: #27272A; --hover: rgba(255,255,255,.08); --accent: #FF5A36; --accent-fg: #0A0A0A; --accent-bg: rgba(255,90,54,.18); --ok: #22C55E; --erro: #FB7185; }
   * { box-sizing: border-box; }
   html, body { margin: 0; overflow: hidden; background: var(--strip); color: var(--text); font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
   svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -30,6 +31,7 @@
   .tab + .tab:not(.on):not(.after-on)::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; background: var(--border); }
   .tab .fav { width: 16px; height: 16px; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; }
   .tab .fav img { width: 16px; height: 16px; }
+  .tab .ponto { width: 9px; height: 9px; border-radius: 50%; background: #FF5A36; } .tab.dorme .fav, .tab.dorme .ttl { opacity: .6; }
   .tab .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .tab .x { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; }
   .tab .x svg { width: 12px; height: 12px; }
@@ -120,8 +122,12 @@
   .step div { flex: 1; min-width: 0; }
   .step small { color: var(--text-3); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .busy { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
-  .toast { position: fixed; right: 12px; bottom: 6px; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 500; opacity: 0; transform: translateY(-4px); transition: opacity .18s, transform .18s; pointer-events: none; z-index: 5; }
-  .toast.on { opacity: 1; transform: none; }
+  /* o aviso fica na barra: embaixo dela quem manda é a página do site, que cobre tudo */
+  .toast { position: fixed; right: 50px; top: 45px; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 17px; background: var(--text); color: var(--bg); font-weight: 500; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .18s, transform .18s, visibility .18s; z-index: 5; }
+  .toast.on { opacity: 1; visibility: visible; transform: none; }
+  /* na página inicial não há site por cima: o aviso fica embaixo, perto do que a pessoa mexeu */
+  .capa.on ~ .toast { top: auto; bottom: 24px; right: auto; left: 50%; translate: -50% 0; transform: translateY(6px); } .capa.on ~ .toast.on { transform: none; }
+  .toast button { height: 26px; margin-right: -8px; padding: 0 10px; border-radius: 13px; background: rgb(128 128 128 / .28); color: inherit; font-weight: 600; } .toast button:hover:not(:disabled) { background: rgb(128 128 128 / .45); color: inherit; }
 </style>
 </head>
 <body>
@@ -134,10 +140,11 @@
     <button id="back" title="Voltar (Alt+←)" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
     <button id="fwd" title="Avançar (Alt+→)" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <button id="reload" title="Recarregar (F5)" aria-label="Recarregar"><svg viewBox="0 0 24 24" id="reloadIc"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+    <button id="home" title="Página inicial (Alt+Home)" aria-label="Página inicial"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/></svg></button>
     <form id="form" class="omni">
       <div class="box">
         <span class="sec" id="sec" title="Informações do site"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
-        <input id="url" spellcheck="false" autocomplete="off" placeholder="Pesquise no Google ou digite um URL" aria-label="Barra de endereço e de pesquisa">
+        <input id="url" spellcheck="false" autocomplete="off" placeholder="Pesquise ou digite um endereço" aria-label="Barra de endereço e de pesquisa">
         <span class="zoom" id="zoom" title="Zoom (Ctrl+0 restaura)"></span>
         <button type="button" class="star" id="star" title="Adicionar aos favoritos (Ctrl+D)" aria-label="Favorito"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
       </div>
@@ -188,7 +195,8 @@
     </div>
   </div>
 </aside>
-<div class="toast" id="toast"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg><span id="toastt">Captura enviada ao canvas</span></div>
+<div class="toast" id="toast" role="status"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg><span id="toastt"></span><button id="toastb" hidden>Desfazer</button></div>
+<script src="inicio/inicio.js"></script>
 <script>
   const q = new URLSearchParams(location.search);
   document.documentElement.dataset.theme = q.get('theme') || 'light';
@@ -205,10 +213,13 @@
     stop: '<path d="M18 6 6 18M6 6l12 12"/>',
   };
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fav = (u) => (u && /^(https?|data):/i.test(u) ? `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">` : ic.globe);
+  const globo = () => { const x = document.createElement('span'); x.style.display = 'contents'; x.innerHTML = ic.globe; return x; };
+  const siteDe = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
+  /** O ícone da aba: o que o site mandou, o guardado da última visita, ou o do trama na página inicial. */
+  const doIcone = (t) => { if (t.inicio) { const i = document.createElement('i'); i.className = 'ponto'; return i; } const s = siteDe(t.url), guardado = () => (s && Inicio.tem(s) ? Inicio.icone(s, 16) : globo()); if (!/^(https?|data):/i.test(t.favicon || '')) return guardado(); const i = document.createElement('img'); i.alt = ''; i.src = t.favicon; i.addEventListener('error', () => i.replaceWith(guardado())); return i; };
   const input = $('url');
   let state = null;
-  let editing = false;
+  let editing = false, copOn = false;
 
   // A página fica logo abaixo da barra: avisa a altura sempre que ela muda.
   new ResizeObserver(() => nav.height(Math.ceil($('chrome').getBoundingClientRect().height))).observe($('chrome'));
@@ -222,16 +233,17 @@
     s.tabs.forEach((t, i) => {
       const el = document.createElement('div');
       const on = t.id === s.current;
-      el.className = 'tab' + (on ? ' on' : '') + (i > 0 && s.tabs[i - 1].id === s.current ? ' after-on' : '') + (w < 90 ? ' narrow' : '');
+      el.className = 'tab' + (on ? ' on' : '') + (i > 0 && s.tabs[i - 1].id === s.current ? ' after-on' : '') + (w < 90 ? ' narrow' : '') + (t.dorme ? ' dorme' : '');
       el.style.flexBasis = w + 'px';
       el.setAttribute('role', 'tab');
       el.setAttribute('aria-selected', String(on));
-      el.title = t.title + (t.url && t.url !== 'about:blank' ? '\n' + t.url : '');
+      el.title = t.title + (t.url && t.url !== 'about:blank' ? '\n' + t.url : '') + (t.dorme ? '\nO site carrega quando você abrir a aba.' : '');
       el.draggable = true;
-      el.innerHTML = `<span class="fav">${t.loading ? '<span class="spin"></span>' : fav(t.favicon)}</span><span class="ttl">${esc(t.title)}</span><button class="x" aria-label="Fechar aba" title="Fechar aba (Ctrl+W)">${ic.x}</button>`;
+      el.innerHTML = `<span class="fav">${t.loading ? '<span class="spin"></span>' : ''}</span><span class="ttl">${esc(t.title)}</span><button class="x" aria-label="Fechar aba" title="Fechar aba (Ctrl+W)">${ic.x}</button>`;
       el.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('.x')) nav.activate(t.id); });
       el.addEventListener('auxclick', (e) => { if (e.button === 1) nav.close(t.id); });
       el.addEventListener('contextmenu', (e) => { e.preventDefault(); nav.tabMenu(t.id); });
+      if (!t.loading) el.querySelector('.fav').append(doIcone(t));
       el.querySelector('.x').addEventListener('click', (e) => { e.stopPropagation(); nav.close(t.id); });
       el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/tab', String(t.id)); });
       el.addEventListener('dragover', (e) => e.preventDefault());
@@ -255,6 +267,10 @@
     security(s.url);
     $('back').disabled = !s.back;
     $('fwd').disabled = !s.forward;
+    // na página inicial não há site para explicar, capturar ou mandar para o quadro
+    const semSite = !!s.cobre; $('home').disabled = $('reload').disabled = s.cobre?.tipo === 'inicio' && !s.loading;
+    for (const id of ['live', 'cap', 'star']) $(id).disabled = semSite; $('copbtn').disabled = semSite && !copOn;
+    Inicio.mostra(s);
     $('reloadIc').innerHTML = s.loading ? ic.stop : ic.reload;
     $('reload').title = s.loading ? 'Parar (Esc)' : 'Recarregar (F5)';
     $('form').classList.toggle('loading', s.loading);
@@ -272,49 +288,60 @@
     $('star').classList.toggle('on', !!s.starred);
     $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
     const favs = $('favs');
-    favs.classList.toggle('on', s.favoritos.length > 0);
+    favs.classList.toggle('on', s.favoritos.length > 0 && !semSite);
     favs.innerHTML = '';
     s.favoritos.forEach((f) => {
       const b = document.createElement('button');
       b.title = f.title + '\n' + f.url;
-      b.innerHTML = `${ic.globe}<span>${esc(f.title || f.url)}</span>`;
+      const site = siteDe(f.url), nome = document.createElement('span'); nome.textContent = f.title || f.url;
+      if (Inicio.tem(site)) b.append(Inicio.icone(site, 14), nome); else { b.innerHTML = ic.globe; b.append(nome); }
       b.onclick = (e) => { if (e.ctrlKey || e.metaKey) nav.newTab(f.url); else nav.go(f.url); };
       b.onauxclick = (e) => { if (e.button === 1) nav.newTab(f.url); };
-      b.oncontextmenu = (e) => { e.preventDefault(); if (confirm(`Remover "${f.title || f.url}" dos favoritos?`)) nav.unstar(f.url); };
+      b.oncontextmenu = (e) => { e.preventDefault(); nav.favMenu(f.url, e.clientX, e.clientY); };
       favs.appendChild(b);
     });
   });
 
-  let sugs = [], pick = -1, sugT = 0;
-  function showSugs(list) {
-    sugs = list; pick = -1;
-    const box = $('sugs');
-    box.classList.toggle('on', editing && list.length > 0);
-    box.innerHTML = list.map((x, i) => `<div class="sug" role="option" data-i="${i}">${x.fav ? ic.star : ic.globe}<span class="t">${esc(x.title || x.url)}</span><span class="u">— ${esc(x.url)}</span></div>`).join('');
-    box.querySelectorAll('.sug').forEach((el) => el.addEventListener('mousedown', (e) => { e.preventDefault(); go(sugs[Number(el.dataset.i)].url); }));
+  /** A lista de sugestões de um campo de endereço: o da barra e o da página inicial. A resposta atrasada de uma busca antiga não aparece. */
+  function sugestoes(campo, box, escolhe) {
+    let lista = [], pick = -1, espera = 0, vez = 0, digitado = '';
+    campo.setAttribute('role', 'combobox'); campo.setAttribute('aria-autocomplete', 'list'); campo.setAttribute('aria-controls', box.id); campo.setAttribute('aria-expanded', 'false');
+    const esconde = () => { vez++; clearTimeout(espera); lista = []; pick = -1; box.classList.remove('on'); campo.setAttribute('aria-expanded', 'false'); campo.removeAttribute('aria-activedescendant'); };
+    const mostra = (l) => {
+      lista = l; pick = -1; const on = l.length > 0; box.classList.toggle('on', on); campo.setAttribute('aria-expanded', String(on)); campo.removeAttribute('aria-activedescendant');
+      box.innerHTML = l.map((x, i) => `<div class="sug" role="option" id="${box.id}-${i}" aria-selected="false" data-i="${i}">${x.fav ? ic.star : ic.globe}<span class="t">${esc(x.title || x.url)}</span><span class="u">— ${esc(x.url)}</span></div>`).join('');
+      box.querySelectorAll('.sug').forEach((el) => { const s = siteDe(l[Number(el.dataset.i)].url); if (Inicio.tem(s)) el.firstElementChild.replaceWith(Inicio.icone(s, 16)); });
+      box.querySelectorAll('.sug').forEach((el) => el.addEventListener('mousedown', (e) => { e.preventDefault(); const u = lista[Number(el.dataset.i)].url; esconde(); escolhe(u); }));
+    };
+    const busca = async (texto) => { const n = ++vez, l = await nav.suggest(texto); if (n === vez && document.activeElement === campo) mostra(l); };
+    campo.addEventListener('input', () => { digitado = campo.value; clearTimeout(espera); espera = setTimeout(() => (campo.value.trim() || box.id === 'sugs' ? busca(campo.value) : esconde()), 80); });
+    campo.addEventListener('blur', esconde);
+    campo.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!lista.length) return;
+        e.preventDefault(); if (pick < 0) digitado = campo.value;
+        // -1 = o texto digitado; 0..n-1 = sugestões (circula como no Chrome)
+        const n = lista.length + 1;
+        pick = ((pick + 1 + (e.key === 'ArrowDown' ? 1 : -1) + n) % n) - 1;
+        box.querySelectorAll('.sug').forEach((el, i) => { el.classList.toggle('on', i === pick); el.setAttribute('aria-selected', String(i === pick)); });
+        if (pick >= 0) campo.setAttribute('aria-activedescendant', `${box.id}-${pick}`); else campo.removeAttribute('aria-activedescendant');
+        campo.value = pick >= 0 ? lista[pick].url : digitado;
+      }
+      if (e.key === 'Escape') { if (lista.length) esconde(); else if (box.id === 'sugs') campo.blur(); else campo.value = ''; }
+      if (e.key === 'Enter' && e.altKey) { e.preventDefault(); const v = campo.value; esconde(); if (v.trim()) nav.newTab(v); campo.blur(); }
+    });
+    return { esconde, busca };
   }
-  const hideSugs = () => { $('sugs').classList.remove('on'); sugs = []; pick = -1; };
-  function go(v) { nav.go(v); hideSugs(); input.blur(); }
-  input.addEventListener('focus', () => { editing = true; $('form').classList.add('focus'); security(''); input.select(); nav.suggest(input.value === pretty(state?.url || '') ? '' : input.value).then(showSugs); });
-  input.addEventListener('blur', () => { editing = false; $('form').classList.remove('focus'); hideSugs(); if (state) { input.value = pretty(state.url); security(state.url); } });
-  input.addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(() => nav.suggest(input.value).then(showSugs), 80); });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!sugs.length) return;
-      e.preventDefault();
-      // -1 = o texto digitado; 0..n-1 = sugestões (circula como no Chrome)
-      const n = sugs.length + 1;
-      pick = ((pick + 1 + (e.key === 'ArrowDown' ? 1 : -1) + n) % n) - 1;
-      document.querySelectorAll('.sug').forEach((el, i) => el.classList.toggle('on', i === pick));
-      if (pick >= 0) input.value = sugs[pick].url;
-    }
-    if (e.key === 'Escape') { if (sugs.length) hideSugs(); else input.blur(); }
-    if (e.key === 'Enter' && e.altKey) { e.preventDefault(); nav.newTab(input.value); hideSugs(); input.blur(); }
-  });
-  $('form').addEventListener('submit', (e) => { e.preventDefault(); go(input.value); });
+  const daBarra = sugestoes(input, $('sugs'), (u) => go(u));
+  function go(v) { nav.go(v); daBarra.esconde(); input.blur(); }
+  input.addEventListener('focus', () => { editing = true; $('form').classList.add('focus'); security(''); input.select(); void daBarra.busca(input.value === pretty(state?.url || '') ? '' : input.value); });
+  input.addEventListener('blur', () => { editing = false; $('form').classList.remove('focus'); if (state) { input.value = pretty(state.url); security(state.url); } });
+  $('form').addEventListener('submit', (e) => { e.preventDefault(); if (input.value.trim()) go(input.value); });
   nav.onFocusUrl(() => { input.focus(); input.select(); });
+  let timer;
 
-  $('newtab').onclick = () => { nav.newTab(); setTimeout(() => input.focus(), 60); };
+  $('newtab').onclick = () => nav.newTab();
+  $('home').onclick = () => nav.inicio();
   $('back').onclick = () => nav.back();
   $('fwd').onclick = () => nav.forward();
   $('reload').onclick = () => nav.reload();
@@ -322,8 +349,11 @@
   $('zoom').onclick = () => nav.zoom(0);
   $('menu').onclick = () => { const r = $('menu').getBoundingClientRect(); nav.menu(r.right - 260, r.bottom + 4); };
 
-  let timer;
-  const toast = (t) => { $('toastt').textContent = t; $('toast').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('on'), 2200); };
+  const toast = (t, desfaz) => { $('toastt').textContent = t; $('toastb').hidden = !desfaz; $('toast').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('on'), desfaz ? 6000 : 2200); };
+  $('toastb').onclick = () => { nav.desfaz(); $('toast').classList.remove('on'); };
+  nav.onTirou((t) => toast(t, true));
+  nav.onTema((t) => { document.documentElement.dataset.theme = t; });
+  Inicio.monta({ sugestoes, toast, ir: (v) => nav.go(v) });
   $('cap').onclick = async () => { $('cap').disabled = true; try { await nav.capture('visible'); toast('Captura enviada ao canvas'); } finally { $('cap').disabled = false; } };
   $('live').onclick = async () => { $('live').disabled = true; try { const n = await nav.live(false); toast(n ? 'Tela ao vivo criada no canvas' : 'Abra uma página primeiro'); } finally { $('live').disabled = false; } };
 
@@ -349,15 +379,15 @@
 
   /* ---------- Copiloto ---------- */
   const COPW = 360;
-  let cs = null, copOn = false;
+  let cs = null;
   const setCop = (on) => {
-    copOn = on;
+    copOn = on; $('capa').style.right = on ? COPW + 'px' : '0';
     $('cop').classList.toggle('on', on);
     $('copbtn').classList.toggle('on', on);
     nav.right(on ? COPW : 0);
     nav.cop.open(on);
   };
-  const placeCop = () => { $('cop').style.top = Math.ceil($('chrome').getBoundingClientRect().height) + 'px'; };
+  const placeCop = () => { $('cop').style.top = $('capa').style.top = Math.ceil($('chrome').getBoundingClientRect().height) + 'px'; };
   new ResizeObserver(placeCop).observe($('chrome'));
   placeCop();
   $('copbtn').onclick = () => setCop(!copOn);

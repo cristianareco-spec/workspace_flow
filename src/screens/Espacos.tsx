@@ -8,6 +8,7 @@ import { Shell, PageHeader } from '../components/Shell';
 import { COM_EXEMPLOS, useTrama } from '../data/store';
 import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
+import { BotaoNavegador } from '../components/BotaoNavegador';
 import { Titulo } from '../components/Titulo';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
 import { Estado } from '../components/MarcaMotion';
@@ -59,6 +60,7 @@ export default function Espacos() {
               {q ? <button type="button" className="busca-x" onClick={() => { setQ(''); search.current?.focus(); }} aria-label="Limpar busca"><Icon name="x" size={13} /></button>
                 : <kbd className="busca-tecla" aria-hidden>{atalho('K')}</kbd>}
             </label>
+            <BotaoNavegador />
             <button className="btn" aria-label="Nova trilha" title="Nova trilha" onClick={() => comEspaco(ativos, () => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`))}><Icon name="route" /><span className="esp-rot">Nova trilha</span></button>
             {canEdit(role) && <button className="btn" aria-label="Importar" title="Importar: abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) void perguntar({ aviso: true, titulo: 'Importar espaço', detalhe: m, icone: 'folder' }); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" /><span className="esp-rot">Importar</span></button>}
             {canEdit(role) && <button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Novo espaço</button>}
