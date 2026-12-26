@@ -20,7 +20,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { execFile, execFileSync } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const R = require('./frota-regras.cjs');
 const J = require('./frota-juntar.cjs');
 const A = require('./frota-arquivo.cjs');
@@ -36,7 +36,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Sem programas de fora, e sem abrir repositórios que estejam dentro da cópia (o .gitmodules dela pode mandar abrir). */
 const DIFF = ['--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty'];
 /** Mudam o disco: cortar no meio deixaria o projeto pela metade (e travado, no Windows). Não têm prazo. */
-const ESCREVE = new Set(['worktree', 'add', 'commit', 'commit-tree', 'merge', 'checkout', 'init', 'branch', 'read-tree', 'reset', 'fetch']);
+const ESCREVE = new Set(['worktree', 'add', 'commit', 'commit-tree', 'merge', 'checkout', 'checkout-index', 'init', 'branch', 'read-tree', 'reset', 'fetch', 'cherry-pick']);
 /** Dizem o que uma conferência roda: o package.json, os de dentro também, o Makefile e os parecidos. A lista é a mesma de `manda`, em conserto-regras.cjs. */
 const MANDAM = ['package.json', '.npmrc', '.yarnrc', '.yarnrc.yml', 'bunfig.toml', 'pnpm-workspace.yaml', '.pnpmfile.js', '.pnpmfile.cjs', '.pnpmfile.mjs', 'turbo.json', 'turbo.jsonc', 'nx.json', 'lerna.json', 'project.json', '[Mm]akefile', 'GNUmakefile', '*.mk', 'build.gradle*', 'settings.gradle*', 'gradlew*', 'gradle-wrapper.properties', 'pom.xml', '.mvn/*', 'Cargo.toml', '.cargo/config', '.cargo/config.toml', 'rust-toolchain', 'rust-toolchain.toml', '*.csproj', '*.fsproj', '*.sln', '*.slnx', 'Directory.*.props', 'Directory.*.targets', 'global.json', '.yarn/releases/*', '.yarn/plugins/*', 'pyproject.toml', 'tox.ini', 'setup.cfg', 'pytest.ini', 'tsconfig*.json'].map((f) => `:(glob,icase)**/${f}`);
 /** Os de nome certo: o Git pode ignorar um deles, e ele manda do mesmo jeito. */
@@ -139,19 +139,25 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_EXTERNAL_DIFF']) delete e[k];
     return e;
   };
+  const FIXO = ['-c', `core.hooksPath=${VAZIO}`, '-c', 'core.fsmonitor=false', '-c', 'diff.ignoreSubmodules=dirty', '-c', 'core.longpaths=true', '-c', 'core.quotepath=false', '-c', 'sparse.expectFilesOutsideOfPatterns=true'];
   /** `indice`: outro arquivo de índice, para fotografar uma cópia sem mexer no dela. */
   const git = (base, args, { aceita = [0], entrada, indice } = {}) => new Promise((res, rej) => {
     fs.mkdirSync(VAZIO, { recursive: true });
     const cmd = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-c');
-    const p = execFile('git', ['-c', `core.hooksPath=${VAZIO}`, '-c', 'core.fsmonitor=false', '-c', 'diff.ignoreSubmodules=dirty', '-c', 'core.longpaths=true', '-c', 'core.quotepath=false', '-c', 'sparse.expectFilesOutsideOfPatterns=true', ...args], { cwd: base, maxBuffer: 256 * 1024 * 1024, timeout: ESCREVE.has(cmd) ? 0 : prazo, windowsHide: true, env: { ...envGit(), ...(indice ? { GIT_INDEX_FILE: indice } : {}) } }, (err, out, se) => {
+    const p = execFile('git', [...FIXO, ...args], { cwd: base, maxBuffer: 256 * 1024 * 1024, timeout: ESCREVE.has(cmd) ? 0 : prazo, windowsHide: true, env: { ...envGit(), ...(indice ? { GIT_INDEX_FILE: indice } : {}) } }, (err, out, se) => {
       const cod = err ? (typeof err.code === 'number' ? err.code : -1) : 0, saida = String(se) + String(out);
       const estranha = /dubious ownership/.test(saida) && `O Git não abre ${base} porque a pasta é de outra conta do computador (acontece com HD externo). Se ela é sua, rode isto no terminal e tente de novo: git config --global --add safe.directory "${base.replace(/\\/g, '/')}"`;
       if (aceita.includes(cod) && !(cod && estranha)) return res({ cod, out: String(out), erro: String(se) });
       const sumiu = err?.code === 'ENOENT' && !fs.existsSync(base) && `A pasta do projeto não está mais em ${base}. Se ela mudou de nome ou de lugar, volte como era e tente de novo.`;
       const x = new Error(estranha || sumiu || (err?.code === 'ENOENT' ? 'O Git não está instalado neste computador. Instale em git-scm.com e tente de novo.' : R.curto(String(se || err?.message).trim().split('\n').slice(-3).join(' '), 300)));
-      x.saida = saida; rej(x);
+      x.saida = saida; x.morreu = !!err?.signal; rej(x);
     });
     if (entrada != null) { p.stdin?.on('error', () => {}); p.stdin?.end(entrada); }
+  });
+  /** O mesmo Git, com o que ele escreve entregue aos pedaços: um vídeo não cabe na memória. `pedaco` devolve false quando já viu o que queria. */
+  const pedacos = (base, args, pedaco) => new Promise((res, rej) => {
+    const p = spawn('git', [...FIXO, ...args], { cwd: base, env: envGit(), windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); let chega = false;
+    p.stdout.on('data', (b) => { if (!chega && pedaco(b) === false) { chega = true; p.kill(); } }); p.on('error', rej); p.on('close', (cod) => res(chega || cod === 0));
   });
   let gitServe = false;
   /** Conferido antes de criar a tarefa: descobrir no fim que o Git não junta seria pior. */
@@ -1048,7 +1054,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const arvore = (await git(t.copia, ['rev-parse', `${versao}^{tree}`])).out.trim(), cf = conserto.aoJuntar(pegar(id), arvore, antes.arvore);
     if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${cf.texto ? `${cf.texto}\n\n` : ''}${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}${aqui.length ? `\n\nAtenção: a novidade do repositório não se misturou em ${nomes(aqui)}. Fica o que o projeto já tinha, e o que chegou ali sai.` : ''}`, botao: 'Juntar', perigo: so.length + aqui.length > 0 || cf.ruim, icone: 'git-merge' }))) return { ok: false };
     // o projeto pode ter mudado com a pergunta aberta: o encontro é refeito agora, uma junção por vez
-    const r = await naVez(t.root, async () => { await conferirProjeto(); return J.avancar({ git, root: t.root, versao, titulo: t.titulo, autor: await autor(t.root) }); });
+    const r = await naVez(t.root, async () => { await conferirProjeto(); return J.avancar({ git, pedacos, root: t.root, versao, titulo: t.titulo, autor: await autor(t.root) }); });
     if (r.conflito) return conflito(id, r.conflito);
     // o que entrou de verdade: o projeto e a conferência podem ter andado com a pergunta aberta
     const entrou = await git(t.root, ['rev-parse', `${r.commit}^{tree}`]).then((x) => x.out.trim(), () => antes.arvore), fim = conserto.aoJuntar(pegar(id), arvore, entrou);
@@ -1141,7 +1147,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
   const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
   /** O Git da Frota e a fila dela, para quem também mexe no projeto (electron/novidades.cjs). */
-  const nucleo = { git, naVez, autor, ramoDe, noMeio, temCommit, conferirGit };
+  const nucleo = { git, pedacos, naVez, autor, ramoDe, noMeio, temCommit, conferirGit };
   return { nucleo, conferencia: conserto.situacao, ligarConserto: conserto.ligar, conferir: conserto.conferir, consertar: conserto.consertar, conversa, liberados, tirarLiberado, tocou, copiaAberta, referenciaDe: (id) => referencia(pegar(id)), retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar: async (id) => { if (!vivos.has(id)) await travas.get(id)?.catch(() => {}); return parar(id); }, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
 }
 

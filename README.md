@@ -619,6 +619,14 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Navegador à mão e novidades do repositório (0.46.0, publicada)
+
+- **Botão Navegador** na tela dos espaços, ao lado da busca. As abas abertas também aparecem de dentro do espaço.
+- **Página inicial do navegador**, com os seus favoritos, as abas da última vez e os sites dos seus espaços.
+- **Novidades do repositório**: o trama avisa quando o projeto clonado tem novidade no GitHub, mostra o que chegou e atualiza com um clique, sem clonar de novo. Se os dois lados mexeram no mesmo lugar, um agente junta numa cópia e você aprova.
+
+Guia de uso: Ajuda → "Novidades do repositório: atualize sem clonar de novo" e "Navegador: página inicial e abas à vista". O que ainda falta consertar está em `docs/ENTREGA-0.46.0.md`.
+
 ## Conserto automático: quebrou, o próprio agente arruma (0.45.0, publicada)
 
 O agente termina, e o trama testa o trabalho dele numa cópia à parte. Se algo quebrou por causa desse trabalho, a falha volta para o agente, ele conserta e o trama confere de novo. São no máximo três voltas. A pessoa revisa o que já foi conferido.

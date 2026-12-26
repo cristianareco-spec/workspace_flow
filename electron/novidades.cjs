@@ -73,7 +73,7 @@ function motivo(saida, lugar) {
  * tempo no mesmo projeto. `gh` devolve o GitHub CLI quando a pessoa está logada nele.
  */
 function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['https', 'ssh'], gh = async () => null, aoMudar = () => {}, agora = Date.now, folga = 120000, limite = 300000, win = process.platform === 'win32', segredo = () => false, instalar = () => '' }) {
-  const CASA = path.join(DATA, 'novidades'), { git, naVez, autor, ramoDe, noMeio, temCommit, conferirGit } = nucleo;
+  const CASA = path.join(DATA, 'novidades'), { git, pedacos, naVez, autor, ramoDe, noMeio, temCommit, conferirGit } = nucleo;
   const estados = new Map(), indo = new Map(), vivos = new Set(); let fechado = false, rodando = 0; const espera = [];
   /** No máximo duas olhadas na internet ao mesmo tempo. */
   const vaga = async (fn) => { if (rodando >= 2) await new Promise((r) => espera.push(r)); rodando++; try { return await fn(); } finally { rodando--; espera.shift()?.(); } };
@@ -257,7 +257,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
           semSegredo(sujos); const x = await J.encontro(git, c.topo, await fotografar(c), novo); if (x.conflito) return x; // ainda não mudou nada
           await gravarDela(c);
         }
-        const a = await J.avancar({ git, root: c.topo, versao: novo, mensagem: `Juntar as novidades de ${c.remoto.lugar}`, autor: await autor(c.topo), reto: true, troca, verbo: 'atualizar' });
+        const a = await J.avancar({ git, pedacos, root: c.topo, versao: novo, mensagem: `Juntar as novidades de ${c.remoto.lugar}`, autor: await autor(c.topo), reto: true, troca, verbo: 'atualizar' });
         return a.conflito ? a : { ...a, de: c.aqui };
       });
       if (r.conflito) { guardar(base, { ...e, jeito: e.minhas ? 'conflito' : e.jeito, conflito: r.conflito.slice(0, 50) }); return { ok: false, conflito: r.conflito.slice(0, 50) }; }
