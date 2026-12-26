@@ -33,7 +33,7 @@ import { NovaTarefa } from '../components/frota/NovaTarefa';
 import { useCoberto } from '../components/frota/useCoberto';
 import { propostaVirou, type Rascunho } from '../components/frota/acoes';
 import { alvosDoConserto, jaTentaram, type Alvos } from '../data/debug/conserto';
-import { juntarApis, linhaDe, problemas, problemasDaTela, type Problema } from '../data/debug/saude';
+import { chaveLinha, juntarApis, linhaDe, problemas, problemasDaTela, type Problema } from '../data/debug/saude';
 import { deVerdade } from '../data/debug/sistema';
 import { chaveDoPedido, pedidoConserto } from '../data/debug/texto';
 import type { Sistema } from '../data/debug/tipos';
@@ -99,7 +99,7 @@ function UmSistema({ s, entrar, semMais, voltar, ligando, ligar }: { s: Sistema;
   const pedirEntrada = useCallback(() => setWeb({ modo: 'entrar' }), []), fecharWeb = useCallback(() => { setWeb(null); semMais(); }, [semMais]);
   const entrou = useCallback(() => { fecharWeb(); doPlano(s.id, () => void comPalavra(s.id, (palavra) => void depoisDeEntrar(s.id, palavra))); }, [fecharWeb, s.id]);
   // o que continua depois do conserto (e, para olhar outra vez, o que espera a publicação e o que ninguém conferiu), e o que apareceu no lugar
-  const resta = (mais: string[] = []) => { const k = new Set([...(c.veredito?.ficaram ?? []), ...mais]); return problemas(telas, c.api).filter((x) => k.has(x.id)); }, olharResto = () => { const a = alvosDoConserto(resta(c.veredito?.deFora)); olhar([...new Set([...a.telas, ...prontas.telas])], [...new Set([...a.apis, ...prontas.apis])]); }, verUm = (k: string) => { const x = problemas(telas, c.api).find((y) => y.id === k); if (x) { if (x.soApi) verApi(x.api!); else ver(x.telas[0]); } };
+  const resta = (mais: string[] = []) => { const k = new Set([...(c.veredito?.ficaram ?? []), ...mais]); return problemas(telas, c.api).filter((x) => k.has(x.id)); }, olharResto = () => { const a = alvosDoConserto(resta(c.veredito?.deFora)); olhar([...new Set([...a.telas, ...prontas.telas])], [...new Set([...a.apis, ...prontas.apis])]); }, verUm = (k: string) => { const x = problemas(telas, c.api).find((y) => y.id === k); if (x) { if (x.soApi) verApi(chaveLinha(x.api!, true)); else ver(x.telas[0]); } };
   const daFoto = foto && telas.find((t) => t.chave === foto.chave);
   return (<>
     <div className="dg-corpo" ref={setCorpo} style={cob.esq || cob.dir ? { paddingLeft: cob.esq, paddingRight: cob.dir } : undefined} onKeyDown={(e) => { if (e.key === 'Escape' && (alvo || api)) { e.stopPropagation(); ver(veio); } }}>

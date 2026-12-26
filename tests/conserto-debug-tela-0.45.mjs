@@ -283,6 +283,11 @@ const CASOS = {
     await painel(p).getByRole('tab', { name: /^APIs/ }).click(); await painel(p).locator('.dg-li', { has: p.locator('code[title="GET /api/cupons"]') }).click(); await espera(300); await painel(p).getByRole('button', { name: 'Mandar consertar' }).click(); const f = jan(p, 'Nova tarefa'); await f.waitFor(); await f.getByRole('button', { name: 'Começar' }).click(); await f.waitFor({ state: 'detached' }); await espera(400);
     const antes = await visitas(p), chamou = (await x.chamadas('debug.apiChamar')).length; await junta(x.muda, ['/api/cupons']); await diz(p, 'O problema sumiu.', 25_000); igual(await visitas(p), antes, 'nenhuma tela foi aberta'); igual((await x.chamadas('debug.apiChamar')).slice(chamou).map(([u]) => new URL(u).pathname), ['/api/cupons'], 'só aquela chamada foi feita'); await x.foto('sumiu'); await x.fecha();
   },
+  /** O problema da chamada sumiu, e apareceu outro nela, que só a API vê: o "Ver" da faixa abre essa chamada. */
+  async outroNaApi() {
+    const N = 'GET /api/cupons', x = await comApi('outro-na-api', { base: 'http://localhost:3000', ambiente: 'maquina', entrada: 'telas' }), { p } = x; await abreApi(p, N); await mandar(p); await painel(p).getByRole('button', { name: 'Todas as telas' }).click().catch(() => undefined); await fechaApi(p).catch(() => undefined);
+    await x.muda((F) => { F.debug.naApi = { ms: 30, status: 404, tipo: 'application/json', corpo: '{}' }; }); await junta(x.muda, []); await diz(p, /[Aa]pareceu outro/, 40_000); ok(!(await painel(p).locator('.dg-volta').count()), 'antes, o painel mostra tudo'); await faixa(p).getByRole('button', { name: 'Ver', exact: true }).click(); await espera(500); const t = await texto(painel(p)); ok(await painel(p).locator('.dg-volta').count() === 1 && t.includes('/api/cupons') && /404/.test(t), 'o "Ver" abre a página da chamada', t.slice(0, 300)); await x.foto('ver'); await x.fecha();
+  },
   /** O trama foi fechado e aberto depois do pedido. A pessoa junta pela Frota, sem passar pelo Debug, e ele se lembra. */
   async lembra() {
     const x = await pedido('lembra'); await x.comeca(); const [resultado, tarefa] = await x.p.evaluate(() => [window.__f.debug.resultados.loja, window.__f.lista.at(-1)]); await x.fecha();
