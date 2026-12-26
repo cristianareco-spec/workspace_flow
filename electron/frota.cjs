@@ -871,7 +871,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     if (!v) return publica(t);
     esvaziar(id); v.parando = true;
     try { v.term.kill(); } catch { /* já fechou */ }
-    await Promise.race([v.fim, espera(6000)]);
+    await Promise.race([v.fim, espera(process.platform === 'win32' ? 12_000 : 6000)]); // num Windows antigo ainda se pergunta quem está ali
+    if (vivos.get(id) === v) v.parando = false; // não fechou: segue trabalhando, e o que ele ler conta como lido
     return publica(pegar(id));
   }
 

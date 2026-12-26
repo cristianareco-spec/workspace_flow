@@ -119,10 +119,11 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   const safeId = (id) => String(id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'terminal';
   const send = (...a) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send(...a); };
 
-  const flushLog = (id, s) => {
+  /** `ja`: o trama está fechando, e uma gravação que fica para depois não acontece. */
+  const flushLog = (id, s, ja) => {
     if (!s.logQ) return;
-    const chunk = s.logQ; s.logQ = '';
-    fs.mkdir(LOGS, { recursive: true }, () => fs.appendFile(path.join(LOGS, safeId(id) + '.log'), chunk, () => {}));
+    const chunk = s.logQ, f = path.join(LOGS, safeId(id) + '.log'); s.logQ = '';
+    if (ja) try { fs.mkdirSync(LOGS, { recursive: true }); fs.appendFileSync(f, chunk); } catch { /* disco cheio: fica sem o fim */ } else fs.mkdir(LOGS, { recursive: true }, () => fs.appendFile(f, chunk, () => {}));
   };
 
   ipcMain.handle('term:presets', (e) => {
@@ -279,7 +280,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); if (guarda) s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
     p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.timer); flushLog(key, s); send('term:exit', key, exitCode); aoSair(exitCode); });
     s.timer = setInterval(() => flushLog(key, s), 3000);
-    return { ...s.teclado, write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) fecharTerminal(p); } };
+    return { ...s.teclado, write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive && !saindo) fecharTerminal(p); } }; // ao sair, quem fecha é fecharTodos: uma pergunta só
   }
   /** A tarefa acabou: esquece o terminal e apaga o histórico dele. */
   function esquecer(id) {
@@ -313,11 +314,11 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   /** O trama vai fechar: todos de uma vez, os da pessoa e os dos agentes. A Frota chama antes, assim que acaba de gravar. */
   const fecharTodos = () => {
     if (saindo) return; saindo = true;
-    for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); }
+    for (const [k, s] of sessions) { flushLog(k, s, true); clearInterval(s.timer); clearInterval(s.vigia); }
     falta = encerrarTerminais([...sessions.values()].filter((s) => s.alive));
   };
   // "will-quit", e não "before-quit": ali a pessoa ainda pode escolher Voltar. Aqui as janelas já fecharam, e a espera não se vê
-  app.on('will-quit', (e) => { fecharTodos(); if (falta) { e.preventDefault(); void falta.then(() => { falta = null; app.quit(); }); } });
+  app.on('will-quit', (e) => { fecharTodos(); if (falta) { e.preventDefault(); void falta.catch(() => {}).then(() => { falta = null; for (const [k, s] of sessions) flushLog(k, s, true); app.quit(); }); } });
   return { abrir, esquecer, fecharEm, usando, fecharTodos };
 }
 

@@ -94,7 +94,7 @@ function criarPreparo({ plat = process.platform, casa, achar, rodar, abrir, esqu
     ultimo.set(id, `preparo-${id}-${++seq}`);
     const x = { acao, fim: Date.now() + (acao === 'atualizar' ? trava : desiste), daqui: m.get(id).versao, aoFim }; abertos.set(id, x);
     const acabou = (saiu) => {
-      if (abertos.get(id) !== x) return;
+      if (abertos.get(id) !== x) { if (x.parado) x.aoFim(); return; }
       clearInterval(x.timer); abertos.delete(id);
       if (acao === 'atualizar') {
         // só está em dia quem responde com a versão nova. O comando dizer que deu certo não basta
@@ -127,8 +127,9 @@ function criarPreparo({ plat = process.platform, casa, achar, rodar, abrir, esqu
   function parar(id) {
     const x = abertos.get(id), i = fila.indexOf(id); if (i >= 0) { fila.splice(i, 1); por(id, { fila: undefined }); }
     if (!x) { if (m.get(id)?.rodando) por(id, { rodando: undefined }); return; }
-    clearInterval(x.timer); abertos.delete(id); try { x.t.kill(); } catch { /* já fechou */ }
-    por(id, { rodando: undefined }); void conferir(id); x.aoFim();
+    // o próximo da fila só começa quando este fechar de verdade: duas instalações juntas brigam pelos mesmos arquivos
+    clearInterval(x.timer); abertos.delete(id); x.parado = true; setTimeout(x.aoFim, 12_000).unref?.(); try { x.t.kill(); } catch { x.aoFim(); }
+    por(id, { rodando: undefined }); void conferir(id);
   }
 
   /* ---------- versão nova ---------- */

@@ -6,6 +6,8 @@ const PROGRAMAS = {
   fala: FALA, quieto: "console.log('pronto'); setInterval(() => {}, 1000)", acaba: `process.stdout.write(${LINHA}.repeat(60)); setTimeout(() => process.exit(0), 250)`,
   filho: `const f = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(FALA)}], { stdio: 'inherit' }); require('node:fs').writeFileSync(process.env.FILHOS + '/' + f.pid, ''); setInterval(() => {}, 1000)`,
   mudo: "process.stdin.setRawMode(true); process.stdin.on('data', () => {})",
+  // um agente guarda a conversa e avisa os ganchos antes de sair; e há quem não atenda à ordem
+  demora: "process.on('SIGHUP', () => setTimeout(() => process.exit(0), 2500)); console.log('pronto'); setInterval(() => {}, 1000)", teimoso: "process.on('SIGHUP', () => {}); console.log('pronto'); setInterval(() => {}, 1000)",
   // todo agente lê o teclado letra por letra
   cru: "process.stdin.setRawMode(true); process.stdin.on('data', () => {}); console.log('pronto')",
   // o que a pessoa abre pelo terminal e fica em outra janela, como o bloco de notas: não é do terminal
