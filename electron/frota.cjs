@@ -37,7 +37,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Sem programas de fora, e sem abrir repositórios que estejam dentro da cópia (o .gitmodules dela pode mandar abrir). */
 const DIFF = ['--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty'];
 /** Mudam o disco: cortar no meio deixaria o projeto pela metade (e travado, no Windows). Não têm prazo. */
-const ESCREVE = new Set(['worktree', 'add', 'commit', 'commit-tree', 'merge', 'checkout', 'init', 'branch', 'read-tree']);
+const ESCREVE = new Set(['worktree', 'add', 'commit', 'commit-tree', 'merge', 'checkout', 'init', 'branch', 'read-tree', 'reset', 'fetch']);
 /** Dizem o que uma conferência roda: o package.json, os de dentro também, o Makefile e os parecidos. A lista é a mesma de `manda`, em conserto-regras.cjs. */
 const MANDAM = ['package.json', '.npmrc', '.yarnrc', '.yarnrc.yml', 'bunfig.toml', 'pnpm-workspace.yaml', '.pnpmfile.js', '.pnpmfile.cjs', '.pnpmfile.mjs', 'turbo.json', 'turbo.jsonc', 'nx.json', 'lerna.json', 'project.json', '[Mm]akefile', 'GNUmakefile', '*.mk', 'build.gradle*', 'settings.gradle*', 'gradlew*', 'pom.xml', 'Cargo.toml', 'pyproject.toml', 'tox.ini', 'setup.cfg', 'pytest.ini', 'tsconfig*.json'].map((f) => `:(glob)**/${f}`);
 /** No meio da vez: ainda não terminou, nem falhou, nem fechou. */
@@ -1101,7 +1101,9 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
   const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
-  return { conferencia: conserto.situacao, ligarConserto: conserto.ligar, conferir: conserto.conferir, consertar: conserto.consertar, conversa, liberados, tirarLiberado, tocou, copiaAberta, referenciaDe: (id) => referencia(pegar(id)), retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar: async (id) => { if (!vivos.has(id)) await travas.get(id)?.catch(() => {}); return parar(id); }, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
+  /** O Git da Frota e a fila dela, para quem também mexe no projeto (electron/novidades.cjs). */
+  const nucleo = { git, naVez, autor, ramoDe, noMeio, temCommit, conferirGit };
+  return { nucleo, conferencia: conserto.situacao, ligarConserto: conserto.ligar, conferir: conserto.conferir, consertar: conserto.consertar, conversa, liberados, tirarLiberado, tocou, copiaAberta, referenciaDe: (id) => referencia(pegar(id)), retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar: async (id) => { if (!vivos.has(id)) await travas.get(id)?.catch(() => {}); return parar(id); }, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
 }
 
 /** Liga a frota à janela do trama. */
@@ -1141,7 +1143,7 @@ function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando, p
   h('diff', (id, f) => frota.diff(String(id), String(f)));
   h('pasta', (id) => shell.openPath(frota.pastaDe(String(id))));
   app.on('will-quit', () => frota.fechar()); // só quando vai fechar mesmo: a pessoa ainda pode escolher Voltar
-  return { emAndamento: frota.emAndamento, usando: frota.usando, pasta: frota.copiaAberta, referenciaDe: frota.referenciaDe, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
+  return { nucleo: frota.nucleo, emAndamento: frota.emAndamento, usando: frota.usando, pasta: frota.copiaAberta, referenciaDe: frota.referenciaDe, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
 }
 
 module.exports = { criarFrota, setup };

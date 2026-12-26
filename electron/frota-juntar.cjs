@@ -57,33 +57,44 @@ async function desfazer(git, root, de, l, pastas) {
 
 const nomes = (f) => `${f.slice(0, 3).join(', ')}${f.length > 3 ? ' e outros' : ''}`;
 const lista = (saida, re) => (re.exec(saida)?.[1] ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
-/** O Git conferiu e não mexeu em nada: o motivo em palavras simples, ou '' se a falha foi outra. */
-function recusa(s) {
+/** O Git conferiu e não mexeu em nada: o motivo em palavras simples, ou '' se a falha foi outra. `verbo`: juntar ou atualizar. */
+function recusa(s, verbo = 'juntar') {
+  const ela = verbo === 'juntar' ? 'a junção' : 'a atualização';
   let f = lista(s, /local changes to the following files would be overwritten by merge:\n((?:[\t ]+.*\n?)+)/);
-  if (f.length) return `O projeto tem mudanças não gravadas em ${nomes(f)}. Grave essas mudanças antes de juntar.`;
+  if (f.length) return `O projeto tem mudanças não gravadas em ${nomes(f)}. Grave essas mudanças antes de ${verbo}.`;
   f = lista(s, /untracked working tree files would be (?:overwritten|removed) by merge:\n((?:[\t ]+.*\n?)+)/);
-  if (f.length) return `O projeto já tem ${nomes(f)}, fora do histórico, e a junção passaria por cima. Mude o nome ou guarde em outro lugar antes de juntar.`;
+  if (f.length) return `O projeto já tem ${nomes(f)}, fora do histórico, e ${ela} passaria por cima. Mude o nome ou guarde em outro lugar antes de ${verbo}.`;
   f = lista(s, /would lose untracked files in them:\n((?:[\t ]+.*\n?)+)/);
-  if (f.length) return `A pasta ${nomes(f)} do projeto tem arquivos fora do histórico, e a junção apagaria a pasta. Guarde em outro lugar antes de juntar.`;
+  if (f.length) return `A pasta ${nomes(f)} do projeto tem arquivos fora do histórico, e ${ela} apagaria a pasta. Guarde em outro lugar antes de ${verbo}.`;
   if (/index\.lock': File exists/.test(s)) return 'Outro programa está usando o Git deste projeto. Espere um pouco e tente de novo. Se não passar, feche os programas que usam esta pasta.';
-  if (/Not possible to fast-forward/.test(s)) return 'O projeto mudou bem na hora de juntar. Tente de novo.';
+  if (/Not possible to fast-forward/.test(s)) return `O projeto mudou bem na hora de ${verbo}. Tente de novo.`;
   return '';
 }
 
 /**
  * Junta `versao` ao ramo aberto em `root`. Devolve { commit, presos } ou { conflito }.
  * `presos`: arquivos que deviam sair, mas um programa aberto não deixou apagar.
+ * `reto`: se o projeto não tem nada de próprio, ele só anda até `versao`, sem criar uma junção. `troca`: o histórico de lá foi
+ * refeito e o projeto não tem nada de próprio (quem chama já provou): ele passa para `versao`, mesmo sem ser continuação.
  */
-async function avancar({ git, root, versao, titulo, autor = [] }) {
-  const cabeca = (await git(root, ['rev-parse', 'HEAD^{commit}'])).out.trim(), e = await encontro(git, root, cabeca, versao);
+async function avancar({ git, root, versao, titulo, autor = [], mensagem = `Juntar: ${titulo}`, reto = false, troca = false, verbo = 'juntar' }) {
+  const cabeca = (await git(root, ['rev-parse', 'HEAD^{commit}'])).out.trim();
+  if (troca || (reto && (await git(root, ['merge-base', '--is-ancestor', cabeca, versao], { aceita: [0, 1] })).cod === 0)) return andar({ git, root, cabeca, commit: versao, troca, verbo });
+  const e = await encontro(git, root, cabeca, versao);
   if (e.conflito) return e;
   const assina = (await git(root, ['config', '--type=bool', 'commit.gpgSign'], { aceita: [0, 1, 128] })).out.trim() === 'true' ? ['-S'] : [];
-  const commit = (await git(root, [...autor, 'commit-tree', e.arvore, '-p', cabeca, '-p', versao, ...assina, '-m', `Juntar: ${titulo}`])).out.trim();
+  const commit = (await git(root, [...autor, 'commit-tree', e.arvore, '-p', cabeca, '-p', versao, ...assina, '-m', mensagem])).out.trim();
+  return andar({ git, root, cabeca, commit, verbo });
+}
+/** Leva os arquivos do projeto de `cabeca` até `commit`. Se um programa segurar um arquivo no meio, tudo volta a ser o que era. */
+async function andar({ git, root, cabeca, commit, troca = false, verbo }) {
   const l = await mapa(git, root, cabeca, commit), pastas = new Set();
   for (const x of l) if (x.tipo === 'A') for (let p = path.posix.dirname(x.f); p !== '.' && !pastas.has(p) && !olhar(root, p)?.isDirectory(); p = path.posix.dirname(p)) pastas.add(p);
+  // nesta troca o Git passaria por cima do que ele ignora: aqui quem recusa é o trama
+  const porCima = troca ? l.filter((x) => x.tipo === 'A' && x.havia).map((x) => x.f) : []; if (porCima.length) throw new Error(recusa(`untracked working tree files would be overwritten by merge:\n${porCima.map((f) => `\t${f}\n`).join('')}`, verbo));
   for (let vez = 0; ; vez++) {
-    try { await git(root, ['merge', '--ff-only', '--no-overwrite-ignore', '--no-autostash', '--no-verify-signatures', commit]); break; } catch (err) {
-      const s = err.saida || '', motivo = recusa(s);
+    try { await git(root, troca ? ['reset', '--keep', commit] : ['merge', '--ff-only', '--no-overwrite-ignore', '--no-autostash', '--no-verify-signatures', commit]); break; } catch (err) {
+      const s = err.saida || '', motivo = recusa(s, verbo);
       if (vez < 3 && /index\.lock': File exists/.test(s)) { await new Promise((r) => setTimeout(r, 400)); continue; } // o editor da pessoa só estava olhando
       if (motivo) throw new Error(motivo); // o Git parou antes de tocar em qualquer arquivo: não há o que voltar
       const ficou = await desfazer(git, root, cabeca, l, pastas).catch(() => ['']);
