@@ -19,7 +19,7 @@ async function provaApagar(apaga, fs, { leitura = true, atalho = true } = {}) {
   for (const f of [path.join(D, 'solto.txt'), path.join(D, 'git/objetos/ab'), ...fora.map((x) => path.join(F, x))]) fs.writeFileSync(f, 'x');
   if (leitura) for (const f of [path.join(D, 'git/objetos/ab'), path.join(F, 'meu.txt')]) fs.chmodSync(f, 0o444);
   if (atalho) for (const [para, nome] of [[F, 'atalho'], [path.join(T, 'sumiu'), 'git/quebrado']]) fs.symlinkSync(para, path.join(D, nome), 'junction');
-  try { apaga(D); } catch (e) { diz.erro = `${e.code}: ${e.message}`.slice(0, 160); }
+  try { await apaga(D); } catch (e) { diz.erro = `${e.code}: ${e.message}`.slice(0, 160); }
   diz.saiu = !fs.existsSync(D); diz.fora = fora.filter((f) => fs.existsSync(path.join(F, f))).length; await fs.promises.rm(T, { recursive: true, force: true }); return diz;
 }
 const igual = (a, b, m) => { const [x, y] = [a, b].map((v) => JSON.stringify(v)); ok(x === y, `${m}: deu ${x}, queria ${y}`); };
@@ -56,7 +56,7 @@ if (typeof exe === 'string' && fs.existsSync(exe)) {
   for (const d of [T, DADOS]) fs.rmSync(d, { recursive: true, force: true });
   // apagar de uma vez, no Electron: o nosso, e o comum só para saber o que ele faz neste sistema
   const apagar = `const os = require('node:os'), path = require('node:path'), puro = require('original-fs'), D = require(${JSON.stringify(path.join(raiz, 'electron/disco.cjs'))}), tudo = { recursive: true, force: true }, prova = ${provaApagar};
-    (async () => { const diz = { nosso: await prova((p) => D.rmSync(p, tudo), puro) }; for (const [nome, o] of [['leitura', { atalho: false }], ['atalho', { leitura: false }]]) diz['comum ' + nome] = await prova((p) => puro.rmSync(p, tudo), puro, o); console.log('@@' + JSON.stringify(diz)); process.exit(0); })();`;
-  const a = spawnSync(exe, ['-e', apagar], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 60_000 }), viu = JSON.parse(/@@(.*)/.exec(a.stdout)?.[1] ?? 'null'); console.log('apagar de uma vez no Electron:', JSON.stringify(viu)); igual(viu?.nosso, { saiu: true, fora: 2 }, `no Electron, apagar a pasta de uma vez ${a.stderr.slice(0, 300)}`);
+    (async () => { const diz = { nosso: await prova((p) => D.rmSync(p, tudo), puro), 'sem pressa': await prova((p) => D.promises.rm(p, tudo), puro) }; for (const [nome, o] of [['leitura', { atalho: false }], ['atalho', { leitura: false }]]) diz['comum ' + nome] = await prova((p) => puro.rmSync(p, tudo), puro, o); console.log('@@' + JSON.stringify(diz)); process.exit(0); })();`;
+  const a = spawnSync(exe, ['-e', apagar], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 60_000 }), viu = JSON.parse(/@@(.*)/.exec(a.stdout)?.[1] ?? 'null'); console.log('apagar de uma vez no Electron:', JSON.stringify(viu)); for (const x of ['nosso', 'sem pressa']) igual(viu?.[x], { saiu: true, fora: 2 }, `no Electron, apagar a pasta inteira (${x}) ${a.stderr.slice(0, 300)}`);
 }
 console.log(JSON.stringify({ erros }, null, 1)); console.log(erros.length ? `disco: ${erros.length} de ${n} falharam` : `disco: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);
