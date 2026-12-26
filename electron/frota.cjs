@@ -15,8 +15,7 @@
  *   para o GitHub daqui.
  * - Ganchos do Git do projeto não rodam nos commits da frota: o agente pode ter mexido neles.
  */
-const fs = require('node:fs');
-const FS = (() => { try { return require('original-fs'); } catch { return fs; } })();
+const fs = require('./disco.cjs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
@@ -582,7 +581,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       conferirElo(t);
       const l = execFileSync('git', ['-c', `core.hooksPath=${VAZIO}`, '-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...MANDAM], { cwd: t.copia, encoding: 'utf8', timeout: 1500, windowsHide: true, maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], env: envGit() });
       const r = new Set(l.split('\0').filter(Boolean)), pastas = new Set(['']);
-      for (const f of [...r, `${t.prefixo ? `${t.prefixo.replace(/\\/g, '/')}/` : ''}x`]) for (let d = path.posix.dirname(f); d !== '.' && !pastas.has(d); d = path.posix.dirname(d)) pastas.add(d);
+      for (const f of [...r, path.posix.join((t.prefixo || '').replace(/\\/g, '/'), 'x')]) for (let d = path.posix.dirname(f); d !== '.' && !pastas.has(d); d = path.posix.dirname(d)) pastas.add(d);
       const nomes = (d) => { try { return fs.readdirSync(path.join(t.copia, d), { withFileTypes: true }).flatMap((e) => (e.name.toLowerCase() === '.cargo' ? nomes(path.posix.join(d, e.name)).map((x) => `${e.name}/${x}`) : e.isDirectory() ? [] : [e.name])); } catch { return []; } };
       if (r.size <= 600) for (const d of pastas) for (const x of nomes(d)) if (DE_NOME.has(x.toLowerCase())) r.add(d ? `${d}/${x}` : x);
       return [...r].sort();
@@ -913,7 +912,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       }
       largar(t.copia);
       for (let i = 0; ; i++) {
-        try { await FS.promises.rm(t.copia, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 }); break; } catch {
+        try { await fs.promises.rm(t.copia, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 }); break; } catch {
           if (i === 5) return { motivo: 'Está aberta em outro programa.', guardados: [] };
           await espera(500);
         }

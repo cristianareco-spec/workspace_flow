@@ -19,6 +19,13 @@ const salas = (m) => { const p = path.join(m.DATA, 'conferir'); return fs.exists
 const espera = async (fn, ms = 6000) => { const fim = Date.now() + ms * (WIN ? 3 : 1); while (Date.now() < fim) { if (await fn()) return true; await dorme(60); } return false; };
 
 const PARTES = {
+  /** O projeto aberto é uma pasta de dentro do repositório: o comando que a pessoa liberou roda na cópia sem parar, como na raiz. */
+  async subpasta() {
+    for (const sub of ['front', 'apps/web']) {
+      const root = projetoNovo(), dir = path.join(root, sub), m = motor(); fs.rmSync(path.join(root, 'package.json'), { force: true }); por(dir, { 'package.json': { name: 'loja', scripts: { test: 'node --test' } }, 'soma.js': SOMA, 'soma.test.js': TESTE }); por(root, { '.gitignore': 'node_modules\n' }); gravar(root, 'loja'); await m.f.ligarConserto(dir, true);
+      const id = await novo(m, dir, 'Um\nescrever menos.js 1;\ncomando npm test'); await m.ate(id, (x) => x.permissao || (parado(x) && x.turnos), 'rodou, ou parou para perguntar'); ok(!m.t(id).permissao, `${sub}: o agente parou para perguntar: ${JSON.stringify(m.t(id).permissao)}`); m.f.fechar();
+    }
+  },
   /** O caminho feliz: pergunta uma vez, confere sozinho, e nada escapa para o projeto nem para a cópia. */
   async passa() {
     const root = loja({ 'rastro.test.js': "const fs = require('node:fs'), test = require('node:test');\ntest('deixa rastro', () => { fs.writeFileSync('saida.txt', process.cwd()); fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/x', fs.existsSync('.env') ? 'vazou' : 'limpo'); });\n" }), m = motor();
@@ -134,6 +141,25 @@ const PARTES = {
     const grande = projetoNovo(); por(grande, { 'app/package.json': { scripts: { test: 'node --test' } }, 'app/soma.js': SOMA, 'app/soma.test.js': TESTE, 'package.json': '{}' }); gravar(grande, 'app'); const s = motor(); await s.f.ligarConserto(path.join(grande, 'app'), true);
     const e = await novo(s, path.join(grande, 'app'), `Um\n${ERRADA}\nescrever menos.js 1;\nguardar ${CERTA}`); t = await acabou(s, e, 'na pasta de dentro'); ok(t.confere.estado === 'passou' && t.confere.vez === 1 && texto(s.copia(e), 'app/.trama/recado-1.md').includes('soma dois números'), `roda na pasta certa: ${JSON.stringify(t.confere)}`);
     ok(!(await s.f.conferencia(grande)).passos.length, 'na pasta de cima não há o que rodar'); await falha(s.f.ligarConserto(grande, true), /não tem teste nem verificação/, 'ligar sem ter o que rodar'); s.f.fechar();
+  },
+  /** Duas etapas num comando só, com um teste antigo que já falhava na segunda. O agente quebra a primeira: a falha é dele, e volta para ele. */
+  async etapas() {
+    const confere = "const fs = require('fs'); let ruim = 0; for (const f of ['soma.js', 'frete.js']) if (/\\bvar\\b/.test(fs.readFileSync(f, 'utf8'))) { ruim++; console.log(process.cwd() + '/' + f + '\\n  1:1  error  Unexpected var, use let or const instead  no-var\\n'); } process.exit(ruim ? 1 : 0);\n";
+    const root = loja({ 'confere.js': confere, 'frete.js': 'module.exports = (p) => p * 2;\n', 'velho.test.js': "require('node:test')('velho que já falhava', () => { require('node:assert').equal(1, 2); });\n" }, { test: 'node confere.js && node --test' }), m = motor(); await m.f.ligarConserto(root, true);
+    const id = await novo(m, root, 'Um\nescrever frete.js var x = 2; module.exports = (p) => p * x;\nguardar escrever frete.js const x = 2; module.exports = (p) => p * x;'), t = await acabou(m, id, 'duas etapas');
+    ok(t.confere.vez === 1 && /Unexpected var/.test(texto(m.copia(id), '.trama/recado-1.md')), `a falha da primeira etapa voltou para o agente: ${JSON.stringify([t.confere.estado, t.confere.motivo, t.confere.vez])}`); ok(t.confere.estado === 'duvida' && /^(?:antes|env)$/.test(t.confere.motivo), `consertou, e sobrou só o que já falhava: ${JSON.stringify([t.confere.estado, t.confere.motivo])}`); m.f.fechar();
+  },
+  /** O agente mudou um teste de lugar, ou apagou um antes de qualquer falha. Com o Git de verdade: o que a pessoa fica sabendo. */
+  async lugar() {
+    const T1 = (r) => TESTE.replace("'./soma.js'", `'${r}soma.js'`).replace(/\n/g, '|'), casos = {
+      'para outra pasta': [`escrever conta/soma.test.js ${T1('../')}`, 'conta/soma.test.js', []], 'de .js para .cjs': [`escrever soma.test.cjs ${T1('./')}`, 'soma.test.cjs', []],
+      'para um nome que não roda': [`escrever soma.guardado.js ${T1('./')}`, 'soma.guardado.js', ['apagou:soma.test.js']], 'apagou antes da primeira falha': [`${ERRADA}\nescrever feito.txt 1\nguardar ${CERTA}`, 'feito.txt', ['apagou:velho.test.js']],
+    };
+    await Promise.all(Object.entries(casos).map(async ([nome, [faz, sinal, quer]]) => {
+      const root = loja({ 'outro.test.js': "require('node:test')('outro', () => {});\n", 'velho.test.js': "require('node:test')('velho', () => {});\n" }), m = motor(); await m.f.ligarConserto(root, true); const id = await novo(m, root, `Um\n${faz}\nesperar 3000`);
+      await espera(() => fs.existsSync(path.join(m.copia(id), sinal)), 15_000); fs.rmSync(path.join(m.copia(id), /antes/.test(nome) ? 'velho.test.js' : 'soma.test.js')); const t = await acabou(m, id, nome);
+      ok(t.confere.estado === 'passou' && JSON.stringify((t.confere.atalhos ?? []).map((a) => `${a.id}:${a.arquivo}`)) === JSON.stringify(quer), `${nome}: ${JSON.stringify([t.confere.estado, t.confere.atalhos])}`); m.sim = false; await m.f.juntar(id).catch(() => {}); const p = m.perguntas.at(-1).detalhe; ok(quer.length ? /^Atenção: o agente apagou \S+\. Olhe antes de juntar\./.test(p) : /^A conferência passou/.test(p), `${nome}, a pergunta de juntar: ${p}`); m.f.fechar();
+    }));
   },
   /** Instantes que se cruzam. */
   async cruzado() {

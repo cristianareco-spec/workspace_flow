@@ -13,7 +13,7 @@
  * vez. A fila, a memória e o disco não dependem do Electron (`criar`), e por isso têm teste próprio; a câmera de verdade é
  * `cameraDe`.
  */
-const fs = require('node:fs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto');
+const fs = require('./disco.cjs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto');
 const { noTamanho } = require('./janela-escondida.cjs');
 
 // A sessão das páginas do projeto: a mesma do Editor de telas (src/components/telas/Quadro.tsx) e das janelas da Frota.

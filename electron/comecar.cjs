@@ -5,7 +5,7 @@
 // - Só https e ssh. Endereço com senha dentro é recusado: ela ficaria escrita na pasta do projeto.
 // - O Git nunca fica esperando uma senha escondido: repositório fechado volta como "fechado", e a pessoa entra na conta.
 // - Cancelar ou falhar apaga só a pasta que este arquivo acabou de criar. Pasta que já existia nunca é tocada.
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const fsp = fs.promises;
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');

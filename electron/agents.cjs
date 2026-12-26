@@ -12,7 +12,7 @@
 //   Gemini não tem shell nem escrita de arquivos (excluídos nas configurações).
 // - Cabeçalhos dos servidores MCP extras (chaves) ficam no cofre criptografado do trama e só são
 //   gravados em arquivo de configuração durante a resposta, numa pasta do trama, e apagados depois.
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');

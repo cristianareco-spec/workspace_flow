@@ -11,7 +11,7 @@
 // - O comando inicial vem de uma lista fixa (atalhos); o resto é a pessoa digitando.
 // - O histórico de cada terminal fica só neste computador, na pasta de dados do trama
 //   (terminais/*.log), e o card tem o botão Apagar histórico.
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const { acharPrograma, encerrarTerminal, envComPath } = require('./caminhos.cjs');

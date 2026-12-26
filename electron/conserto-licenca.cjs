@@ -5,7 +5,7 @@
  * manda nos comandos muda (o "test" do package.json, o Makefile), o trama pergunta de novo, e diz o que mudou e quem mudou.
  * Só a pessoa responde: a pergunta é a protegida (electron/pergunta-segura.cjs).
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const R = require('./conserto-regras.cjs');
@@ -183,7 +183,7 @@ function criarLicencas({ ARQ, F, licenciar }) {
   const desligar = (raiz) => { const l = de(raiz); if (l) guardar({ ...l, ligado: false }); };
   /** O agente pode rodar este comando na cópia dele sem parar: o automático está ligado, a pessoa liberou o comando, e ele faz o mesmo que fazia. */
   function deixa(t, cmd) {
-    const l = de(F.raizDe(t)), p = l?.ligado && l.passos.find((x) => x.ligado && x.cmds.includes(cmd)); if (!p) return false;
+    const l = de(F.raizDe(t)), p = l?.ligado && l.passos.find((x) => x.ligado && (x.cmds.includes(cmd) || x.cmds.includes(R.inteiro(cmd)))); if (!p) return false;
     const textos = F.mandamDe(t, pedeLicenca); return !!textos && !!versaoEm(l, { digital: digitalDe(textos) })?.ids.includes(p.id);
   }
   /** Vai junto do pedido: o agente não precisa instalar nada só para testar. Vazio se o automático está desligado. */

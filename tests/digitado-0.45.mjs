@@ -64,10 +64,22 @@ const CASOS = [
   ['comando do programa e setas no menu', '', '/model', '\r', BAIXO, CIMA, CIMA, '\r'],
   ['depois do menu, um texto', 'sim', '/model', '\r', BAIXO, '\r', 'arrume o login'],
   ['um texto logo depois do comando', 'talvez', '/clear', '\r', 'arrume o login'],
+  ['compactar a conversa demora: o recado do trama espera', 'talvez', '/compact', '\r'],
+  ['compactar com um pedido junto', 'talvez', '/compact guarde os nomes', '\r'],
+  ['compactou, e o agente leu a mensagem seguinte', '', '/compact', '\r', 'LEU'],
+  ['compactar, e Esc: ela desistiu', '', '/compress', '\r', E],
+  ['compactar, e a pessoa mandou outra coisa', '', '/compact', '\r', 'siga', '\r'],
   ['resposta de uma tecla num pedido aberto', '', { onde: 'fora' }, '1'],
   ['setas e Enter num pedido aberto', '', { onde: 'fora' }, BAIXO, '\r'],
   ['responde ao pedido, e já escreve o próximo', 'sim', { onde: 'fora' }, '1', 'depois arrume o login', { onde: 'trabalha' }],
   ['responde a dois pedidos seguidos', '', { onde: 'fora', pedido: 'a' }, '1', { onde: 'fora', pedido: 'b' }, '1', { onde: 'campo' }],
+  ['um formulário de três perguntas, respondido só com números', '', { onde: 'fora', pedido: 'a' }, '1', '1', '1', { onde: 'trabalha' }],
+  ['o mesmo, e ele parou', '', { onde: 'fora', pedido: 'a' }, '2', '3', '1', { onde: 'campo' }],
+  ['o formulário, andando com Tab e com a seta', '', { onde: 'fora', pedido: 'a' }, '1', '\t', '2', DIREITA, '1', { onde: 'campo' }],
+  ['o formulário, e um texto de antes no campo', 'sim', 'arrume o login', { onde: 'fora', pedido: 'a' }, '1', '1', { onde: 'trabalha' }],
+  ['responde, e escreve o próximo letra por letra', 'sim', { onde: 'fora' }, '1', ...'nova tela', { onde: 'trabalha' }],
+  ['responde, e aceita uma sugestão', 'talvez', { onde: 'fora' }, '1', '\t', { onde: 'campo' }],
+  ['responde, e traz um texto antigo', 'talvez', { onde: 'fora' }, '1', CIMA, { onde: 'campo' }],
   ['responde a um pedido com setas, e já escreve o próximo', 'sim', { onde: 'fora' }, BAIXO, '\r', 'depois arrume o login', { onde: 'trabalha' }],
   ['texto num pedido aberto', 'talvez', { onde: 'fora' }, 'nao, faça de outro jeito'],
   ['texto num pedido aberto, enviado', '', { onde: 'fora' }, 'nao, faça de outro jeito', '\r'],
@@ -90,6 +102,10 @@ for (const limpa of [true, false]) for (const [nome, res, ...teclas] of CASOS) {
 
 // o trama só fecha um menu quando pode haver um
 { const d = criarDigitado({}); igual(d.noMenu(), false, 'no começo, nenhum menu'); d.tecla('/model'); d.tecla('\r'); igual(d.noMenu(), true, 'o do /model'); d.tecla(E); igual(d.noMenu(), false, 'Esc fecha'); d.tecla(E); d.tecla(E); igual(d.noMenu(), true, 'a lista de mensagens antigas'); d.enviou(); igual(d.noMenu(), false, 'e o recado do trama já fechou'); }
+
+// um Esc no meio de um /compact pararia a compactação: ele não é um menu
+for (const c of ['/compact', '/compact guarde os nomes', '/compress', '/summarize']) { const d = criarDigitado({}); d.tecla(c); d.tecla('\r'); igual([d.noMenu(), d.tem()], [false, 'talvez'], `${c} não abre um menu`); }
+{ const d = criarDigitado({}); d.tecla('/compactar'); d.tecla('\r'); igual(d.noMenu(), true, 'um nome parecido pode abrir'); }
 
 // "escreveu": só o que ela digitou desde o último Enter. O próprio recado do trama não conta
 { const d = criarDigitado({}); d.enviou(); igual(d.escreveu(), false, 'o recado do trama não é texto dela'); d.tecla('o'); igual(d.escreveu(), true, 'uma letra dela já conta'); d.tecla('\r'); igual(d.escreveu(), false, 'e o Enter dela zera'); }

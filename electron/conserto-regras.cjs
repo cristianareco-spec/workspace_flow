@@ -82,6 +82,8 @@ function mexeFora(texto, conhece = new Set()) {
 
 /* ---------- tudo o que um comando roda ---------- */
 const objeto = (x) => !!x && typeof x === 'object' && !Array.isArray(x), MAX_TEXTO = 8000;
+/** Ler um comando demora o quadrado do tamanho dele. Daqui para cima, um projeto feito para isso travaria a janela: o resto é "escuro". */
+const CABE_LER = 10 * MAX_TEXTO ** 2, peso = (texto) => Math.min(texto.length, MAX_TEXTO) ** 2;
 /** Com estes, um comando da raiz roda o de mesmo nome em cada pacote de dentro. */
 const NOS_PACOTES = /\b(?:turbo|nx|lerna|wsrun|rush|moon)\b|\b(?:npm|pnpm|yarn|bun)\b[^&|;\n]*(?:\s(?:--workspaces?|-ws|-w|-r|--recursive|--filter|-F|-C|--prefix|--cwd|--dir)(?![\w-])|\sworkspaces?\s)/;
 /** "cd server && npm test": o que roda é o de dentro da outra pasta. */
@@ -101,9 +103,9 @@ function pedeAntes(textos) {
  * [{ onde, nome, texto }]. `escuro` na lista: uma parte dele está onde o trama não lê.
  */
 function porDentro(scripts, nome, dentro, textos, semLer) {
-  const r = [], vistos = new Set(), antes = pedeAntes(textos), mk = makefileDe(textos);
+  const r = [], vistos = new Set(), antes = pedeAntes(textos), mk = makefileDe(textos); let lido = 0;
   const um = (s, n, onde) => {
-    const k = `${onde}\n${n}`; if (vistos.has(k) || !Object.hasOwn(s, n) || typeof s[n] !== 'string') return; if (vistos.size > 2000) { r.escuro = true; return; } vistos.add(k);
+    const k = `${onde}\n${n}`; if (vistos.has(k) || !Object.hasOwn(s, n) || typeof s[n] !== 'string') return; if (vistos.size > 2000 || (lido += peso(s[n])) > CABE_LER) { r.escuro = true; return; } vistos.add(k);
     const texto = s[n], nomes = Object.keys(s), partes = texto.slice(0, MAX_TEXTO).split(/[\s"'`;&|()]+/).map((x) => x.replace(/^(?:npm|pnpm|yarn|bun|node):/, '').replace(/^(?:t|tst)$/, 'test'));
     if (texto.length > MAX_TEXTO || naoLe(texto) || (semLer && DE_MONTE.test(texto))) r.escuro = true;
     um(s, `pre${n}`, onde); r.push({ onde, nome: n, texto });
@@ -123,11 +125,37 @@ function porDentro(scripts, nome, dentro, textos, semLer) {
   };
   um(scripts, nome, ''); return r;
 }
+/** Quem roda testes e para no primeiro que falha. */
+const PARA_NO_PRIMEIRO = /\s(?:--bail(?!=0)|--fail-?fast|-failfast|--exitfirst|--maxfail|--max-failures|--stop-on-failure)(?![\w-])|\b(?:pytest|playwright)\b[^&|;\n]*\s-x(?![\w-])|\bmocha\b[^&|;\n]*\s-b(?![\w-])/;
 /** O primeiro que falha esconde os outros: eles nem rodam. */
-const emFila = (l) => l.some((x) => /&&|;|\n|\b(?:run-s|npm-run-all)\b/.test(x.texto) || NOS_PACOTES.test(x.texto) || l.some((y) => y.onde === x.onde && y.nome === `pre${x.nome}`));
+const emFila = (l) => l.some((x) => /&&|;|\n|\b(?:run-s|npm-run-all)\b/.test(x.texto) || PARA_NO_PRIMEIRO.test(x.texto.slice(0, MAX_TEXTO)) || NOS_PACOTES.test(x.texto.slice(0, MAX_TEXTO)) || l.some((y) => y.onde === x.onde && y.nome === `pre${x.nome}`));
+/** O que vem na frente do programa: "CI=1", "npx", "cross-env X=1", "c8 --all". */
+const CASCA = /^(?:(?:[A-Za-z_]\w*=\S*|cross-env(?:-shell)?|npx|bunx|npm\s+exec|(?:pnpm|yarn|bun)\s+(?:exec|run|x)|pnpm|yarn|c8|nyc|time|env|dotenv|--?[\w-]*(?:=\S*)?)\s+)+/;
+/** Quem roda testes, e quem só olha ou monta o código: este nunca mostra um teste que falhou. */
+const TESTADOR = /^(?:(?:node|tsx)\s(?:.*\s)?--test|(?:vitest|jest|mocha|ava|tap|tape|uvu|jasmine|karma|wtr|qunit|pytest|cypress)|(?:playwright|bun|deno|react-scripts|ng|vue-cli-service|craco|go|cargo)\s+test)(?![\w-])/;
+const SO_OLHA = /^(?:tsc|vue-tsc|tsgo|svelte-check|eslint|oxlint|biome|prettier|stylelint|xo|standard|ruff|mypy|flake8|pyright|rollup|webpack|esbuild|tsup|swc|babel|(?:next|nuxt|ng)\s+(?:lint|build)|(?:vite|astro)\s+(?:build|check)|svelte-kit\s+sync)(?![\w-])/;
+/**
+ * "eslint . && vitest run": quando só o último da fila roda testes, e algum falhou, tudo o que vem antes tinha passado.
+ * 'certo' = os de antes só olham ou montam. 'testes' = o trama não conhece um deles. '' = não dá para ter certeza da ordem.
+ */
+function testesNoFim(scripts, nome) {
+  const fila = [], abertos = new Set();
+  const um = (n) => {
+    const texto = scripts[n]; if (typeof texto !== 'string' || abertos.has(n) || fila.length > 20 || texto.length > 500 || /\|\||[;|\n`]|\$\(|(?<!&)&(?!&)/.test(texto) || PARA_NO_PRIMEIRO.test(texto) || Object.hasOwn(scripts, `post${n}`)) return false;
+    abertos.add(n); if (Object.hasOwn(scripts, `pre${n}`) && !um(`pre${n}`)) return false;
+    for (const p of texto.split('&&').map((x) => x.trim())) {
+      const chama = /^(npm|pnpm|yarn|bun)\s+(?:(run|run-script)\s+)?(?:(?:-s|--silent)\s+)?([\w:.-]+)$/.exec(p), curto = chama && chama[1] === 'npm' && !chama[2]; // sem o "run", o npm só conhece "npm test"
+      if (chama && (!curto || chama[3] === 'test') && Object.hasOwn(scripts, chama[3])) { if (!um(chama[3])) return false; } else if (curto || chama?.[2] || NOS_PACOTES.test(p)) return false; else fila.push(p.replace(CASCA, ''));
+    }
+    abertos.delete(n); return true;
+  };
+  if (!um(nome) || fila.length < 2 || !TESTADOR.test(fila.pop()) || fila.some((x) => TESTADOR.test(x))) return '';
+  return fila.every((x) => SO_OLHA.test(x)) ? 'certo' : fila.some((x) => !SO_OLHA.test(x) && /test|spec|e2e/i.test(x)) ? '' : 'testes';
+}
 /** O que falta dizer de um passo depois de achar tudo o que ele roda. */
 function julgar(l, conhece = () => undefined, escuro = false) {
-  const texto = l.map((x) => x.texto).join('\n'), fora = ABERTO.test(texto) ? 'aberto' : l.some((x) => mexeFora(x.texto, conhece(x.onde))) ? 'fora' : escuro || l.escuro || l.some((x) => x.texto.length > MAX_TEXTO) ? 'escuro' : '';
+  const cabem = l.reduce((n, x) => n + peso(x.texto), 0) > CABE_LER ? [] : l.filter((x) => x.texto.length <= MAX_TEXTO);
+  const fora = ABERTO.test(cabem.map((x) => x.texto).join('\n')) ? 'aberto' : cabem.some((x) => mexeFora(x.texto, conhece(x.onde))) ? 'fora' : escuro || l.escuro || cabem.length < l.length ? 'escuro' : '';
   return { roda: l, ligado: !fora, ...(fora ? { fora } : {}), ...(emFila(l) ? { encadeado: true } : {}) };
 }
 const SEM_TESTE = /no test specified/i, SO_TIPOS = /svelte-check|vue-tsc|astro\s+check|\btsc\b/;
@@ -139,7 +167,8 @@ function doPacote(pacote, nomes, textos, dentro, semLer) {
   const passo = (nome, tipo) => {
     const solto = /^\s*(?:npx\s+)?ng\s+test\b/.test(scripts[nome]) && !/--(?:no-watch|watch=false)/.test(scripts[nome]);
     const cmd = (com === 'npm' && nome === 'test' ? 'npm test' : `${com} run ${nome}`) + (solto ? `${com === 'npm' ? ' --' : ''} --watch=false` : '');
-    return { id: `${tipo}:${nome}`, tipo, cmd, faz: scripts[nome].trim().slice(0, 300), ...julgar(porDentro(scripts, nome, dentro, textos, semLer), conhece) };
+    const visto = julgar(porDentro(scripts, nome, dentro, textos, semLer), conhece);
+    return { id: `${tipo}:${nome}`, tipo, cmd, faz: scripts[nome].trim().slice(0, 300), ...visto, ...(visto.encadeado ? { encadeado: testesNoFim(scripts, nome) || true } : {}) };
   };
   const vale = Object.keys(scripts).filter((x) => /^[\w:.-]{1,60}$/.test(x) && typeof scripts[x] === 'string' && scripts[x].trim() && !SEM_TESTE.test(scripts[x])), l = [];
   for (const [tipo, re] of TIPOS) {
@@ -180,6 +209,9 @@ function doMake(texto, alvo) {
   if (sempre.length) r.unshift({ onde: '', nome: 'make, ao abrir', texto: sempre.map((x) => x.trim()).join('\n') }); if (geral.length) r.push({ onde: '', nome: 'make, regras gerais', texto: geral.join('\n') });
   return { roda: r, escuro };
 }
+/** O que o trama põe a mais nestes comandos: ver todas as falhas de uma vez, e não usar a internet. O comando simples testa o mesmo. */
+const COM_MAIS = { 'cargo test': '--no-fail-fast', 'mvn test': '--fail-at-end', 'gradle test': '--offline --continue', './gradlew test': '--offline --continue' };
+const inteiro = (cmd) => (Object.hasOwn(COM_MAIS, cmd) ? `${cmd} ${COM_MAIS[cmd]}` : cmd);
 /**
  * Os comandos que conferem um projeto, na ordem em que rodam. `ligado`: roda sem a pessoa escolher. `fora`: por que não
  * roda sozinho ("aberto" nunca termina; "fora" parece publicar, instalar ou mexer em banco; "escuro" roda coisas que estão num
@@ -192,10 +224,10 @@ function acharPassos({ pacote, nomes, textos, dentro, semLer = false } = {}) {
   const py = String(t['pyproject.toml'] ?? ''), ini = `${t['setup.cfg'] ?? ''}\n${t['tox.ini'] ?? ''}`;
   if (tem(/^\.?ruff\.toml$/) || /^\[tool\.ruff/m.test(py)) por('lint', 'ruff check .');
   if (tem(/^(?:pytest\.ini|conftest\.py)$/) || /^\[tool\.pytest/m.test(py) || /^\[(?:tool:)?pytest\]/m.test(ini)) por('teste', 'pytest');
-  if (tem(/^Cargo\.toml$/)) por('teste', 'cargo test --no-fail-fast');
+  if (tem(/^Cargo\.toml$/)) por('teste', inteiro('cargo test'));
   if (tem(/^go\.mod$/)) { por('lint', 'go vet ./...'); por('teste', 'go test ./...'); }
-  if (tem(/^pom\.xml$/)) por('teste', 'mvn test --fail-at-end');
-  if (tem(/^build\.gradle(?:\.kts)?$/)) por('teste', tem(/^gradlew$/) ? './gradlew test --offline --continue' : 'gradle test --offline --continue');
+  if (tem(/^pom\.xml$/)) por('teste', inteiro('mvn test'));
+  if (tem(/^build\.gradle(?:\.kts)?$/)) por('teste', inteiro(tem(/^gradlew$/) ? './gradlew test' : 'gradle test'));
   if (tem(/\.(?:sln|slnx|csproj|fsproj)$/)) por('teste', 'dotnet test');
   if (tem(/^phpunit\.xml(?:\.dist)?$/)) por('teste', 'phpunit');
   if (tem(/^pubspec\.yaml$/) && /^\s*sdk:\s*flutter\s*$/m.test(String(t['pubspec.yaml'] ?? ''))) { por('lint', 'flutter analyze'); por('teste', 'flutter test'); }
@@ -338,6 +370,7 @@ const BAIXAR = /No cached version of ([\w.:@-]{1,160}) available for offline mod
 function ambienteDe(tudo, codigo) {
   if (codigo === 137) return { id: 'memoria', alvo: '' }; // o sistema fechou o programa
   const s = tudo.slice(-4000), p = /(?:^|\n)(?:\/bin\/|\/usr\/bin\/)?(?:ba|z|da|a)?sh: (?:line )?(?:\d+: )?([\w@./-]{1,80}): (?:command )?not found/.exec(s) ?? /command not found: ([\w@./-]{1,80})/.exec(s) ?? /(?:^|\n)'"?([^'"\n]{1,120})"?' (?:is not recognized as an internal|n.{1,3}o . reconhecido como um comando)/.exec(s) ?? /spawn ([\w@./-]{1,80}) ENOENT/.exec(s) ?? /python[\d.]*(?:\.exe)?: No module named ([\w.]{1,80})/i.exec(s) ?? /no YES option: \["((?:@[\w.-]+\/)?[\w.-]{1,80})/.exec(s) ?? /downloading package manifest ((?:@[\w.-]+\/)?[\w.-]{1,80})/.exec(s) ?? /npm error 404\s+'((?:@[\w.-]+\/)?[\w.-]{1,80})@[^']*' is not in this registry/.exec(s) ?? /npm error (?:network )?request to https?:\/\/[^\s/]+\/((?:@[\w.-]+(?:\/|%2f))?[\w.-]{1,80}) failed/i.exec(s);
+  const go = /(?:^|\n)go: (?:download go([\d.]+\w{0,8}) for |go\.mod requires go >= ([\d.]+\w{0,8}) )/.exec(s); if (go) return { id: 'programa', alvo: `Go ${go[1] ?? go[2]}` }; // o projeto pede um Go mais novo
   if (p && !/^@types(?:\/|%2f)/i.test(p[1])) return { id: 'programa', alvo: base(p[1]) }; if (codigo === 127 || codigo === 9009) return { id: 'programa', alvo: '' };
   const porta = /EADDRINUSE[^\n]{0,80}?:(\d{2,5})\b/.exec(s); if (porta || s.includes('EADDRINUSE')) return { id: 'porta', alvo: porta?.[1] ?? '' };
   if (/ENOSPC|No space left on device/i.test(s)) return { id: 'disco', alvo: '' };
@@ -367,8 +400,9 @@ function porLinhas(cheias) {
 /** Quando uma destas falha, o que viria depois dela nem aparece. */
 const ESCONDE = new Set(['abre', 'build', 'compila']);
 /**
- * Lê o que um comando mostrou ao falhar. `cortada`: a saída não coube inteira. `encadeado`: o comando roda vários em fila.
- * `cego` na resposta: pode haver outras falhas que não aparecem aqui, e "nada novo" não garante nada.
+ * Lê o que um comando mostrou ao falhar. `cortada`: a saída não coube inteira. `encadeado`: o comando roda vários em fila (o
+ * que se sabe da ordem está em testesNoFim). `cego` na resposta: pode haver outras falhas que não aparecem aqui, e "nada
+ * novo" não garante nada. `parou`: ele parou antes do fim, e outras falhas podiam estar escondidas.
  */
 function lerFalha(saida, { codigo = 1, pastas = [], cortada = false, encadeado = false } = {}) {
   const s = limpar(saida, pastas), ls = s.split('\n').map(linha).filter((l) => !GERENTE.test(l)), todos = achados(ls), por = new Map(), contados = new Set(), n = {};
@@ -380,14 +414,15 @@ function lerFalha(saida, { codigo = 1, pastas = [], cortada = false, encadeado =
   const sem = codigo !== 127 && codigo !== 137 && BAIXAR.exec(s); if (sem && itens.every((x) => SO_BAIXAR.test(x.texto))) itens = [];
   const ambiente = itens.length && codigo !== 127 && codigo !== 137 ? undefined : sem ? { id: 'instalar', alvo: sem.slice(1).find(Boolean) ?? '' } : ambienteDe(s, codigo), conhece = itens.length > 0;
   if (!conhece) { itens = ambiente ? [] : porLinhas(ls.filter((l) => l.trim())); resumo = 'O comando falhou'; }
-  const parou = encadeado || todos.some((x) => ESCONDE.has(x.classe) || x.onde === 'só o arquivo' || (x.classe === 'tipo' && x.chave.split('|')[2] === 'next')), cego = parou || !conhece || cortada || !!sem || String(saida ?? '').length > MAX_LER;
+  const esconde = todos.some((x) => ESCONDE.has(x.classe) || x.onde === 'só o arquivo' || (x.classe === 'tipo' && x.chave.split('|')[2] === 'next')), chegou = !esconde && todos.length && todos.every((x) => x.classe === 'teste') ? encadeado : false; // rodou os testes, que são o fim da fila
+  const parou = esconde || (encadeado && chegou !== 'certo' && (chegou === 'testes' ? chegou : true)), cego = !!parou || !conhece || cortada || !!sem || String(saida ?? '').length > MAX_LER;
   return { resumo, itens, pacotes: pacotesDe(s), modulos: modulosDe(s), cego, ...(parou ? { parou } : {}), ...(ambiente ? { ambiente } : {}), fim: oFim(s) };
 }
 
 /* ---------- o que é novo, e o que fazer ---------- */
 const numero = (chave) => crypto.createHash('sha1').update(chave).digest('base64').slice(0, 12);
 /** O que se guarda da versão de antes: só o número de cada falha e quantas vezes ela aparece. O texto do projeto não fica no disco. */
-const resumir = (lida) => (lida.itens.length > 20_000 ? { semResposta: true } : { cego: lida.cego, ...(lida.parou ? { parou: true } : {}), itens: lida.itens.map((x) => [numero(x.chave), x.vezes ?? 1]) });
+const resumir = (lida) => (lida.itens.length > 20_000 ? { semResposta: true } : { cego: lida.cego, ...(lida.parou ? { parou: lida.parou } : {}), itens: lida.itens.map((x) => [numero(x.chave), x.vezes ?? 1]) });
 /**
  * `antes`: a mesma conferência sem o trabalho do agente. null = passava, e { semResposta } = não deu para saber. O que já
  * falhava não é culpa dele. `duvida` na resposta: nada novo apareceu, mas o trama não garante que nada quebrou.
@@ -396,8 +431,8 @@ function comparar(agora, antes) {
   if (antes?.semResposta) return { novos: [], velhos: [], duvida: 'semResposta' };
   const ja = new Map((antes?.itens ?? []).map((x) => (Array.isArray(x) ? x : [numero(x.chave), x.vezes ?? 1]))), novos = [], velhos = [];
   for (const x of agora.itens) ((x.vezes ?? 1) <= (ja.get(numero(x.chave)) ?? 0) ? velhos : novos).push(x);
-  // lá ele parou antes de chegar aqui: o que aparece agora podia estar escondido, e ninguém sabe de quem é
-  if (antes?.parou && novos.length && !agora.itens.some((x) => ja.has(numero(x.chave)))) return { novos: [], velhos: [], duvida: 'semResposta' };
+  // lá ele parou antes de chegar aqui: o que aparece agora podia estar escondido, e ninguém sabe de quem é. A não ser que lá os testes, que vêm por último, tenham rodado, e agora ele nem chegue neles
+  if (antes?.parou && novos.length && !agora.itens.some((x) => ja.has(numero(x.chave))) && !(antes.parou === 'testes' && novos.every((x) => /^(?:lint|tipo|build)\|/.test(x.chave)))) return { novos: [], velhos: [], duvida: 'semResposta' };
   const semTotal = (l) => (l.some((x) => !x.total) ? l.filter((x) => !x.total) : l); // o total só fala quando mais nada fala
   return { novos: semTotal(novos), velhos: semTotal(velhos), ...(!novos.length && velhos.length && agora.cego ? { duvida: 'antes' } : {}) };
 }
@@ -460,15 +495,29 @@ const DE_REGRA = /(?:^|\/)(?:\.eslintrc[\w.]*|\.eslintignore|\.oxlintrc\.jsonc?|
 const CALA = /(?:eslint|oxlint|stylelint)-disable|biome-ignore|prettier-ignore|@ts-(?:ignore|nocheck|expect-error)|\bas any\b|\b(?:it|test|describe|suite)\.(?:skip|only|todo|fixme)\b|\bx(?:it|test|describe)\s*\(|pytest\.(?:mark\.)?(?:skip|xfail)|#\s*(?:noqa|type:\s*ignore|pylint:\s*disable|pragma:\s*no cover)|\bt\.Skip(?:Now)?\(|#\[ignore\]|#\[allow\(|@(?:Disabled|Ignore)\b|\/\/\s*nolint/;
 /** Só o que faz um teste não rodar. */
 const PULA = /\b(?:it|test|describe|suite)\.(?:skip|only|todo|fixme)\b|\bx(?:it|test|describe)\s*\(|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip(?:Now)?\(|#\[ignore\]|@(?:Disabled|Ignore)\b/;
-/** O agente pode "consertar" mudando o teste, afrouxando a regra ou mandando ela calar. Passa, e a pessoa precisa saber. `arquivos`: o que mudou desde a primeira falha. */
+/** Um documento guardado entre os testes, ou o plano do que construir (specs/), não é um teste. O que um teste usa para comparar é. */
+const DOCUMENTO = /(?:^|\/)(?:readme|leia-?me|changelog)(?:\.\w+)?$|(?:^|\/)specs?\/(?!(?:.*\/)?(?:__)?(?:fixtures?|golden|snapshots?)(?:__)?\/).*\.(?:mdx?|rst|adoc|txt)$/i;
+const ehTeste = (f) => DE_TESTE.test(f) && !DOCUMENTO.test(f), ehRegra = (f) => DE_REGRA.test(f) || manda(f);
+/** O teste que deixou de existir: apagado, ou com um nome que ninguém roda. Só mudar de nome ou de pasta não é isso. */
+const testeQueSaiu = ({ estado, arquivo, era }) => (estado === 'D' && ehTeste(arquivo) ? arquivo : estado === 'R' && ehTeste(era) && !ehTeste(arquivo) ? era : '');
+/** Cada linha que entrou, com o arquivo dela. */
+function entraram(diff, f) { let onde = ''; for (const l of diff.slice(0, 2_000_000).split('\n')) if (l.startsWith('+++ ')) onde = l.slice(4).trim().replace(/^b\//, ''); else if (l[0] === '+') f(onde, l.slice(1, 600)); }
+/**
+ * O agente pode "consertar" mudando o teste, afrouxando a regra ou mandando ela calar. Passa, e a pessoa precisa saber.
+ * `arquivos`: o que mudou desde a primeira falha, { estado: A, M, D ou R, arquivo, e no R o nome de antes (`era`) e se o
+ * conteúdo é o mesmo (`igual`) }. `deInicio`: tudo o que o trabalho dele mudou, até antes de qualquer falha.
+ */
 function atalhos({ arquivos = [], diff = '', deInicio = false }) {
+  const r = arquivos.flatMap((x) => { const arquivo = testeQueSaiu(x); return arquivo ? [{ id: 'apagou', arquivo }] : []; }), ficou = arquivos.filter((x) => x.estado !== 'A' && !testeQueSaiu(x));
   if (deInicio) { // antes de qualquer falha, mudar um teste pode ser o próprio pedido. Apagar ou calar, a pessoa precisa saber
-    const r = arquivos.filter((x) => x.estado === 'D' && DE_TESTE.test(x.arquivo)).map((x) => ({ id: 'apagou', arquivo: x.arquivo })), velhos = new Set(arquivos.filter((x) => x.estado === 'M' && DE_TESTE.test(x.arquivo)).map((x) => x.arquivo));
-    let onde = ''; for (const l of diff.slice(0, 2_000_000).split('\n')) if (l.startsWith('+++ ')) onde = l.slice(4).trim().replace(/^b\//, ''); else if (l[0] === '+' && velhos.has(onde) && PULA.test(l.slice(1, 600))) { velhos.delete(onde); r.push({ id: 'teste', arquivo: onde }); }
+    const velhos = new Set(ficou.filter((x) => ehTeste(x.era ?? x.arquivo) && x.estado !== 'D').map((x) => x.arquivo));
+    entraram(diff, (onde, l) => { if (velhos.has(onde) && PULA.test(l)) { velhos.delete(onde); r.push({ id: 'teste', arquivo: onde }); } });
     return r.slice(0, 20);
   }
-  const r = arquivos.filter((x) => x.estado !== 'A').flatMap(({ estado, arquivo }) => (DE_TESTE.test(arquivo) ? [{ id: estado === 'D' ? 'apagou' : 'teste', arquivo }] : DE_REGRA.test(arquivo) || manda(arquivo) ? [{ id: 'regra', arquivo }] : []));
-  let onde = ''; for (const l of diff.slice(0, 2_000_000).split('\n')) if (l.startsWith('+++ ')) onde = l.slice(4).trim().replace(/^b\//, ''); else if (l[0] === '+' && CALA.test(l.slice(1, 600)) && !r.some((x) => x.arquivo === onde)) r.push({ id: 'calou', arquivo: onde });
+  for (const { arquivo, era = arquivo, igual } of ficou) {
+    if (ehTeste(era)) { if (!igual) r.push({ id: 'teste', arquivo }); } else if (ehRegra(era) && !(igual && ehRegra(arquivo))) r.push({ id: 'regra', arquivo: ehRegra(arquivo) ? arquivo : era });
+  }
+  entraram(diff, (onde, l) => { if (CALA.test(l) && !r.some((x) => x.arquivo === onde)) r.push({ id: 'calou', arquivo: onde }); });
   return r.slice(0, 20);
 }
 
@@ -484,4 +533,4 @@ function oQueManda(arquivo, texto) {
   try { const o = JSON.parse(texto); if (!objeto(o)) return texto; for (const k of NAO_MANDA) delete o[k]; return JSON.stringify(o); } catch { return texto; }
 }
 
-module.exports = { acharPassos, mexeFora, limpar, lerFalha, resumir, comparar, assinatura, perguntou, decidir, recado, FALTA_BAIXAR, atalhos, manda, oQueManda };
+module.exports = { acharPassos, inteiro, mexeFora, limpar, lerFalha, resumir, comparar, assinatura, perguntou, decidir, recado, FALTA_BAIXAR, atalhos, manda, oQueManda };

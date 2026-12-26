@@ -134,7 +134,7 @@ function resultado(t: Conferida, agente: string): DizConferencia {
   switch (c.estado) {
     case 'duvida': return d('atencao', 'alert', 'Não deu para saber se algo quebrou', `${duvida(c.motivo)}${a ? ` ${mexeu}` : ''}`);
     case 'antes': return a ? d('atencao', 'alert', `Nada novo falhou, mas ${mas}`, `${VELHA}. ${mexeu}`) : d('ok', 'check', 'Nada novo falhou', `${VELHA}.${c.instavel ? ` ${UMA_VEZ}.` : ''}`);
-    case 'passou': return a ? d('atencao', 'alert', `Passou, mas ${mas}`, `Para passar, o ${quem} mexeu no que confere o trabalho.${c.instavel ? ' Um teste também falha às vezes.' : ''}`)
+    case 'passou': return a ? d('atencao', 'alert', `Passou, mas ${mas}`, `${mexeu}${c.instavel ? ' Um teste também falha às vezes.' : ''}`)
       : c.instavel ? d('atencao', 'alert', 'Passou, mas falha às vezes', INSTAVEL)
       : d('ok', 'check', 'A conferência passou', c.vez ? `O ${quem} consertou o que falhava, e agora nada falha.` : 'O trama rodou tudo com este trabalho, e nada falhou.');
     default: return d('erro', 'alert', 'A conferência falhou', t.juntada ? 'O trabalho entrou no projeto com esta falha.' : porQueParou(t, agente));

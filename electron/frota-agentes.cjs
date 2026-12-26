@@ -9,7 +9,7 @@
 //
 // A regra é uma só: edita livre na cópia; só olhar passa direto; comando, ferramenta de fora, pasta que muda o que o
 // agente pode fazer e tudo o que fica fora da cópia esperam a pessoa no quadro.
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const R = require('./frota-regras.cjs');

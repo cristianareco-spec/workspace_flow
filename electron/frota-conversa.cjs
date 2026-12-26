@@ -10,7 +10,7 @@
  *   { em, de: 'agente', quem, texto, tarde: true }   a resposta que chegou depois do fim da vez
  *   { em, de: 'trama', oque: 'passou', quem }
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 
 const MAX_FALA = 12_000, MAX_LER = 3 * 1024 * 1024, MAX_FALAS = 300;

@@ -13,7 +13,7 @@
  * As regras puras ficam em conserto-regras.cjs, e a pasta onde os comandos rodam, em conserto-sala.cjs. Aqui ficam só
  * fatos: a tela escreve as frases (src/data/conserto.ts).
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const R = require('./conserto-regras.cjs');
@@ -263,7 +263,7 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
     const certeza = x.repetiu || com.every((f) => f.duas || !TESTA.test(f.p.tipo)); // já rodou duas vezes, ou é um comando que não falha só às vezes
     const d = R.decidir({ novos, velhos, ambiente: fora, duvida, vez: v.vez ?? 0, de: DE, ultima: v.ultima, mudou, repetiu: certeza, iguais: v.iguais ?? 0, sozinho: ligado && F.aberta(id) && serve(t), perguntou: R.perguntou(t.resposta) });
     if (/^(?:passou|antes|duvida)$/.test(d.faz)) {
-      const atalhos = await atalhosDe(t, v.primeira ?? foto.base, foto.arvore, foto.base, !v.primeira); segue(x);
+      const atalhos = await atalhosDe(t, foto.base, foto.arvore, v.primeira); segue(x);
       const instavel = x.instavel || ((v.vez ?? 0) > 0 && !mudou && d.faz !== 'duvida'), motivo = d.motivo ? { motivo: d.motivo } : {};
       // passou sem atalho: o que ele mudar daqui em diante é pedido novo. Com atalho, o aviso fica até o arquivo voltar a ser o do projeto
       acabar(x, { estado: d.faz, ...motivo, ...(atalhos.length ? { atalhos } : {}), ...(instavel ? { instavel: true } : {}), ...env }, { oque: { passou: 'conferiu', antes: 'antes', duvida: 'duvida' }[d.faz], ...(instavel ? { motivo: 'instavel' } : motivo), texto: '' }, atalhos.length || d.faz === 'duvida' ? {} : { primeira: undefined }); return;
@@ -293,17 +293,24 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
     }
   }
   /**
-   * Entre a primeira falha e agora, ele mexeu nos testes do projeto, na regra, ou mandou a regra calar? Não conta o teste que
-   * ele mesmo criou, nem o que voltou a ser como no projeto: isso não entra nele.
+   * O que ele fez com o que confere o trabalho: apagou um teste do projeto (a qualquer hora), ou, depois da primeira falha,
+   * mudou um teste, mudou a regra ou mandou ela calar. Não conta o teste que ele mesmo criou, nem o que voltou a ser como no
+   * projeto: isso não entra nele. `de`: a versão da primeira falha, se houve uma.
    */
-  async function atalhosDe(t, de, para, base, deInicio = false) {
-    if (de === para) return [];
-    const DIFF = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames'];
-    const entre = async (a, b) => { const l = (await F.git(t.root, [...DIFF, '--name-status', '-z', a, b])).out.split('\0'), r = new Map(); for (let i = 0; i + 1 < l.length; i += 2) r.set(l[i + 1], l[i]); return r; };
-    // a foto da primeira falha pode já ter saído do Git: aí conta tudo o que é dele
-    const dele = await entre(base, para), desde = await entre(de, para).catch(() => dele), arquivos = [...desde].filter(([f]) => dele.has(f)).map(([arquivo, estado]) => ({ arquivo, estado }));
-    let diff = ''; try { diff = arquivos.length ? (await F.git(t.root, [...DIFF, '-U0', de, para])).out : ''; } catch { /* grande demais para ler inteiro: valem os nomes */ }
-    return R.atalhos({ arquivos, diff, deInicio }).filter((a) => dele.has(a.arquivo) && (!/^(?:teste|apagou)$/.test(a.id) || dele.get(a.arquivo) !== 'A'));
+  async function atalhosDe(t, base, para, de) {
+    if (base === para) return [];
+    const DIFF = ['diff', '--no-ext-diff', '--no-textconv', '-M', '-l400']; // -M: o que só mudou de nome não aparece como apagado
+    const entre = async (a, b) => {
+      const l = (await F.git(t.root, [...DIFF, '--name-status', '-z', a, b])).out.split('\0'), r = [];
+      for (let i = 0; i + 1 < l.length;) if (l[i][0] === 'R') { r.push({ estado: 'R', arquivo: l[i + 2], era: l[i + 1], igual: l[i] === 'R100' }); i += 3; } else { r.push({ estado: l[i][0], arquivo: l[i + 1] }); i += 2; }
+      return r;
+    };
+    const linhas = async (a, b) => { try { return (await F.git(t.root, [...DIFF, '-U0', a, b])).out; } catch { return ''; } }; // grande demais para ler inteiro: valem os nomes
+    const dele = await entre(base, para), nomes = new Set(dele.flatMap((x) => [x.arquivo, x.era])), criou = new Set(dele.filter((x) => x.estado === 'A').map((x) => x.arquivo));
+    const desde = de && de !== para ? await entre(de, para).catch(() => dele) : []; // a foto da primeira falha pode já ter saído do Git: aí conta tudo o que é dele
+    const depois = R.atalhos({ arquivos: desde, diff: desde.length ? await linhas(de, para) : '' }).filter((a) => nomes.has(a.arquivo) && (!/^(?:teste|apagou)$/.test(a.id) || !criou.has(a.arquivo)));
+    const inicio = R.atalhos({ arquivos: dele, diff: dele.length ? await linhas(base, para) : '', deInicio: true });
+    return [...depois, ...inicio.filter((a) => !depois.some((b) => b.arquivo === a.arquivo))].slice(0, 20);
   }
 
   /* ---------- o que a pessoa pede ---------- */
@@ -351,7 +358,8 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
     const como = c.estado === 'passou' ? `A conferência passou: ${lista(passos)}.${c.instavel ? ' Um teste falhou uma vez e passou na outra, sem ninguém mudar nada.' : ''}`
       : c.estado === 'antes' ? `Conferência: nada novo falhou. O que falha em ${de('antes')} também falha sem este trabalho.`
       : `Conferência: não deu para saber se algo quebrou. ${c.motivo === 'semResposta' ? `Falhou ${de('duvida')}, e o trama não conseguiu ver se já falhava antes.` : c.motivo === 'env' ? `O que falha em ${de('duvida', 'antes')} também falha sem este trabalho. Pode ser a falta do seu .env, que não vai para a conferência.` : `O que falha em ${de('duvida', 'antes')} também falha sem este trabalho, e pode esconder outra falha.`}`;
-    if (c.atalhos?.length) return { texto: `Atenção: para isso, o agente mexeu em ${[...new Set(c.atalhos.map((a) => a.arquivo))].slice(0, 4).join(', ')}. Veja se o teste ainda testa o certo. ${como}`, ruim: true, vale: true };
+    const fez = (verbo, l) => { const n = [...new Set((c.atalhos ?? []).filter(l).map((a) => a.arquivo))]; return n.length ? [`${verbo} ${n.slice(0, 4).join(', ')}${n.length > 4 ? ` e mais ${n.length - 4}` : ''}`] : []; }, mexeu = [...fez('apagou', (a) => a.id === 'apagou'), ...fez('mexeu em', (a) => a.id !== 'apagou')].join(', e ');
+    if (mexeu) return { texto: `Atenção: o agente ${mexeu}. Olhe antes de juntar. ${como}`, ruim: true, vale: true };
     return { texto: como, ruim: false, vale: true };
   }
 

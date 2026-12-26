@@ -5,7 +5,7 @@
  * projeto que trave ou encha a memória não leva o app junto. Só leitura: o .env de verdade nunca é aberto, atalho para fora
  * da pasta não é seguido, e o código do projeto nunca é executado.
  */
-const fsp = require('node:fs').promises, path = require('node:path');
+const fsp = require('../disco.cjs').promises, path = require('node:path');
 const { execFile } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { analisarAosPoucos, comparar } = require('../sistema.cjs');

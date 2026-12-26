@@ -1,6 +1,6 @@
 // Descobre o comando certo para rodar um projeto e ver a interface (botão Rodar).
 // Só lê arquivos de configuração da pasta; não executa nada.
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 const { acharPrograma } = require('./caminhos.cjs');
 

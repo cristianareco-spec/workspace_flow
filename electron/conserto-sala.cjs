@@ -8,8 +8,7 @@
  * Ela separa os trabalhos, mas não é um cofre: os comandos rodam com a conta da pessoa neste computador. Por isso eles
  * só rodam com a licença dela (electron/conserto.cjs).
  */
-// dentro do Electron, o fs comum trata um arquivo .asar como pasta: não copia nem apaga
-const fs = (() => { try { return require('original-fs'); } catch { return require('node:fs'); } })();
+const fs = require('./disco.cjs');
 const fsp = fs.promises;
 const os = require('node:os');
 const path = require('node:path');
@@ -28,7 +27,7 @@ const DO_COMPUTADOR = new Set('npm npx pnpm pnpx yarn bun bunx node deno corepac
 const DE_ROBO = /^(?:AI_AGENT|AGENT|CLAUDECODE|CLAUDE_CODE(?:_.+)?|CURSOR_(?:AGENT|TRACE_ID)|GEMINI_CLI|CODEX_.+|OPENCODE(?:_.+)?|AUGMENT_AGENT|GOOSE_TERMINAL|PI_CODING_AGENT|ANTIGRAVITY_AGENT|REPL_ID)$/i;
 /** Nada se baixa nem se instala sozinho durante uma conferência, e nada fica de plantão depois dela. O resultado dos testes também não vai para a nuvem de ninguém. */
 const SEM_SURPRESA = {
-  npm_config_yes: 'false', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false', BUN_CONFIG_REGISTRY: 'http://127.0.0.1:9', UV_NO_SYNC: '1', UV_OFFLINE: '1', CARGO_NET_OFFLINE: 'true', GOPROXY: 'off', GOTOOLCHAIN: 'local', npm_config_manage_package_manager_versions: 'false', COREPACK_ENABLE_NETWORK: '0', MAVEN_ARGS: '-o',
+  npm_config_yes: 'false', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false', BUN_CONFIG_REGISTRY: 'http://127.0.0.1:9', UV_NO_SYNC: '1', UV_OFFLINE: '1', CARGO_NET_OFFLINE: 'true', GOPROXY: 'off', npm_config_manage_package_manager_versions: 'false', COREPACK_ENABLE_NETWORK: '0', MAVEN_ARGS: '-o',
   // uma ferramenta que instala por conta própria (o "next build", quando falta o TypeScript) chama o gerente por dentro
   npm_config_offline: 'true', pnpm_config_offline: 'true', YARN_REGISTRY: 'http://127.0.0.1:9', YARN_ENABLE_NETWORK: 'false',
   TURBO_DAEMON: 'false', NX_DAEMON: 'false', NX_NO_CLOUD: 'true', MSBUILDDISABLENODEREUSE: '1', UseSharedCompilation: 'false',
@@ -82,7 +81,8 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
   async function criar(root) {
     const dir = casaDe(root), g = gitDe(dir); await apagar(root); fs.mkdirSync(dir, { recursive: true });
     const sha256 = (await git(root, ['rev-parse', '--show-object-format'], { aceita: [0, 128, 129] })).out.trim() === 'sha256';
-    await git(dir, ['-c', 'init.defaultRefFormat=files', `--git-dir=${g}`, `--work-tree=${dir}`, 'init', '-q', '--template=', `--object-format=${sha256 ? 'sha256' : 'sha1'}`]);
+    const nasce = (...mais) => git(dir, [`--git-dir=${g}`, `--work-tree=${dir}`, 'init', '-q', '--template=', `--object-format=${sha256 ? 'sha256' : 'sha1'}`, ...mais]);
+    await nasce('--ref-format=files').catch(() => nasce()); // os ramos em arquivos, seja qual for o padrão deste computador. O Git de antes do 2.45 só sabe assim, e não conhece a opção
     const config = fs.readFileSync(path.join(g, 'config'), 'utf8').split('\n').filter((l) => !/^\s*worktree\s*=/i.test(l)).join('\n');
     const s = { dir, root, git: g, ficha: { v: FICHA, root, config, libs: {}, outras: {}, bases: [] } }; gravar(s); return s;
   }
@@ -126,10 +126,24 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
   const casas = (s, ...mais) => [...new Set([...mais, s.copia, s.root].filter(Boolean).flatMap((c) => [c, real(c)]))];
   const emCasa = (p, cs) => { const q = real(p); for (const c of cs) { const r = dentro(p, c) ?? dentro(q, c); if (r !== null) return r; } return null; }; // a mesma pasta pode ter dois nomes: o curto do Windows ("ANAMAR~1"), ou o de uma pasta de cima que é um atalho
   const alvoDe = async (p) => path.resolve(path.dirname(p), (await fsp.readlink(p)).replace(/^\\\\\?\\/, ''));
+  /**
+   * Um teste pode ter posto um atalho no lugar de uma pasta, ou de um arquivo, do projeto. No Windows o Git entra nele como
+   * numa pasta comum, e escreveria e apagaria do outro lado: nos arquivos da pessoa. Por isso todo atalho sai antes de o Git
+   * mexer. Os que são do projeto voltam com ele. De cima para baixo: sem o de cima, o de dentro já não leva a lugar nenhum.
+   */
+  async function semAtalhos(s, arvore) {
+    const nomes = [['ls-files', '-z'], ['ls-tree', '-r', '-z', '--full-tree', '--name-only', arvore]].map((a) => doTrama(s, a)), pastas = new Set(['']);
+    for (const l of await Promise.all(nomes)) for (const f of l.out.split('\0')) for (let d = path.posix.dirname(f); d !== '.' && !pastas.has(d); d = path.posix.dirname(d)) pastas.add(d);
+    for (const d of [...pastas].sort()) {
+      const p = path.join(s.dir, d); if (dentro(p, s.dir) === null) continue; // um nome feito para sair da sala
+      for (const i of await fsp.readdir(p, { withFileTypes: true }).catch(() => [])) if (i.isSymbolicLink()) await tirar(path.join(p, i.name));
+    }
+  }
   /** Põe uma versão na sala, igual ao Git: o que a conferência anterior criou, mudou ou apagou não fica. */
   async function encher(s, arvore, commit, x, trabalho) {
     const por = async () => {
       if (!pastaMesmo(s.dir)) throw new Error('a sala foi trocada'); // por um atalho, tudo iria parar na pasta da pessoa
+      await semAtalhos(s, arvore); segue(x);
       await doTrama(s, ['read-tree', '--reset', '-u', arvore]); segue(x);
       const doCargo = !!(await doTrama(s, ['ls-files', '-z', '--', ':(top)Cargo.toml', ':(glob)**/Cargo.toml'])).out;
       for (const f of (await doTrama(s, ['ls-files', '--others', '--directory', '-z'])).out.split('\0').filter(Boolean)) {
@@ -355,16 +369,16 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
    */
   function varrer(selo, dir, ja = false) {
     const fim = (pid) => { try { process.kill(pid, 'SIGKILL'); } catch { /* já fechou */ } }, marca = `TRAMA_SALA=${selo}`;
-    if (process.platform === 'linux') { let l = []; try { l = fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x)); } catch { /* sem a lista */ } for (const p of l) try { if (+p !== process.pid && fs.readFileSync(`/proc/${p}/environ`, 'latin1').split('\0').some((v) => v.startsWith(marca))) fim(+p); } catch { /* de outra pessoa, ou já fechou */ } return; }
+    if (!win && process.platform === 'linux') { let l = []; try { l = fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x)); } catch { /* sem a lista */ } for (const p of l) try { if (+p !== process.pid && fs.readFileSync(`/proc/${p}/environ`, 'latin1').split('\0').some((v) => v.startsWith(marca))) fim(+p); } catch { /* de outra pessoa, ou já fechou */ } return; }
     const [file, args, o, ler] = win
       ? [path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', FECHA], { windowsHide: true, timeout: 20_000, env: { ...process.env, TRAMA_PASTA: [...new Set([dir, real(dir)])].map((d) => d.split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\#]/g, '\\$&')).join('[\\\\/]+')).join('|') } }, () => {}]
       : ['ps', ['-axEww', '-o', 'pid=,command='], { maxBuffer: 64 << 20, timeout: 20_000 }, (out) => { for (const l of String(out).split('\n')) if (l.includes(marca)) { const p = parseInt(l, 10); if (p > 1 && p !== process.pid) fim(p); } }];
     if (ja) { if (!win) ler(spawnSync(file, args, { ...o, timeout: 2000 }).stdout ?? ''); return; } // no Windows ele demora a abrir: o que sobrar fecha quando a sala for usada de novo
-    return new Promise((ok) => execFile(file, args, o, (_e, out) => { ler(out); ok(); }));
+    return new Promise((ok) => { try { execFile(file, args, o, (_e, out) => { ler(out); ok(); }); } catch { ok(); } }); // bloqueado pelo antivírus ou pela empresa: o Node lança na hora
   }
   /** Fecha o comando e o que ele abriu. */
   const matar = (p, selo, ja = false) => {
-    if (win) { const args = ['/pid', String(p.pid), '/T', '/F']; if (p.exitCode !== null) return; if (ja) spawnSync('taskkill', args, { windowsHide: true, timeout: 3000 }); else execFile('taskkill', args, { windowsHide: true }, () => {}); return; }
+    if (win) { const args = ['/pid', String(p.pid), '/T', '/F']; if (p.exitCode !== null) return; try { if (ja) spawnSync('taskkill', args, { windowsHide: true, timeout: 3000 }); else execFile('taskkill', args, { windowsHide: true }, (e) => { if (e) p.kill(); }); } catch { p.kill(); } return; } // sem o taskkill, pelo menos o próprio comando fecha
     const sinal = (n) => { try { process.kill(-p.pid, n); } catch { /* já fechou */ } };
     if (ja) { sinal('SIGKILL'); varrer(selo, '', true); return; } // o trama está fechando: não há tempo para pedir com calma
     sinal('SIGTERM'); setTimeout(() => sinal('SIGKILL'), 1500).unref?.();
@@ -377,7 +391,8 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
     if (venv) Object.assign(e, { VIRTUAL_ENV: venv, UV_PROJECT_ENVIRONMENT: venv });
     // um pacote instalado "em edição" aponta para a pasta do projeto: a da sala vem antes
     const daCasa = emEdicao(s, venv); if (daCasa.length || ehArquivo(path.join(dir, 'pyproject.toml')) || ehArquivo(path.join(dir, 'setup.py')) || ehArquivo(path.join(dir, 'setup.cfg'))) e.PYTHONPATH = [dir, path.join(dir, 'src'), ...daCasa, e.PYTHONPATH].filter(Boolean).join(path.delimiter);
-    return { doVenv, daqui, env: { ...e, ...SEM_SURPRESA, GRADLE_OPTS: [e.GRADLE_OPTS, '-Dorg.gradle.daemon=false'].filter(Boolean).join(' '), TRAMA_SALA: selo, ...(teste ? { CI: 'true' } : {}) } };
+    const { YARN_REGISTRY, ...resto } = SEM_SURPRESA, yarn1 = ehArquivo(path.join(s.dir, '.yarnrc.yml')) ? {} : { YARN_REGISTRY }; // o Yarn 2 ou mais novo pode recusar a opção do Yarn 1, e já tem a dele
+    return { doVenv, daqui, env: { ...e, ...resto, ...yarn1, GRADLE_OPTS: [e.GRADLE_OPTS, '-Dorg.gradle.daemon=false'].filter(Boolean).join(' '), TRAMA_SALA: selo, ...(teste ? { CI: 'true' } : {}) } };
   }
   function programa(nome, dir, a) {
     if (nome === './gradlew') return win ? path.join(dir, 'gradlew.bat') : path.join(dir, 'gradlew');

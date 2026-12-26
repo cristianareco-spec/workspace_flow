@@ -5,7 +5,7 @@
  * tarefas somem do quadro. Por isso a gravação vai inteira para o disco antes de trocar de lugar, a anterior fica
  * guardada em frota.json.antes, e um arquivo ilegível nunca é jogado fora.
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 
 const texto = (x) => typeof x === 'string', cheio = (x) => texto(x) && x.length > 0;

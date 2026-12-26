@@ -6,7 +6,7 @@
  * existem ali, sem cópia em lugar nenhum. Se um programa segurar um arquivo no meio do caminho, o que já tinha mudado
  * volta a ser o que era.
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 
 /** O primeiro Git que monta uma junção fora da pasta. */
