@@ -127,7 +127,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     wc.on('found-in-page', (_e, r) => { if (t.id === current) win?.webContents.send('nav:found', { n: r.activeMatchOrdinal, total: r.matches }); });
     wc.on('zoom-changed', (_e, dir) => { wc.setZoomFactor(Math.min(3, Math.max(0.3, wc.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)))); sendState(); });
     // Janelinhas ("Entrar com…") abrem de verdade, ligadas à página. Links que abririam outra aba abrem numa aba nova, ao lado.
-    janelinhas.ligar(wc, { mae: () => win, link: (u, jeito) => newTab(u, { background: jeito === 'background-tab', after: t.id }), barra: win.webContents, guardou: (u, tipo = 'janela') => avisa({ tipo, host: hostDe(u) }), abriu: () => { if (t.aviso?.tipo === 'janela') avisa(null); }, recusou: () => avisa({ tipo: 'recusa', site: true, volta: false }) });
+    janelinhas.ligar(wc, { mae: () => win, link: (u, jeito) => newTab(u, { background: jeito === 'background-tab', after: t.id }), barra: win.webContents, guardou: (u, tipo = 'janela') => avisa({ tipo, host: hostDe(u) }), abriu: () => { if (t.aviso?.tipo === 'janela') avisa(null); }, recusou: () => avisa({ tipo: 'recusa', site: true, volta: false }), segurou: (repete) => avisa({ tipo: 'segura', repete }) });
     wc.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && shortcut(input)) e.preventDefault(); });
     wc.on('context-menu', (_e, p) => contextMenu(t, p));
     t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' };
@@ -595,7 +595,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       guests.add(wc.id);
       wc.once('destroyed', () => guests.delete(wc.id));
       const { id } = wc, conta = (tipo, mais) => { if (!win.isDestroyed()) win.webContents.send('browser:pagina', { id, tipo, ...mais }); };
-      const contar = { guardou: (url, tipo = 'janela') => conta(tipo, { host: hostDe(url) }), abriu: () => conta('abriu'), recusou: () => conta('recusa', { site: true, volta: false }) };
+      const contar = { guardou: (url, tipo = 'janela') => conta(tipo, { host: hostDe(url) }), abriu: () => conta('abriu'), recusou: () => conta('recusa', { site: true, volta: false }), segurou: (repete) => conta('segura', { repete }) };
       const isCom = wc.session === session.fromPartition(COM_PARTITION), isLocal = wc.session === session.fromPartition(LOCAL_PARTITION);
       /**
        * Link que pede outra aba. Na conversa: o do mesmo serviço abre em outra janela, com a mesma conta, e o de fora no navegador do

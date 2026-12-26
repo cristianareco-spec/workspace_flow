@@ -7,6 +7,7 @@
 //    começa pelo endereço de quem é a página, para ninguém escrever a senha no lugar errado
 //  - ela não troca a página de quem a abriu pela de um terceiro site
 //  - link comum não é janelinha: quem chama diz para onde ele vai
+//  - página com texto por salvar: antes de sair, a faixa pergunta. A palavra é da pessoa, nunca do site nem da IA
 // O Google às vezes recusa a entrada por este navegador ("pode não ser seguro"). O trama não tenta contornar: fecha a janelinha e conta.
 const { BrowserWindow, screen, webContents } = require('electron');
 
@@ -16,6 +17,10 @@ const VALE = 10_000;
 const FOLGA = 250;
 /** Quanto dura o "Abrir a janela" da faixa: o tempo de a página repetir o pedido. */
 const LICENCA = 2_000;
+/** Quanto dura o "Sair mesmo assim": dá tempo de a pessoa repetir o clique, quando o trama não sabe para onde ela ia. */
+const SAIDA = 10_000;
+/** Até quando a última ordem explica a saída que a página segurou. */
+const ORDEM = 3_000;
 const web = (u) => /^https?:/i.test(u), daMaquina = (h) => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h);
 const qualquer = (u) => web(u) || u === 'about:blank';
 /** O arquivo que a página montou (`blob:`: um boleto, uma nota) é de quem o montou. */
@@ -91,15 +96,30 @@ const paginas = new WeakMap(), semToque = () => ({ quando: 0, fora: false, gasto
  * `link(url, jeito)`: a página pediu outra aba. Sem ele, ou se ele devolver 'janela', o pedido também vira janelinha. `fora(url)`: o mesmo, pedido de dentro da janelinha.
  * `guardou(url)`: o site quis abrir sozinho. `guardou(url, 'leva')`: a janelinha quis levar a página para outro site. `abriu()`: a pessoa abriu, e o guardado perdeu a vez.
  * `recusou()`: o Google recusou a entrada dentro da janelinha.
+ * `segurou(repete)`: a página tem algo por salvar e não saiu. `repete`: o trama sabe refazer o que a pessoa pediu.
  */
-function ligar(wc, { mae, barra, pode = qualquer, link, fora = link, guardou, abriu, recusou }) {
-  const volta = emVolta(barra ?? wc.hostWebContents), dela = { toque: semToque(), pedido: null, avisou: new Map(), licenca: '', teve: false }; paginas.set(wc, dela);
+function ligar(wc, { mae, barra, pode = qualquer, link, fora = link, guardou, abriu, recusou, segurou }) {
+  const volta = emVolta(barra ?? wc.hostWebContents), dela = { toque: semToque(), pedido: null, avisou: new Map(), licenca: '', teve: false, ordem: null, alvo: '', livre: -SAIDA }; paginas.set(wc, dela);
   // Três avisos porque nenhum vê tudo. O clique e a tecla numa caixinha de outro site (o botão do Google mora numa) só aparecem nos dois
   // primeiros; na própria página vem também o terceiro, logo depois. É assim que se sabe de que lado foi o toque.
   const anota = (deFora) => (_e, i) => { if (tocou(i)) dela.toque = { quando: Date.now(), fora: deFora, gasto: false, semNome: false }; };
   wc.on('before-mouse-event', anota(true)); wc.on('before-input-event', anota(true)); wc.on('input-event', anota(false));
   // o toque vale para a página em que ele aconteceu, e não para a próxima
-  wc.on('did-navigate', () => { dela.toque = semToque(); dela.pedido = null; dela.licenca = ''; dela.avisou.clear(); });
+  wc.on('did-navigate', () => { dela.toque = semToque(); dela.pedido = null; dela.licenca = ''; dela.avisou.clear(); dela.ordem = null; dela.alvo = ''; });
+
+  // A página pode pedir para a pessoa confirmar a saída (texto por salvar). O Electron espera a resposta na hora; sem ela, fica onde está e
+  // não conta a ninguém: o endereço, o Voltar e o link parecem quebrados. Aqui ela fica, a faixa pergunta, e o "sim" refaz o pedido.
+  if (segurou) {
+    const anotar = (o, nomes) => { for (const n of nomes) { const f = o?.[n]; if (typeof f === 'function') o[n] = (...a) => { const faz = () => f.apply(o, a); dela.ordem = { quando: Date.now(), faz }; return faz(); }; } };
+    anotar(wc, ['loadURL', 'reload', 'reloadIgnoringCache']); anotar(wc.navigationHistory, ['goBack', 'goForward', 'goToIndex', 'goToOffset']);
+    // o endereço do link embaixo do mouse, ou do que está com o foco: é o que o navegador mostraria no rodapé
+    wc.on('update-target-url', (_e, u) => { dela.alvo = u; });
+    wc.on('will-prevent-unload', (e) => {
+      const agora = Date.now(); if (agora - dela.livre < SAIDA) { dela.livre = -SAIDA; e.preventDefault(); return; }
+      const { ordem, alvo } = dela, faz = ordem && agora - ordem.quando < ORDEM ? ordem.faz : agora - dela.toque.quando < ORDEM && web(alvo) ? () => wc.loadURL(alvo) : null;
+      dela.pedido = { sai: true, certo: true, faz }; segurou(!!faz);
+    });
+  }
 
   const aqui = () => donoDe(ler(() => wc.mainFrame, null)) || ler(() => wc.getURL());
   /** Há na página uma caixinha de outro site? */
@@ -146,7 +166,7 @@ function ligar(wc, { mae, barra, pode = qualquer, link, fora = link, guardou, ab
     // Quem não diz quem é (link com `noreferrer`, o mais comum da web) abre um por toque, sem gastar o toque de quem diz.
     const t = dela.toque, calado = !quem && temDeFora(), certo = !calado && (!quem || deQuemTocou(quem));
     if (Date.now() - t.quando > VALE || volta.quando - t.quando > FOLGA || (calado ? t.semNome : t.gasto || !certo)) { if (web(semBlob(u))) guarda({ url: u, nome: frameName, medidas: features, quem, dono: ler(() => new URL(quem).origin), certo, corpo: postBody }); return nao; }
-    t[calado ? 'semNome' : 'gasto'] = true; if (dela.pedido && !dela.pedido.leva) { dela.pedido = null; abriu?.(); }
+    t[calado ? 'semNome' : 'gasto'] = true; if (dela.pedido && !dela.pedido.leva && !dela.pedido.sai) { dela.pedido = null; abriu?.(); }
     // Com medidas, vazia, com formulário ou pedindo entrada: a página vai conversar com ela. O resto é link que quer outra aba.
     const janela = !web(u) || !!postBody || (disposition === 'new-window' && !!features) || pedeEntrada(u);
     return link && !janela && link(u, disposition) !== 'janela' ? nao : sim;
@@ -160,11 +180,12 @@ function ligar(wc, { mae, barra, pode = qualquer, link, fora = link, guardou, ab
   });
 }
 /**
- * A pessoa disse para abrir o que estava guardado. Quem abre é a própria página, no quadro que pediu, para a ligação entre as duas existir.
+ * A pessoa disse sim ao que a faixa mostrava. Quem abre a janela é a própria página, no quadro que pediu, para a ligação entre as duas existir.
  * Só passa o endereço que a faixa mostrou.
  */
 async function abrirGuardada(wc) {
   const d = paginas.get(wc), p = d?.pedido; if (!p) return false; d.pedido = null;
+  if (p.sai) { d.livre = Date.now(); void Promise.resolve(p.faz?.()).catch(() => {}); return true; }
   if (p.leva) { void wc.loadURL(p.url).catch(() => {}); return true; }
   // Formulário: quem envia é o trama, com o que a pessoa preencheu. Pedir de novo à página abriria o endereço vazio.
   if (p.corpo) { const { contentType: tipo, boundary, data } = p.corpo, f = d.faz({ webPreferences: { session: wc.session } }, p.url, p.medidas, p.quem); void f.loadURL(p.url, { postData: data, extraHeaders: `Content-Type: ${tipo}${boundary ? `; boundary=${boundary}` : ''}`, httpReferrer: p.quem }).catch(() => {}); return true; }

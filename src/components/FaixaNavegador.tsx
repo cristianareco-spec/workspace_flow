@@ -1,6 +1,6 @@
 /**
  * A faixa que aparece por cima de uma página de dentro do trama (0.45): entrada recusada pelo Google, janela que o site quis abrir
- * sozinho, ou janela aberta que quis trocar a página de baixo. Ela não empurra a página, e some quando a página muda de endereço.
+ * sozinho, janela aberta que quis trocar a página de baixo, ou texto por salvar. Ela não empurra a página, e some quando a página muda de endereço.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { create } from 'zustand';
@@ -37,7 +37,7 @@ export function useNumeroDaPagina(ref: RefObject<HTMLElement | null>, vez?: unkn
 const ACORDA = 500;
 type Props = { /** O número da página, ou nada enquanto ela nasce. */ id: number | null | undefined; /** Só vale entrar aqui dentro. */ aqui?: boolean };
 export function FaixaNavegador({ id, aqui }: Props) {
-  const f = useFaixas((s) => (id == null ? undefined : s.faixas[id])), chave = f ? `${f.tipo} ${f.tipo === 'recusa' ? '' : f.host}` : '', desde = useRef(0);
+  const f = useFaixas((s) => (id == null ? undefined : s.faixas[id])), chave = f ? `${f.tipo} ${'host' in f ? f.host : ''}` : '', desde = useRef(0);
   useLayoutEffect(() => { desde.current = performance.now(); }, [chave]);
   if (!f || id == null) return null;
   const { titulo, texto, botoes } = dizerFaixa(f, aqui), faz = (acao: AcaoDaFaixa) => { if (performance.now() - desde.current < ACORDA) return; if (acao !== 'fora') fechar(id); void desktop?.browser?.pagina?.(id, acao).catch(() => undefined); };
@@ -45,7 +45,7 @@ export function FaixaNavegador({ id, aqui }: Props) {
     <div className="float nav-faixa nodrag" role="status" onDoubleClick={(e) => e.stopPropagation()}>
       <Icon name={f.tipo === 'janela' ? 'open' : 'alert'} />
       <span><b>{titulo}</b> {texto}</span>
-      {botoes.map((b, i) => <button key={b.acao} className={`btn sm${i || f.tipo === 'leva' ? '' : ' p'}`} onClick={() => faz(b.acao)}>{b.nome}</button>)}
+      {botoes.map((b, i) => <button key={b.acao} className={`btn sm${i || f.tipo === 'leva' || f.tipo === 'segura' ? '' : ' p'}`} onClick={() => faz(b.acao)}>{b.nome}</button>)}
       <button className="btn i g sm" aria-label="Fechar aviso" onClick={() => fechar(id)}><Icon name="x" /></button>
     </div>
   );

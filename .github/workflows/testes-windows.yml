@@ -53,6 +53,9 @@ jobs:
         continue-on-error: true
       - if: ${{ !cancelled() }}
         run: node tests/navegador-app-0.45.mjs todos fotos-windows
+      # Página com texto por salvar: antes de sair, o trama pergunta.
+      - if: ${{ !cancelled() }}
+        run: node tests/navegador-porsalvar-app-0.45.mjs fotos-windows
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:

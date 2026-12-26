@@ -263,14 +263,15 @@
     $('zoom').textContent = s.zoom + '%';
     $('zoom').classList.toggle('on', s.zoom !== 100);
     // as mesmas frases da faixa das páginas de dentro (src/data/faixas.ts)
-    const av = s.aviso, jan = av?.tipo === 'janela', leva = av?.tipo === 'leva';
+    const av = s.aviso, jan = av?.tipo === 'janela', leva = av?.tipo === 'leva', segura = av?.tipo === 'segura';
     $('recusa').classList.toggle('on', !!av);
     const qual = av ? `${av.tipo} ${av.host ?? ''}` : ''; if (qual !== faixa.qual) faixa = { qual, desde: performance.now() };
     if (av) {
-      $('recusat').textContent = jan ? 'Este site quis abrir outra janela.' : leva ? 'A janela aberta quis trocar esta página.' : 'O Google não aceitou entrar por aqui.';
-      $('recusad').textContent = jan ? `Ela é de ${av.host}.` : leva ? `Ela levaria você para ${av.host}.` : av.site ? 'Entre com e-mail ou outra conta, ou use o navegador do computador.' : 'Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.';
+      $('recusat').textContent = jan ? 'Este site quis abrir outra janela.' : leva ? 'A janela aberta quis trocar esta página.' : segura ? 'A página diz que há algo por salvar.' : 'O Google não aceitou entrar por aqui.';
+      $('recusad').textContent = jan ? `Ela é de ${av.host}.` : leva ? `Ela levaria você para ${av.host}.` : segura ? (av.repete ? 'Se sair, pode perder o que escreveu.' : 'Se sair, pode perder o que escreveu. Libere a saída e clique de novo.') : av.site ? 'Entre com e-mail ou outra conta, ou use o navegador do computador.' : 'Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.';
       $('recusavolta').style.display = av.volta ? '' : 'none';
-      $('recusabt').textContent = jan ? 'Abrir a janela' : leva ? 'Ir para lá' : 'Abrir no navegador do computador';
+      $('recusabt').classList.toggle('p', !leva && !segura);
+      $('recusabt').textContent = jan ? 'Abrir a janela' : leva ? 'Ir para lá' : segura ? (av.repete ? 'Sair mesmo assim' : 'Liberar a saída') : 'Abrir no navegador do computador';
     }
     $('star').classList.toggle('on', !!s.starred);
     $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
@@ -343,7 +344,7 @@
   $('findup').onclick = () => nav.find(fq.value, { next: true, back: true });
   $('finddown').onclick = () => nav.find(fq.value, { next: true });
   $('findx').onclick = closeFind;
-  $('recusabt').onclick = () => acordou() && (/^(janela|leva)$/.test(state?.aviso?.tipo) ? nav.aviso(true) : nav.external());
+  $('recusabt').onclick = () => acordou() && (/^(janela|leva|segura)$/.test(state?.aviso?.tipo) ? nav.aviso(true) : nav.external());
   $('recusavolta').onclick = () => acordou() && nav.site();
   $('recusax').onclick = () => nav.aviso(false);
   nav.onFound((r) => { $('findn').textContent = fq.value ? (r.total ? `${r.n} de ${r.total}` : 'Nenhum resultado') : ''; });
