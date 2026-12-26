@@ -17,8 +17,8 @@
 //   arquivo é procurado só dentro das pastas conhecidas de cada agente.
 // - Saídas de ferramentas (conteúdo de arquivos, resultados de comandos) não entram no chat: só o nome da
 //   ferramenta e o alvo (arquivo, comando ou busca).
-const fs = require('node:fs');
-const fsp = require('node:fs/promises');
+const fs = require('./disco.cjs');
+const fsp = fs.promises;
 const os = require('node:os');
 const path = require('node:path');
 

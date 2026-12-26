@@ -4,7 +4,7 @@
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const pty = require('@lydell/node-pty');
-const { criarFrota } = require('../../electron/frota.cjs'), { encerrarTerminal } = require('../../electron/caminhos.cjs'), { teclado } = require('../../electron/digitado.cjs');
+const { criarFrota } = require('../../electron/frota.cjs'), { encerrarTerminais, fecharTerminal } = require('../../electron/caminhos.cjs'), { teclado } = require('../../electron/digitado.cjs');
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); }; const WIN = process.platform === 'win32';
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-'));
@@ -31,7 +31,7 @@ function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
     env: () => ({ ...process.env, HOME: T, USERPROFILE: T, ...(WIN ? {} : { GIT_CONFIG_NOSYSTEM: '1' }), // no Windows vale o Git como ele se instala: é ele que troca o fim de linha (autocrlf)
       LOG_AGENTE: m.log, ...extra }),
     confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.responde ? m.responde(p) : m.sim; }, licenciar: async (p) => { m.licencas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
-    abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); abertos.add(p); p.onData(o.aoTexto); p.onExit((e) => { abertos.delete(p); o.aoSair(e.exitCode); }); const k = teclado((d) => p.write(d), o.teclas); m.teclas[chave.slice(6)] = k.pessoa; return { ...k, write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
+    abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); abertos.add(p); p.onData(o.aoTexto); p.onExit((e) => { abertos.delete(p); o.aoSair(e.exitCode); }); const k = teclado((d) => p.write(d), o.teclas); m.teclas[chave.slice(6)] = k.pessoa; return { ...k, write: (d) => p.write(d), kill: () => { if (!m.naoMorre) fecharTerminal(p); } }; },
     folgaSala: 0, ...opcoes,
   });
   m.t = (id) => m.f.lista().find((x) => x.id === id);
@@ -48,9 +48,9 @@ const falha = async (p, re, m) => { try { await p; erros.push('devia recusar: ' 
 const parado = (t) => t.atividade === 'parado';
 /** Roda as partes ao mesmo tempo (ou só a pedida na linha de comando) e diz o que falhou. */
 async function rodar(PARTES) {
-  const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES);
+  const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES); process.exitCode = 1; // se algo nunca responder, o Node sai calado no meio: isso não é passar
   await Promise.all(quais.map((q) => PARTES[q]().catch((e) => erros.push(`${q}: ${e.stack}`))));
-  for (const p of abertos) encerrarTerminal(p); // como o app faz ao sair (electron/terminal.cjs)
+  await encerrarTerminais([...abertos].map((p) => ({ p, started: 0 }))); // como o app faz ao sair (electron/terminal.cjs)
   await dorme(300);
   // no Windows, um terminal que ainda está fechando segura a pasta em que estava: a sobra não é defeito do motor
   try { fs.rmSync(T, { recursive: true, force: true, maxRetries: WIN ? 6 : 3, retryDelay: 100 }); } catch (e) { if (!WIN) throw e; }

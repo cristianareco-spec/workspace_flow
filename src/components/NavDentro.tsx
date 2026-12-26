@@ -11,6 +11,7 @@ import { levar } from '../data/paginaDentro';
 import { comPlano } from '../data/planos';
 import { desktop } from '../platform';
 import { EsqueletoNavegador } from './agentes/Esqueleto';
+import { CampoEndereco } from './CampoEndereco';
 import { FaixaNavegador, linksNaPagina, receberAviso } from './FaixaNavegador';
 
 type Modo = 'lado' | 'cheio';
@@ -47,18 +48,18 @@ export function NavDentro() {
   const { url, modo, temQuadro, fechar, setModo } = useNavDentro();
   const wv = useRef<Wv | null>(null), navigate = useNavigate();
   const primeira = useRef('');
-  const [end, setEnd] = useState('');
-  /** A pessoa está no campo do endereço: a página que termina de carregar não escreve por cima do que ela digita. */
-  const digitando = useRef(false);
+  /** O endereço da página que está na gaveta. */
+  const [onde, setOnde] = useState('');
   const [st, setSt] = useState({ back: false, fwd: false, load: false, titulo: '' });
   // A primeira página já apareceu? Até lá, o esqueleto da página cobre o espaço em branco.
   const [abriu, setAbriu] = useState(false);
   /** O número da página, quando ela nasce: é por ele que os avisos dela chegam. */
   const [num, setNum] = useState<number | null>(null);
-  useEffect(() => (num == null ? undefined : linksNaPagina(num, (u) => { if (wv.current) levar(wv.current, u); })), [num]);
+  // Link que pede outra aba: a gaveta tem uma página só, e trocar a dela perderia o que a pessoa escreveu ali. Ele abre no navegador do trama.
+  useEffect(() => (num == null ? undefined : linksNaPagina(num, (u) => { void desktop?.browser.open(u); })), [num]);
   useEffect(() => {
-    digitando.current = false; if (!url) { primeira.current = ''; setAbriu(false); setNum(null); return; }
-    setEnd(url);
+    if (!url) { primeira.current = ''; setAbriu(false); setNum(null); return; }
+    setOnde(url);
     if (!primeira.current) { primeira.current = url; return; }
     if (wv.current) levar(wv.current, url);
   }, [url]);
@@ -72,13 +73,13 @@ export function NavDentro() {
   const liga = (el: HTMLElement | null) => {
     if (!el || wv.current === el) return;
     const w = el as Wv; wv.current = w;
-    const sync = () => { try { setNum(w.getWebContentsId()); if (!digitando.current) setEnd(w.getURL()); setSt((s) => ({ ...s, back: w.canGoBack(), fwd: w.canGoForward(), titulo: w.getTitle() })); } catch { /* carregando */ } };
+    const sync = () => { try { setNum(w.getWebContentsId()); setOnde(w.getURL()); setSt((s) => ({ ...s, back: w.canGoBack(), fwd: w.canGoForward(), titulo: w.getTitle() })); } catch { /* carregando */ } };
     w.addEventListener('did-navigate', sync); w.addEventListener('did-navigate-in-page', sync); w.addEventListener('dom-ready', sync);
     w.addEventListener('did-start-loading', () => setSt((s) => ({ ...s, load: true })));
     w.addEventListener('did-stop-loading', () => { setSt((s) => ({ ...s, load: false })); setAbriu(true); sync(); });
   };
   const atual = () => { try { return wv.current?.getURL() || url; } catch { return url; } };
-  const ir = (raw: string) => { digitando.current = false; const u = normUrl(raw); if (u) { setEnd(u); if (wv.current) levar(wv.current, u); } };
+  const ir = (raw: string) => { const u = normUrl(raw); if (u && wv.current) levar(wv.current, u); return u; };
   const noQuadro = () => { window.dispatchEvent(new CustomEvent('trama:link-no-quadro', { detail: { url: atual(), titulo: st.titulo } })); fechar(); };
   /** A página aberta vai para o Debug pelo endereço, sem a busca dela, que pode trazer um código de acesso. A entrada daqui não vai junto. */
   const noDebug = () => { let u: URL; try { u = new URL(atual()); } catch { return; } comPlano('dev', () => { fechar(); navigate(`/debug?novo=${encodeURIComponent(u.origin + u.pathname)}`); }); };
@@ -88,12 +89,8 @@ export function NavDentro() {
         <button className="btn i g sm" aria-label="Voltar" disabled={!st.back} onClick={() => wv.current?.goBack()}><Icon name="back" /></button>
         <button className="btn i g sm" aria-label="Avançar" disabled={!st.fwd} onClick={() => wv.current?.goForward()}><Icon name="fwd" /></button>
         <button className="btn i g sm" aria-label="Recarregar" onClick={() => wv.current?.reload()}><Icon name="reload" /></button>
-        <form className="navd-end" onSubmit={(e) => { e.preventDefault(); ir(end); }}>
-          <Icon name={end.startsWith('https:') ? 'lock' : 'globe'} />
-          <input value={end} onChange={(e) => { digitando.current = true; setEnd(e.target.value); }} onFocus={(e) => { digitando.current = true; e.target.select(); }} onBlur={() => { if (digitando.current) { digitando.current = false; setEnd(atual()); } }} aria-label="Endereço" spellCheck={false} placeholder="Endereço ou pesquisa" />
-          {st.load && <span className="esq-carga" role="status" aria-label="Carregando a página" />}
-        </form>
-        {temQuadro && <button className="btn g sm" onClick={noQuadro} title="Vira uma Tela ao vivo no quadro, com explicações e treinamento"><Icon name="monitor" />No quadro</button>}
+        <CampoEndereco className="navd-end" url={onde} carregando={st.load} placeholder="Endereço ou pesquisa" ir={ir} />
+        {temQuadro && <button className="btn g sm navd-quadro" aria-label="No quadro" onClick={noQuadro} title="Vira uma Tela ao vivo no quadro, com explicações e treinamento"><Icon name="monitor" />No quadro</button>}
         <button className="btn i g sm" aria-label="Caçar problemas neste sistema" title="Debug: abre cada tela deste sistema e procura o que está quebrado" onClick={noDebug}><Icon name="debug" /></button>
         <button className="btn i g sm" aria-label={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir'} title={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir para a tela toda'} onClick={() => setModo(modo === 'cheio' ? 'lado' : 'cheio')}><Icon name={modo === 'cheio' ? 'panel' : 'fit'} /></button>
         <button className="btn i g sm" aria-label="Abrir em janela separada" title="Abrir em janela separada" onClick={() => { void desktop!.browser.open(atual()); fechar(); }}><Icon name="open" /></button>

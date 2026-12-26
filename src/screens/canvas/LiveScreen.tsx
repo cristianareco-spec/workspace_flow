@@ -15,6 +15,7 @@ import { Boletim } from './Boletim';
 import { compararSistema, concluir, marcarFora, quemSaiu, referencia, resumoBoletim, vazio, type Conferida } from '../../data/boletim';
 import type { TelaSis } from '../../data/types';
 import { EsqueletoNavegador } from '../../components/agentes/Esqueleto';
+import { CampoEndereco } from '../../components/CampoEndereco';
 import { FaixaNavegador, linksNaPagina, useFaixas } from '../../components/FaixaNavegador';
 
 /** Nome do sistema para o manual: o nome que a pessoa deu ao elemento ou, se não deu, o endereço do sistema. */
@@ -83,7 +84,6 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const [reading, setReading] = useState(false);
   const [boxes, setBoxes] = useState<Record<string, PageBox | null>>({});
   const [page, setPage] = useState({ w: 0, h: 0 });
-  const [omni, setOmni] = useState(tab?.url ?? '');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [, force] = useState(0);
   const lives = useRef(new Map<string, Live>());
@@ -109,7 +109,6 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const patchNote = useCallback((nid: string, p: Partial<Hotspot>) => setNotes(notes.map((n) => (n.id === nid ? { ...n, ...p } : n))), [notes, setNotes]);
 
   useEffect(() => { if (!data.tabs?.length) setTabs(tabs, 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setOmni(liveUrl); }, [tab?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setItems(null); setSel(null); setBoxes({}); setPicking(false); }, [tab?.id]);
 
   /* ---------- Tamanho da tela (como o DevTools: 1280×720, celular, ajustar) ---------- */
@@ -128,8 +127,10 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const fw = Math.round(vw * zoom), fh = Math.round(vh * zoom);
 
   /* ---------- Webviews: um por aba, todos vivos (trocar de aba não recarrega) ---------- */
-  /** Link que pede outra aba abre na mesma tela, em cada aba daqui. */
+  /** Link que pede outra aba abre numa aba daqui, e a página em que a pessoa estava fica como estava. No treinamento ele abre na mesma, que é a que está sendo conferida. */
   const soltar = useRef(new Map<string, () => void>());
+  const abrirLink = useRef<(w: WebviewEl, u: string) => void>(() => undefined);
+  abrirLink.current = (w, u) => { if (mode === 'treinar') { levar(w, u); return; } const l = tabsRef.current; setTabs([...l, newTab(u)], l.length); setActive(l.length); };
   useEffect(() => { const s = soltar.current; return () => { for (const f of s.values()) f(); s.clear(); }; }, []);
   const bind = useCallback((t: WebTab) => (el: HTMLElement | null) => {
     const prev = lives.current.get(t.id);
@@ -144,7 +145,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
       try { st.url = w.getURL(); st.back = w.canGoBack(); st.fwd = w.canGoForward(); } catch { /* ainda carregando */ }
       force((x) => x + 1);
     };
-    w.addEventListener('dom-ready', () => { try { st.wc = w.getWebContentsId(); soltar.current.get(t.id)?.(); soltar.current.set(t.id, linksNaPagina(st.wc, (u) => { w.loadURL(u).catch(() => {}); })); } catch { /* */ } sync(); });
+    w.addEventListener('dom-ready', () => { try { st.wc = w.getWebContentsId(); soltar.current.get(t.id)?.(); soltar.current.set(t.id, linksNaPagina(st.wc, (u) => abrirLink.current(w, u))); } catch { /* */ } sync(); });
     w.addEventListener('did-navigate', sync);
     w.addEventListener('did-navigate-in-page', sync);
     w.addEventListener('did-start-loading', () => { st.loading = true; force((x) => x + 1); });
@@ -157,12 +158,12 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
 
   const go = (raw: string) => {
     const u = normUrl(raw);
-    if (!u || !tab) return;
+    if (!u || !tab) return '';
     const st = lives.current.get(tab.id);
     if (!tab.url) patchTab(tab.id, { url: u, title: tab.title === 'Nova aba' ? '' : tab.title });
     if (st?.el) levar(st.el, u);
     else srcs.current.set(tab.id, u);
-    setOmni(u);
+    return u;
   };
 
   /* ---------- Onde está cada explicação na página (lido ao vivo, ~0,7 s) ---------- */
@@ -516,7 +517,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
       if (typing || mode === 'treinar') return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); select(notes[Math.min(notes.length - 1, idx + 1)] ?? notes[0]); }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); select(notes[Math.max(0, idx - 1)]); }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); omniRef.current?.select(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); omniRef.current?.focus(); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -529,9 +530,8 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     window.setTimeout(() => omniRef.current?.focus(), 60);
   };
   const closeTab = (i: number) => {
+    const { id } = tabs[i]; soltar.current.get(id)?.(); soltar.current.delete(id); lives.current.delete(id);
     if (tabs.length === 1) { setTabs([newTab('', 'Nova aba')], 0); setActive(0); return; }
-    const id = tabs[i].id;
-    lives.current.delete(id);
     const next = tabs.filter((_, j) => j !== i);
     const a = Math.min(active > i ? active - 1 : active, next.length - 1);
     setTabs(next, a);
@@ -727,11 +727,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
         <button className="btn i g" aria-label="Voltar" disabled={!cur?.back} onClick={() => cur?.el?.goBack()}><Icon name="back" /></button>
         <button className="btn i g" aria-label="Avançar" disabled={!cur?.fwd} onClick={() => cur?.el?.goForward()}><Icon name="fwd" /></button>
         <button className="btn i g" aria-label="Recarregar" onClick={() => cur?.el?.reload()}><Icon name="reload" /></button>
-        <form className="live-omni" onSubmit={(e) => { e.preventDefault(); go(omni); omniRef.current?.blur(); }}>
-          <Icon name={liveUrl.startsWith('https:') ? 'lock' : 'globe'} />
-          <input ref={omniRef} value={omni} onChange={(e) => setOmni(e.target.value)} onFocus={(e) => e.target.select()} placeholder="Digite o endereço do sistema ou pesquise" aria-label="Endereço" spellCheck={false} />
-          {cur?.loading && <span className="esq-carga" role="status" aria-label="Carregando a página" />}
-        </form>
+        <CampoEndereco key={tab?.id} className="live-omni" campo={omniRef} url={liveUrl} carregando={!!cur?.loading} placeholder="Digite o endereço do sistema ou pesquise" ir={go} />
         {explain && (
           <>
             <button className={`btn ${picking ? 'on' : 'g'}`} disabled={!desktop || wc == null} onClick={() => setPicking((p) => !p)}><Icon name="target" />+ Explicação</button>

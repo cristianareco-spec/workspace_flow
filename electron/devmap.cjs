@@ -3,7 +3,7 @@
  * o mapa do software — telas e rotas, para onde cada tela leva, APIs e tabelas do banco (Prisma/SQL).
  * Só leitura: nada é alterado na pasta. Ignora node_modules, .git, build e arquivos grandes.
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 
 const SKIP = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.turbo', '.vercel', 'coverage', '.expo', 'android', 'ios', '.svelte-kit', '.nuxt', 'vendor', '__pycache__', '.venv', 'venv', 'release', 'target']);

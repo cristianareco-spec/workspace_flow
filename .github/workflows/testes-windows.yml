@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/janela-escondida-*', 'tests/apoio/janela-escondida.cjs', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/site-ao-vivo.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -55,6 +55,9 @@ jobs:
         continue-on-error: true
       - if: ${{ !cancelled() }}
         run: node tests/navegador-app-0.45.mjs todos fotos-windows
+      # Página com texto por salvar: antes de sair, o trama pergunta.
+      - if: ${{ !cancelled() }}
+        run: node tests/navegador-porsalvar-app-0.45.mjs fotos-windows
       # O botão Navegador, as abas à vista e a página inicial (0.46), no app de verdade.
       - if: ${{ !cancelled() }}
         timeout-minutes: 12
@@ -153,6 +156,9 @@ jobs:
       # A câmera de verdade dos retratos: uma janela que ninguém vê fotografa um projetinho deste computador, e nunca sai dele.
       - if: ${{ !cancelled() }}
         run: node tests/telas-camera-0.43.mjs fotos-telas/camera
+      # O monitor desta máquina é menor que as janelas escondidas do trama: elas precisam ficar do tamanho que ele pediu.
+      - if: ${{ !cancelled() }}
+        run: node tests/janela-escondida-0.45.mjs
       # A aba Telas no app, com um projeto de verdade no ar: os cartões, os retratos, o Editor pelo cartão, a IA de fora
       # (pede licença, vê as telas, abre uma) e o projeto que para e volta.
       - if: ${{ !cancelled() }}
@@ -202,6 +208,9 @@ jobs:
       # A janela escondida, com páginas feitas para enganar: não grava, não sai do sistema, não encerra a sessão.
       - if: ${{ !cancelled() }}
         run: node tests/debug-janela-0.44.mjs
+      # A conexão que fica aberta (recarga do projeto, avisos ao vivo): a que abriu não é defeito, a que falhou é.
+      - if: ${{ !cancelled() }}
+        run: node tests/debug-ao-vivo-0.45.mjs
       - if: ${{ !cancelled() }}
         run: node tests/debug-motor-0.44.mjs
       # A API do sistema: acha a descrição, só lê, e a chave não sai do cofre nem vai para outro endereço.

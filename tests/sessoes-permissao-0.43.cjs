@@ -53,8 +53,11 @@ const { calada } = require(path.join(__dirname, '..', 'electron', 'retratos.cjs'
   igual([await pede(CASA, 'http://192.168.0.10:5173/', 'media'), await pede(CASA, 'http://exemplo.com/', 'media'), perguntas.length], [false, false, 6], 'http de fora deste computador não pergunta nem ganha');
 
   // o que nunca pergunta
-  igual([await pede(NAV, SITE, 'fullscreen'), await pede(CASA, LOCAL, 'clipboard-read'), perguntas.length], [true, true, 6], 'tela cheia e área de transferência passam sem pergunta');
-  igual([await pede(NAV, SITE, 'openExternal'), await pede(CASA, LOCAL, 'fileSystem'), await pede(CASA, LOCAL, 'display-capture'), await pede(CASA, LOCAL, 'usb'), await pede(NAV, SITE, 'midiSysex'), perguntas.length], [false, false, false, false, false, 6], 'abrir outro programa, mexer em arquivos, gravar a tela e USB são negados sem pergunta');
+  igual([await pede(NAV, SITE, 'fullscreen'), await pede(CASA, LOCAL, 'clipboard-sanitized-write'), perguntas.length], [true, true, 6], 'tela cheia e o botão de copiar passam sem pergunta');
+  // o que a pessoa copiou pode ser uma senha: ler é outra coisa, e pergunta como o microfone
+  igual([await pede(CASA, LOCAL, 'clipboard-read'), perguntas.length], [false, 7], 'ler o que a pessoa copiou pergunta antes (0.45)'); ok(/localhost:5173 quer ler o que você copiou\./.test(perguntas[6]), 'e a pergunta diz o que o site quer', perguntas[6]);
+  respostas.push(0); igual([await pede(NAV, SITE, 'clipboard-read'), await pede(NAV, SITE, 'clipboard-read'), perguntas.length], [true, true, 8], 'permitido, vale até fechar o trama');
+  igual([await pede(NAV, SITE, 'openExternal'), await pede(CASA, LOCAL, 'fileSystem'), await pede(CASA, LOCAL, 'display-capture'), await pede(CASA, LOCAL, 'usb'), await pede(NAV, SITE, 'midiSysex'), perguntas.length], [false, false, false, false, false, 8], 'abrir outro programa, mexer em arquivos, gravar a tela e USB são negados sem pergunta');
   igual([NAV.confere({}, 'media'), NAV.confere({}, 'fullscreen'), CASA.confere({}, 'notifications')], [false, true, false], 'a conferência sem pergunta só confirma o que passa sempre');
   ok(typeof calada === 'function' && calada({}) === false, 'uma janela comum não está na lista das caladas');
 

@@ -6,7 +6,7 @@
  * - Depurador de Node: pausa nas linhas marcadas, anda passo a passo e mostra as variáveis.
  * Tudo passa pelas mesmas travas do leitor de projeto: pasta liberada, caminho dentro dela, remetente = janela principal.
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const fsp = fs.promises;
 const path = require('node:path');
 const { spawn } = require('node:child_process');

@@ -1,7 +1,7 @@
 // A sala de conferência (0.45), sozinha: Git, bibliotecas e programas de verdade, sem agente. Cada parte mexe na sala como um
 // teste de projeto mexeria, e confere que ela se refaz, não vaza e não deixa nada aberto.
 // Uso: node tests/conserto-sala-0.45.cjs [parte]
-const { execFile, execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { execFile, execFileSync, spawn, spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const { criarSalas, Cancelada } = require('../electron/conserto-sala.cjs'), { acharPrograma } = require('../electron/caminhos.cjs');
 const WIN = process.platform === 'win32', T = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'trama-sala-'))), dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const erros = []; let n = 0, seq = 0; const ok = (c, m) => { n++; if (!c) erros.push(m); }, igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: veio ${JSON.stringify(a)?.slice(0, 400)}, era ${JSON.stringify(b)?.slice(0, 400)}`);
@@ -11,22 +11,26 @@ const real = (p) => { try { return fs.realpathSync.native(p); } catch { return p
 const por = (dir, arqs) => { for (const [f, s] of Object.entries(arqs)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), typeof s === 'string' ? s : JSON.stringify(s)); } };
 const le = (...p) => { try { return fs.readFileSync(path.join(...p), 'utf8'); } catch { return null; } }, atalho = (alvo, em) => { fs.mkdirSync(path.dirname(em), { recursive: true }); fs.symlinkSync(WIN ? path.resolve(path.dirname(em), alvo) : alvo, em, 'junction'); };
 /** Um projeto com histórico, a cópia de um agente e as salas. `foto` = a árvore e o commit do que está na cópia. `cheia`: a sala com o trabalho; com `antes`, com a versão de onde ele saiu. */
-function montar(arqs = {}, { ambiente = {} } = {}) {
+function montar(arqs = {}, { ambiente = {}, win, espia, salasDe = criarSalas } = {}) {
   const root = path.join(T, `loja ${++seq}`), copia = path.join(T, `copia ${seq}`); fs.mkdirSync(root); g(root, 'init', '-q', '-b', 'main');
   por(root, { 'package.json': { name: 'loja', dependencies: { lib: '1' } }, '.gitignore': 'node_modules\n.env\nsaida*\n', 'a.js': '1', ...arqs }); g(root, 'add', '-A'); g(root, 'commit', '-q', '-m', 'um'); g(root, 'worktree', 'add', '-q', '--detach', copia);
-  const PASTA = path.join(T, `conferir ${seq}`), salas = criarSalas({ PASTA, git, real, achar: (x) => (x === 'node' ? process.execPath : acharPrograma(x)), env: () => ({ ...process.env, ...ambiente }) });
+  const PASTA = path.join(T, `conferir ${seq}`), abre = () => salasDe({ PASTA, git: (base, args, o) => { espia?.(base, args); return git(base, args, o); }, real, ...(win === undefined ? {} : { win }), achar: (x) => (x === 'node' && !process.versions.electron ? process.execPath : acharPrograma(x)), env: () => ({ ...process.env, ...ambiente }) }), salas = abre();
   const foto = (dir = copia) => { g(dir, 'add', '-A'); const arvore = g(dir, 'write-tree'), commit = g(dir, 'commit-tree', arvore, '-p', 'HEAD', '-m', 'foto'); return { arvore, commit }; };
   const cheia = async (x = {}, antes = false) => { const h = g(root, 'rev-parse', 'HEAD'), f = antes ? { arvore: h, commit: h } : foto(), s = await salas.abrir(root, copia); await salas.encher(s, f.arvore, f.commit, x); return s; };
   const empresta = (s, x = {}, andou, antes = false) => salas.emprestar(s, { antes, prefixo: '', base: g(root, 'rev-parse', 'HEAD') }, x, andou);
   /** Uma conferência começando: a versão certa e as bibliotecas dela. */
   const pronta = async (antes = false) => { const s = await cheia({}, antes), r = await empresta(s, {}, undefined, antes); return Object.assign(s, { r }); };
   const roda = (s, cmd, mais = {}) => salas.rodar(s, cmd, { prazo: 20_000, x: {}, ...mais });
-  return { root, copia, PASTA, salas, foto, cheia, empresta, pronta, roda };
+  return { root, copia, PASTA, salas, abre, foto, cheia, empresta, pronta, roda };
 }
 const recusa = async (p, teste, m) => { try { await p; ok(false, `${m}: devia parar`); } catch (e) { ok(teste(e), `${m}: ${e?.message}`); } };
-const vive = (pid) => { try { process.kill(pid, 0); return !(process.platform === 'linux' && /^\d+ \(.*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8'))); } catch { return false; } };
+const vive = (pid) => { if (!(pid > 0)) return false; try { process.kill(pid, 0); return !(process.platform === 'linux' && /^\d+ \(.*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8'))); } catch { return false; } };
 
 const PARTES = {
+  /** No Windows, a mesma pasta pode vir escrita com letra maiúscula ou minúscula: é a mesma sala, e ela não nasce de novo. */
+  async caixa() {
+    const m = montar({}, { win: true }), s = await m.salas.abrir(m.root, m.copia); fs.writeFileSync(path.join(s.dir, 'marca'), 'x'); const t = await m.salas.abrir(m.root.toUpperCase(), m.copia).catch((e) => ({ erro: e.message })); igual([tem(s.dir, 'marca'), !WIN || t.dir === s.dir], [true, true], `a mesma sala: ${t.erro ?? ''}`); // no Linux o outro nome é outra pasta, e o Git nem abre: o que conta é a sala continuar ali
+  },
   /** O Git que os testes enxergam é o da sala, de usar e jogar fora. O que eles fazem nele não chega ao projeto, e o trama nunca o lê. */
   async ligacao() {
     const m = montar({ 'b.txt': 'um\n' }), prova = path.join(T, `rodou-pelo-git ${seq}`), G = (...a) => g(m.root, ...a); G('tag', '-a', 'v1', '-m', 'v1'); por(m.copia, { 'b.js': '2' });
@@ -161,7 +165,7 @@ const PARTES = {
     const r = await roda('node muito.js'); ok(r.codigo === 3 && r.saida.length < 2.3e6 && r.saida.startsWith('COMECO') && r.saida.endsWith('FIM') && r.cortada === true, `saída enorme: guarda o começo e o fim, e avisa que cortou (${r.saida.length}, código ${r.codigo})`); ok(!('cortada' in await roda('node env.js')), 'a que coube inteira não avisa');
     // o comando terminou, e um programa que ele abriu segura a saída
     let t0 = Date.now(), f = await roda('node filho.js'), pid = Number(le(filho)); ok(f.codigo === 0 && !f.demorou && Date.now() - t0 < (WIN ? 15_000 : 6000), `não espera quem ficou para trás: ${Date.now() - t0} ms, ${JSON.stringify({ ...f, saida: '' })}`); if (!WIN) { await dorme(200); ok(!vive(pid), 'e fecha quem ficou'); } else if (vive(pid)) process.kill(pid);
-    fs.rmSync(filho); t0 = Date.now(); f = await roda('node para.js', { prazo: 1200 }); ok(f.demorou && Date.now() - t0 < 9000, `passou do prazo: ${JSON.stringify({ ...f, saida: '' })}`); await dorme(1800); ok(!vive(Number(le(filho))), 'com o prazo, fecha ele e o que ele abriu');
+    fs.rmSync(filho); t0 = Date.now(); const prazo = WIN ? 6000 : 1200; f = await roda('node para.js', { prazo }); ok(f.demorou && Date.now() - t0 < prazo + (WIN ? 15_000 : 7800), `passou do prazo: ${JSON.stringify({ ...f, saida: '' })}`); await dorme(1800); ok(Number(le(filho)) > 0, 'ele teve tempo de abrir outro programa'); ok(!vive(Number(le(filho))), 'com o prazo, fecha ele e o que ele abriu');
     // a pessoa seguiu em frente
     const x = {}; fs.rmSync(filho); const p = roda('node para.js', { x }); while (!le(filho)) await dorme(50); x.cancelado = true; x.parar(); await recusa(p, (e) => e instanceof Cancelada, 'cancelada: não vira resultado'); await dorme(1800); ok(!vive(Number(le(filho))), 'e nada fica rodando');
     f = await roda('programa-que-nao-existe --x'); ok(f.codigo === 127 && /programa-que-nao-existe/.test(f.saida), `sem o programa: ${JSON.stringify(f)}`);
@@ -169,13 +173,25 @@ const PARTES = {
   /** O que decide o que roda é a licença da pessoa: o comando não pode ser trocado por outro de dentro da sala, nem baixar nada sozinho. */
   async licenca() {
     const falso = (d, nome) => { por(d, { [`node_modules/.bin/${nome}${WIN ? '.cmd' : ''}`]: WIN ? '@echo TROCADO\r\n' : '#!/bin/sh\necho TROCADO\n' }); if (!WIN) fs.chmodSync(nm(d, '.bin', nome), 0o755); };
-    // um registro de pacotes só deste teste: dá para ver o que o npx pede, sem sair do computador
+    // um registro de pacotes só deste teste: dá para ver se alguém pede algo a ele
     const pedidos = [], registro = require('node:http').createServer((q, r) => { pedidos.push(q.url); const nome = q.url.slice(1); r.writeHead(nome === 'ferramenta' ? 200 : 404, { 'content-type': 'application/json' }); r.end(nome === 'ferramenta' ? JSON.stringify({ name: nome, 'dist-tags': { latest: '1.0.0' }, versions: { '1.0.0': { name: nome, version: '1.0.0', bin: { ferramenta: 'x.js' }, dist: { tarball: `http://127.0.0.1:${registro.address().port}/ferramenta.tgz`, shasum: '0'.repeat(40) } } } }) : '{}'); }); await new Promise((r) => registro.listen(0, '127.0.0.1', r));
     const m = montar({ 'package.json': { name: 'loja', scripts: { test: 'node ok.js', falta: 'npx ferramenta', some: 'npx ninguem-tem' } }, 'ok.js': "console.log('certo')" }, { ambiente: { AI_AGENT: '1', CODEX_CI: '1', npm_config_cache: path.join(T, 'npm'), npm_config_registry: `http://127.0.0.1:${registro.address().port}/` } }); por(m.copia, { 'node_modules/lib/i.js': '1' }); for (const x of ['npm', 'cargo', 'daqui']) falso(m.copia, x); let s = await m.pronta();
     let q = await m.roda(s, 'npm test'); ok(!/TROCADO/.test(q.saida) && /certo/.test(q.saida), `o npm é o do computador: ${q.saida}`); ok(!/TROCADO/.test((await m.roda(s, 'cargo --version')).saida), 'o cargo também'); igual((await m.roda(s, 'daqui')).saida.trim(), 'TROCADO', 'a ferramenta do projeto vem do projeto');
-    const { lerFalha } = require('../electron/conserto-regras.cjs'); for (const [k, alvo] of [['falta', 'ferramenta'], ['some', 'ninguem-tem']]) { q = await m.roda(s, `npm run ${k}`); ok(q.codigo && !pedidos.some((u) => /tgz/.test(u)), `o npx não baixa nada sozinho: ${pedidos} ${q.saida}`); igual(lerFalha(q.saida, { codigo: q.codigo }).ambiente, { id: 'programa', alvo }, `e o trama entende que falta um programa: ${q.saida}`); }
-    ok(pedidos.length > 1, 'o npx perguntou ao registro do teste'); registro.close(); registro.closeAllConnections();
+    const { lerFalha } = require('../electron/conserto-regras.cjs'); for (const [k, alvo] of [['falta', 'ferramenta'], ['some', 'ninguem-tem']]) { q = await m.roda(s, `npm run ${k}`); ok(q.codigo, `o npx não acha o programa: ${q.saida}`); igual(lerFalha(q.saida, { codigo: q.codigo }).ambiente, { id: 'programa', alvo }, `e o trama entende que falta um programa: ${q.saida}`); }
+    igual(pedidos, [], 'e ninguém perguntou nada ao registro'); registro.close(); registro.closeAllConnections();
     por(m.copia, { 'env.js': "const v = (x) => process.env[x] ?? null; console.log(JSON.stringify([v('AI_AGENT'), v('CODEX_CI'), v('pnpm_config_verify_deps_before_run'), v('npm_config_yes'), v('UV_NO_SYNC'), v('NX_DAEMON')]));" }); igual(JSON.parse((await m.roda(await m.pronta(), 'node env.js')).saida), [null, null, 'false', 'false', '1', 'false'], 'nada se instala nem fica de plantão, e nenhuma ferramenta acha que está falando com um robô'); falso(m.copia, 'node'); s = await m.pronta(); igual((await m.roda(s, 'node ok.js')).saida.trim(), 'certo', 'o node chamado direto é o do computador');
+  },
+  /** Nada se baixa durante uma conferência, nem por dentro de uma ferramenta, e o resultado não vai para a nuvem de ninguém. */
+  async semRede() {
+    const so = ['npm_config_offline', 'pnpm_config_offline', 'YARN_REGISTRY', 'YARN_ENABLE_NETWORK', 'BUN_CONFIG_REGISTRY', 'COREPACK_ENABLE_NETWORK', 'npm_config_manage_package_manager_versions', 'CARGO_NET_OFFLINE', 'GOPROXY', 'GOTOOLCHAIN', 'UV_OFFLINE', 'MAVEN_ARGS', 'NX_NO_CLOUD', 'TURBO_TOKEN', 'TURBO_TEAM', 'NX_CLOUD_ACCESS_TOKEN', 'CHAVE_DELA'];
+    const m = montar({ 'env.js': `console.log(JSON.stringify(${JSON.stringify(so)}.map((x) => process.env[x] ?? null)));` }, { ambiente: { TURBO_TOKEN: 't', TURBO_TEAM: 'loja', NX_CLOUD_ACCESS_TOKEN: 't', CHAVE_DELA: 'fica', npm_config_offline: 'false', GOPROXY: 'https://exemplo.invalid' } }), v = JSON.parse((await m.roda(await m.pronta(), 'node env.js')).saida);
+    igual(Object.fromEntries(so.map((x, i) => [x, v[i]])), { npm_config_offline: 'true', pnpm_config_offline: 'true', YARN_REGISTRY: 'http://127.0.0.1:9', YARN_ENABLE_NETWORK: 'false', BUN_CONFIG_REGISTRY: 'http://127.0.0.1:9', COREPACK_ENABLE_NETWORK: '0', npm_config_manage_package_manager_versions: 'false', CARGO_NET_OFFLINE: 'true', GOPROXY: 'off', GOTOOLCHAIN: null, UV_OFFLINE: '1', MAVEN_ARGS: '-o', NX_NO_CLOUD: 'true', TURBO_TOKEN: null, TURBO_TEAM: null, NX_CLOUD_ACCESS_TOKEN: null, CHAVE_DELA: 'fica' }, 'o ambiente dos comandos'); por(m.copia, { '.yarnrc.yml': 'nodeLinker: node-modules\n' }); const y = JSON.parse((await m.roda(await m.pronta(), 'node env.js')).saida); igual([y[so.indexOf('YARN_REGISTRY')], y[so.indexOf('YARN_ENABLE_NETWORK')]], [null, 'false'], 'o Yarn 2 recusaria a opção do Yarn 1');
+  },
+  /** Um pacote do Python instalado "em edição" aponta para a pasta do projeto. Na sala, valem os arquivos daqui: senão o teste olha o código de antes, e grava no projeto. */
+  async edicao() {
+    const m = montar({ 'pyproject.toml': '[project]\nname="x"\n', 'v.js': "console.log(JSON.stringify((process.env.PYTHONPATH ?? '').split(require('node:path').delimiter)))", 'pacotes/conta/src/conta/i.py': '1', 'outro/plano/i.py': '1' }), site = `.venv/${WIN ? 'Lib' : 'lib/python3.12'}/site-packages`;
+    const venv = (d) => por(d, { '.venv/pyvenv.cfg': 'home = x', [`${site}/_conta.pth`]: `${path.join(d, 'pacotes', 'conta', 'src')}\n`, [`${site}/__editable___plano_0_1_finder.py`]: `MAPPING: dict[str, str] = {'plano': '${path.join(d, 'outro', 'plano').replace(/\\/g, '\\\\')}'}\n`, [`${site}/do-computador.pth`]: `${path.join(T, 'de fora')}\nimport sys\n` });
+    for (const [de, d] of [['do projeto', m.root], ['do agente', m.copia]]) { venv(d); const s = await m.pronta(), v = JSON.parse((await m.roda(s, 'node v.js')).saida); igual([v.slice(0, 2), v.slice(2).sort()], [[s.dir, path.join(s.dir, 'src')], [path.join(s.dir, 'outro'), path.join(s.dir, 'pacotes', 'conta', 'src')].sort()], `o ambiente ${de}`); }
   },
   /** O ambiente do Python: o que o agente criou na cópia dele vale para o trabalho dele, e o do projeto vale para a versão de antes. */
   async python() {
@@ -183,14 +199,86 @@ const PARTES = {
     igual(await ve(false), [null, null], 'sem ambiente'); venv(m.root); igual(await ve(false), Array(2).fill(path.join(m.root, '.venv')), 'o do projeto'); venv(m.copia); igual([await ve(false), await ve(true)], [Array(2).fill(path.join(m.copia, '.venv')), Array(2).fill(path.join(m.root, '.venv'))], 'o do agente para o trabalho dele, e o do projeto para a versão de antes');
   },
   /** Um programa que se soltou do comando (os que ficam de plantão fazem isso) também fecha. E o que o sistema matou não parece uma falha comum. */
+  /** O app caiu com um teste rodando, e o servidor que ele abriu continua no ar, com o código de antes. Quem volta fecha o que era desta sala, e só isso. */
+  async sobrou() {
+    const m = montar({ 'fica.js': 'setInterval(() => {}, 1000);', 'selo.js': 'console.log(process.env.TRAMA_SALA);', 'solta.js': "const p = require('node:child_process').spawn(process.execPath, [require('node:path').join(process.cwd(), 'fica.js')], { detached: true, stdio: 'ignore' }); p.unref(); console.log(p.pid);" }), s = await m.cheia(), selo = (await m.roda(s, 'node selo.js')).saida.trim(), abre = (onde, marca) => { const p = spawn(process.execPath, [path.join(onde, 'fica.js')], { env: { ...process.env, TRAMA_SALA: marca }, cwd: T, detached: true, stdio: 'ignore' }); p.unref(); return p.pid; };
+    const r = await m.roda(s, 'node solta.js'); await dorme(300); ok(Number(r.saida) > 0 && !vive(Number(r.saida)), `o que um comando deixou aberto fecha antes do próximo: ${r.saida}`);
+    const daqui = abre(s.dir, selo.replace(/[^-]+$/, 'outro')), dela = abre(m.root, 'de-outro-trama'); await dorme(400); ok(vive(daqui) && vive(dela), 'os dois abertos'); await m.abre().abrir(m.root, m.copia); await dorme(300); igual([vive(daqui), vive(dela)], [false, true], 'o da sala fecha, e o da pessoa continua'); process.kill(dela);
+  },
+  /** O relógio do computador foi acertado para trás: a hora dos arquivos já não diz o que mudou, e a sala nasce de novo. */
+  async relogio() {
+    const m = montar({ '.gitignore': 'node_modules\ntarget\n', 'Cargo.toml': '[package]\nname = "x"\n' }); por(m.root, { 'node_modules/lib/i.js': 'certo' }); let s = await m.pronta(); const f = `${s.dir}.json`, mexe = async () => { await m.roda(s, 'node a.js'); por(s.dir, { 'node_modules/lib/i.js': 'mexido', 'target/montado': 'velho' }); };
+    await mexe(); s = await m.pronta(); igual([le(nm(s.dir, 'lib', 'i.js')), le(s.dir, 'target', 'montado')], ['certo', 'velho'], 'com o relógio certo, a biblioteca volta e a montagem fica');
+    const ficha = JSON.parse(le(f)); for (const l of Object.values(ficha.libs)) l.em += 3600e3; fs.writeFileSync(f, JSON.stringify(ficha)); await mexe(); const adiante = new Date(Date.now() + 3600e3); fs.utimesSync(f, adiante, adiante);
+    s = await m.pronta(); igual([le(nm(s.dir, 'lib', 'i.js')), tem(s.dir, 'target'), le(s.dir, 'a.js')], ['certo', false, '1'], 'com o relógio de volta, tudo novo');
+  },
+  /** O Git deste computador pode criar em SHA-256, ou guardar os ramos de outro jeito. A sala nasce no formato do projeto. */
+  async formato() {
+    const outro = { GIT_DEFAULT_HASH: 'sha256', GIT_DEFAULT_REF_FORMAT: 'reftable' }, com = async (f) => { Object.assign(process.env, outro); try { return await f(); } finally { for (const k of Object.keys(outro)) delete process.env[k]; } };
+    const m = montar(); let s = await com(() => m.cheia()); igual([g(s.dir, 'rev-parse', '--show-object-format'), g(s.dir, 'status', '--porcelain'), le(s.dir, 'a.js')], ['sha1', '', '1'], 'projeto comum');
+    process.env.GIT_DEFAULT_HASH = 'sha256'; const n = montar(); delete process.env.GIT_DEFAULT_HASH; s = await n.cheia(); igual([g(s.dir, 'rev-parse', '--show-object-format'), g(s.dir, 'status', '--porcelain'), le(s.dir, 'a.js')], ['sha256', '', '1'], 'projeto em SHA-256');
+  },
+  /** O Git não olha dentro de um submódulo: o que um teste deixa ali não pode ficar para o próximo. Nem um atalho no lugar dele pode levar a limpeza para fora. */
+  async submodulo() {
+    const sub = path.join(T, 'sub'), fora = path.join(T, 'de fora 2'); fs.mkdirSync(sub); g(sub, 'init', '-q', '-b', 'main'); por(sub, { 'x.txt': '1' }); g(sub, 'add', '-A'); g(sub, 'commit', '-q', '-m', 'x'); por(fora, { 'modulo/dela.txt': 'texto dela', 'dela.txt': 'dela' });
+    const m = montar(); g(m.root, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', sub.replace(/\\/g, '/'), 'terceiros/modulo'); g(m.root, 'commit', '-q', '-m', 'sub'); g(m.copia, 'checkout', '-q', '--detach', 'main'); let s = await m.pronta(); const la = () => fs.readdirSync(path.join(s.dir, 'terceiros', 'modulo')); igual(la(), [], 'vazio, como na cópia do agente');
+    por(s.dir, { 'terceiros/modulo/deixado.txt': 'x' }); s = await m.pronta(); igual(la(), [], 'o que um teste deixou sai');
+    for (const onde of ['terceiros', 'terceiros/modulo']) { const p = path.join(s.dir, onde); fs.rmSync(p, { recursive: true }); fs.symlinkSync(fora, p, 'junction'); s = await m.pronta(); igual([le(fora, 'modulo', 'dela.txt'), le(fora, 'dela.txt'), fs.lstatSync(p).isSymbolicLink(), la()], ['texto dela', 'dela', false, []], `${onde} trocado por um atalho`); }
+  },
+  /**
+   * Um teste trocou uma pasta, ou um arquivo, do projeto por um atalho para fora. No Windows o Git entra nele: escreveria e
+   * apagaria do outro lado, na pasta da pessoa. Por isso, na hora em que o Git mexe na sala, não pode haver atalho nenhum.
+   */
+  async porCima() {
+    const fora = path.join(T, 'da pessoa'), dela = { 'a.js': 'dela', 'dentro/b.js': 'dela', 'c.js': 'dela', 'carta.txt': 'dela' }; por(fora, dela); const faltou = () => [...Object.entries(dela).filter(([f, s]) => le(fora, f) !== s).map(([f]) => f), ...(fs.readdirSync(fora).length === 4 && fs.readdirSync(path.join(fora, 'dentro')).length === 1 ? [] : ['a lista'])];
+    const vistos = [], olha = (d, r = '') => { for (const i of fs.readdirSync(path.join(d, r), { withFileTypes: true })) { const f = path.posix.join(r, i.name); if (i.isSymbolicLink()) vistos.push(f); else if (i.isDirectory() && !/^(?:\.git|node_modules)$/.test(i.name)) olha(d, f); } };
+    const m = montar({ 'fonte/a.js': 'a', 'fonte/dentro/b.js': 'b', 'solto.js': 's' }, { espia: (base, args) => { if (base.startsWith(m?.PASTA ?? '?') && (args.includes('read-tree') || args.includes('--others')) && tem(base)) olha(base); } }); let s = await m.pronta();
+    for (const onde of ['fonte', 'fonte/dentro', 'solto.js', 'nova', 'solta']) {
+      const p = path.join(s.dir, onde); fs.rmSync(p, { recursive: true, force: true }); fs.symlinkSync(fora, p, 'junction'); if (onde === 'nova') por(m.copia, { 'nova/c.js': 'c' }); vistos.length = 0;
+      s = await m.pronta(); igual([faltou(), vistos, le(s.dir, 'fonte/a.js'), le(s.dir, 'fonte/dentro/b.js'), le(s.dir, 'solto.js'), tem(s.dir, 'solta')], [[], [], 'a', 'b', 's', false], `${onde} trocado por um atalho`);
+    }
+    igual([le(s.dir, 'nova/c.js'), fs.readdirSync(path.join(s.dir, 'nova'))], ['c', ['c.js']], 'e a pasta que o agente criou chega');
+  },
+  /** O antivírus, ou a regra da empresa, não deixa abrir o PowerShell nem o taskkill. O Node lança esse erro na hora: a conferência termina do mesmo jeito, e o Parar para. */
+  async bloqueado() {
+    const cp = require('node:child_process'), arq = require.resolve('../electron/conserto-sala.cjs'), { execFile: ef, spawnSync: ss } = cp; let vezes = 0;
+    const barra = (de) => (f, ...a) => { if (!/powershell\.exe$|^taskkill$/i.test(f)) return de(f, ...a); vezes++; throw Object.assign(new Error('spawn EPERM'), { code: 'EPERM' }); };
+    cp.execFile = barra(ef); cp.spawnSync = barra(ss); delete require.cache[arq]; const outra = require(arq).criarSalas; Object.assign(cp, { execFile: ef, spawnSync: ss });
+    const m = montar({ 'fica.js': "require('node:fs').writeFileSync('comecou', '1'); setTimeout(() => {}, 4000);" }, { win: true, salasDe: outra }), prazo = (p, ms) => Promise.race([p, dorme(ms).then(() => 'nunca terminou')]);
+    const s = await prazo(m.pronta(), 8000); if (typeof s === 'string') { ok(false, `abrir: ${s}`); return; } const r = await prazo(m.roda(s, 'node a.js'), 8000); igual([r.codigo ?? r, vezes > 0], [0, true], 'o comando termina');
+    const x = {}, p = m.roda(s, 'node fica.js', { x }).then(() => 'fim', (e) => (e instanceof Error ? 'parou' : e)); while (!tem(s.dir, 'comecou')) await dorme(30); for (const ja of [false, true]) try { x.cancelado = true; x.parar(ja); } catch (e) { ok(false, `parar: ${e.message}`); } igual(await prazo(p, 9000), 'parou', 'e parar também');
+  },
+  /** Um clone parcial, com só uma parte dos arquivos: a sala escreve a mesma parte, e não pede o resto ao servidor. */
+  async parcial() {
+    const m = montar({ 'outra/grande.txt': 'x\n', 'dentro/i.js': '1' }), d = path.join(T, `parcial ${seq}`), c = `${d} copia`; for (const k of ['allowFilter', 'allowAnySHA1InWant']) g(m.root, 'config', `uploadpack.${k}`, 'true'); g(T, 'clone', '-q', '--filter=blob:none', '--sparse', pathToFileURL(m.root).href, d); g(d, 'worktree', 'add', '-q', '--detach', c);
+    const falta = () => g(d, 'rev-list', '--objects', '--all', '--missing=print').split('\n').filter((x) => x.startsWith('?')).length, eram = falta(); ok(eram > 0, 'há arquivos fora deste computador'); fs.writeFileSync(path.join(c, 'n.js'), '2'); const f = m.foto(c), s = await m.salas.abrir(d, c); await m.salas.encher(s, f.arvore, f.commit, {});
+    igual([le(s.dir, 'n.js'), le(s.dir, 'a.js'), tem(s.dir, 'outra'), g(s.dir, 'status', '--porcelain'), falta()], ['2', '1', false, '', eram], 'a mesma parte, sem buscar nada');
+  },
+  /** Há comandos que só testam o que mudou. Na versão de antes, o Git dos testes mostra os mesmos arquivos: senão lá nada roda, e ela "passa". */
+  async soOQueMudou() {
+    const m = montar({ 'b.js': '1', 'c.js': '1' }); por(m.copia, { 'b.js': '2', 'novo.js': 'outra coisa' }); fs.rmSync(path.join(m.copia, 'c.js')); const h = g(m.root, 'rev-parse', 'HEAD'), f = m.foto(), s = await m.salas.abrir(m.root, m.copia), mudou = () => g(s.dir, 'diff', '--cached', '--name-only').split('\n').sort(), eram = g(m.root, 'count-objects');
+    await m.salas.encher(s, f.arvore, h, {}); igual([mudou(), le(s.dir, 'b.js')], [['b.js', 'c.js', 'novo.js'], '2'], 'com o trabalho'); await m.salas.encher(s, h, h, {}, f.arvore); igual([mudou(), le(s.dir, 'b.js'), tem(s.dir, 'c.js'), g(s.dir, 'log', '--format=%s').split('\n')], [['b.js', 'c.js', 'novo.js'], '1', true, ['o trabalho', 'um']], 'e na versão de antes'); igual(g(m.root, 'count-objects'), eram, 'sem escrever nada no projeto');
+  },
+  /** O projeto usa o Electron. Dentro do trama, o fs comum trata um arquivo .asar como pasta: esta parte roda no próprio Electron. */
+  async asar() {
+    if (!process.versions.electron) {
+      let exe; try { exe = require('electron'); } catch { /* não veio */ } if (typeof exe !== 'string' || !fs.existsSync(exe)) { console.log('asar: o Electron não está neste computador'); return; }
+      const r = spawnSync(exe, [__filename, 'asar'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 100_000 }); ok(r.status === 0 && /asar: \d+ ms/.test(r.stdout), `no Electron: ${r.status} ${r.error ?? ''} ${r.stdout}${r.stderr}`.slice(0, 1500)); return;
+    }
+    const cru = require('original-fs'), pacote = 'node_modules/electron/dist/resources/default_app.asar', veio = [path.join(path.dirname(process.execPath), 'resources', 'default_app.asar'), path.join(path.dirname(process.execPath), '..', 'Resources', 'default_app.asar')].find((f) => cru.existsSync(f));
+    const m = montar({ 'package.json': { name: 'app', devDependencies: { electron: '1' } } }), igualAo = (d) => cru.readFileSync(path.join(d, pacote)).equals(cru.readFileSync(veio)); por(m.root, { 'node_modules/electron/i.js': '1' }); cru.mkdirSync(path.join(m.root, path.dirname(pacote)), { recursive: true }); cru.copyFileSync(veio, path.join(m.root, pacote)); ok(fs.statSync(veio).isDirectory(), 'aqui o fs comum diz que é uma pasta');
+    let s = await m.pronta(); ok(igualAo(s.dir), 'chega inteiro à sala'); igual((await m.roda(s, 'node a.js')).codigo, 0, 'e o comando roda'); cru.appendFileSync(path.join(s.dir, pacote), 'mexido'); por(s.dir, { 'sobra.txt': '1' }); cru.copyFileSync(veio, path.join(s.dir, 'montado.asar')); s = await m.pronta(); igual([igualAo(s.dir), cru.existsSync(path.join(s.dir, 'montado.asar')), igualAo(m.root)], [true, false, true], 'o que um teste mudou ou montou não fica');
+    const t0 = Date.now(); await m.salas.apagar(m.root); ok(!cru.existsSync(s.dir) && Date.now() - t0 < 20_000, `e a sala sai: ${Date.now() - t0} ms`); await cru.promises.rm(m.root, { recursive: true, force: true });
+  },
   async soltos() {
     if (WIN) return; const f = path.join(T, 'pid-solto'), m = montar({ 'solta.js': "const p = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore', cwd: '/' }); p.unref(); require('node:fs').writeFileSync(process.env.PID_SOLTO, String(p.pid));", 'morre.js': "process.kill(process.pid, 'SIGKILL'); setInterval(() => {}, 1000);" }, { ambiente: { PID_SOLTO: f } }), s = await m.pronta();
     const r = await m.roda(s, 'node solta.js'); igual(r.codigo, 0, r.saida); await dorme(300); ok(!vive(Number(le(f))), 'fechou com o comando'); igual((await m.roda(s, 'node morre.js')).codigo, 137, 'o sistema fechou o programa: 137, e não 1');
     const x = {}; fs.rmSync(f); por(s.dir, { 'fica.js': "require('./solta.js'); setInterval(() => {}, 1000);" }); const p = m.roda(s, 'node fica.js', { x }).catch(() => {}); while (!le(f)) await dorme(50); x.cancelado = true; x.parar(true); await p; await dorme(300); ok(!vive(Number(le(f))), 'e também quando o app fecha');
   },
 };
+process.exitCode = 1; // se algo nunca responder, o Node sai calado no meio: isso não é passar
 (async () => {
   const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES); for (const q of quais) { const t0 = Date.now(); try { await PARTES[q](); } catch (e) { erros.push(`${q}: ${e.stack}`); } console.log(`${q}: ${Date.now() - t0} ms`); }
-  try { fs.rmSync(T, { recursive: true, force: true, maxRetries: WIN ? 6 : 3, retryDelay: 100 }); } catch (e) { if (!WIN) throw e; }
+  try { (process.versions.electron ? require('original-fs') : fs).rmSync(T, { recursive: true, force: true, maxRetries: WIN ? 6 : 3, retryDelay: 100 }); } catch (e) { if (!WIN) throw e; }
   console.log(JSON.stringify({ erros }, null, 1)); console.log(erros.length ? `conserto-sala: ${erros.length} de ${n} falharam` : `conserto-sala: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);
 })();

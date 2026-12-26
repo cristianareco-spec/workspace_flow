@@ -5,7 +5,7 @@
  * tarefas somem do quadro. Por isso a gravação vai inteira para o disco antes de trocar de lugar, a anterior fica
  * guardada em frota.json.antes, e um arquivo ilegível nunca é jogado fora.
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 
 const texto = (x) => typeof x === 'string', cheio = (x) => texto(x) && x.length > 0;
@@ -42,12 +42,16 @@ function ler(arq) {
   if (ruim) try { fs.copyFileSync(arq, guardado); } catch { /* sem permissão no disco: segue */ }
   return { tarefas: [...boas.values()], estragado: ruim ? path.basename(guardado) : '' };
 }
+/** No Windows, o antivírus segura um arquivo recém-escrito por um instante: espera e tenta de novo. */
+function trocar(de, para) {
+  for (let i = 0; ; i++) try { fs.renameSync(de, para); return; } catch (e) { if (i === 10 || !/^(?:EPERM|EACCES|EBUSY)$/.test(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
+}
 /** Grava inteiro, força a ida ao disco e só então troca. A gravação anterior continua guardada. */
 function gravar(arq, tarefas) {
   fs.mkdirSync(path.dirname(arq), { recursive: true });
   const novo = arq + '.novo', fd = fs.openSync(novo, 'w');
   try { fs.writeFileSync(fd, JSON.stringify(tarefas, null, 1)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  if (fs.existsSync(arq)) fs.renameSync(arq, arq + '.antes');
-  fs.renameSync(novo, arq);
+  if (fs.existsSync(arq)) trocar(arq, arq + '.antes');
+  trocar(novo, arq);
 }
 module.exports = { ler, gravar, tarefaBoa };

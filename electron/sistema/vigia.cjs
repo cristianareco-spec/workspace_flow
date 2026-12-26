@@ -11,7 +11,7 @@
  * Folha de estilo não muda o mapa, mas muda a cara das telas: ela tem um aviso só dela (`avisaVisual`), que não manda ler o
  * projeto de novo. Quem ouve são os retratos da vista Telas.
  */
-const fs = require('node:fs'), fsp = fs.promises, path = require('node:path');
+const fs = require('../disco.cjs'), fsp = fs.promises, path = require('node:path');
 const { PULA, interessa, estilo } = require('./leitor.cjs');
 
 /** O lugar do diário na lista de vigias abertos: não é nome de pasta do projeto. */

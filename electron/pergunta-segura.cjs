@@ -70,12 +70,12 @@ function camada(electron, win, p) {
     }));
     wc.ipc.on('pergunta-segura:pronta', () => {
       if (acabou || aberta) return;
-      aberta = true; clearTimeout(prazo); win.contentView.addChildView(view); caber(); posta = Date.now();
+      aberta = true; clearTimeout(prazo); win.contentView.addChildView(view); caber(); posta = performance.now();
       if (win.isFocused()) wc.focus(); else win.flashFrame(true);
       // uma aba que abre sozinha entraria por cima: a pergunta volta para a frente
       vigia = setInterval(() => { if (win.contentView.children.at(-1) !== view) { win.contentView.addChildView(view); caber(); } }, 400);
     });
-    wc.ipc.on('pergunta-segura:resposta', (_e, sim) => { if (aberta && Date.now() - posta >= ACORDA) responder(sim === true); });
+    wc.ipc.on('pergunta-segura:resposta', (_e, sim) => { if (aberta && performance.now() - posta >= ACORDA) responder(sim === true); });
 
     wc.setWindowOpenHandler(() => ({ action: 'deny' })); wc.on('will-navigate', (e) => e.preventDefault());
     wc.on('render-process-gone', reserva); wc.on('did-fail-load', (_e, _c, _d, _u, principal) => { if (principal) reserva(); });

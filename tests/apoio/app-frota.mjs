@@ -44,9 +44,8 @@ export async function responderPerguntas(app, page) {
   await page.addInitScript(vigia); await page.evaluate(vigia);
 }
 
-/** `arquivos` = o que mais o projeto da pessoa tem, antes de abrir o app. */
-export async function abrirFrota(pasta, { varios = false, arquivos = {} } = {}) {
-  const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
+/** O computador antes de abrir o app: a pasta da pessoa, os agentes de mentira e um projeto Git. `arquivos` = o que mais o projeto tem. */
+export function computador({ varios = false, arquivos = {} } = {}) {
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-app-')); const bin = path.join(T, 'bin'), proj = path.join(T, 'loja'), ud = path.join(T, 'dados');
   fs.mkdirSync(bin); fs.mkdirSync(proj);
   for (const p of ['claude', 'codex']) programa(bin, p);
@@ -59,7 +58,15 @@ export async function abrirFrota(pasta, { varios = false, arquivos = {} } = {}) 
   const g = (...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@exemplo.com', ...a], { cwd: proj, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(proj, 'preco.txt'), 'um\ndois\ntres\n'); for (const [f, t] of Object.entries(arquivos)) { fs.mkdirSync(path.dirname(path.join(proj, f)), { recursive: true }); fs.writeFileSync(path.join(proj, f), t); }
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'inicio');
+  return { T, bin, proj, ud, conta, g };
+}
+/** Programas deste teste que ainda estão rodando. */
+export const vivosDe = (T) => { try { return (WIN ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*${path.basename(T)}*' } | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`], { encoding: 'utf8' }) : execFileSync('pgrep', ['-f', `agente-falso.cjs.*${path.basename(T)}`], { encoding: 'utf8' })).trim(); } catch { return ''; } };
 
+/** `arquivos` = o que mais o projeto da pessoa tem, antes de abrir o app. */
+export async function abrirFrota(pasta, { varios = false, arquivos = {} } = {}) {
+  const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
+  const { T, proj, ud, conta, g } = computador({ varios, arquivos });
   const app = await _electron.launch({ executablePath: req('electron'), args: [process.env.APP_ASAR || raiz, '--no-sandbox', '--user-data-dir=' + ud, ...(process.env.ESCALA ? [`--force-device-scale-factor=${Number(process.env.ESCALA) || 1}`] : [])], timeout: 40000, env: ambiente(T) });
   const processo = app.process(), page = await app.firstWindow(); page.setDefaultTimeout(WIN ? 25_000 : 9000);
   page.on('pageerror', (e) => erros.push('erro na página: ' + e));
@@ -77,8 +84,7 @@ export async function abrirFrota(pasta, { varios = false, arquivos = {} } = {}) 
   await page.waitForTimeout(900); if (await page.locator('.bv-fundo').count()) await page.keyboard.press('Escape');
   /** Um arquivo do projeto. No Windows o Git grava o fim de linha de lá, e isso não muda o texto. */
   const ler = (f) => fs.readFileSync(path.join(proj, f), 'utf8').replace(/\r\n/g, '\n');
-  /** Programas deste teste que ainda estão rodando. */
-  const vivos = () => { try { return (WIN ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*${path.basename(T)}*' } | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`], { encoding: 'utf8' }) : execFileSync('pgrep', ['-f', `agente-falso.cjs.*${path.basename(T)}`], { encoding: 'utf8' })).trim(); } catch { return ''; } };
+  const vivos = () => vivosDe(T);
   /** Fecha como a pessoa fecha. O app tem de sair sozinho: preso, no Windows ele não abriria de novo. */
   const sair = async (espera = 8000) => {
     const de = Date.now(), p = processo; let preso = false;

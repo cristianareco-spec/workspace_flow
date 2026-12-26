@@ -13,7 +13,7 @@
  * As regras puras ficam em conserto-regras.cjs, e a pasta onde os comandos rodam, em conserto-sala.cjs. Aqui ficam só
  * fatos: a tela escreve as frases (src/data/conserto.ts).
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const R = require('./conserto-regras.cjs');
@@ -22,12 +22,12 @@ const { Cancelada, segue } = require('./conserto-sala.cjs');
 
 const DE = 3, JUNTAS = 2, PRAZO = 10 * 60_000, CALMA = 900, NA_TELA = 12, MAX_BASES = 16;
 /** Um teste mais rápido que isto roda de novo antes de o trama culpar alguém. */
-const LIGEIRO = 60_000;
+const LIGEIRO = 60_000, DO_NPM = /^(?:npm|pnpm|yarn|bun) /, DELE = /^(?:programa|instalar)$/; // o que falta pode ser do trabalho dele
 const CURSO = /^(?:fila|preparando|rodando)$/, RESULTADO = /^(?:passou|antes|duvida|falhou|desistiu)$/, TESTA = /^(?:teste|geral)$/;
 /** O agente está no meio da vez. */
 const NA_VEZ = /^(?:abrindo|trabalhando|conferindo|permissao|pergunta)$/;
 /** Por que a falha parou na pessoa. Assim que ela age, isto já não vale. */
-const COM_ELA = /^(?:pergunta|fechado|naoFoi|digitando|meio)$/;
+const COM_ELA = /^(?:pergunta|fechado|naoFoi|digitando|noTerminal|meio)$/;
 const ENVS = ['.env', '.env.local', '.env.test', '.env.test.local', '.env.development', '.env.development.local'];
 const resumo = (x) => crypto.createHash('sha256').update(x).digest('hex').slice(0, 16);
 /** Os tipos e o lint não abrem o sistema: a falta de um .env não muda o que eles dizem. */
@@ -92,7 +92,7 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
   }
   /** Uma conferência nova para esta tarefa. A tela já sabe: entre o fim da vez e o resultado, ninguém diz "pronto". */
   function abrir(id, mais) {
-    const antes = correndo.get(id)?.antes ?? F.ler(id).confere; cancelar(id);
+    const outra = correndo.get(id), antes = outra ? outra.antes : F.ler(id).confere; cancelar(id);
     const t = F.ler(id), x = { id, root: t.root, raiz: F.raizDe(t), antes: antes?.mandou ? comEla(antes, 'meio') : antes, cancelado: false, parar: null, ...mais }; correndo.set(id, x); dizer(x, { estado: 'fila' }); return x;
   }
   /** A pessoa agiu nesta tarefa: a conta das voltas começa de novo. O que ele mudou para passar continua à vista. */
@@ -104,7 +104,7 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
   function andar() {
     for (const x of [...correndo.values()].filter((y) => y.foto && !y.anda)) {
       if (andando.size >= JUNTAS) return;
-      if ([...andando].some((y) => y.root === x.root)) continue; // uma por vez em cada projeto: a sala é uma só
+      if ([...andando].some((y) => F.mesma(y.root, x.root))) continue; // uma por vez em cada projeto: a sala é uma só
       x.anda = true; andando.add(x);
       void conferirJa(x).catch((e) => { if (!(e instanceof Cancelada)) acabar(x, parou(e)); })
         .finally(() => { andando.delete(x); andar(); });
@@ -161,13 +161,13 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
       /** Põe na sala este trabalho, ou a versão de antes dele, cada um com as suas bibliotecas. */
       por: async (antes) => {
         if (x.na === antes) return x.libsDaSala; x.na = null;
-        await salas.encher(s, antes ? foto.base : foto.arvore, foto.commit, x);
+        await salas.encher(s, antes ? foto.base : foto.arvore, foto.commit, x, antes ? foto.arvore : undefined);
         x.libsDaSala = await salas.emprestar(s, { antes, prefixo, base: foto.base }, x, x.falhas.length ? undefined : andou); segue(x); x.na = antes; return x.libsDaSala;
       },
       roda: async (p, antes = false) => { const r = await salas.rodar(s, p.cmd, { prefixo, prazo, x, teste: TESTA.test(p.tipo), antes }); segue(x); return r; },
       ler: (p, r) => R.lerFalha(r.saida, { codigo: r.codigo, pastas, cortada: r.cortada, encadeado: p.encadeado }),
     });
-    if ((await x.por(false)).falta) { acabar(x, { estado: 'ambiente', motivo: 'instalar', alvo: '' }); return; }
+    if ((await x.por(false)).falta && rodam.some((p) => DO_NPM.test(p.cmd))) { acabar(x, { estado: 'ambiente', motivo: 'instalar', alvo: '' }); return; }
     x.env = faltaEnv(t.root, s.dir, prefixo); // com este trabalho na sala
 
     for (const [i, p] of rodam.entries()) {
@@ -202,36 +202,36 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
   }
   /**
    * O que falhou aqui roda também na versão de onde o agente saiu, com as bibliotecas do projeto: o que já falhava lá não é
-   * culpa dele. `f.antes`: null = lá passava, ou o comando nem existia; { semResposta } = não deu para saber. `falta`: o programa
-   * que lá também não tem.
+   * culpa dele. `f.antes`: null = lá passava, ou o comando nem existia; { semResposta } = não deu para saber. `falta`: o que
+   * faltava lá também.
    */
   async function comparar(x) {
     const { s, foto, prefixo } = x, novas = x.falhas.filter((f) => !f.vista), rodam = []; if (!novas.length) return;
-    const lib = await salas.digital(s, foto.base, prefixo), chave = (la) => resumo([foto.base, prefixo, la.cmd, lib].join('\n')); segue(x);
+    const lib = await salas.digital(s, foto.base, prefixo), nomes = (await F.git(x.root, ['diff', '--no-ext-diff', '--name-only', '-z', foto.base, foto.arvore])).out, chave = (la) => resumo([foto.base, prefixo, la.cmd, lib, nomes].join('\n')); segue(x);
     for (const f of novas) {
       f.vista = true; const aqui = f.lida.ambiente?.id, la = x.la.get(f.p.id);
-      if (aqui && aqui !== 'programa') continue; // a porta ou a memória: a outra versão não explica nada
+      if (aqui && !DELE.test(aqui)) continue; // a porta ou a memória: a outra versão não explica nada
       if (!x.b.passos.some((p) => p.id === f.p.id)) { f.antes = null; continue; }
       if (!la) { f.antes = { semResposta: true }; continue; } // a pessoa não permitiu o que ele fazia lá
-      const ja = s.ficha.bases.find((b) => b.chave === chave(la)); if (ja) f.antes = ja.ok ? null : ja; else rodam.push([f, la]);
+      const ja = !x.mao && s.ficha.bases.find((b) => b.chave === chave(la) && Math.abs(agora() - b.em) < 10 * 60_000); if (ja) f.antes = ja.ok ? null : ja; else rodam.push([f, la]);
     }
     if (rodam.length) {
       dizer(x, { estado: 'rodando', antes: true });
       const { falta } = await x.por(true);
       for (const [f, la] of rodam) {
-        f.antes = { semResposta: true }; if (falta) continue; // sem as bibliotecas do projeto, lá nada roda
+        f.antes = { semResposta: true }; if (falta && DO_NPM.test(la.cmd)) continue; // sem as bibliotecas do projeto, lá nada roda
         const r = await x.roda(la, true), lida = r.codigo && !r.demorou ? x.ler(la, r) : null;
-        if (r.demorou || lida?.ambiente) { if (lida?.ambiente?.id === 'programa') f.antes.falta = lida.ambiente.alvo; continue; } // não vale como "já falhava", nem como "passava"
-        f.antes = lida ? R.resumir(lida) : null; if (!f.antes?.semResposta) s.ficha.bases = [...s.ficha.bases, { chave: chave(la), ...(f.antes ?? { ok: true }) }].slice(-MAX_BASES);
+        if (r.demorou || lida?.ambiente) { f.antes.falta = lida?.ambiente; continue; } // não vale como "já falhava", nem como "passava"
+        f.antes = lida ? R.resumir(lida) : null; if (!f.antes?.semResposta) s.ficha.bases = [...s.ficha.bases.filter((b) => b.chave !== chave(la)), { chave: chave(la), em: agora(), ...(f.antes ?? { ok: true }) }].slice(-MAX_BASES);
       }
       salas.gravar(s);
     }
     for (const f of novas) {
-      const aqui = f.lida.ambiente;
-      if (aqui?.id === 'programa' && (!f.antes?.semResposta || (f.antes.falta !== undefined && f.antes.falta !== aqui.alvo))) {
-        // lá o comando rodava, nem existia, ou pedia outro programa: a ferramenta que falta é deste trabalho, e quem resolve é o agente
-        const texto = aqui.alvo ? `Falta o programa ${aqui.alvo}, que este comando usa.` : 'Falta um programa que este comando usa.';
-        Object.assign(f, { novos: [{ chave: `programa|${aqui.alvo}`, texto, vezes: 1 }], resumo: texto.slice(0, -1), pacotes: aqui.alvo && /^(?:npm|pnpm|yarn|bun) /.test(f.p.cmd) ? [aqui.alvo] : [] });
+      const aqui = f.lida.ambiente, la = f.antes?.falta;
+      if (DELE.test(aqui?.id) && (!f.antes?.semResposta || (aqui.id === 'programa' && la?.id === 'programa' && la.alvo !== aqui.alvo))) {
+        // lá o comando rodava, nem existia, ou pedia outro programa: o que falta é deste trabalho, e quem resolve é o agente
+        const texto = aqui.id === 'instalar' ? `${R.FALTA_BAIXAR}${aqui.alvo ? `: ${aqui.alvo}` : ' que este comando usa'}.` : aqui.alvo ? `Falta o programa ${aqui.alvo}, que este comando usa.` : 'Falta um programa que este comando usa.';
+        Object.assign(f, { novos: [{ chave: `${aqui.id}|${aqui.alvo}`, texto, vezes: 1 }], resumo: texto.slice(0, -1), pacotes: aqui.id === 'programa' && aqui.alvo && /^(?:npm|pnpm|yarn|bun) /.test(f.p.cmd) ? [aqui.alvo] : [] });
       } else if (aqui) f.ambiente = aqui;
       else separar(x, f);
       mostrar(x, f);
@@ -243,7 +243,7 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
    */
   async function confirmar(x) {
     const quais = x.repetiu || x.demorou ? [] : x.falhas.filter((f) => f.novos.length && !f.lida.ambiente && TESTA.test(f.p.tipo) && f.ms < LIGEIRO); if (!quais.length) return;
-    await x.por(false);
+    x.na = null; await x.por(false); // limpa: a primeira rodada pode ter criado o que faltava
     for (const f of quais) {
       f.duas = true; passo(x, f.i, { estado: 'rodando', desde: agora() }); dizer(x, { estado: 'rodando', denovo: true });
       const r = await x.roda(f.p), lida = r.codigo && !r.demorou ? x.ler(f.p, r) : null;
@@ -259,11 +259,11 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
   async function avaliar(x) {
     const { id, foto, falhas } = x, t = F.ler(id), v = t.volta ?? {}, com = falhas.filter((f) => f.novos.length), novos = com.flatMap((f) => f.novos), velhos = falhas.flatMap((f) => f.velhos), texto = com.map((f) => f.resumo ?? f.lida.resumo).join('. ');
     const ligado = !!L.de(x.raiz)?.ligado, mudou = foto.arvore !== v.arvore || x.libs !== v.comLibs, env = x.env && falhas.some((f) => !SEM_ENV.test(f.p.tipo)) ? { env: true } : {};
-    const duvida = ['env', 'semResposta', 'antes'].find((d) => falhas.some((f) => f.duvida === d && !f.novos.length)), fora = x.demorou ? { id: 'demorou', alvo: x.demorou } : ['disco', 'programa', 'memoria', 'porta'].map((a) => falhas.find((f) => f.ambiente?.id === a)?.ambiente).find(Boolean);
+    const duvida = ['env', 'semResposta', 'antes'].find((d) => falhas.some((f) => f.duvida === d && !f.novos.length)), fora = x.demorou ? { id: 'demorou', alvo: x.demorou } : ['disco', 'instalar', 'programa', 'memoria', 'porta'].map((a) => falhas.find((f) => f.ambiente?.id === a)?.ambiente).find(Boolean);
     const certeza = x.repetiu || com.every((f) => f.duas || !TESTA.test(f.p.tipo)); // já rodou duas vezes, ou é um comando que não falha só às vezes
     const d = R.decidir({ novos, velhos, ambiente: fora, duvida, vez: v.vez ?? 0, de: DE, ultima: v.ultima, mudou, repetiu: certeza, iguais: v.iguais ?? 0, sozinho: ligado && F.aberta(id) && serve(t), perguntou: R.perguntou(t.resposta) });
     if (/^(?:passou|antes|duvida)$/.test(d.faz)) {
-      const atalhos = v.primeira ? await atalhosDe(t, v.primeira, foto.arvore, foto.base) : []; segue(x);
+      const atalhos = await atalhosDe(t, foto.base, foto.arvore, v.primeira); segue(x);
       const instavel = x.instavel || ((v.vez ?? 0) > 0 && !mudou && d.faz !== 'duvida'), motivo = d.motivo ? { motivo: d.motivo } : {};
       // passou sem atalho: o que ele mudar daqui em diante é pedido novo. Com atalho, o aviso fica até o arquivo voltar a ser o do projeto
       acabar(x, { estado: d.faz, ...motivo, ...(atalhos.length ? { atalhos } : {}), ...(instavel ? { instavel: true } : {}), ...env }, { oque: { passou: 'conferiu', antes: 'antes', duvida: 'duvida' }[d.faz], ...(instavel ? { motivo: 'instavel' } : motivo), texto: '' }, atalhos.length || d.faz === 'duvida' ? {} : { primeira: undefined }); return;
@@ -293,17 +293,24 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
     }
   }
   /**
-   * Entre a primeira falha e agora, ele mexeu nos testes do projeto, na regra, ou mandou a regra calar? Não conta o teste que
-   * ele mesmo criou, nem o que voltou a ser como no projeto: isso não entra nele.
+   * O que ele fez com o que confere o trabalho: apagou um teste do projeto (a qualquer hora), ou, depois da primeira falha,
+   * mudou um teste, mudou a regra ou mandou ela calar. Não conta o teste que ele mesmo criou, nem o que voltou a ser como no
+   * projeto: isso não entra nele. `de`: a versão da primeira falha, se houve uma.
    */
-  async function atalhosDe(t, de, para, base) {
-    if (de === para) return [];
-    const DIFF = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames'];
-    const entre = async (a, b) => { const l = (await F.git(t.root, [...DIFF, '--name-status', '-z', a, b])).out.split('\0'), r = new Map(); for (let i = 0; i + 1 < l.length; i += 2) r.set(l[i + 1], l[i]); return r; };
-    // a foto da primeira falha pode já ter saído do Git: aí conta tudo o que é dele
-    const dele = await entre(base, para), desde = await entre(de, para).catch(() => dele), arquivos = [...desde].filter(([f]) => dele.has(f)).map(([arquivo, estado]) => ({ arquivo, estado }));
-    let diff = ''; try { diff = arquivos.length ? (await F.git(t.root, [...DIFF, '-U0', de, para])).out : ''; } catch { /* grande demais para ler inteiro: valem os nomes */ }
-    return R.atalhos({ arquivos, diff }).filter((a) => dele.has(a.arquivo) && (!/^(?:teste|apagou)$/.test(a.id) || dele.get(a.arquivo) !== 'A'));
+  async function atalhosDe(t, base, para, de) {
+    if (base === para) return [];
+    const DIFF = ['diff', '--no-ext-diff', '--no-textconv', '-M', '-l400']; // -M: o que só mudou de nome não aparece como apagado
+    const entre = async (a, b) => {
+      const l = (await F.git(t.root, [...DIFF, '--name-status', '-z', a, b])).out.split('\0'), r = [];
+      for (let i = 0; i + 1 < l.length;) if (l[i][0] === 'R') { r.push({ estado: 'R', arquivo: l[i + 2], era: l[i + 1], igual: l[i] === 'R100' }); i += 3; } else { r.push({ estado: l[i][0], arquivo: l[i + 1] }); i += 2; }
+      return r;
+    };
+    const linhas = async (a, b) => { try { return (await F.git(t.root, [...DIFF, '-U0', a, b])).out; } catch { return ''; } }; // grande demais para ler inteiro: valem os nomes
+    const dele = await entre(base, para), nomes = new Set(dele.flatMap((x) => [x.arquivo, x.era])), criou = new Set(dele.filter((x) => x.estado === 'A').map((x) => x.arquivo));
+    const desde = de && de !== para ? await entre(de, para).catch(() => dele) : []; // a foto da primeira falha pode já ter saído do Git: aí conta tudo o que é dele
+    const depois = R.atalhos({ arquivos: desde, diff: desde.length ? await linhas(de, para) : '' }).filter((a) => nomes.has(a.arquivo) && (!/^(?:teste|apagou)$/.test(a.id) || !criou.has(a.arquivo)));
+    const inicio = R.atalhos({ arquivos: dele, diff: dele.length ? await linhas(base, para) : '', deInicio: true });
+    return [...depois, ...inicio.filter((a) => !depois.some((b) => b.arquivo === a.arquivo))].slice(0, 20);
   }
 
   /* ---------- o que a pessoa pede ---------- */
@@ -325,7 +332,7 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
     const t = F.pegar(id), c = t.confere, passos = (c?.passos ?? []).filter((p) => p.estado === 'falhou' && p.nNovos);
     if (!passos.length || !/^(?:falhou|desistiu)$/.test(c.estado)) throw new Error('Não há falha para mandar. Confira de novo.');
     F.conferirQuieto(t); if ((await F.foto(id)).arvore !== t.volta?.vista) throw new Error('O trabalho mudou depois desta conferência. Confira de novo.');
-    F.conferirQuieto(F.pegar(id)); cancelar(id); const v = F.pegar(id).volta ?? {}, texto = passos.map((p) => p.resumo).join('. '), comTexto = (l) => l.map((y) => ({ texto: y }));
+    F.conferirQuieto(F.pegar(id)); if (F.pegar(id).confere !== c) throw new Error('Espere a ação anterior terminar.'); cancelar(id); const v = F.pegar(id).volta ?? {}, texto = passos.map((p) => p.resumo).join('. '), comTexto = (l) => l.map((y) => ({ texto: y }));
     const recado = recadoDe(1, passos.map((p) => ({ cmd: p.cmd, codigo: p.codigo, novos: comTexto(p.novos), mais: p.nNovos - p.novos.length, velhos: comTexto(p.velhos ?? []), maisVelhos: (p.nVelhos ?? 0) - (p.velhos ?? []).length, fim: p.fim ?? '', pacotes: p.pacotes, modulos: p.modulos })), !!c.env);
     F.por(id, { ...F.pegar(id), volta: { ...v, vez: 1, ultima: v.falha, iguais: 0, arvore: v.vista, comLibs: v.libs, mao: true }, confere: { ...comEla(c), estado: 'falhou', motivo: undefined, mandou: true, vez: 1, quem: t.agente } });
     try { await F.mandar(id, recado, { de: 'trama', quem: t.agente, oque: 'conserta', vez: 1, texto }); } catch (e) {
@@ -333,10 +340,15 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
     }
   }
   /**
-   * O que a pergunta de juntar diz da conferência. `arvore`: a versão que vai entrar. `ruim`: a pessoa precisa olhar antes.
-   * `outra`: o que entra não é o que foi conferido.
+   * O que a pergunta de juntar diz da conferência. `arvore`: o trabalho como está agora. `junto`: o que vai entrar, já
+   * misturado com o que o projeto recebeu. `ruim`: a pessoa precisa olhar antes. `outra`: o trabalho que entra não é o que
+   * foi conferido. `junto`: ele foi conferido sozinho, e entra com mudanças que o projeto recebeu depois.
    */
-  function aoJuntar(t, arvore) {
+  function aoJuntar(t, arvore, junto = arvore) {
+    const { vale, ...r } = daConferencia(t, arvore);
+    return vale && junto !== arvore ? { ...r, junto: true, texto: `${r.texto} Mas o projeto mudou depois que este trabalho começou, e os dois juntos ainda não foram conferidos.` } : r;
+  }
+  function daConferencia(t, arvore) {
     const c = t.confere, passos = c?.passos ?? [], lista = (l) => l.map((p) => p.cmd).join(', '), de = (...e) => lista(passos.filter((p) => e.includes(p.estado))), nao = { texto: 'Este trabalho não foi conferido.', ruim: false };
     if (!c) return ligadoEm(t) ? nao : { texto: '', ruim: false };
     if (CURSO.test(c.estado)) return { texto: 'A conferência ainda está rodando.', ruim: false };
@@ -346,17 +358,18 @@ function criarConserto({ DATA, F, salas, licenciar, prazo = PRAZO, folga = 10 * 
     const como = c.estado === 'passou' ? `A conferência passou: ${lista(passos)}.${c.instavel ? ' Um teste falhou uma vez e passou na outra, sem ninguém mudar nada.' : ''}`
       : c.estado === 'antes' ? `Conferência: nada novo falhou. O que falha em ${de('antes')} também falha sem este trabalho.`
       : `Conferência: não deu para saber se algo quebrou. ${c.motivo === 'semResposta' ? `Falhou ${de('duvida')}, e o trama não conseguiu ver se já falhava antes.` : c.motivo === 'env' ? `O que falha em ${de('duvida', 'antes')} também falha sem este trabalho. Pode ser a falta do seu .env, que não vai para a conferência.` : `O que falha em ${de('duvida', 'antes')} também falha sem este trabalho, e pode esconder outra falha.`}`;
-    if (c.atalhos?.length) return { texto: `Atenção: para isso, o agente mexeu em ${[...new Set(c.atalhos.map((a) => a.arquivo))].slice(0, 4).join(', ')}. Veja se o teste ainda testa o certo. ${como}`, ruim: true };
-    return { texto: como, ruim: false };
+    const fez = (verbo, l) => { const n = [...new Set((c.atalhos ?? []).filter(l).map((a) => a.arquivo))]; return n.length ? [`${verbo} ${n.slice(0, 4).join(', ')}${n.length > 4 ? ` e mais ${n.length - 4}` : ''}`] : []; }, mexeu = [...fez('apagou', (a) => a.id === 'apagou'), ...fez('mexeu em', (a) => a.id !== 'apagou')].join(', e ');
+    if (mexeu) return { texto: `Atenção: o agente ${mexeu}. Olhe antes de juntar. ${como}`, ruim: true, vale: true };
+    return { texto: como, ruim: false, vale: true };
   }
 
   /* ---------- arrumar ---------- */
   let depois = null;
-  const emUso = (root) => F.todas().some((t) => !t.juntada && F.mesma(t.root, root) && (aMao.has(t.root) || ligadoEm(t))) || [...correndo.values()].some((x) => x.root === root);
+  const emUso = (root) => F.todas().some((t) => !t.juntada && F.mesma(t.root, root) && (aMao.has(t.root) || ligadoEm(t))) || [...correndo.values()].some((x) => F.mesma(x.root, root));
   /** Apaga as salas de projetos sem trabalho aberto: as bibliotecas copiadas ocupam lugar. */
   async function arrumar() {
     for (const root of salas.todas()) {
-      if (fechando || emUso(root) || [...andando].some((x) => x.root === root)) continue;
+      if (fechando || emUso(root) || [...andando].some((x) => F.mesma(x.root, root))) continue;
       const x = { root }; andando.add(x);
       try { await salas.apagar(root); } catch { /* um programa ainda usa: sai na próxima vez */ } finally { andando.delete(x); }
     }

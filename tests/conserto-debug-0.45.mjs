@@ -3,13 +3,14 @@
 // Uso: node --experimental-strip-types --no-warnings tests/conserto-debug-0.45.mjs
 import { chaveTela } from '../src/data/mapear.ts';
 import { MAX_PEDIDO } from '../src/data/frota.ts';
-import { paraComparar, problemas, telasProntas } from '../src/data/debug/saude.ts';
-import { pedidoConserto } from '../src/data/debug/texto.ts';
+import { chaveLinha, juntarApis, linhaDe, paraComparar, problemas, telasProntas } from '../src/data/debug/saude.ts';
+import * as T from '../src/data/debug/texto.ts';
 import { achadosApi } from '../src/data/debug/api.ts';
-import { alvosDoConserto, confereSozinho, dasTarefas, dizVeredito, ESPERAS, esperam, naoBastaram, olhaDeNovo, paraOlhar, vereditoDe } from '../src/data/debug/conserto.ts';
+import * as C from '../src/data/debug/conserto.ts';
+const { alvosDoConserto, confereSozinho, dasTarefas, dizVeredito, ESPERAS, esperam, naoBastaram, olhaDeNovo, paraOlhar, vereditoDe } = C, { pedidoConserto } = T;
 
 let n = 0; const erros = [];
-const ok = (c, m) => { n++; if (!c) erros.push(m); };
+const ok = (c, m, veio) => { n++; if (!c) erros.push(veio === undefined ? m : `${m}: veio ${JSON.stringify(veio)}`); };
 const igual = (a, b, m) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) erros.push(`${m}:\n    veio     ${JSON.stringify(a)?.slice(0, 900)}\n    esperado ${JSON.stringify(b)?.slice(0, 900)}`); };
 
 const O = 'http://localhost:5173', cx = { x: 10, y: 20, w: 100, h: 20 };
@@ -163,6 +164,124 @@ const D = { quando: 300 };
   const outro = telas({ '/': {}, '/a': { ...D, erros: [queixa('ReferenceError: zebra')] } }); igual(naoBastaram([x], problemas(outro)[0], outro, null, []), [], 'um problema diferente não é culpa daquele conserto');
 }
 
+/* ---------- alvo por alvo: o que está neste computador, e o que só muda depois de publicado ---------- */
+const FORA = 'https://api-teste.loja.com.br', LOJA = { nome: 'Loja', url: `${O}/`, ambiente: 'maquina' }, apiFora = (r, chamadas) => ({ ...api(Object.fromEntries(Object.entries(r).map(([k, x]) => [k, { ...x, url: `${FORA}/api/x` }])), chamadas), base: `${FORA}/api` });
+const ids = (l, t, a = null) => esperam(l, t, a, []).map((y) => y.tarefa), pediu = (o = {}) => ({ metodo: 'GET', url: `${FORA}/api/x`, nome: 'GET /api/x', ms: 50, status: 500, ...o }), dito = (v) => dizVeredito(v).texto, contas = (v) => [v.pedidos, v.sumiram, v.ficou, v.semVer, v.fora];
+{
+  const t = telas({ '/': {}, '/pedidos': {} }), alvo = { telas: [K('/pedidos')], apis: ['GET /api/x'] }, r = { 'GET /api/x': resp() }, so = (s, a, l = t) => C.soDaqui?.(s, alvo, l, a), ligada = (base, ambiente, entrada = 'telas') => ({ api: { base, ambiente, entrada } });
+  igual(so({ ...LOJA, ...ligada(`${O}/api`, 'maquina') }, api(r)), alvo, 'tela e API neste computador: o trama olha as duas sozinho');
+  igual(so({ ...LOJA, ...ligada(`${FORA}/api`, 'teste') }, apiFora(r)), { telas: alvo.telas, apis: [] }, 'a API em outro endereço não é chamada sem a pessoa');
+  igual(so({ ...LOJA, ...ligada(`${FORA}/api`, 'teste', 'chave') }, apiFora(r)), { telas: alvo.telas, apis: [] }, 'nem com a chave guardada');
+  const longe = telas({ '/': {}, '/pedidos': {} }).map((x) => ({ ...x, url: x.url.replace(O, 'https://staging.loja.com.br') }));
+  igual(so({ ...LOJA, url: 'https://staging.loja.com.br/', ambiente: 'teste' }, null, longe), { telas: [], apis: [] }, 'num sistema de fora, nada'); igual(so({ ...LOJA, url: 'https://staging.loja.com.br/', ambiente: 'teste' }, null, [longe[0], ...t.slice(1)]), { telas: [], apis: [] }, 'nem a tela que mora aqui, se a primeira do sistema é de fora: é ela que o trama abre quando a outra não responde');
+  igual(so({ ...LOJA, url: 'https://staging.loja.com.br/', ambiente: 'teste', ...ligada(`${O}/api`, 'maquina', 'chave') }, api(r), longe), { telas: [], apis: alvo.apis }, 'a API deste computador, com chave, sim: cada alvo por si');
+  igual(so({ ...LOJA, url: 'https://staging.loja.com.br/', ambiente: 'teste', ...ligada(`${O}/api`, 'maquina') }, api(r), longe), { telas: [], apis: [] }, 'sem chave ela usa a entrada da primeira tela, que é de fora: então não');
+}
+{ // só a API mostrava, e ela atende em outro endereço
+  const t = telas({ '/': {} }), a0 = apiFora({ 'GET /api/x': resp({ status: 500 }) }), x = pede(t, tudo, a0), v = (a1) => julga(x, t, { '/': {} }, a0, a1);
+  igual(contas(v(a0)), [1, 0, 0, 0, 1], 'ninguém chamou de novo, e ali o conserto só chega publicado: não é "o problema continua"'); igual(dito(v(a0)), 'O conserto entrou. Aqui ele só chega depois de publicado.', 'e é isto que o trama diz');
+  igual(contas(v(apiFora({ 'GET /api/x': resp({ ...D, status: 500 }) }))), [1, 0, 0, 0, 1], 'a pessoa conferiu e o erro ainda está lá: pode ser só a publicação que falta'); igual(contas(v(apiFora({ 'GET /api/x': resp(D) }))), [1, 1, 0, 0, 0], 'conferiu e respondeu bem: sumiu');
+  igual(olhaDeNovo(v(a0), 0), false, 'e não há por que olhar outra vez sozinho');
+}
+{ // a tela é daqui, e o erro dela vem de um servidor de fora
+  const antes = telas({ '/': {}, '/pedidos': { pedidos: [pediu()] } }), x = pede(antes, tudo), v = julga(x, antes, { '/': {}, '/pedidos': { ...D, pedidos: [pediu()] } });
+  igual([contas(v), v.ficaram, v.deFora], [[1, 0, 0, 0, 1], [], x.quais], 'a tela abriu e o erro do servidor de fora ainda aparece: não é "continua"'); igual(dito(v), 'O conserto entrou. Aqui ele só chega depois de publicado.', 'a frase é a de publicado');
+  igual(olhaDeNovo(v, 0), true, 'a tela é daqui, e o projeto pode estar recarregando: olha mais uma vez');
+  igual(contas(julga(x, antes, { '/': {}, '/pedidos': { ...D, pedidos: [pediu({ status: 200 })] } })), [1, 1, 0, 0, 0], 'se sumiu, sumiu');
+  igual(contas(julga(x, antes, { '/': {}, '/pedidos': { ...D, pedidos: [pediu({ url: `${O}/api/x` })] } })), [1, 0, 1, 0, 0], 'o mesmo erro, agora vindo deste computador, continua');
+  const img = (u) => ({ olhar: olhar({ imagens: [{ url: u, t: 'Logo', ...cx }] }) }), cdn = telas({ '/': {}, '/pedidos': img('https://cdn.loja.com.br/logo.png') }); igual(contas(julga(pede(cdn, tudo), cdn, { '/': {}, '/pedidos': { ...D, ...img('https://cdn.loja.com.br/logo.png') } })), [1, 0, 1, 0, 0], 'a imagem que não abre é da tela, mesmo com o endereço em outro servidor: quem escreveu o endereço foi ela');
+}
+{ // os dois juntos: um erro da própria tela, e outro que vem de fora
+  const E = [queixa('TypeError: x')], antes = telas({ '/': {}, '/a': { erros: E }, '/b': { pedidos: [pediu()] } }), x = pede(antes, tudo), v = (a, b) => julga(x, antes, { '/': {}, '/a': { ...D, ...a }, '/b': { ...D, ...b } }), so = { pedidos: [pediu()] };
+  igual([contas(v({}, so)), dito(v({}, so))], [[2, 1, 0, 0, 1], '1 de 2 problemas sumiu. 1 espera a publicação.'], 'um sumiu, e o outro só depois de publicar: a frase conta os dois');
+  igual([contas(v({ erros: E }, so)), dito(v({ erros: E }, so))], [[2, 0, 1, 0, 1], '1 de 2 problemas continua. 1 espera a publicação.'], 'um continua mesmo, e o outro espera'); igual(v({ erros: E }, so).ficaram.length, 1, 'e só o que continua vai no pedido novo');
+  const w = v({ erros: E }, so); igual([w.ficaram.length, w.deFora?.length], [1, 1], 'cada um no seu lugar'); ok(/^O conserto entrou\. Falta ver 1\. 1 espera a publicação\.$/.test(dito(julga(x, antes, { '/': {}, '/a': {}, '/b': { ...D, ...so } }))), 'um que ninguém viu, e um que espera', dito(julga(x, antes, { '/': {}, '/a': {}, '/b': { ...D, ...so } })));
+}
+{ // o que não é culpa do conserto não vira acusação no pedido novo
+  const antes = telas({ '/': {}, '/pedidos': { pedidos: [pediu()] } }), x = pede(antes, tudo), agora = telas({ '/': {}, '/pedidos': { ...D, pedidos: [pediu()] } }), [q] = problemas(agora);
+  igual(naoBastaram([x], q, agora, null, []), [], 'o erro de fora que ainda aparece não conta como tentativa que não bastou'); const t = pedidoConserto(LOJA, agora, [q], C.jaTentaram([x], [q], agora, null, []));
+  ok(/^Consertar de novo /.test(t) && /pode ainda não ter chegado ao servidor de onde vem o erro/.test(t) && /git diff abc1234\^1 abc1234/.test(t) && !/não bastou/.test(t), `o agente sabe que já houve um, e que pode faltar publicar:\n${t.slice(0, 700)}`);
+  const E = [queixa('TypeError: x')], dois0 = telas({ '/': {}, '/a': { erros: E }, '/b': { pedidos: [pediu()] } }), y = pede(dois0, tudo), dois = telas({ '/': {}, '/a': { ...D, erros: E }, '/b': { ...D, pedidos: [pediu()] } }), quais = problemas(dois), u = pedidoConserto(LOJA, dois, quais, C.jaTentaram([y], quais, dois, null, []));
+  ok(/Um conserto já entrou no projeto para isto, e não bastou/.test(u) && /No erro que vem de outro servidor, o conserto pode ainda não ter chegado/.test(u) && (u.match(/git diff/g) ?? []).length === 1, `com os dois no mesmo pedido, ele sabe qual é qual:\n${u.slice(0, 900)}`);
+  const a0 = apiFora({ 'GET /api/x': resp({ status: 500 }) }), z = pede(telas({ '/': {} }), tudo, a0), a1 = apiFora({ 'GET /api/x': resp({ ...D, status: 500 }) }), [k] = problemas(telas({ '/': {} }), a1); igual(naoBastaram([z], k, telas({ '/': {} }), a1, []), [], 'com a API de fora é igual');
+}
+
+{ // a API de verdade num sistema deste computador: o motor pede a palavra da pessoa, e o trama não olha nada sem ela
+  const r = { 'GET /api/x': resp() }, t = telas({ '/': {}, '/pedidos': {} }), s = { ...LOJA, api: { base: 'https://api.loja.com.br', ambiente: 'producao', entrada: 'chave' } };
+  igual(C.soDaqui?.(s, { telas: [K('/pedidos')], apis: ['GET /api/x'] }, t, { ...api(r), base: 'https://api.loja.com.br' }), { telas: [], apis: [] }, 'com a API de verdade ligada, nada é olhado sem a palavra da pessoa');
+  igual([confereSozinho(s), confereSozinho({ ...s, api: { ...s.api, ambiente: 'teste' } }), confereSozinho(LOJA)], [false, true, true], 'e o trama não promete conferir sozinho');
+}
+
+/* ---------- o mesmo problema, em qualquer lugar em que o trama o vê ---------- */
+{ // a tela parou de mostrar o erro, e a API continua quebrada
+  const falha = pediu({ url: `${O}/api/x` }), antes = telas({ '/': {}, '/pedidos': { pedidos: [falha] } }), a0 = api({ 'GET /api/x': resp({ status: 500 }) }), x = pede(antes, tudo, a0), a1 = api({ 'GET /api/x': resp({ ...D, status: 500 }) }), v = julga(x, antes, { '/': {}, '/pedidos': { ...D } }, a0, a1);
+  igual([x.quais.length, x.apis, x.telas], [1, ['GET /api/x'], [K('/pedidos')]], 'um problema, visto na tela e na API'); igual([curto(v), v.ficaram], [[1, 0, 1, 0, 0], ['api-servidor|GET /api/x']], 'o erro ficou escondido da tela, e a API ainda responde 500: não sumiu');
+  igual(curto(julga({ ...x, chamadas: undefined }, antes, { '/': {}, '/pedidos': { ...D } }, a0, a1)), [1, 0, 1, 0, 0], 'também num conserto anotado antes desta versão'); igual(curto(julga(x, antes, { '/': {}, '/pedidos': { ...D } }, a0, api({ 'GET /api/x': resp(D) }))), [1, 1, 0, 0, 0], 'a API também ficou boa: sumiu');
+  igual(naoBastaram([x], problemas(telas({ '/': {}, '/pedidos': { ...D } }), a1)[0], telas({ '/': {}, '/pedidos': { ...D } }), a1, []).length, 1, 'e a linha da API diz que o conserto não bastou');
+  igual(curto(julga(x, antes, { '/': {}, '/pedidos': { ...D } }, a0, a0)), [1, 0, 0, 1, 0], 'a API não foi chamada de novo, e o que se sabe dela ainda é o erro: não dá para dizer que sumiu'); igual(curto(julga(x, antes, { '/': {}, '/pedidos': { ...D, pedidos: [{ ...falha, status: 200 }] } }, a0, a0)), [1, 1, 0, 0, 0], 'mas a tela que fez a mesma chamada e foi bem atendida prova que sumiu');
+}
+{ // o mesmo erro em outra tela
+  const E = [queixa('TypeError: menu')], antes = telas({ '/': {}, '/a': { erros: E }, '/b': { erros: E } }), x = pede(antes, tudo), so = { ...x, telas: [K('/a')], onde: [[0]] };
+  igual(curto(julga(so, antes, { '/': {}, '/a': { ...D }, '/b': { ...D, erros: E } })), [1, 0, 1, 0, 0], 'saiu da tela pedida, e o trama viu depois o mesmo erro em outra: continua'); igual(curto(julga(so, antes, { '/': {}, '/a': { ...D }, '/b': { erros: E } })), [1, 1, 0, 0, 0], 'a outra ninguém abriu depois do conserto: o que se sabia dela é de antes, e não conta');
+  const l3 = (...t) => ({ olhar: olhar({ cortados: t.map(corte) }) }), a2 = telas({ '/': {}, '/a': l3('Total geral', 'Nome'), '/b': l3('Total geral', 'Rua') }), y = pede(a2, (p) => p.telas.includes(K('/a'))); igual(curto(julga(y, a2, { '/': {}, '/a': { ...D }, '/b': { ...D, ...l3('Total geral', 'Rua') } })), [1, 1, 0, 0, 0], 'outro problema, que só tem um texto em comum e não foi pedido, não conta');
+}
+
+/* ---------- o que a segunda revisão achou: a frase só diz o que o trama sabe ---------- */
+{ // o pedido errado é da tela, e a tela é daqui: não há nada para publicar
+  for (const [oque, a, b] of [['o pedido que a API não entendeu (400)', { status: 400 }], ['a entrada que ela não aceitou (401)', { status: 401 }], ['o endereço que não existe (404)', { status: 404 }], ['o servidor que não existe', { status: undefined, erro: 'net::ERR_NAME_NOT_RESOLVED' }]]) {
+    const p = (o) => ({ pedidos: [pediu(o)] }), antes = telas({ '/': {}, '/pedidos': p(a) }), x = pede(antes, tudo), v = x.quais.length ? julga(x, antes, { '/': {}, '/pedidos': { ...D, ...p(b ?? a) } }) : null;
+    igual(v && [contas(v), dito(v)], [[1, 0, 1, 0, 0], 'O conserto entrou, e o problema continua.'], `${oque}, numa API de fora: o defeito é da tela, e o trama não manda esperar a publicação`);
+    const agora = telas({ '/': {}, '/pedidos': { ...D, ...p(a) } }), quais = problemas(agora), t = pedidoConserto(LOJA, agora, quais, C.jaTentaram([x], quais, agora, null, [])); ok(/não bastou/.test(t) && !/não ter chegado/.test(t), `${oque}: e o agente sabe que o primeiro não bastou`, t.slice(0, 400));
+  }
+}
+{ // a rede de casa pode ser este mesmo computador: o trama não chama sozinho, e também não diz que falta publicar
+  for (const onde of ['http://192.168.0.10:3000', 'http://10.0.0.7:3000', 'http://172.20.1.5', 'http://0.0.0.0:3000', 'http://servidor.local', 'http://nas:8080']) {
+    const antes = telas({ '/': {}, '/pedidos': { pedidos: [pediu({ url: `${onde}/api/x` })] } }), x = pede(antes, tudo); igual(contas(julga(x, antes, { '/': {}, '/pedidos': { ...D, pedidos: [pediu({ url: `${onde}/api/x` })] } })), [1, 0, 1, 0, 0], `${onde}: o erro continua, e o trama não inventa que falta publicar`);
+    igual(C.soDaqui({ ...LOJA, api: { base: `${onde}/api`, ambiente: 'maquina', entrada: 'chave' } }, { telas: [K('/pedidos')], apis: ['GET /api/x'] }, telas({ '/': {}, '/pedidos': {} }), { ...api({ 'GET /api/x': resp() }), base: `${onde}/api` }).apis, [], `${onde}: e não é chamado sem a pessoa pedir`);
+  }
+}
+{ // a mesma chamada trocou de falha: o 500 que virou "não conectou" não prova que alguém consertou
+  const falha = (o) => pediu({ url: `${O}/api/x`, ...o }), antes = telas({ '/': {}, '/pedidos': { pedidos: [falha()] } }), x = pede(antes, tudo);
+  for (const [oque, o] of [['não conectou', { status: undefined, erro: 'net::ERR_CONNECTION_REFUSED' }], ['pede entrada', { status: 401 }]]) { const v = julga(x, antes, { '/': {}, '/pedidos': { ...D, pedidos: [falha(o)] } }); igual([curto(v), dito(v)], [[1, 0, 0, 1, 1], 'Não deu para ver se o problema sumiu. Apareceu outro.'], `era 500, e agora ${oque}: o trama não diz que sumiu`); }
+}
+{ // a API ligada depois do pedido: a véspera diz que chamada estava por trás dele
+  const falha = pediu({ url: `${O}/api/x` }), antes = telas({ '/': {}, '/pedidos': { pedidos: [falha] } }), x = pede(antes, tudo), a0 = api({ 'GET /api/x': resp({ status: 500 }) }); igual(x.chamadas, [''], 'pedido feito sem API ligada');
+  igual(dito(julga(x, antes, { '/': {}, '/pedidos': { ...D } }, a0, a0)), 'Não deu para ver se o problema sumiu.', 'o conserto só escondeu a chamada, e a API, ligada depois, ainda mostrava o 500: não sumiu');
+}
+{ // a API passou de 500 para 503: para quem mandou consertar, isso também é uma resposta
+  const t = telas({ '/': {} }), a0 = api({ 'GET /api/x': resp({ status: 500 }) }), x = pede(t, tudo, a0), a1 = api({ 'GET /api/x': resp({ ...D, status: 503 }) });
+  igual([ids([x], t, a1), curto(julga(x, t, { '/': {} }, a0, a1))], [[], [1, 0, 1, 0, 0]], 'respondeu 503 depois do conserto: o trama viu, o problema continua, e ele não fica pedindo para conferir');
+  const y = pede(t, tudo, a1); igual(ids([y], t, api({ 'GET /api/x': resp({ quando: 400, status: 503 }) })), [], 'e quem já era 503 também tem resposta');
+}
+{ // a mesma chamada em dois endereços: o conserto da API de fora não marca o problema daqui que ninguém pediu
+  const N = 'GET /pedidos', daTela = { pedidos: [pediu({ url: `${O}/pedidos`, nome: N })] }, t = telas({ '/': {}, '/lista': daTela }), a = { ...apiFora({ [N]: resp({ status: 500 }) }), base: FORA }; a.respostas[N].url = `${FORA}/pedidos`;
+  const l = problemas(t, a), so = l.find((q) => q.soApi), tela = l.find((q) => !q.soApi), x = { tarefa: 'f1', ...alvosDoConserto([so]), quando: 150, junto: { em: 200, commit: 'abc1234def' } }, nomes = C.pedidosDe(x).flatMap(C.nomesDoPedido);
+  igual([l.length, nomes.includes(so.id), nomes.includes(tela.id)], [2, true, false], 'o nome é o mesmo, e o problema não: só o da API foi pedido');
+  // e o painel abre a chamada que a pessoa tocou, não a outra de mesmo nome
+  const linhas = juntarApis(t, a), k = (daApi) => linhaDe(linhas, chaveLinha(N, daApi)); igual([linhas.filter((y) => y.nome === N).length, !!k(true)?.ch, !!k(false)?.ch], [2, true, false], 'duas linhas de mesmo nome, e cada toque abre a sua');
+  igual([linhaDe(juntarApis(t, null), chaveLinha(N, true))?.nome, linhaDe(linhas, '')], [N, undefined], 'a API foi desligada com a chamada aberta: ela continua à vista, pelo lado das telas');
+}
+
+/* ---------- olhou uma vez, e a segunda não deu ---------- */
+{
+  const E = [queixa('TypeError: x')], antes = telas({ '/': {}, '/a': { erros: E }, '/b': { olhar: olhar({ cortados: [corte('Total geral')] }) } }), x = pede(antes, tudo), um = { '/': {}, '/a': { quando: 250, erros: E }, '/b': { quando: 250 } }, y = { ...x, desde: 290 };
+  igual(contas(julga(x, antes, um)), [2, 1, 1, 0, 0], 'a primeira olhada viu o erro'); igual([contas(julga(y, antes, um)), ids([y], telas(um)), paraOlhar([y], telas(um), null).telas.sort()], [[2, 0, 0, 2, 0], ['f1'], [K('/a'), K('/b')]], 'o trama ia olhar mais uma vez, e não deu: o que ele viu antes disso não vale, e o conserto volta a esperar');
+  const d = { '/': {}, '/a': { ...D, erros: E }, '/b': { quando: 250 } }; igual(contas(julga(y, antes, d)), [2, 0, 1, 1, 0], 'só uma das duas reabriu: cada problema com o que se sabe dele'); igual(naoBastaram([y], problemas(telas(um))[0], telas(um), null, []), [], 'e o que não reabriu não acusa conserto nenhum');
+}
+
+/* ---------- conferir de novo, depois do veredito ---------- */
+{
+  const E = [queixa('TypeError: x')], corta = { olhar: olhar({ cortados: [corte('Total geral')] }) }, antes = telas({ '/': {}, '/a': { erros: E }, '/b': corta }), x = pede(antes, tudo), abriu = (...l) => ({ telas: new Set(l.map(K)), apis: new Set() }), quem = (l, alvos, t, frota = []) => C.devem?.(l, alvos, telas(t), null, frota).map((y) => y.tarefa);
+  const continua = { '/': {}, '/a': { ...D, erros: E }, '/b': { ...D } }, bom = { '/': {}, '/a': { ...D }, '/b': { ...D } };
+  igual(quem([x], abriu('/a'), continua), ['f1'], 'o problema continuava, e a pessoa reabriu a tela dele: ela quer saber se agora sumiu'); igual(quem([x], abriu('/b'), continua), ['f1'], 'a outra tela do mesmo pedido também responde por ele'); igual(quem([x], abriu('/'), continua), [], 'uma tela que não tem nada com o conserto, não');
+  igual(quem([x], abriu('/a', '/b'), bom), [], 'tudo já tinha sumido: reabrir a tela por outro motivo não repete "o problema sumiu"'); igual(quem([x], abriu('/a'), { '/': {}, '/a': { erros: E }, '/b': corta }), ['f1'], 'o que ninguém olhou depois do conserto também espera resposta'); igual(quem([{ ...x, junto: undefined }], abriu('/a'), continua), [], 'o que ainda não entrou no projeto, não');
+  const de2 = { ...pede(telas(continua), tudo, null, 0), tarefa: 'f2' }; igual([quem([x, de2], abriu('/a'), continua, [{ id: 'f2' }]), quem([x, de2], abriu('/a'), continua)], [[], ['f1']], 'com outro pedido andando para a mesma coisa, quem vai responder é ele. Se ele foi descartado, volta a ser o primeiro');
+  igual(dito(vereditoDe([x], telas(bom), null, { telas: telas(continua), api: null })), 'Os 2 problemas sumiram.', 'e a conta é do pedido inteiro, e não só da tela que reabriu');
+  const a0 = api({ 'GET /api/x': resp({ ...D, status: 500 }) }), y = pede(telas({ '/': {} }), tudo, a0); igual([['GET /api/x'], ['GET /api/y']].map((l) => C.devem?.([y], { telas: new Set(), apis: new Set(l) }, telas({ '/': {} }), a0, []).length), [1, 0], 'com a chamada da API é igual');
+  // a tela já mostrou que sumiu, e a chamada pela API ninguém fez depois do conserto: quem faz agora quer ouvir a resposta
+  const F5 = pediu({ url: `${O}/api/x` }), v0 = telas({ '/': {}, '/pedidos': { pedidos: [F5] } }), av = api({ 'GET /api/x': resp({ status: 500 }) }), z = pede(v0, tudo, av), t1 = telas({ '/': {}, '/pedidos': { ...D, pedidos: [{ ...F5, status: 200 }] } }), so = { telas: new Set(), apis: new Set(['GET /api/x']) }; igual([C.devem([z], so, t1, av, []).length, C.devem([z], so, t1, av, [], false).length, C.devem([z], so, t1, api({ 'GET /api/x': resp(D) }), []).length], [1, 0, 0], 'falta só a chamada: a resposta dela conta. Depois de respondida, repetir a chamada não repete a notícia');
+}
+
 /* ---------- em palavras ---------- */
 {
   const v = (o) => dizVeredito({ pedidos: 1, sumiram: 1, ficou: 0, ficaram: [], semVer: 0, novos: [], ...o }), d = (o) => { const r = v(o); return [r.tom, r.texto]; };
@@ -195,6 +314,13 @@ const D = { quando: 300 };
   const muitos = telas(Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`/${'abcdefghij'[i % 10].repeat(1 + Math.floor(i / 10))}${'t'.repeat(20)}`, { ...D, erros: [queixa(`TypeError: ${'z'.repeat(300)}${'abcdefghij'[i % 10].repeat(1 + Math.floor(i / 10))}`)] }])));
   const cheio = pedidoConserto(s, muitos, problemas(muitos), Array.from({ length: 9 }, (_, i) => ({ em: i, commit: `abc123${i}` }))); ok(cheio.length <= MAX_PEDIDO && /git diff/.test(cheio), `com muita coisa ainda cabe numa proposta (${cheio.length})`);
   ok((cheio.match(/git diff/g) ?? []).length <= 3, 'e só os últimos consertos são citados');
+}
+
+/* ---------- o rascunho é de um pedido só ---------- */
+{
+  const E = [queixa('TypeError: a')], t = telas({ '/': {}, '/a': { ...D, erros: E }, '/b': { ...D, erros: [queixa('TypeError: b')] }, '/c': { ...D, erros: E } }), [a, b] = [K('/a'), K('/b')].map((k) => problemas(t).find((x) => x.telas.includes(k))), k = (...l) => T.chaveDoPedido?.(...l), um = [{ em: 200, commit: 'abc1234def' }];
+  igual([k('s1', [a, b]) === k('s1', [b, a]), k('s1', [a]) === k('s1', [{ ...a, telas: [...a.telas].reverse() }])], [true, true], 'o mesmo pedido, em qualquer ordem, tem o mesmo rascunho'); const todas = [k('s1', [a]), k('s1', [b]), k('s1', [a, b]), k('s2', [a]), k('s1', [a], um), k('s1', [a], [...um, { em: 250, commit: 'fedcba987' }]), k('s1', [{ ...a, telas: [K('/a')] }]), k('s1', [a], [{ em: 7, commit: '' }])];
+  igual(new Set(todas).size, todas.length, 'outro problema, outro sistema, um conserto que entrou no meio ou outras telas: outro rascunho'); ok(todas.every((x) => /^debug:/.test(x ?? '')), 'e nenhum se mistura com os da Frota', todas);
 }
 
 console.log(erros.length ? `conserto-debug: ${erros.length} de ${n} falharam\n - ${erros.join('\n - ')}` : `conserto-debug: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);

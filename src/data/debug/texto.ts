@@ -11,7 +11,7 @@ import { MAX_PEDIDO } from '../frota.ts';
 import { chaveTela } from '../mapear.ts';
 import { lugarCurto, seg } from './achados.ts';
 import { achadosApi, conferidoApi } from './api.ts';
-import type { Entrada } from './conserto.ts';
+import type { Tentativa } from './conserto.ts';
 import { porqueNao } from './descricao.ts';
 import { textoIA as linha, urlIA } from './limpeza.ts';
 import { conferido, contasApi, juntarApis, limitesDe, NOME_SAUDE, nomeSaude, problemas, resumoDe, rotaDe, saudeApi, type LinhaApi, type Problema, type TelaPronta } from './saude.ts';
@@ -78,14 +78,16 @@ function umItem(p: Problema, por: Map<string, TelaPronta>, q: Tamanho): string {
   return [`${a.titulo} [${PESO[a.peso]}]`, ...(p.soApi ? [`Chamada: ${linha(p.api!, 200)}`, ...(telas.length && q.nomes ? [`Telas que usam: ${l}`] : [])] : [`Tela${p.telas.length > 1 ? 's' : ''}: ${l}`, ...(p.api && q.lugar ? [`Chamada da API: ${linha(p.api, 200)}`] : [])]),
     ...(a.efeito && q.lugar ? [`O que se vê: ${a.efeito}`] : []), ...(vistos.length && (!a.prova.length || a.regra === 'api-forma') ? [`O que se vê: ${vistos.slice(0, q.telas).map((t) => `“${t}”`).join(', ')}`] : []), ...(a.lugar && q.lugar ? [`Onde, no arquivo que o navegador recebeu: ${linha(lugarCurto(a.lugar), q.letras)}`] : []), ...a.prova.slice(0, q.provas).map((x) => `Prova: ${linha(x, q.letras)}`)].join('\n');
 }
-/** O que contar a quem vai tentar de novo: o que já entrou no projeto para isto, e como ver. Num ambiente de fora, o conserto pode só não ter sido publicado ainda. */
-function jaTentaram(antes: Entrada[], aqui: boolean): string {
-  if (!antes.length) return ''; const n = antes.length, um = n === 1, l = antes.slice(-3).map((e) => e.commit).filter((c) => /^[0-9a-f]{7,40}$/i.test(c)).map((c) => c.slice(0, 7));
-  const ver = l.length ? ` Veja o que ${um ? 'ele mudou' : 'eles mudaram'}: ${l.map((c) => `git diff ${c}^1 ${c}`).join(', ')}.` : '', comeco = um ? 'Um conserto já entrou no projeto para isto' : `${n} consertos já entraram no projeto para isto`;
-  return `\n\n${comeco}, e ${aqui ? `${um ? 'não bastou' : 'não bastaram'}: o trama conferiu de novo depois, e o problema continua.${ver} Descubra por que não resolveu antes de mexer, e não repita o mesmo caminho.` : `${um ? 'pode ainda não ter chegado' : 'podem ainda não ter chegado'} neste ambiente.${ver} Se o código de agora já resolve, diga isso e não mude nada.`}`;
+/** O que contar a quem vai tentar de novo: o que já entrou no projeto para isto, e como ver. No que vem de outro endereço, o conserto pode só não ter sido publicado ainda: ali o pedido não acusa ninguém. */
+function jaTentaram(antes: Tentativa[], aqui: boolean): string {
+  if (!antes.length) return ''; const deFora = (e: Tentativa) => e.fora ?? !aqui, quem = (e: Tentativa) => e.commit || e.em, unicos = (l: Tentativa[]) => [...new Map(l.map((e) => [quem(e), e])).values()], daqui = unicos(antes.filter((e) => !deFora(e))), longe = unicos(antes.filter(deFora)), seJa = 'Se o código de agora já resolve, diga isso e não mude nada.';
+  const veja = (l: Tentativa[], cabem = 3) => { const c = (cabem > 0 ? l.slice(-cabem) : []).map((e) => e.commit).filter((x) => /^[0-9a-f]{7,40}$/i.test(x)).map((x) => x.slice(0, 7)); return c.length ? ` Veja o que ${l.length === 1 ? 'ele mudou' : 'eles mudaram'}: ${c.map((x) => `git diff ${x}^1 ${x}`).join(', ')}.` : ''; }, comeco = (n: number) => (n === 1 ? 'Um conserto já entrou no projeto para isto' : `${n} consertos já entraram no projeto para isto`);
+  if (!daqui.length) return `\n\n${comeco(longe.length)}, e ${longe.length === 1 ? 'pode ainda não ter chegado' : 'podem ainda não ter chegado'} ${aqui ? 'ao servidor de onde vem o erro' : 'neste ambiente'}.${veja(longe)} ${seJa}`;
+  const outros = longe.filter((e) => !daqui.some((y) => quem(y) === quem(e)));
+  return `\n\n${comeco(daqui.length)}, e ${daqui.length === 1 ? 'não bastou' : 'não bastaram'}: o trama conferiu de novo depois, e o problema continua.${veja(daqui)} Descubra por que não resolveu antes de mexer, e não repita o mesmo caminho.${longe.length ? ` No erro que vem de outro servidor, ${longe.length === 1 ? 'o conserto pode' : 'os consertos podem'} ainda não ter chegado.${veja(outros, 3 - daqui.length)} ${seJa}` : ''}`;
 }
 /** O pedido de conserto, pronto para a Frota: o que está errado, como ver, a prova e o jeito de trabalhar. Cabe sempre numa proposta. `antes`: os consertos que já entraram no projeto para isto. */
-export function pedidoConserto(s: Pick<Sistema, 'nome' | 'url'> & { ambiente?: Sistema['ambiente'] }, telas: TelaPronta[], quais: Problema[], antes: Entrada[] = []): string {
+export function pedidoConserto(s: Pick<Sistema, 'nome' | 'url'> & { ambiente?: Sistema['ambiente'] }, telas: TelaPronta[], quais: Problema[], antes: Tentativa[] = []): string {
   const por = new Map(telas.map((t) => [t.chave, t])), um = quais.length === 1, tela = quais.some((p) => !p.soApi), chamada = quais.some((p) => p.soApi);
   const comeco = `${nomeDoConserto(s, por, quais, antes.length > 0)}\n\nO Debug do trama achou isto em “${linha(s.nome, 60)}” (${urlIA(s.url)}). ${DO_SISTEMA}${jaTentaram(antes, s.ambiente === 'maquina')}`;
   const fim = `Como fazer:\n- Veja o problema acontecer antes de mexer: ${tela ? `abra a tela${chamada ? ', ou faça a mesma chamada,' : ''} e confira a mesma prova` : 'faça a mesma chamada e confira a mesma resposta'}.\n- Ache a causa, e não só o sintoma. Se ${um ? `a causa atinge outras ${tela ? 'telas' : 'chamadas'}` : 'dois têm a mesma causa'}, conserte uma vez, na origem.\n- Se o projeto tem testes, escreva primeiro um que falhe por causa do problema. Depois conserte e rode todos.\n- Não mude o que não está nesta lista.\n- No fim, diga em português simples o que era, o que mudou e como você conferiu.`;
@@ -94,6 +96,12 @@ export function pedidoConserto(s: Pick<Sistema, 'nome' | 'url'> & { ambiente?: S
   let n = itens.length; while (n > 1 && junta(itens.slice(0, n)).length > cabe) n--;
   const sobra = itens.length - n; return `${comeco}\n\n${corta(junta(itens.slice(0, n)), cabe)}${sobra ? `\n\nE mais ${sobra}, que não ${sobra === 1 ? 'coube' : 'couberam'} aqui. A lista inteira está no Debug.` : ''}\n\n${fim}`;
 }
+
+/**
+ * O nome do rascunho deste pedido: o que a pessoa escreveu nele só volta quando ela pede a mesma coisa. Outro problema, as telas dele
+ * que mudaram, ou um conserto que entrou no meio, e o pedido é outro, com a prova de agora.
+ */
+export const chaveDoPedido = (id: string, quais: Problema[], antes: Tentativa[] = []) => [`debug:${id}`, antes.at(-1)?.commit || antes.at(-1)?.em || '', ...quais.map((x) => [x.id, ...[...x.telas].sort()].join(' ')).sort()].join('\n');
 
 /* ---------- a leitura da IA ---------- */
 const ONDE = { maquina: 'neste computador', teste: 'ambiente de teste', producao: 'sistema de verdade' };

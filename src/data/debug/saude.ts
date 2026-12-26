@@ -127,6 +127,10 @@ export function juntarApis(telas: TelaPronta[], api?: ApiLigada | null): LinhaAp
   });
   return [...l, ...soltas.map((x): LinhaApi => ({ ...x, achados: [] }))].sort((a, b) => ORDEM[a.saude] - ORDEM[b.saude] || (a.nao ? ORDEM_NAO[a.nao] : 0) - (b.nao ? ORDEM_NAO[b.nao] : 0) || b.telas.length - a.telas.length || a.nome.localeCompare(b.nome));
 }
+/** Qual linha da lista de chamadas é esta. O nome sozinho não basta: as telas e a API ligada podem ter a mesma chamada em endereços diferentes. */
+export const chaveLinha = (nome: string, daApi: boolean) => `${daApi ? 'api' : 'tela'} ${nome}`;
+/** A linha aberta. Ligar ou desligar a API troca o lado da chamada, e para quem está lendo ela continua a mesma. */
+export const linhaDe = (linhas: LinhaApi[], chave: string) => (chave ? linhas.find((l) => chaveLinha(l.nome, !!l.ch) === chave) ?? linhas.find((l) => l.nome === chave.slice(chave.indexOf(' ') + 1)) : undefined);
 export type ContasApi = { boa: number; atencao: number; quebrada: number; grava: number; acao: number; falta: number; fila: number };
 export function contasApi(l: LinhaApi[]): ContasApi { const c: ContasApi = { boa: 0, atencao: 0, quebrada: 0, grava: 0, acao: 0, falta: 0, fila: 0 }; for (const x of l) { if (x.saude !== 'nao') c[x.saude]++; else c[x.nao!]++; } return c; }
 

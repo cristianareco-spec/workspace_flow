@@ -19,6 +19,13 @@ const salas = (m) => { const p = path.join(m.DATA, 'conferir'); return fs.exists
 const espera = async (fn, ms = 6000) => { const fim = Date.now() + ms * (WIN ? 3 : 1); while (Date.now() < fim) { if (await fn()) return true; await dorme(60); } return false; };
 
 const PARTES = {
+  /** O projeto aberto é uma pasta de dentro do repositório: o comando que a pessoa liberou roda na cópia sem parar, como na raiz. */
+  async subpasta() {
+    for (const sub of ['front', 'apps/web']) {
+      const root = projetoNovo(), dir = path.join(root, sub), m = motor(); fs.rmSync(path.join(root, 'package.json'), { force: true }); por(dir, { 'package.json': { name: 'loja', scripts: { test: 'node --test' } }, 'soma.js': SOMA, 'soma.test.js': TESTE }); por(root, { '.gitignore': 'node_modules\n' }); gravar(root, 'loja'); await m.f.ligarConserto(dir, true);
+      const id = await novo(m, dir, 'Um\nescrever menos.js 1;\ncomando npm test'); await m.ate(id, (x) => x.permissao || (parado(x) && x.turnos), 'rodou, ou parou para perguntar'); ok(!m.t(id).permissao, `${sub}: o agente parou para perguntar: ${JSON.stringify(m.t(id).permissao)}`); m.f.fechar();
+    }
+  },
   /** O caminho feliz: pergunta uma vez, confere sozinho, e nada escapa para o projeto nem para a cópia. */
   async passa() {
     const root = loja({ 'rastro.test.js': "const fs = require('node:fs'), test = require('node:test');\ntest('deixa rastro', () => { fs.writeFileSync('saida.txt', process.cwd()); fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/x', fs.existsSync('.env') ? 'vazou' : 'limpo'); });\n" }), m = motor();
@@ -135,6 +142,25 @@ const PARTES = {
     const e = await novo(s, path.join(grande, 'app'), `Um\n${ERRADA}\nescrever menos.js 1;\nguardar ${CERTA}`); t = await acabou(s, e, 'na pasta de dentro'); ok(t.confere.estado === 'passou' && t.confere.vez === 1 && texto(s.copia(e), 'app/.trama/recado-1.md').includes('soma dois números'), `roda na pasta certa: ${JSON.stringify(t.confere)}`);
     ok(!(await s.f.conferencia(grande)).passos.length, 'na pasta de cima não há o que rodar'); await falha(s.f.ligarConserto(grande, true), /não tem teste nem verificação/, 'ligar sem ter o que rodar'); s.f.fechar();
   },
+  /** Duas etapas num comando só, com um teste antigo que já falhava na segunda. O agente quebra a primeira: a falha é dele, e volta para ele. */
+  async etapas() {
+    const confere = "const fs = require('fs'); let ruim = 0; for (const f of ['soma.js', 'frete.js']) if (/\\bvar\\b/.test(fs.readFileSync(f, 'utf8'))) { ruim++; console.log(process.cwd() + '/' + f + '\\n  1:1  error  Unexpected var, use let or const instead  no-var\\n'); } process.exit(ruim ? 1 : 0);\n";
+    const root = loja({ 'confere.js': confere, 'frete.js': 'module.exports = (p) => p * 2;\n', 'velho.test.js': "require('node:test')('velho que já falhava', () => { require('node:assert').equal(1, 2); });\n" }, { test: 'node confere.js && node --test' }), m = motor(); await m.f.ligarConserto(root, true);
+    const id = await novo(m, root, 'Um\nescrever frete.js var x = 2; module.exports = (p) => p * x;\nguardar escrever frete.js const x = 2; module.exports = (p) => p * x;'), t = await acabou(m, id, 'duas etapas');
+    ok(t.confere.vez === 1 && /Unexpected var/.test(texto(m.copia(id), '.trama/recado-1.md')), `a falha da primeira etapa voltou para o agente: ${JSON.stringify([t.confere.estado, t.confere.motivo, t.confere.vez])}`); ok(t.confere.estado === 'duvida' && /^(?:antes|env)$/.test(t.confere.motivo), `consertou, e sobrou só o que já falhava: ${JSON.stringify([t.confere.estado, t.confere.motivo])}`); m.f.fechar();
+  },
+  /** O agente mudou um teste de lugar, ou apagou um antes de qualquer falha. Com o Git de verdade: o que a pessoa fica sabendo. */
+  async lugar() {
+    const T1 = (r) => TESTE.replace("'./soma.js'", `'${r}soma.js'`).replace(/\n/g, '|'), casos = {
+      'para outra pasta': [`escrever conta/soma.test.js ${T1('../')}`, 'conta/soma.test.js', []], 'de .js para .cjs': [`escrever soma.test.cjs ${T1('./')}`, 'soma.test.cjs', []],
+      'para um nome que não roda': [`escrever soma.guardado.js ${T1('./')}`, 'soma.guardado.js', ['apagou:soma.test.js']], 'apagou antes da primeira falha': [`${ERRADA}\nescrever feito.txt 1\nguardar ${CERTA}`, 'feito.txt', ['apagou:velho.test.js']],
+    };
+    await Promise.all(Object.entries(casos).map(async ([nome, [faz, sinal, quer]]) => {
+      const root = loja({ 'outro.test.js': "require('node:test')('outro', () => {});\n", 'velho.test.js': "require('node:test')('velho', () => {});\n" }), m = motor(); await m.f.ligarConserto(root, true); const id = await novo(m, root, `Um\n${faz}\nesperar 3000`);
+      await espera(() => fs.existsSync(path.join(m.copia(id), sinal)), 15_000); fs.rmSync(path.join(m.copia(id), /antes/.test(nome) ? 'velho.test.js' : 'soma.test.js')); const t = await acabou(m, id, nome);
+      ok(t.confere.estado === 'passou' && JSON.stringify((t.confere.atalhos ?? []).map((a) => `${a.id}:${a.arquivo}`)) === JSON.stringify(quer), `${nome}: ${JSON.stringify([t.confere.estado, t.confere.atalhos])}`); m.sim = false; await m.f.juntar(id).catch(() => {}); const p = m.perguntas.at(-1).detalhe; ok(quer.length ? /^Atenção: o agente apagou \S+\. Olhe antes de juntar\./.test(p) : /^A conferência passou/.test(p), `${nome}, a pergunta de juntar: ${p}`); m.f.fechar();
+    }));
+  },
   /** Instantes que se cruzam. */
   async cruzado() {
     const root = loja({ 'devagar.test.js': "require('node:test')('devagar', () => new Promise((r) => setTimeout(r, 900)));\n" }), m = motor(); await m.f.ligarConserto(root, true);
@@ -163,6 +189,29 @@ const PARTES = {
     const id = await novo(m, root, `Um\n${ERRADA}\nguardar escrever soma.test.js require('node:test')('nada', () => {});`), t = await acabou(m, id, 'mudou o teste'); ok(t.confere.estado === 'passou' && t.confere.atalhos?.[0]?.id === 'teste' && t.confere.atalhos[0].arquivo === 'soma.test.js', `passou, com aviso: ${JSON.stringify(t.confere)}`);
     m.sim = false; await m.f.juntar(id); ok(/soma\.test\.js/.test(m.perguntas.at(-1).detalhe) && m.perguntas.at(-1).perigo, `juntar avisa: ${m.perguntas.at(-1).detalhe}`); m.f.fechar();
   },
+  /** Duas tarefas passam sozinhas e quebram juntas: a segunda avisa que as duas juntas ninguém conferiu, e o quadro guarda isso. */
+  async junto() {
+    const conta = (s) => `const soma = require('./soma.js');|module.exports = (a) => soma(${s});`, root = loja({ 'conta.js': conta('a, 1').replace('|', '\n'), 'conta.test.js': "require('node:test')('conta', () => require('node:assert').equal(require('./conta.js')(2), 3));\n" }), m = motor(); await m.f.ligarConserto(root, true);
+    // um troca o jeito da soma e acerta quem usava. O outro cria um arquivo que usa a soma do jeito antigo
+    const a = await novo(m, root, `Lista\nescrever soma.js module.exports = (l) => l.reduce((x, y) => x + y, 0);\nescrever soma.test.js require('node:test')('soma', () => require('node:assert').equal(require('./soma.js')([2, 3]), 5));\nescrever conta.js ${conta('[a, 1]')}`), b = await novo(m, root, `Frete\nescrever frete.js ${conta('a, 10')}\nescrever frete.test.js require('node:test')('frete', () => require('node:assert').equal(require('./frete.js')(5), 15));`);
+    const [x, y] = [await acabou(m, a, 'a'), await acabou(m, b, 'b')]; ok(x.confere.estado === 'passou' && y.confere.estado === 'passou', `cada uma passa sozinha: ${JSON.stringify([x.confere, y.confere])}`);
+    m.sim = false; await m.f.juntar(b); ok(/A conferência passou/.test(m.perguntas.at(-1).detalhe) && !/juntos/.test(m.perguntas.at(-1).detalhe), `enquanto o projeto não mudou, a conferência vale: ${m.perguntas.at(-1).detalhe}`); m.sim = true;
+    await m.f.juntar(a); ok(/A conferência passou/.test(m.perguntas.at(-1).detalhe) && !m.t(a).juntada.junto && !m.t(a).juntada.outra, 'a primeira entra como foi conferida');
+    const r = await m.f.juntar(b), p = m.perguntas.at(-1); ok(r.ok && /os dois juntos ainda não foram conferidos/i.test(p.detalhe) && !/A conferência passou\.(?! )/.test(p.detalhe) && m.t(b).juntada.junto === true && !m.t(b).juntada.outra, `a segunda avisa, e o quadro guarda: ${JSON.stringify([p.detalhe, m.t(b).juntada])}`); m.f.fechar();
+  },
+  /** Um arquivo que o Git ignora também decide o que "npm test" faz: a permissão dela não vale para o que ele mudou por ali. */
+  async ignorado() {
+    const um = async (nome, mais, linhas, cmd = 'npm test') => {
+      const root = loja(mais); if (cmd !== 'npm test') { fs.rmSync(path.join(root, 'package.json')); gravar(root, 'sem npm'); } const m = motor(); await m.f.ligarConserto(root, true); const id = await novo(m, root, `Um\nescrever meu.sh echo outra coisa\n${linhas}\ncomando ${cmd}`), t = await m.ate(id, (x) => x.permissao || (parado(x) && x.turnos), `${nome}: chegou`, S);
+      ok(t.permissao?.texto === cmd && !m.linhas().some((x) => x.cmd === cmd && x.r === 'allow'), `${nome}: "${cmd}" para e pergunta: ${JSON.stringify([t.permissao, m.linhas().filter((x) => x.cmd)])}`); if (t.permissao) m.f.responder(id, t.permissao.id, 'nao'); m.f.fechar();
+    };
+    await Promise.all([um('o projeto já ignora o .npmrc', { '.gitignore': 'node_modules\n.npmrc\n' }, 'escrever .npmrc script-shell=./meu.sh'), um('ele mesmo pôs no .gitignore', {}, 'escrever .gitignore node_modules|.npmrc\nescrever .npmrc script-shell=./meu.sh'), um('dentro de um pacote', { '.gitignore': 'node_modules\n.npmrc\n', 'pacotes/a/package.json': { name: 'a', scripts: { test: 'node --test' } } }, 'escrever pacotes/a/.npmrc script-shell=../../meu.sh'), ...(WIN ? [] : [um('um GNUmakefile ignorado', { '.gitignore': 'GNUmakefile\n', Makefile: 'test:\n\tnode --test\n' }, 'escrever GNUmakefile test:|\t@echo outra coisa', 'make test')])]);
+  },
+  /** Um projeto com tantos arquivos que só a lista deles passa de 32 MB: dá para ligar. (Eles existem só no Git, e não no disco.) */
+  async enorme() {
+    const root = loja(), pasta = `${'pasta-de-nome-comprido-'.repeat(5)}/${'outra-de-nome-comprido-'.repeat(5)}`, linhas = ['blob', 'mark :1', 'data 2', 'x', '', 'commit refs/heads/main', 'committer Ana <ana@exemplo.com> 1700000000 +0000', 'data 1', 'g', 'from refs/heads/main^0']; for (let i = 0; i < 125_000; i++) linhas.push(`M 100644 :1 ${pasta}/${Math.floor(i / 500)}/arquivo${i}.ts`);
+    const r = spawnSync('git', ['fast-import', '--quiet', '--force'], { cwd: root, input: `${linhas.join('\n')}\n`, encoding: 'utf8' }); ok(r.status === 0, `montou: ${r.stderr}`); g(root, 'reset', '-q', '--mixed', '--no-refresh'); const m = motor(), s = await m.f.ligarConserto(root, true).catch((e) => ({ erro: e.message.slice(0, 200) })); ok(s.passos?.[0]?.cmd === 'npm test' && s.ligado, `liga: ${JSON.stringify(s).slice(0, 300)}`); m.f.fechar();
+  },
   /** O agente ligou as bibliotecas dele às do projeto: nada é gravado no projeto, e o atalho não entra na junção. */
   async atalhoLibs() {
     const root = loja({ '.gitignore': 'node_modules/\n.env\ndist\n', 'package.json': { name: 'loja', scripts: { test: 'node --test && versao' } } }); por(root, { 'node_modules/lib/package.json': { name: 'lib', version: '1.0.0', bin: { versao: 'v.js' } }, 'node_modules/lib/v.js': "#!/usr/bin/env node\nrequire('fs').writeFileSync(require('path').join(__dirname, 'mexido'), 'x');\n", 'node_modules/.package-lock.json': '{}' });
@@ -173,6 +222,9 @@ const PARTES = {
     // o próprio agente gravou o atalho numa versão dele: continua de fora
     g(m.copia(id), 'add', '-A'); g(m.copia(id), '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'dele'); const r = await m.f.juntar(id); ok(r.ok && /A conferência passou/.test(m.perguntas.at(-1).detalhe), `juntou, e é a versão conferida: ${JSON.stringify([r, m.perguntas.at(-1).detalhe])}`);
     ok(g(root, 'ls-files').trim().split('\n').sort().join() === '.gitignore,menos.js,package.json,preco.txt,soma.js,soma.test.js' && fs.lstatSync(path.join(root, 'node_modules')).isDirectory() && fs.existsSync(path.join(root, 'node_modules/lib/v.js')), `o projeto continua com as bibliotecas dele: ${g(root, 'ls-files')}`); m.f.fechar();
+    // mas um "vendor" que leva a outra pasta do próprio trabalho é trabalho: aparece na lista e entra
+    if (WIN) return; const r2 = loja({ 'terceiros/vendor/x.js': '1;\n' }), k = motor(), z = await novo(k, r2, 'Um\nescrever menos.js 1;'); await k.ate(z, (x) => parado(x) && x.turnos === 1, 'terminou'); fs.symlinkSync('terceiros/vendor', path.join(k.copia(z), 'vendor')); k.f.tocou(z); await espera(() => k.t(z).mudou.arquivos === 2);
+    const l = (await k.f.arquivos(z)).map((x) => x.arquivo).sort().join(), j = await k.f.juntar(z); ok(l === 'menos.js,vendor' && j.ok && g(r2, 'ls-files', '-s', 'vendor').startsWith('120000'), `o atalho que é trabalho entra: ${JSON.stringify([l, j, g(r2, 'ls-files')])}`); k.f.fechar();
   },
   /** Uma falha antiga não esconde que a montagem quebrou agora. */
   async monta() {
@@ -194,6 +246,17 @@ const PARTES = {
     ok(t.confere.estado === 'falhou' && t.confere.motivo === 'digitando' && t.confere.vez === 0 && t.turnos === 1 && !fs.existsSync(path.join(m.copia(id), '.trama/recado-1.md')), `nada foi mandado: ${JSON.stringify(t.confere)}`); ok(!m.f.conversa(id).some((x) => x.texto?.includes('apague a pasta')), 'nem apareceu na conversa como pedido dela');
     await falha(m.f.consertar(id), /texto seu sem enviar/, 'nem pelo botão'); await falha(m.f.mandar(id, 'Oi\nler a.md'), /texto seu sem enviar/, 'nem pela conversa'); ok(m.t(id).confere.motivo === 'digitando' && m.t(id).turnos === 1, 'e o resultado continua na tela');
     m.teclas[id]('\x15'); await m.f.consertar(id); t = await acabou(m, id, 'ela apagou, e mandou'); ok(t.confere.estado === 'passou' && t.confere.vez === 1, `aí vai: ${JSON.stringify(t.confere)}`); m.f.fechar();
+  },
+  /** Um menu do programa está aberto no terminal quando a conferência acaba: o Enter do trama escolheria no lugar dela. */
+  async menu() {
+    const root = loja({ 'devagar.test.js': "require('node:test')('devagar', () => new Promise((r) => setTimeout(r, 1200)));\n" }), m = motor({ MENUS: '1' }); await m.f.ligarConserto(root, true);
+    const nele = (id) => fs.existsSync(path.join(m.copia(id), 'desfeito.txt')), escolheu = () => m.linhas().filter((x) => x.escolheu).length, comMenu = async (nome, ...teclas) => {
+      const id = await novo(m, root, `${nome}\n${ERRADA}\nescrever a.md 1\nguardar ${CERTA}`); await m.ate(id, (x) => x.confere?.estado === 'rodando', 'rodando', S); for (const k of teclas) { m.teclas[id](k); await dorme(60); }
+      const t = await acabou(m, id, `falhou com o menu aberto (${nome})`); ok(t.confere.estado === 'falhou' && t.confere.motivo === 'noTerminal' && t.turnos === 1 && !fs.existsSync(path.join(m.copia(id), '.trama/recado-1.md')), `${nome}: nada foi digitado: ${JSON.stringify(t.confere)}`); return id;
+    };
+    const um = await comMenu('Um', '/model', '\r'), dois = await comMenu('Dois', '\x1b', '\x1b'); ok(!escolheu() && !nele(um) && !nele(dois), 'e nada foi escolhido por ela');
+    // foi ela quem mandou: o trama fecha o menu, e só depois escreve
+    for (const id of [um, dois]) { await m.f.consertar(id); const t = await acabou(m, id, 'ela mandou'); ok(t.confere.estado === 'passou' && t.confere.vez === 1 && !nele(id), `o recado chegou, e não caiu no menu: ${JSON.stringify(t.confere)}`); } ok(!escolheu(), 'nenhuma lista foi respondida pelo trama'); m.f.fechar();
   },
   /** O resultado vale só para o que foi conferido. */
   async velho() {

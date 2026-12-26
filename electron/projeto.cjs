@@ -8,7 +8,7 @@
  * - Todo caminho é conferido: precisa ficar dentro da pasta (inclusive depois de resolver atalhos).
  * - Nunca escreve em .git nem em node_modules. O conteúdo dos arquivos não é guardado no quadro.
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const fsp = fs.promises;
 const path = require('node:path');
 const devmap = require('./devmap.cjs');

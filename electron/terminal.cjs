@@ -11,10 +11,10 @@
 // - O comando inicial vem de uma lista fixa (atalhos); o resto é a pessoa digitando.
 // - O histórico de cada terminal fica só neste computador, na pasta de dados do trama
 //   (terminais/*.log), e o card tem o botão Apagar histórico.
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const os = require('node:os');
 const path = require('node:path');
-const { acharPrograma, encerrarTerminal, envComPath } = require('./caminhos.cjs');
+const { acharPrograma, encerrarTerminais, envComPath, fecharTerminal } = require('./caminhos.cjs');
 const { teclado } = require('./digitado.cjs');
 const { ipcMain, app } = require('electron');
 
@@ -252,7 +252,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   ipcMain.handle('term:stop', (e, id) => {
     trusted(e);
     const s = sessions.get(safeId(id));
-    if (s?.alive) try { s.p.kill(); } catch { /* já fechou */ }
+    if (s?.alive) fecharTerminal(s.p);
     return true;
   });
   ipcMain.handle('term:clear', (e, id) => {
@@ -281,7 +281,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); if (guarda) s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
     p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.timer); flushLog(key, s); send('term:exit', key, exitCode); aoSair(exitCode); });
     s.timer = setInterval(() => flushLog(key, s), 3000);
-    return { ...s.teclado, write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) p.kill(); } };
+    return { ...s.teclado, write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) fecharTerminal(p); } };
   }
   /** A tarefa acabou: esquece o terminal e apaga o histórico dele. */
   function esquecer(id) {
@@ -297,7 +297,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     for (const s of sessions.values()) {
       if (!s.alive || s.preset === 'frota') continue;
       const r = path.relative(base, real(s.cwd));
-      if (r === '' || (!r.startsWith('..') && !path.isAbsolute(r))) try { s.p.kill(); } catch { /* já fechou */ }
+      if (r === '' || (!r.startsWith('..') && !path.isAbsolute(r))) fecharTerminal(s.p);
     }
   }
 
@@ -311,10 +311,16 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     return [...sessions.values()].filter((s) => s.alive && own(PRESETS, s.preset) && (PRESETS[s.preset].bin === bin || naFrente(s) === bin)).length;
   };
 
-  let saindo = false;
-  const killAll = () => { saindo = true; for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) encerrarTerminal(s.p); } };
-  app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
-  return { abrir, esquecer, fecharEm, usando };
+  let saindo = false, falta = null;
+  /** O trama vai fechar: todos de uma vez, os da pessoa e os dos agentes. A Frota chama antes, assim que acaba de gravar. */
+  const fecharTodos = () => {
+    if (saindo) return; saindo = true;
+    for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); }
+    falta = encerrarTerminais([...sessions.values()].filter((s) => s.alive));
+  };
+  // "will-quit", e não "before-quit": ali a pessoa ainda pode escolher Voltar. Aqui as janelas já fecharam, e a espera não se vê
+  app.on('will-quit', (e) => { fecharTodos(); if (falta) { e.preventDefault(); void falta.then(() => { falta = null; app.quit(); }); } });
+  return { abrir, esquecer, fecharEm, usando, fecharTodos };
 }
 
 module.exports = { setup, PRESETS, linhaAgente, linhaComAviso };

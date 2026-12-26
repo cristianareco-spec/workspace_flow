@@ -42,9 +42,21 @@ async function vez(prompt) {
   }
   await sinal('Stop', { last_assistant_message: fala });
 }
+// todo agente de verdade desenha a tela ao abrir. Num Windows anterior ao 24H2, o terminal só entrega o que o trama digita depois disso
+process.stdout.write('\x1b[1mAgente de teste\x1b[m\r\n');
 if (process.env.PERGUNTA_CONFIANCA) process.stdout.write('\x1b[1mTrust\x1b[1Cthis\x1b[1Crepository?\r\n');
 process.stdin.setRawMode(true);
 let linha = '';
-process.stdin.on('data', (c) => { for (const x of String(c)) { if (x === '\r') { const p = linha; linha = ''; if (p && !process.env.SURDO) vez(p); } else if (x === '\x15') linha = ''; else linha += x; } }); // Ctrl+U apaga a linha
+// MENUS: como nos programas de verdade, "/model" abre uma lista, e Esc duas vezes abre a de voltar, que desfaz o trabalho
+let menu = '', esc = 0;
+function noMenu(x) {
+  if (x !== '\r' && x !== '\x1b') return; if (x === '\r') { fs.appendFileSync(process.env.LOG_AGENTE, JSON.stringify({ escolheu: menu }) + '\n'); if (menu === 'voltar') fs.writeFileSync('desfeito.txt', 'o agente desfez o trabalho'); } menu = '';
+}
+function abreMenu(x) {
+  if (!process.env.MENUS) return false; if (menu) { noMenu(x); return true; }
+  if (x === '\x1b') { if (++esc === 2) { esc = 0; if (!linha) menu = 'voltar'; } return true; } esc = 0;
+  if (x === '\r' && linha.startsWith('/')) { menu = linha === '/model' ? 'model' : ''; linha = ''; return true; } return false;
+}
+process.stdin.on('data', (c) => { for (const x of String(c)) { if (abreMenu(x)) continue; if (x === '\r') { const p = linha; linha = ''; if (p && !process.env.SURDO) vez(p); } else if (x === '\x15') linha = ''; else linha += x; } }); // Ctrl+U apaga a linha
 setTimeout(() => sinal('SessionStart').then(() => vez(a.at(-1))), process.env.PERGUNTA_CONFIANCA ? 900 : 50);
 }

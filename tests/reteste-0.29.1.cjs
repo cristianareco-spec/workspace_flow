@@ -20,7 +20,7 @@ r.primeiraPulaInjetadas = primeiraDo([
   { papel: 'usuario', texto: '# AGENTS.md instructions for x' },
   { papel: 'usuario', texto: 'continue o que estava fazendo' },
 ]) === 'continue o que estava fazendo';
-r.arquivoColado = primeiraDo([{ papel: 'usuario', texto: '# Files pasted by the user:\n\n## "# ROOMIX MISSION": C:/a.md' }]).startsWith('Arquivo colado: ROOMIX MISSION');
+r.arquivoColado = primeiraDo([{ papel: 'usuario', texto: '# Files pasted by the user:\n\n## "# MISSAO DE TESTE": C:/a.md' }]).startsWith('Arquivo colado: MISSAO DE TESTE');
 const falhas = Object.entries(r).filter(([, v]) => !v);
 for (const [k, v] of Object.entries(r)) console.log(v ? 'ok  ' : 'FALHOU', k);
 console.log(falhas.length ? falhas.length + ' falha(s)' : 'todos os ' + Object.keys(r).length + ' passaram');

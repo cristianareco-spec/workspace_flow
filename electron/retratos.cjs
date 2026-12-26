@@ -13,7 +13,8 @@
  * vez. A fila, a memória e o disco não dependem do Electron (`criar`), e por isso têm teste próprio; a câmera de verdade é
  * `cameraDe`.
  */
-const fs = require('node:fs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto');
+const fs = require('./disco.cjs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto');
+const { noTamanho } = require('./janela-escondida.cjs');
 
 // A sessão das páginas do projeto: a mesma do Editor de telas (src/components/telas/Quadro.tsx) e das janelas da Frota.
 // Quem cuida das permissões dela é electron/accounts.cjs; quem deixa uma página embutida entrar nela é electron/browser.cjs.
@@ -142,6 +143,7 @@ function cameraDe({ BrowserWindow }) {
     // o `preload` tira da página a caixa de imprimir e o poder de fechar a janela (electron/retratos-preload.cjs), também nos
     // quadros embutidos. Som e fala só tocariam com um clique da pessoa, e aqui ninguém clica
     const w = win = new BrowserWindow({ show: false, width: LARG, height: ALT, useContentSize: true, skipTaskbar: true, focusable: false, webPreferences: { partition: PARTITION, offscreen: { deviceScaleFactor: 1 }, contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, webSecurity: true, disableDialogs: true, backgroundThrottling: false, autoplayPolicy: 'document-user-activation-required', preload: path.join(__dirname, 'retratos-preload.cjs') } });
+    noTamanho(w, LARG, ALT);
     const wc = win.webContents, ses = wc.session;
     caladas.add(wc);
     // a janela fechou sem ser por aqui (o app fechando as janelas, ou um defeito): a próxima foto abre outra

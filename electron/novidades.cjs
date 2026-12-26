@@ -10,7 +10,7 @@
  * - Atualizar só acontece com o clique da pessoa, com os mesmos cuidados de juntar da Frota (electron/frota-juntar.cjs): o que
  *   ela não gravou não se perde, e o que o Git ignora não é apagado.
  */
-const fs = require('node:fs');
+const fs = require('./disco.cjs');
 const fsp = fs.promises;
 const path = require('node:path');
 const crypto = require('node:crypto');

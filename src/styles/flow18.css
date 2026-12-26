@@ -818,6 +818,7 @@ body:has(.sb:not(.wide)) .bv-lista { left: 80px; }
 .guia-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .guia-side { display: flex; flex-direction: column; gap: 20px; }
 .guia-card { padding: 22px 24px 24px; border-radius: 16px; }
+.guia-card > .tit { margin-bottom: 14px; }
 .guia-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: 13px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
 .guia-steps { gap: 18px; }
 .guia-steps li { gap: 14px; font-size: 15px; line-height: 1.6; }
@@ -1052,13 +1053,16 @@ pre.ag-diff { flex: 1; min-height: 0; max-height: none; margin: 0 0 8px; }
 .tr-linha.ok svg { color: #1E8E5A; } .tr-linha small { margin-left: auto; color: var(--text-3); white-space: nowrap; font-size: 11px; }
 
 /* 0.32: navegador dentro do Trama */
-.navd { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 52vw); z-index: 900; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -12px 0 40px rgb(0 0 0 / .18); }
+.navd { container: gaveta / inline-size; position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 52vw); z-index: 900; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -12px 0 40px rgb(0 0 0 / .18); }
 .navd.cheio { left: 0; width: auto; border-left: 0; }
 .navd-bar { display: flex; align-items: center; gap: 4px; padding: 8px calc(10px + var(--wco-r)) 8px 10px; border-bottom: 1px solid var(--border); flex: none; }
 .navd-end { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; background: var(--surface-2); font-size: 12.5px; }
 .navd-end svg { width: 13px; height: 13px; flex: none; color: var(--text-3); } .navd-end input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--text); } .navd-end span { font-size: 11px; white-space: nowrap; }
 .navd-corpo { position: relative; flex: 1; min-height: 0; display: flex; }
 .navd-web { flex: 1; min-width: 0; border: 0; background: #fff; display: flex; }
+/* Gaveta estreita (0.45): o endereço é o que diz onde a pessoa está, e não pode ficar espremido entre os botões. Primeiro sai um texto, depois ele ganha a linha dele. */
+@container gaveta (max-width: 720px) { .navd-bar .navd-quadro { gap: 0; padding: 0 8px; font-size: 0; } }
+@container gaveta (max-width: 640px) { .navd-bar { flex-wrap: wrap; row-gap: 12px; } .navd-bar .navd-end { order: 1; flex-basis: 100%; margin-right: calc(-1 * var(--wco-r)); } .navd-bar .navd-end + * { margin-left: auto; } }
 /* Aberta de dentro de um cartão em tela cheia, a gaveta fica por cima dele. */
 body:has(.emb-full) .navd { z-index: 1001; }
 /* Tela ao vivo, cartão em tela cheia e gaveta chegam até o canto da janela (0.45): a barra delas arrasta a janela e deixa livre o

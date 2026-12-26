@@ -81,7 +81,7 @@ const casos = {
     await vejo('Mudou depois', { titulo: 'O trabalho mudou depois da conferência', texto: 'Confira de novo para o resultado valer.', botoes: ['Conferir de novo'] }); await fechaPainel(p);
 
     // passou mexendo no teste: o arquivo abre nas mudanças
-    await vejo('Cupom de desconto', { titulo: 'Passou, mas olhe antes', texto: 'Para passar, o Claude Code mexeu no que confere o trabalho.', botoes: ['src/clientes/busca.test.ts', 'Conferir de novo'] }, 'atalho');
+    await vejo('Cupom de desconto', { titulo: 'Passou, mas olhe antes', texto: 'O Claude Code mexeu no que confere o trabalho.', botoes: ['src/clientes/busca.test.ts', 'Conferir de novo'] }, 'atalho');
     igual(await cf.locator('.cf-atalhos li').innerText().then(junto), 'Mudou o teste src/clientes/busca.test.ts', 'diz o que ele mudou'); await cf.locator('.cf-atalhos button').click(); await espera(400);
     ok(/^Mudanças/.test(await p.locator('.fr-painel [role=tab][aria-selected=true]').innerText().then(junto)), 'o arquivo leva às mudanças'); ok(await ate(() => p.locator('.fr-painel .fr-diff').first().isVisible().catch(() => false)), 'com o que mudou nele já aberto');
     igual(await p.locator('.fr-painel [aria-expanded=true] code, .fr-painel .fr-arqs [aria-expanded=true]').first().innerText().then((x) => /busca\.test\.ts/.test(x)), true, 'e é o arquivo certo'); await fechaPainel(p);

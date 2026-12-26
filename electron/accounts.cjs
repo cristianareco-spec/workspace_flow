@@ -40,8 +40,8 @@ const ACCOUNTS = {
 };
 
 // Permissões que uma página pode pedir. O resto é negado sem perguntar.
-const ALWAYS = new Set(['clipboard-sanitized-write', 'clipboard-read', 'fullscreen', 'pointerLock', 'window-management']);
-const ASK = { media: 'usar o microfone e a câmera', notifications: 'mostrar notificações', geolocation: 'saber sua localização' };
+const ALWAYS = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'window-management']);
+const ASK = { media: 'usar o microfone e a câmera', notifications: 'mostrar notificações', geolocation: 'saber sua localização', 'clipboard-read': 'ler o que você copiou' };
 
 function setup({ getMain, openBrowser }) {
   const ses = (p = PARTITION) => session.fromPartition(p);
