@@ -32,6 +32,18 @@ const igual = (a, b, m) => { const [x, y] = [a, b].map((v) => JSON.stringify(v))
   const cru = req('node:fs'), de = cru.unlinkSync; let vezes = 0; cru.unlinkSync = (p) => { if (++vezes < 3) throw Object.assign(new Error('preso'), { code: 'EBUSY' }); return de(p); }; // o antivírus segura por um instante
   igual([codigo(() => D.rmSync(path.dirname(f), tudo)), fs.existsSync(f)], ['EBUSY', true], 'sem pedir para insistir, diz que está preso'); vezes = 0; igual([codigo(() => D.rmSync(path.dirname(f), { ...tudo, maxRetries: 3, retryDelay: 5 })), vezes, fs.existsSync(path.dirname(f))], ['foi', 3, false], 'insistindo, sai na terceira'); cru.unlinkSync = de; fs.rmSync(T, tudo);
 }
+{ // fechando o app no meio de um clone, o Git que está saindo ainda apaga e grava na mesma pasta
+  const D = req('../electron/disco.cjs'), cru = req('node:fs'), T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-apagar-')), P = path.join(T, 'clone'), tudo = { recursive: true, force: true }, ler = cru.readdirSync, tirar = cru.unlinkSync;
+  const monta = () => { for (const d of ['git/objetos', 'git/refs', 'src']) { fs.mkdirSync(path.join(P, d), { recursive: true }); for (const f of ['a', 'b', 'c']) fs.writeFileSync(path.join(P, d, f), 'x'); } };
+  const prova = (o) => { const t0 = Date.now(); let c = 'foi'; try { D.rmSync(P, { ...tudo, ...o }); } catch (e) { c = e.code; } cru.readdirSync = ler; cru.unlinkSync = tirar; const l = [c, fs.existsSync(P)], ms = Date.now() - t0; fs.rmSync(P, tudo); return [l, ms]; };
+  monta(); cru.readdirSync = (d, ...a) => { const l = ler(d, ...a); if (path.basename(d) === 'objetos') { tirar(path.join(d, 'b')); } if (path.basename(d) === 'git') fs.rmSync(path.join(d, 'refs'), tudo); return l; };
+  igual(prova()[0], ['foi', false], 'outro programa apaga junto: um arquivo e uma pasta somem no meio');
+  let novos = 0; monta(); cru.unlinkSync = (p) => { tirar(p); if (path.basename(p) === 'c' && novos < 2) fs.writeFileSync(path.join(path.dirname(p), `novo${++novos}`), 'x'); };
+  igual(prova({ maxRetries: 3, retryDelay: 5 })[0], ['foi', false], 'outro programa ainda grava: o que nasceu depois sai na volta seguinte');
+  monta(); cru.unlinkSync = (p) => { if (path.basename(p) === 'c') throw Object.assign(new Error('preso'), { code: 'EBUSY' }); tirar(p); }; const [l, ms] = prova({ maxRetries: 3, retryDelay: 60 });
+  igual(l, ['EBUSY', true], 'arquivos presos de verdade: diz por quê'); ok(ms < 700, `três arquivos presos: a espera é uma só, e não uma por arquivo nem por pasta (${ms} ms)`);
+  fs.rmSync(T, tudo);
+}
 
 let exe; try { exe = req('electron'); } catch { /* não veio */ }
 if (typeof exe === 'string' && fs.existsSync(exe)) {

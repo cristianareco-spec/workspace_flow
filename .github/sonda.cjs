@@ -1,9 +1,0 @@
-// Sonda temporária (saida-windows.yml): dentro do programa montado, num Windows antigo, o ajudante diz quem está no terminal e encerra cada um?
-const { spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), dorme = (ms) => new Promise((r) => setTimeout(r, ms)), vivo = (x) => { try { process.kill(x, 0); return true; } catch { return false; } };
-(async () => {
-  const pasta = path.join(__dirname, '..', 'release', 'win-unpacked'), exe = fs.readdirSync(pasta).find((x) => /^trama\.exe$/i.test(x)), quem = path.join(pasta, 'resources', 'app.asar', 'electron', 'terminal-quem.cjs'); console.log(os.release(), exe, quem);
-  const p = require('@lydell/node-pty').spawn(process.execPath, ['-e', "require('node:child_process').spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], { stdio: 'inherit' }); process.on('SIGHUP', () => {}); setInterval(() => {}, 1000)"], { cols: 100, rows: 30, cwd: __dirname, env: process.env }); p.onData(() => {}); await dorme(3000);
-  const pid = p._agent.innerPid, pede = (...a) => { const t0 = Date.now(), r = spawnSync(path.join(pasta, exe), [quem, ...a], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, encoding: 'utf8', timeout: 20000 }); console.log(`em ${Date.now() - t0} ms, código ${r.status}:`, JSON.stringify(r.stdout), r.stderr.slice(0, 400)); return JSON.parse(r.stdout.trim()); };
-  const [n, l] = pede(String(pid)), vivos = l.every(vivo), [, m] = pede('fechar', String(pid)); await dorme(200); const certo = n === pid && l.includes(pid) && l.length === 2 && vivos && m.length === 2 && !m.some(vivo);
-  for (const x of [...l, pid]) try { process.kill(x); } catch { /* já saiu */ } console.log(certo ? 'certo: disse quem estava ali, e com "fechar" encerrou os dois' : 'ERRADO'); process.exit(certo ? 0 : 1);
-})();
