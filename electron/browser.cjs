@@ -7,6 +7,7 @@ const { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, n
 const { perguntar } = require('./pergunta-segura.cjs');
 const { readerScript } = require('./page-reader.cjs');
 const debug = require('./debug.cjs');
+const { noTamanho } = require('./janela-escondida.cjs');
 const janelinhas = require('./janelinhas.cjs'), { recusouEntrada, siteAntes, curto } = janelinhas;
 
 const PARTITION = 'persist:trama-navegador';
@@ -554,7 +555,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.handle('browser:capture', async (_e, { url, width = 1280 }) => {
     const w = Math.min(Math.max(Number(width) || 1280, 360), 2560);
     ensureSession();
-    const hidden = new BrowserWindow({ show: false, width: w, height: 860, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, offscreen: false } }); semJanelas(hidden);
+    const hidden = noTamanho(new BrowserWindow({ show: false, width: w, height: 860, useContentSize: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, offscreen: false } }), w, 860); semJanelas(hidden);
     try {
       await Promise.race([
         hidden.loadURL(normalize(url)),
@@ -777,7 +778,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const w = Math.min(Math.max(Number(width) || 1366, 360), 2560);
     const h = Math.min(Math.max(Number(height) || 768, 360), 1600);
     ensureSession();
-    const hidden = new BrowserWindow({ show: false, width: w, height: h, useContentSize: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } }); semJanelas(hidden);
+    const hidden = noTamanho(new BrowserWindow({ show: false, width: w, height: h, useContentSize: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } }), w, h); semJanelas(hidden);
     try {
       await Promise.race([
         hidden.loadURL(normalize(url)),

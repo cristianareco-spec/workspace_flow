@@ -12,6 +12,7 @@
  */
 const path = require('node:path');
 const { ASSENTOU, calar } = require('./retratos.cjs');
+const { noTamanho } = require('./janela-escondida.cjs');
 const { readerScript } = require('./page-reader.cjs');
 const { olharScript, MAIOR } = require('./debug-olhar.cjs');
 const R = require('./debug-regras.cjs');
@@ -210,7 +211,7 @@ function janelaDe({ BrowserWindow, ses, origem, pasta = '', regras = () => ({}),
     // desenha fora da tela: numa janela só escondida a página quase para. O `preload` é o da câmera dos retratos: tira da
     // página a caixa de imprimir e o poder de fechar a janela, e segura a troca de endereço até a resposta
     const w = win = new BrowserWindow({ show: false, width: LARG, height: ALT, useContentSize: true, skipTaskbar: true, focusable: false, webPreferences: { session: ses, offscreen: { deviceScaleFactor: 1 }, contextIsolation: true, sandbox: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, webSecurity: true, disableDialogs: true, backgroundThrottling: false, spellcheck: false, autoplayPolicy: 'document-user-activation-required', preload: path.join(__dirname, 'retratos-preload.cjs') } });
-    const wc = w.webContents, id = wc.id, p = posto(ses); calar(wc);
+    noTamanho(w, LARG, ALT); const wc = w.webContents, id = wc.id, p = posto(ses); calar(wc);
     p.entra(id, { ...vigia, antes: (d) => win !== w || vigia.antes(d) }); // desta janela, depois de fechada, nada mais sai
     const baixar = (e, _item, quem) => { if (quem === wc) { e.preventDefault(); if (vez) vez.baixa = true; } };
     ses.on('will-download', baixar); soltar = () => { p.sai(id); ses.removeListener('will-download', baixar); };
