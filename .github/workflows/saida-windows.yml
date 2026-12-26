@@ -1,6 +1,7 @@
 name: Saída no Windows
 
-# Medida temporária: fecha o trama muitas vezes com agentes acabando de abrir, com o código de antes e com o de agora.
+# Medida temporária: um Windows mais antigo, em que a ordem de fechar um terminal espera por ele, e o Parar com o programa
+# escrevendo sem parar. Sai do repositório depois da resposta.
 on:
   push:
     branches: ['claude/**']
@@ -10,14 +11,37 @@ permissions:
   contents: read
 
 jobs:
+  parar:
+    runs-on: ${{ matrix.windows }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-latest, windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node -e "console.log(require('node:os').version(), require('node:os').release())"
+      - if: ${{ !cancelled() }}
+        run: node tests/terminal-parar-0.45.cjs 8
+      - if: ${{ !cancelled() }}
+        run: node tests/terminal-fechar-0.41.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/saida-0.45.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/disco-0.45.mjs
+
   saida:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         codigo: [antes, agora]
-        n: [1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +57,4 @@ jobs:
       - run: npm install --no-save playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-        shell: powershell
-        continue-on-error: true
-      - run: node tests/fechar-app-0.41.mjs 50 abrindo
+      - run: node tests/fechar-app-0.41.mjs 40
