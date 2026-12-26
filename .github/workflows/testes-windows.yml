@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/janela-escondida-*', 'tests/apoio/janela-escondida.cjs', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/site-ao-vivo.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/novidades-*', 'tests/apoio/git-https.cjs', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/janela-escondida-*', 'tests/apoio/janela-escondida.cjs', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/site-ao-vivo.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -166,6 +166,9 @@ jobs:
       # O mesmo caminho com um projeto servido em /loja/: os cartões sem o começo, os retratos e o Editor no endereço com ele.
       - if: ${{ !cancelled() }}
         run: node tests/telas-caminho-app-0.43.mjs fotos-telas/caminho
+      # Um projeto clonado, outra pessoa que envia trabalho, e o trama que traz tudo com um clique.
+      - if: ${{ !cancelled() }}
+        run: node tests/novidades-app-0.46.mjs fotos-telas/novidades
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:

@@ -41,6 +41,31 @@ export const GUIA: Topic[] = [
     keys: [['Página inicial', 'Alt+Home'], ['Nova aba', 'Ctrl+T'], ['Fechar a aba', 'Ctrl+W']],
   },
   {
+    id: 'novidades-repositorio', title: 'Novidades do repositório: atualize sem clonar de novo', icon: 'git-branch', version: '0.46',
+    what: 'O projeto que você clonou mudou no GitHub? O trama percebe, mostra quem mudou o quê e quais telas ficam diferentes, e traz tudo com um clique. A sua pasta é a mesma, e nada do que você fez se perde.',
+    img: '/guia/novidades-repositorio.png', imgAlt: 'Projeto aberto na Frota com o selo "3 novidades" e o ícone do GitHub na linha do projeto; embaixo dele, a janelinha mostra as telas que mudam, as versões que chegaram com o nome de quem fez, e o botão "Atualizar o projeto"',
+    steps: [
+      'Abra o projeto na Frota, em "Ver por dentro". O selo com o ícone do GitHub diz se ele está em dia.',
+      'Chegou trabalho novo? O selo conta: "3 novidades". O sino também avisa.',
+      'Clique no selo. Você vê as telas que mudam, o que chegou e quem fez.',
+      'Clique em "Atualizar o projeto". As telas e os retratos se renovam sozinhos.',
+      'Mudaram as bibliotecas do projeto? O botão "Instalar as bibliotecas" aparece na hora.',
+    ],
+    tips: [
+      'Olhar não mexe no seu projeto. O que vem da internet fica numa área só do trama até você clicar em atualizar.',
+      'Você também mudou o projeto? O trama grava o que é seu numa versão sua e junta os dois.',
+      'Os dois mexeram no mesmo lugar? O trama oferece um agente. Ele junta numa cópia, e o projeto só muda quando você aprova.',
+      'Tem texto por salvar no editor? O trama pede para salvar antes, para nada ser gravado por cima.',
+      'O repositório é fechado? Entre na sua conta do GitHub pelo trama, ou pelo terminal, e clique em "Olhar agora".',
+      'O trama só busca. Enviar o seu trabalho para o GitHub continua sendo você quem faz.',
+      'Pull requests abertos aparecem embaixo, com a situação de cada um. O clique abre no navegador do trama.',
+    ],
+    ideas: [
+      'Trabalha com mais gente? Abra o projeto de manhã e atualize antes de pedir qualquer coisa a um agente. Ele já começa pela versão certa.',
+      'Usa um agente na nuvem? Quando ele envia o trabalho, a novidade aparece aqui, com as telas que mudaram.',
+    ],
+  },
+  {
     id: 'puxar-fio', title: 'Puxar o fio: veja o caminho dentro do quadro', icon: 'route', version: '0.43',
     what: 'Você escolhe um elemento e o novelo rola pelas ligações dele. O que faz parte do caminho fica aceso, o resto apaga. Serve para entender um quadro cheio e para saber o que é afetado quando algo muda.',
     img: '/guia/puxar-fio.png', imgAlt: 'Quadro Aplicação web com um fio de lã coral indo de Usuário até Banco de dados, o novelo sentado no último elemento, os outros elementos apagados e, à direita, a ficha com os quatro passos do caminho',
