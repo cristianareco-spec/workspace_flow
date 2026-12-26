@@ -255,6 +255,8 @@ function mandar(p, direto) {
   if (ja === 'foi' || (ja === 'fila' && !vai)) return; ordens.set(p, calado && !direto ? 'fila' : 'foi');
   try { if (vai) { p._deferreds = []; calado.kill(); } else p.kill(); } catch { /* já fechou */ } // a que esperava na fila seria a segunda
 }
+/** Quem ainda está saindo de um terminal que a pessoa acabou de parar. Se o trama fechar bem nessa hora, eles fecham na saída. */
+const saindo = new Set();
 /** Parar um terminal com o trama aberto. */
 function fecharTerminal(p, perguntar = ANTIGO ? quemEsta : null) {
   if (!perguntar) { mandar(p); return; }
@@ -262,8 +264,8 @@ function fecharTerminal(p, perguntar = ANTIGO ? quemEsta : null) {
   void (async () => {
     for (let n = 0; n < 40 && !(p._agent?.innerPid > 0); n++) await espera(50); // o programa só nasce um instante depois de o terminal abrir
     const quem = await perguntar([p]), a = p._agent;
-    // a biblioteca fecha o terminal e depois fecha quem estava nele: aqui ela já recebe a resposta certa
-    if (quem && a) a._getConsoleProcessList = () => espera(100).then(() => quem[a.innerPid] ?? []);
+    // a biblioteca fecha o terminal e depois fecha quem estava nele. Aqui ela recebe a lista de antes, e cada um tem um instante para guardar o que fazia
+    if (quem && a) a._getConsoleProcessList = async () => { const dentro = quem[a.innerPid] ?? []; saindo.add(dentro); await espera(100); saindo.delete(dentro); return dentro; };
     mandar(p, a?.innerPid > 0);
   })();
 }
@@ -281,7 +283,7 @@ function fecharTerminal(p, perguntar = ANTIGO ? quemEsta : null) {
  * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o que faltava ler se perde.)
  */
 function encerrarTerminais(lista, perguntar = ANTIGO ? quemEsta : null) {
-  const agente = (p) => (WIN ? p._agent : null);
+  const agente = (p) => (WIN ? p._agent : null); for (const x of saindo) matar(x);
   const fecha = () => {
     for (const { p } of lista) try { agente(p)?.outSocket?.destroy(); } catch { /* já soltou */ }
     for (const { p, started } of lista) { const novo = !p._isReady || Date.now() - started < 3000, pid = novo ? agente(p)?.innerPid : 0; mandar(p, true); matar([pid]); }

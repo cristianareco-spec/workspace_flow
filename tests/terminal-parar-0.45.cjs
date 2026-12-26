@@ -9,7 +9,7 @@ async function trama(caso) {
   const { ts, viu, pids, ficam } = await encher(CASOS[caso][1], 3, CASOS[caso][2]); let maior = 0, antes = Date.now(); const pulso = setInterval(() => { maior = Math.max(maior, Date.now() - antes); antes = Date.now(); }, 10);
   const logo = caso === 'acabando' || caso === 'abrindo'; if (!logo) { await dorme(caso === 'mudos' ? 1000 : 100); maior = 0; }
   for (const t of ts) { fecharTerminal(t.p); fecharTerminal(t.p); if (!logo) await dorme(60); }
-  const fim = Date.now() + 9000; while (Date.now() < fim && ts.some((t) => !t.fim)) await dorme(20); clearInterval(pulso);
+  const fim = Date.now() + 9000; while (Date.now() < fim && ts.some((t) => !t.fim)) await dorme(20); clearInterval(pulso); await dorme(300); // o trama segue aberto depois do Parar
   diz({ viu, pids: [...new Set([...pids, ...ts.map((t) => t.p._agent?.innerPid ?? t.p.pid)])].filter((x) => x > 0), ficam, maior, fecharam: ts.filter((t) => t.fim).length }); process.exit(0);
 }
 (async () => {

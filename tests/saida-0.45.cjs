@@ -39,6 +39,7 @@ const dorme = (ms) => new Promise((r) => { setTimeout(r, ms); }), mortos = [], m
   for (const x of [um, mudo, nascendo, saindo]) { x._agent._getConsoleProcessList = async () => ['a biblioteca perguntou tarde']; fecharTerminal(x, pergunta); fecharTerminal(x, pergunta); }
   await dorme(20); igual([vezes, um.ordens, mudo.ordens, nascendo.ordens], [[31, 32, 34], 1, 1, 0], 'Parar: dois cliques valem por um, quem nunca escreveu nada também fecha, e quem ainda não nasceu espera');
   igual(await um._agent._getConsoleProcessList(), [31, 310], 'e a biblioteca recebe a lista de antes de fechar');
+  { mortos.length = 0; const vem = mudo._agent._getConsoleProcessList(); igual(encerrarTerminais([], pergunta), null, 'os terminais já fecharam: o trama sai na hora'); igual(mortos, [32, 320], 'mas quem ainda estava saindo do último Parar fecha junto'); await vem; mortos.length = 0; encerrarTerminais([], pergunta); igual(mortos, [], 'e quem já saiu não é procurado de novo'); }
   await encerrarTerminais(lista(saindo), pergunta); igual([saindo.ordens, saindo.passos], [1, ['fecha', 'solta']], 'Parar, e logo fechar o trama: uma ordem só'); nascendo._agent.innerPid = 33; await dorme(150); igual([vezes.at(-1), nascendo.ordens], [33, 1], 'quem nasceu depois do clique também fecha');
   process.kill = matar;
 
