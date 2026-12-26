@@ -1109,7 +1109,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const emAndamento = () => [...tarefas.values()].filter((t) => (!t.juntada && (ocupado(t) || ajudando(t) || conserto.emAndamento(t.id))) || travas.has(t.id)).length;
   /** As tarefas com este agente aberto agora, trabalhando ou esperando a pessoa: trocar o programa dele estragaria. */
   const usando = (agente) => [...vivos.keys()].map((id) => tarefas.get(id)).filter((t) => t?.agente === agente).map((t) => t.titulo);
-  function fechar() { fechando = true; conserto.fechar(); clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } for (const x of conta.values()) clearTimeout(x); salvarJa(); servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
+  function fechar() { fechando = true; conserto.fechar(); clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const x of conta.values()) clearTimeout(x); salvarJa(); for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
   const pastaDe = (id) => { const t = pegar(id); if (t.juntada) return t.sobrou && fs.existsSync(t.copia) ? t.copia : t.root; temCopia(t); return naCopia(t); };
   /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
@@ -1153,7 +1153,7 @@ function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando, p
   h('tirarLiberado', (raiz, cmd) => frota.tirarLiberado(raiz, String(cmd)));
   h('diff', (id, f) => frota.diff(String(id), String(f)));
   h('pasta', (id) => shell.openPath(frota.pastaDe(String(id))));
-  app.on('will-quit', () => frota.fechar()); // só quando vai fechar mesmo: a pessoa ainda pode escolher Voltar
+  app.prependListener('will-quit', () => frota.fechar()); // só quando vai fechar mesmo: a pessoa ainda pode escolher Voltar. Antes dos terminais: primeiro grava, depois fecha
   return { emAndamento: frota.emAndamento, usando: frota.usando, pasta: frota.copiaAberta, referenciaDe: frota.referenciaDe, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
 }
 

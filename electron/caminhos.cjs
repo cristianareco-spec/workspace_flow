@@ -230,6 +230,12 @@ function lancar(file, args) {
 /** O mesmo, para o terminal: lá uma lista também teria as aspas trocadas, e um texto só vai como está. */
 const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); return [f, o.windowsVerbatimArguments ? a.join(' ') : a]; };
 /**
+ * Manda um terminal fechar, uma vez só. No Windows, fechar devolve ao sistema o endereço do terminal, e uma segunda ordem
+ * usaria esse endereço de novo: dois cliques em Parar, ou Parar e logo fechar o trama, podiam travar o programa inteiro.
+ */
+const fechados = new WeakSet();
+function fecharTerminal(p) { if (WIN && fechados.has(p)) return; fechados.add(p); try { p.kill(); } catch { /* já fechou */ } }
+/**
  * Encerra um terminal quando o trama vai fechar. No Windows, o "kill" da biblioteca (node-pty) fica na fila até o programa
  * escrever a primeira letra, e o programa só nasce um instante depois de o terminal abrir. Fechando o trama nesse meio-tempo,
  * o agente continuava rodando sozinho. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
@@ -237,8 +243,9 @@ const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); ret
  */
 function encerrarTerminal(p) {
   const a = WIN && !p._isReady ? p._agent : null, pid = a?.innerPid;
-  try { if (a?.kill) a.kill(); else p.kill(); } catch { /* já fechou */ }
+  if (!a?.kill) fecharTerminal(p);
+  else { p._deferreds = []; fechados.add(p); try { a.kill(); } catch { /* já fechou */ } } // a ordem que esperava na fila seria a segunda
   if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
 }
 
-module.exports = { lancar, paraTerminal, encerrarTerminal, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };
+module.exports = { lancar, paraTerminal, fecharTerminal, encerrarTerminal, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

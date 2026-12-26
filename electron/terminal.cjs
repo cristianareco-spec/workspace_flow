@@ -14,7 +14,7 @@
 const fs = require('./disco.cjs');
 const os = require('node:os');
 const path = require('node:path');
-const { acharPrograma, encerrarTerminal, envComPath } = require('./caminhos.cjs');
+const { acharPrograma, encerrarTerminal, envComPath, fecharTerminal } = require('./caminhos.cjs');
 const { teclado } = require('./digitado.cjs');
 const { ipcMain, app } = require('electron');
 
@@ -250,7 +250,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   ipcMain.handle('term:stop', (e, id) => {
     trusted(e);
     const s = sessions.get(safeId(id));
-    if (s?.alive) try { s.p.kill(); } catch { /* já fechou */ }
+    if (s?.alive) fecharTerminal(s.p);
     return true;
   });
   ipcMain.handle('term:clear', (e, id) => {
@@ -279,7 +279,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); if (guarda) s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
     p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.timer); flushLog(key, s); send('term:exit', key, exitCode); aoSair(exitCode); });
     s.timer = setInterval(() => flushLog(key, s), 3000);
-    return { ...s.teclado, write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) p.kill(); } };
+    return { ...s.teclado, write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) fecharTerminal(p); } };
   }
   /** A tarefa acabou: esquece o terminal e apaga o histórico dele. */
   function esquecer(id) {
@@ -295,7 +295,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     for (const s of sessions.values()) {
       if (!s.alive || s.preset === 'frota') continue;
       const r = path.relative(base, real(s.cwd));
-      if (r === '' || (!r.startsWith('..') && !path.isAbsolute(r))) try { s.p.kill(); } catch { /* já fechou */ }
+      if (r === '' || (!r.startsWith('..') && !path.isAbsolute(r))) fecharTerminal(s.p);
     }
   }
 

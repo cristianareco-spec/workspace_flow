@@ -14,6 +14,7 @@ const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
 const { verCampos } = require('./tools-novelo.cjs');
 const protegida = require('./pergunta-segura.cjs');
+const { vigiarSaida } = require('./saida.cjs');
 
 /* ---------- Blindagem ----------
  * No app instalado, o trama não abre em modo de inspeção: sem depurador no processo principal e sem porta de
@@ -568,4 +569,6 @@ app.on('before-quit', (e) => {
   // Atualização pronta instala ao fechar: avisa o servidor MCP para não segurar os arquivos.
   if (updateReady) try { fs.writeFileSync(UPDATING, 'app'); } catch { /* segue sem a marca */ }
 });
+// o primeiro a saber: se uma despedida travar, o trama não fica preso em segundo plano (electron/saida.cjs)
+app.prependListener('will-quit', () => { vigiarSaida(); });
 app.on('window-all-closed', () => { flush(); if (process.platform !== 'darwin') app.quit(); });
