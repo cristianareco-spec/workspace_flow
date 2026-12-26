@@ -173,7 +173,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-versoes-'));
     const p = criarPreparo({
       plat: 'linux', casa, vigia: 40, achar, versoes, canal: (id, f) => canalDe(id, f, A), ocupado: (id) => usando[id] ?? null,
       rodar: (f, a, ms) => new Promise((r) => { const c = execFile(f, a, { timeout: ms, env }, (e, o, s) => r({ cod: e ? (typeof e.code === 'number' ? e.code : -1) : 0, out: `${o}\n${s}` })); c.stdin.end(); }),
-      abrir: (id, o) => { const c = spawn(o.file, o.args, { cwd: o.cwd, env, detached: true }); let out = ''; for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { out += d; }); const y = { id, ...o, sai: () => out, vivo: true }; abertos.push(y); c.on('exit', (cod, sinal) => { y.vivo = false; o.aoSair(sinal ? 129 : cod); }); return { kill: () => { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* já saiu */ } }, write: () => {} }; },
+      abrir: (id, o) => { const c = spawn(o.file, o.args, { cwd: o.cwd, env, detached: true }); let out = ''; for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { out += d; }); const y = { id, ...o, sai: () => out, vivo: true, junto: abertos.some((a) => a.vivo) }; abertos.push(y); c.on('exit', (cod, sinal) => { y.vivo = false; o.aoSair(sinal ? 129 : cod); }); return { kill: () => { setTimeout(() => { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* já saiu */ } }, x.fecha ?? 0); }, write: () => {} }; },
       esquecer: () => {}, aoMudar: (y) => avisos.push(y), ...x,
     });
     return { p, avisos, abertos, usando, de: (id) => p.lista().find((y) => y.id === id), disco: () => mem };
@@ -230,6 +230,10 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-versoes-'));
   // tirar da fila e parar no meio
   zera(); instalados(); t = montar(); hoje = new Date(2027, 0, 2); await t.p.procurar(); t.p.atualizar(['claude', 'copilot', 'opencode']); await espera(() => t.de('claude').rodando); t.p.parar('copilot'); igual('saiu da fila', t.de('copilot').fila, undefined); t.p.parar('claude');
   ok('parou no meio: o seguinte entra', await espera(() => t.de('opencode').versao === '2.6.7')); igual('parado volta a ter o aviso, sem erro', [t.de('claude').nova, t.de('claude').rodando, t.de('copilot').nova, t.de('copilot').versao], ['2.1.357', undefined, '1.0.129', '1.0.100']);
+
+  // num Windows antigo o terminal leva um instante para fechar: o seguinte espera, e não há duas instalações ao mesmo tempo
+  zera(); instalados(); agente('claude', CLAUDE, '2.1.340', 'sleep 9'); t = montar({ fecha: 600 }); hoje = new Date(2027, 0, 2, 12); await t.p.procurar(); t.p.atualizar(['claude', 'opencode']); await espera(() => t.de('claude').rodando); t.p.parar('claude');
+  ok('parou, e o terminal demora a fechar: o seguinte entra depois', await espera(() => t.de('opencode').versao === '2.6.7')); igual('nunca duas instalações juntas', t.abertos.map((y) => [y.id.split('-')[1], y.junto]), [['claude', false], ['opencode', false]]);
 
   // ---- falhou: o motivo fica à vista, a versão antiga segue valendo e a fila continua
   zera(); instalados(); agente('claude', CLAUDE, '2.1.340', 'echo "sem espaço em disco"; exit 3'); t = montar(); hoje = new Date(2027, 0, 3); await t.p.procurar(); await t.p.conferir('claude'); t.p.atualizar(['claude', 'copilot']);

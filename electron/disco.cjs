@@ -11,12 +11,19 @@ const OUTRA_VEZ = /^(?:EBUSY|EMFILE|ENFILE|ENOTEMPTY|EPERM)$/;
 /**
  * Apaga uma pasta inteira sem esperar. No Electron para Windows, o rmSync comum para no primeiro arquivo só de leitura (o Git
  * grava os dele assim) e não sabe o que é um atalho de pasta. Aqui um atalho sai sozinho, e o que está do outro lado fica.
+ * Um programa que está fechando ainda pode apagar e gravar ali: o que já sumiu está apagado, e o que sobrou sai na volta seguinte.
  */
 function rmSync(alvo, o = {}) {
   if (!o.recursive) return fs.rmSync(alvo, o);
-  const vez = (faz) => { for (let i = 1; ; i++) try { return faz(); } catch (e) { if (e.code === 'ENOENT') return undefined; if (i > (o.maxRetries ?? 0) || !OUTRA_VEZ.test(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * (o.retryDelay ?? 100)); } };
-  const tira = (p) => { if (!fs.lstatSync(p).isDirectory()) return vez(() => fs.unlinkSync(p)); for (const f of fs.readdirSync(p)) tira(path.join(p, f)); return vez(() => fs.rmdirSync(p)); };
+  let falha;
+  const tira = (p) => {
+    try { if (!fs.lstatSync(p).isDirectory()) { fs.unlinkSync(p); return; } for (const f of fs.readdirSync(p)) tira(path.join(p, f)); fs.rmdirSync(p); } catch (e) { if (e.code !== 'ENOENT') falha ??= e; }
+  };
   try { fs.lstatSync(alvo); } catch (e) { if (e.code === 'ENOENT' && o.force) return undefined; throw e; }
-  return tira(alvo);
+  for (let i = 1; ; i++) {
+    falha = undefined; tira(alvo); if (!falha) return undefined;
+    if (i > (o.maxRetries ?? 0) || !OUTRA_VEZ.test(falha.code)) throw falha;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * (o.retryDelay ?? 100));
+  }
 }
 module.exports = Object.assign(Object.create(fs), { rmSync });

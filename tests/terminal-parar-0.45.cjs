@@ -4,7 +4,8 @@
 // programa abriu sai junto com ele.
 //   node tests/terminal-parar-0.45.cjs [vezes] [caso]
 const { fecharTerminal } = require('../electron/caminhos.cjs'), { encher, olhar, diz, dorme } = require('./apoio/terminais-cheios.cjs');
-const CASOS = { falando: ['programas escrevendo sem parar', 'fala', 200_000], crus: ['programas lendo o teclado', 'cru', 'pronto'], mudos: ['programas que nunca escrevem nada', 'mudo', 0], abrindo: ['terminais que acabaram de abrir', 'cru', 0], filhos: ['o programa abriu outro, que escreve sem parar', 'filho', 200_000], aparte: ['o programa abriu outro em outra janela', 'aparte', 200_000], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000] };
+const CASOS = { falando: ['programas escrevendo sem parar', 'fala', 200_000], crus: ['programas lendo o teclado', 'cru', 'pronto'], mudos: ['programas que nunca escrevem nada', 'mudo', 0], abrindo: ['terminais que acabaram de abrir', 'cru', 0], filhos: ['o programa abriu outro, que escreve sem parar', 'filho', 200_000], aparte: ['o programa abriu outro em outra janela', 'aparte', 200_000], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000], demorando: ['programas que pedem um tempo para sair', 'demora', 'pronto'] };
+if (process.platform === 'win32') CASOS.teimando = ['programas que não atendem à ordem de fechar', 'teimoso', 'pronto']; // no Mac e no Linux quem não atende continua aberto, e a pessoa vê
 async function trama(caso) {
   const { ts, viu, pids, ficam } = await encher(CASOS[caso][1], 3, CASOS[caso][2]); let maior = 0, antes = Date.now(); const pulso = setInterval(() => { maior = Math.max(maior, Date.now() - antes); antes = Date.now(); }, 10);
   const logo = caso === 'acabando' || caso === 'abrindo'; if (!logo) { await dorme(caso === 'mudos' ? 1000 : 100); maior = 0; }

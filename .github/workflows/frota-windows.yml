@@ -67,6 +67,8 @@ jobs:
       - if: ${{ !cancelled() }}
         run: node tests/saida-0.45.cjs
       - if: ${{ !cancelled() }}
+        run: node tests/saida-antiga-0.45.cjs
+      - if: ${{ !cancelled() }}
         run: node tests/pergunta-relogio-0.45.cjs
       - if: ${{ !cancelled() }}
         run: node tests/terminal-fechar-0.41.cjs
