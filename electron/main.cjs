@@ -568,4 +568,5 @@ app.on('before-quit', (e) => {
   // Atualização pronta instala ao fechar: avisa o servidor MCP para não segurar os arquivos.
   if (updateReady) try { fs.writeFileSync(UPDATING, 'app'); } catch { /* segue sem a marca */ }
 });
+app.on('will-quit', () => { saindo = true; }); // a saída pode ter duas etapas (terminal.cjs), e a segunda não pergunta de novo
 app.on('window-all-closed', () => { flush(); if (process.platform !== 'darwin') app.quit(); });

@@ -24,17 +24,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node .github/sonda.cjs
-
-  # O motor da Frota num Windows anterior ao 24H2, com o agente de teste escrevendo na tela ao abrir, como os de verdade.
-  motor:
-    runs-on: windows-2022
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: node tests/apoio/motor-todos.cjs
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 4
+        run: node .github/sonda.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/terminal-saida-0.45.cjs 6
+      - if: ${{ !cancelled() }}
+        run: node tests/terminal-parar-0.45.cjs 6

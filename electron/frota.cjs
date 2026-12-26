@@ -1109,7 +1109,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const emAndamento = () => [...tarefas.values()].filter((t) => (!t.juntada && (ocupado(t) || ajudando(t) || conserto.emAndamento(t.id))) || travas.has(t.id)).length;
   /** As tarefas com este agente aberto agora, trabalhando ou esperando a pessoa: trocar o programa dele estragaria. */
   const usando = (agente) => [...vivos.keys()].map((id) => tarefas.get(id)).filter((t) => t?.agente === agente).map((t) => t.titulo);
-  function fechar() { fechando = true; conserto.fechar(); clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const x of conta.values()) clearTimeout(x); salvarJa(); if (fecharTerminais) fecharTerminais(); else for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
+  function fechar() { if (fechando) return; fechando = true; conserto.fechar(); clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const x of conta.values()) clearTimeout(x); salvarJa(); if (fecharTerminais) fecharTerminais(); else for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
   const pastaDe = (id) => { const t = pegar(id); if (t.juntada) return t.sobrou && fs.existsSync(t.copia) ? t.copia : t.root; temCopia(t); return naCopia(t); };
   /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };

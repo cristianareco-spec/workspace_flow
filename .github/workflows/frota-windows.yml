@@ -2,7 +2,8 @@ name: Frota no Windows
 
 # Roda o motor da Frota num Windows de verdade: cópias com Git, terminais, permissões, recados e "Juntar ao projeto".
 # Os agentes são de teste (tests/apoio), então nenhuma conta é usada. Não monta instalador e não publica nada.
-# Só roda quando o motor ou os testes dele mudam.
+# Só roda quando o motor ou os testes dele mudam. São dois Windows: o novo e um anterior ao 24H2, em que os terminais fecham de
+# outro jeito (ANTIGO, em electron/caminhos.cjs), como no Windows 10.
 on:
   push:
     branches: ['claude/**']
@@ -40,8 +41,12 @@ permissions:
 
 jobs:
   motor:
-    runs-on: windows-latest
-    timeout-minutes: 25
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,8 +79,12 @@ jobs:
 
   # O app inteiro: quadro, terminais, permissões, conflito, junção, conversa, e fechar com oito agentes trabalhando.
   app:
-    runs-on: windows-latest
-    timeout-minutes: 25
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -110,6 +119,6 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: fotos-windows
+          name: fotos-${{ matrix.os }}
           path: fotos
           retention-days: 7

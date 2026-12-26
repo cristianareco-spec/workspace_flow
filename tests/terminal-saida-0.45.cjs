@@ -5,12 +5,12 @@
 //   node tests/terminal-saida-0.45.cjs [vezes] [caso]
 const { encerrarTerminais, fecharTerminal } = require('../electron/caminhos.cjs'), { encher, olhar, diz } = require('./apoio/terminais-cheios.cjs');
 const CASOS = {
-  falando: ['programas escrevendo sem parar', 'fala', 100_000], quietos: ['programas esperando a pessoa', 'quieto', 5], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000],
+  falando: ['programas escrevendo sem parar', 'fala', 100_000], quietos: ['programas esperando a pessoa', 'quieto', 5], crus: ['programas lendo o teclado', 'cru', 5], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000],
   parados: ['Parar, e logo fechar o trama', 'fala', 100_000], abrindo: ['terminais que acabaram de abrir', 'fala', 0], filhos: ['o programa abriu outro, que escreve sem parar', 'filho', 100_000], aparte: ['o programa abriu outro em outra janela', 'aparte', 100_000],
 };
 async function trama(caso) {
   const { ts, letras, pids, ficam } = await encher(CASOS[caso][1], 4, CASOS[caso][2]), t0 = Date.now();
-  if (caso === 'parados') for (const t of ts) fecharTerminal(t.p); encerrarTerminais(ts.map((t) => t.p)); diz({ letras, pids, ficam, ordem: Date.now() - t0 });
+  if (caso === 'parados') for (const t of ts) fecharTerminal(t.p); await encerrarTerminais(ts.map((t) => t.p)); diz({ letras, pids, ficam, ordem: Date.now() - t0 });
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1200); process.exit(0); // daqui em diante o trama não lê mais nada
 }
 (async () => {

@@ -309,14 +309,15 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     return [...sessions.values()].filter((s) => s.alive && own(PRESETS, s.preset) && (PRESETS[s.preset].bin === bin || naFrente(s) === bin)).length;
   };
 
-  let saindo = false;
+  let saindo = false, falta = null;
   /** O trama vai fechar: todos de uma vez, os da pessoa e os dos agentes. A Frota chama antes, assim que acaba de gravar. */
   const fecharTodos = () => {
     if (saindo) return; saindo = true;
     for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); }
-    encerrarTerminais([...sessions.values()].filter((s) => s.alive).map((s) => s.p));
+    falta = encerrarTerminais([...sessions.values()].filter((s) => s.alive).map((s) => s.p));
   };
-  app.on('will-quit', fecharTodos); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
+  // "will-quit", e não "before-quit": ali a pessoa ainda pode escolher Voltar. Aqui as janelas já fecharam, e a espera não se vê
+  app.on('will-quit', (e) => { fecharTodos(); if (falta) { e.preventDefault(); void falta.then(() => { falta = null; app.quit(); }); } });
   return { abrir, esquecer, fecharEm, usando, fecharTodos };
 }
 

@@ -5,6 +5,8 @@ const LINHA = "('x'.repeat(150) + '\\r\\n').repeat(40)", FALA = `const l = ${LIN
 const PROGRAMAS = {
   fala: FALA, quieto: "console.log('pronto'); setInterval(() => {}, 1000)", acaba: `process.stdout.write(${LINHA}.repeat(60)); setTimeout(() => process.exit(0), 250)`,
   filho: `const f = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(FALA)}], { stdio: 'inherit' }); require('node:fs').writeFileSync(process.env.FILHOS + '/' + f.pid, ''); setInterval(() => {}, 1000)`,
+  // todo agente lê o teclado letra por letra
+  cru: "process.stdin.setRawMode(true); process.stdin.on('data', () => {}); console.log('pronto')",
   // o que a pessoa abre pelo terminal e fica em outra janela, como o bloco de notas: não é do terminal
   aparte: `const f = require('node:child_process').spawn(...(process.platform === 'win32' ? ['notepad.exe', []] : [process.execPath, ['-e', 'setInterval(() => {}, 1000)']]), { stdio: 'ignore', detached: true }); f.unref(); require('node:fs').writeFileSync(process.env.FILHOS + '/fica-' + f.pid, ''); ${FALA}`,
 };

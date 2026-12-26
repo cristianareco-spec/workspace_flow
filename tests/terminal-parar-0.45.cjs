@@ -4,11 +4,11 @@
 // programa abriu sai junto com ele.
 //   node tests/terminal-parar-0.45.cjs [vezes] [caso]
 const { fecharTerminal } = require('../electron/caminhos.cjs'), { encher, olhar, diz, dorme } = require('./apoio/terminais-cheios.cjs');
-const CASOS = { falando: ['programas escrevendo sem parar', 'fala', 200_000], filhos: ['o programa abriu outro, que escreve sem parar', 'filho', 200_000], aparte: ['o programa abriu outro em outra janela', 'aparte', 200_000], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000] };
+const CASOS = { falando: ['programas escrevendo sem parar', 'fala', 200_000], crus: ['programas lendo o teclado', 'cru', 5], abrindo: ['terminais que acabaram de abrir', 'cru', 0], filhos: ['o programa abriu outro, que escreve sem parar', 'filho', 200_000], aparte: ['o programa abriu outro em outra janela', 'aparte', 200_000], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000] };
 async function trama(caso) {
   const { ts, letras, pids, ficam } = await encher(CASOS[caso][1], 3, CASOS[caso][2]); let maior = 0, antes = Date.now(); const pulso = setInterval(() => { maior = Math.max(maior, Date.now() - antes); antes = Date.now(); }, 10);
-  if (caso !== 'acabando') { await dorme(100); maior = 0; }
-  for (const t of ts) { fecharTerminal(t.p); fecharTerminal(t.p); if (caso !== 'acabando') await dorme(60); }
+  const logo = caso === 'acabando' || caso === 'abrindo'; if (!logo) { await dorme(100); maior = 0; }
+  for (const t of ts) { fecharTerminal(t.p); fecharTerminal(t.p); if (!logo) await dorme(60); }
   const fim = Date.now() + 9000; while (Date.now() < fim && ts.some((t) => !t.fim)) await dorme(20); clearInterval(pulso);
   diz({ letras, pids, ficam, maior, fecharam: ts.filter((t) => t.fim).length }); process.exit(0);
 }
