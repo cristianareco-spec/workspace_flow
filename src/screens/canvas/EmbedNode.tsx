@@ -20,6 +20,7 @@ import { useCanvasActions, useCanvasUI } from './context';
 import { DEVICES, VisualPanel, isLocalUrl, type Device, type FrameEl } from './VisualEdit';
 import { abrirLink } from '../../components/NavDentro';
 import { FaixaNavegador, naRecusa, useNumeroDaPagina } from '../../components/FaixaNavegador';
+import { telaDeConta } from '../../data/faixas';
 
 type WebviewEl = HTMLElement & { getURL: () => string; getTitle: () => string; reload: () => void; goBack: () => void; canGoBack: () => boolean; loadURL: (u: string) => Promise<void>; getWebContentsId?: () => number };
 type P = { id: string; data: EmbedData; selected?: boolean; width?: number; height?: number };
@@ -127,7 +128,8 @@ export function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url
       t = window.setTimeout(() => {
         try {
           const u = el.getURL();
-          if (/^https?:/i.test(u) && !naRecusa(el.getWebContentsId?.())) onNav(u, el.getTitle());
+          // O cartão lembra a última página do arquivo. Não a tela de entrada da conta, nem um endereço que ele mesmo se recusaria a abrir.
+          if (safeWebUrl(u) && !telaDeConta(u) && !naRecusa(el.getWebContentsId?.())) onNav(u, el.getTitle());
         } catch { /* ainda carregando */ }
       }, 400);
     };

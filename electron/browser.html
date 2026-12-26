@@ -208,6 +208,8 @@
   const fav = (u) => (u && /^(https?|data):/i.test(u) ? `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">` : ic.globe);
   const input = $('url');
   let state = null;
+  // o botão do aviso só vale depois de dar tempo de ler, como nas páginas de dentro (src/components/FaixaNavegador.tsx)
+  let faixa = { qual: '', desde: 0 }; const acordou = () => performance.now() - faixa.desde > 500;
   let editing = false;
 
   // A página fica logo abaixo da barra: avisa a altura sempre que ela muda.
@@ -261,13 +263,14 @@
     $('zoom').textContent = s.zoom + '%';
     $('zoom').classList.toggle('on', s.zoom !== 100);
     // as mesmas frases da faixa das páginas de dentro (src/data/faixas.ts)
-    const av = s.aviso, jan = av?.tipo === 'janela';
+    const av = s.aviso, jan = av?.tipo === 'janela', leva = av?.tipo === 'leva';
     $('recusa').classList.toggle('on', !!av);
+    const qual = av ? `${av.tipo} ${av.host ?? ''}` : ''; if (qual !== faixa.qual) faixa = { qual, desde: performance.now() };
     if (av) {
-      $('recusat').textContent = jan ? 'Este site quis abrir outra janela.' : 'O Google não aceitou entrar por aqui.';
-      $('recusad').textContent = jan ? `Ela é de ${av.host}.` : av.site ? 'Entre com e-mail ou outra conta, ou use o navegador do computador.' : 'Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.';
+      $('recusat').textContent = jan ? 'Este site quis abrir outra janela.' : leva ? 'A janela aberta quis trocar esta página.' : 'O Google não aceitou entrar por aqui.';
+      $('recusad').textContent = jan ? `Ela é de ${av.host}.` : leva ? `Ela levaria você para ${av.host}.` : av.site ? 'Entre com e-mail ou outra conta, ou use o navegador do computador.' : 'Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.';
       $('recusavolta').style.display = av.volta ? '' : 'none';
-      $('recusabt').textContent = jan ? 'Abrir a janela' : 'Abrir no navegador do computador';
+      $('recusabt').textContent = jan ? 'Abrir a janela' : leva ? 'Ir para lá' : 'Abrir no navegador do computador';
     }
     $('star').classList.toggle('on', !!s.starred);
     $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
@@ -340,8 +343,8 @@
   $('findup').onclick = () => nav.find(fq.value, { next: true, back: true });
   $('finddown').onclick = () => nav.find(fq.value, { next: true });
   $('findx').onclick = closeFind;
-  $('recusabt').onclick = () => (state?.aviso?.tipo === 'janela' ? nav.aviso(true) : nav.external());
-  $('recusavolta').onclick = () => nav.site();
+  $('recusabt').onclick = () => acordou() && (/^(janela|leva)$/.test(state?.aviso?.tipo) ? nav.aviso(true) : nav.external());
+  $('recusavolta').onclick = () => acordou() && nav.site();
   $('recusax').onclick = () => nav.aviso(false);
   nav.onFound((r) => { $('findn').textContent = fq.value ? (r.total ? `${r.n} de ${r.total}` : 'Nenhum resultado') : ''; });
 

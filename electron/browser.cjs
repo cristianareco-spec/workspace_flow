@@ -7,7 +7,7 @@ const { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, n
 const { perguntar } = require('./pergunta-segura.cjs');
 const { readerScript } = require('./page-reader.cjs');
 const debug = require('./debug.cjs');
-const janelinhas = require('./janelinhas.cjs'), { recusouEntrada, siteAntes } = janelinhas;
+const janelinhas = require('./janelinhas.cjs'), { recusouEntrada, siteAntes, curto } = janelinhas;
 
 const PARTITION = 'persist:trama-navegador';
 const COM_PARTITION = 'persist:trama-conversas';
@@ -50,7 +50,7 @@ function setup({ FILES, getMain, overlay, explain }) {
   };
 
   const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
-  const hostDe = (u) => { try { return new URL(u).host; } catch { return ''; } };
+  const hostDe = (u) => { try { return curto(new URL(u).host); } catch { return ''; } };
   const paginaParado = (porta) => `<!doctype html><meta charset="utf-8"><title>Servidor parado (:${porta})</title>
 <style>body{margin:0;height:100vh;display:grid;place-items:center;background:#16181d;color:#e6e6e6;font:15px system-ui,sans-serif}
 div{max-width:440px;text-align:center;line-height:1.5}b{display:block;font-size:19px;margin-bottom:8px}small{color:#9aa0aa}
@@ -114,9 +114,12 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (i >= 0) tabs.splice(i + 1, 0, t); else tabs.push(t);
     win.contentView.addChildView(view);
     const wc = view.webContents;
-    // O que a barra avisa sobre esta aba: o Google recusou a entrada, ou o site quis abrir outra janela sozinho. Vale até a página mudar.
+    // O que a barra avisa sobre esta aba: o Google recusou a entrada, ou uma janela que pede a palavra da pessoa. Vale até a página mudar.
     const avisa = (aviso) => { t.aviso = aviso; sendState(); };
-    wc.on('did-navigate', (_e, u) => { const antes = recusouEntrada(u) ? siteAntes(wc) : null; t.aviso = recusouEntrada(u) ? { tipo: 'recusa', site: !!antes, volta: !!antes } : null; });
+    const recusa = (u) => { if (!recusouEntrada(u)) return null; const antes = siteAntes(wc); return { tipo: 'recusa', site: !!antes, volta: !!antes }; };
+    wc.on('did-navigate', (_e, u) => { t.aviso = recusa(u); });
+    // o Google às vezes chega à recusa sem recarregar a página
+    wc.on('did-navigate-in-page', (_e, u, principal) => { if (principal && (recusouEntrada(u) || t.aviso?.tipo === 'recusa')) t.aviso = recusa(u); });
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading', 'audio-state-changed']) wc.on(ev, sendState);
     wc.on('did-navigate', (_e, u) => remember(u, wc.getTitle()));
     wc.on('page-title-updated', (_e, title) => remember(wc.getURL(), title));
@@ -124,7 +127,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     wc.on('found-in-page', (_e, r) => { if (t.id === current) win?.webContents.send('nav:found', { n: r.activeMatchOrdinal, total: r.matches }); });
     wc.on('zoom-changed', (_e, dir) => { wc.setZoomFactor(Math.min(3, Math.max(0.3, wc.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)))); sendState(); });
     // Janelinhas ("Entrar com…") abrem de verdade, ligadas à página. Links que abririam outra aba abrem numa aba nova, ao lado.
-    janelinhas.ligar(wc, { mae: () => win, link: (u, jeito) => newTab(u, { background: jeito === 'background-tab', after: t.id }), guardou: (u) => avisa({ tipo: 'janela', host: hostDe(u) }), recusou: () => avisa({ tipo: 'recusa', site: true, volta: false }) });
+    janelinhas.ligar(wc, { mae: () => win, link: (u, jeito) => newTab(u, { background: jeito === 'background-tab', after: t.id }), barra: win.webContents, guardou: (u, tipo = 'janela') => avisa({ tipo, host: hostDe(u) }), abriu: () => { if (t.aviso?.tipo === 'janela') avisa(null); }, recusou: () => avisa({ tipo: 'recusa', site: true, volta: false }) });
     wc.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && shortcut(input)) e.preventDefault(); });
     wc.on('context-menu', (_e, p) => contextMenu(t, p));
     t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' };
@@ -513,7 +516,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       { label: 'Localizar na página…', accelerator: 'CmdOrCtrl+F', click: () => win.webContents.send('nav:find') },
       { label: 'Adicionar aos favoritos', accelerator: 'CmdOrCtrl+D', click: () => toggleStar() },
       { label: 'Ferramentas do desenvolvedor', accelerator: 'F12', click: () => wc?.toggleDevTools() },
-      { label: 'Abrir no navegador do computador', click: () => { const u = wc?.getURL(); if (u && /^https?:/.test(u)) shell.openExternal(u); } },
+      { label: 'Abrir no navegador do computador', click: () => paraFora(wc) },
       { type: 'separator' },
       { label: 'Complementos', submenu: [
         { label: 'Adicionar complemento (pasta descompactada)…', click: () => addExtension() },
@@ -545,11 +548,13 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.handle('cop:send', (e) => (fromBar(e) ? sendSteps() : 0));
   ipcMain.handle('nav:live', (e, all) => (fromBar(e) ? sendLive(all ? tabs : tabs.filter((x) => x.id === current)) : 0));
 
+  /** Página lida às escondidas não abre nada na tela da pessoa. */
+  const semJanelas = (w) => w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // Captura sem mostrar janela (usada pela IA). Usa o mesmo login do navegador interno.
   ipcMain.handle('browser:capture', async (_e, { url, width = 1280 }) => {
     const w = Math.min(Math.max(Number(width) || 1280, 360), 2560);
     ensureSession();
-    const hidden = new BrowserWindow({ show: false, width: w, height: 860, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, offscreen: false } });
+    const hidden = new BrowserWindow({ show: false, width: w, height: 860, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, offscreen: false } }); semJanelas(hidden);
     try {
       await Promise.race([
         hidden.loadURL(normalize(url)),
@@ -590,7 +595,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       guests.add(wc.id);
       wc.once('destroyed', () => guests.delete(wc.id));
       const { id } = wc, conta = (tipo, mais) => { if (!win.isDestroyed()) win.webContents.send('browser:pagina', { id, tipo, ...mais }); };
-      const contar = { guardou: (url) => conta('janela', { host: hostDe(url) }), recusou: () => conta('recusa', { site: true, volta: false }) };
+      const contar = { guardou: (url, tipo = 'janela') => conta(tipo, { host: hostDe(url) }), abriu: () => conta('abriu'), recusou: () => conta('recusa', { site: true, volta: false }) };
       const isCom = wc.session === session.fromPartition(COM_PARTITION), isLocal = wc.session === session.fromPartition(LOCAL_PARTITION);
       /**
        * Link que pede outra aba. Na conversa: o do mesmo serviço abre em outra janela, com a mesma conta, e o de fora no navegador do
@@ -603,8 +608,11 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
         if (isLocal && mesmo) void wc.loadURL(url).catch(() => {}); else if (isCom || isLocal) open(url); else conta('link', { url });
       };
       // Na entrada de um sistema do Debug, a janelinha segue a regra de lá: só endereço protegido, ou deste computador.
-      if (debug.paginaDeEntrada(wc)) debug.janelaDeEntrada(wc, win, contar); else janelinhas.ligar(wc, { mae: () => win, link, fora: open, ...contar });
-      wc.on('did-navigate', (_e2, u) => { const antes = recusouEntrada(u) ? siteAntes(wc) : null; conta(recusouEntrada(u) ? 'recusa' : 'mudou', { site: !!antes, volta: !!antes }); });
+      if (debug.paginaDeEntrada(wc)) debug.janelaDeEntrada(wc, win, contar); else janelinhas.ligar(wc, { mae: () => win, link, fora: isCom ? link : open, ...contar });
+      const olha = (u) => { const nao = recusouEntrada(u), antes = nao ? siteAntes(wc) : null; conta(nao ? 'recusa' : 'mudou', { site: !!antes, volta: !!antes }); return nao; }; let recusada = false;
+      wc.on('did-navigate', (_e2, u) => { recusada = olha(u); });
+      // o Google às vezes chega à recusa sem recarregar a página
+      wc.on('did-navigate-in-page', (_e2, u, principal) => { if (principal && (recusada || recusouEntrada(u))) recusada = olha(u); });
       wc.once('destroyed', () => conta('mudou'));
       wc.on('will-navigate', (ev, url) => { if (!/^(https?|about|data):/i.test(url)) ev.preventDefault(); });
     });
@@ -769,7 +777,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const w = Math.min(Math.max(Number(width) || 1366, 360), 2560);
     const h = Math.min(Math.max(Number(height) || 768, 360), 1600);
     ensureSession();
-    const hidden = new BrowserWindow({ show: false, width: w, height: h, useContentSize: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } });
+    const hidden = new BrowserWindow({ show: false, width: w, height: h, useContentSize: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } }); semJanelas(hidden);
     try {
       await Promise.race([
         hidden.loadURL(normalize(url)),

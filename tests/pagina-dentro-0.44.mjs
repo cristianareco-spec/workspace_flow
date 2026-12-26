@@ -33,7 +33,7 @@ const soltos = []; process.on('unhandledRejection', (e) => soltos.push(String(e.
 
 // a lição vira regra: trocar o endereço direto só onde a pessoa clica com a página já aberta. Num efeito, é sempre por `levar`
 { const raiz = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'src'), anda = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? anda(path.join(d, x.name)) : /\.tsx?$/.test(x.name) ? [path.join(d, x.name)] : []));
-  igual(anda(raiz).filter((f) => /\.loadURL\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(raiz, f).replaceAll('\\', '/')).sort(), ['components/debug/JanelaSistema.tsx', 'data/paginaDentro.ts', 'screens/canvas/LiveScreen.tsx'], 'só a janela do Debug (Tentar de novo) e a Tela ao vivo (endereço digitado) mandam direto, e as duas num clique'); }
+  igual(anda(raiz).filter((f) => /\.loadURL\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(raiz, f).replaceAll('\\', '/')).sort(), ['components/debug/JanelaSistema.tsx', 'data/paginaDentro.ts'], 'só a janela do Debug (Tentar de novo) manda direto, e num clique'); }
 
 console.log(erros.length ? `página de dentro: ${erros.length} de ${n} falharam\n  ${erros.join('\n  ')}` : `página de dentro: ${n} conferências, tudo certo`);
 process.exit(erros.length ? 1 : 0);
