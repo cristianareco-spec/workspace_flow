@@ -10,7 +10,8 @@ import { sitesDosEspacos } from './sitesDosEspacos';
 import { useTrama } from './store';
 
 export const useAbasNavegador = create<{ abas: AbaNavegador[] }>(() => ({ abas: [] }));
-const guarda = (abas: AbaNavegador[]) => useAbasNavegador.setState({ abas });
+/** Uma resposta vazia vale como nenhuma aba: o botão mora na tela de início, e ela não pode cair por causa dele. */
+const guarda = (l: unknown) => useAbasNavegador.setState({ abas: Array.isArray(l) ? l as AbaNavegador[] : [] });
 
 /** O espaço aberto agora, pelo endereço da tela. */
 const espacoAberto = () => /\/espacos\/([^/?#]+)/.exec(location.hash)?.[1];
