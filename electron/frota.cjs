@@ -468,7 +468,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     }
     if (ev === 'SubagentStop') { for (const p of [...(filas.get(id) ?? [])]) if (p.dados.agent_id && p.dados.agent_id === d.agent_id) { tirar(id, p); soltar(id, p); } return; }
     const antes = tarefas.get(id); let n = R.aplicarSinal(antes, ev, d, agora());
-    if (ev === 'UserPromptSubmit' && n.porLer?.length) n = { ...n, porLer: d.prompt ? n.porLer.filter((k) => !String(d.prompt).includes(`/recado-${k}.md`)) : [] };
+    // "recebi" de um programa que já está sendo fechado não prova que ele leu: o recado vai de novo quando a pessoa continuar
+    if (ev === 'UserPromptSubmit' && n.porLer?.length && !v?.parando) n = { ...n, porLer: d.prompt ? n.porLer.filter((k) => !String(d.prompt).includes(`/recado-${k}.md`)) : [] };
     // Quem pediu permissão e já terminou a vez não espera mais nada.
     if (/^(?:Stop|StopFailure|UserPromptSubmit|SessionEnd|Interrompido|Ajudantes)$/.test(ev)) { esvaziar(id, (p) => ev !== 'SessionEnd' && p.ajudante); if (v && ev !== 'Ajudantes') v.sins = []; }
     if (ev === 'PostToolUse' || (ev === 'PreToolUse' && antes.agente === 'codex')) n = escreveu(n, d);
@@ -868,7 +869,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   async function parar(id) {
     const t = pegar(id), v = vivos.get(id);
     if (!v) return publica(t);
-    esvaziar(id);
+    esvaziar(id); v.parando = true;
     try { v.term.kill(); } catch { /* já fechou */ }
     await Promise.race([v.fim, espera(6000)]);
     return publica(pegar(id));

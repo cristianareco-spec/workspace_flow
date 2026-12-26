@@ -51,6 +51,7 @@ function setup({ getMain, openBrowser }) {
     // origem+permissão → resposta da pessoa nesta execução. Cada sessão tem a lista dela: permitir um site no navegador
     // não libera o mesmo endereço dentro das conversas nem numa página do projeto.
     const remembered = new Map();
+    const abertas = new Map(); // a pergunta que ainda está na tela: quem pede de novo espera a mesma resposta
     s.setPermissionRequestHandler((wc, permission, callback, details) => {
       // a janela escondida que tira o retrato das telas (electron/retratos.cjs) não ganha nem pergunta nada
       if (calada(wc)) return callback(false);
@@ -63,10 +64,11 @@ function setup({ getMain, openBrowser }) {
       const key = `${origin}|${permission}`;
       if (remembered.has(key)) return callback(remembered.get(key));
       const win = BrowserWindow.fromWebContents(wc.hostWebContents || wc) || getMain();
-      perguntar({
+      if (!abertas.has(key)) abertas.set(key, perguntar({
         titulo: `${origin.replace(/^https?:\/\//, '')} quer ${what}.`, detalhe: 'Só permita se você confia neste site. A escolha vale até fechar o trama.',
         sim: 'Permitir', nao: 'Bloquear', licenca: true, icone: { media: 'mic', notifications: 'bell' }[permission] ?? 'globe',
-      }, win).then((ok) => { remembered.set(key, ok); callback(ok); }).catch(() => callback(false));
+      }, win).then((ok) => { remembered.set(key, ok); return ok; }).finally(() => abertas.delete(key)));
+      abertas.get(key).then(callback, () => callback(false));
     });
     s.setPermissionCheckHandler((wc, permission) => !calada(wc) && ALWAYS.has(permission));
     // Downloads sempre perguntam onde salvar.
