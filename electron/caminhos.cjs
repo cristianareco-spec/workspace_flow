@@ -231,60 +231,63 @@ function lancar(file, args) {
 const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); return [f, o.windowsVerbatimArguments ? a.join(' ') : a]; };
 /**
  * Antes do Windows 11 24H2, fechar o terminal nem sempre fecha quem está dentro dele: um programa que escreve sem parar, ou outro
- * que ele abriu, continuava rodando sem ninguém ver. Nesses Windows os programas saem primeiro, e a ordem de fechar vem depois.
+ * que ele abriu, continuava rodando sem ninguém ver. Nesses Windows o trama pergunta antes quem está ali, e fecha cada um.
  */
 const ANTIGO = WIN && Number(os.release().split('.')[2]) < 26100, espera = (ms) => new Promise((r) => { setTimeout(r, ms); });
 /**
- * Fecha quem está dentro destes terminais (terminal-fim.cjs). Quem a pessoa abriu em outra janela continua aberto. O trama
- * precisa seguir lendo os terminais enquanto espera: com a saída parada, o Windows não diz quem está neles.
+ * Quem está dentro de cada terminal agora (terminal-quem.cjs): { número do programa: [ele e os outros] }, ou null se o Windows não
+ * respondeu. O trama precisa seguir lendo os terminais enquanto espera: com a saída parada, o Windows não responde.
  */
-const fecharQuemEsta = (lista) => new Promise((acabou) => {
-  const pids = lista.map((p) => p._agent?.innerPid).filter((x) => x > 0); if (!pids.length) { acabou(); return; }
-  setTimeout(acabou, 3500); // se nem a ordem de sair o ajudante atender, o trama segue
-  execFile(process.execPath, [path.join(__dirname, 'terminal-fim.cjs'), ...pids.map(String)], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, timeout: 3000 }, () => acabou());
+const quemEsta = (ps) => new Promise((diz) => {
+  const pids = ps.map((p) => p._agent?.innerPid).filter((x) => x > 0); if (!pids.length) { diz({}); return; }
+  setTimeout(() => diz(null), 3500); // se nem a ordem de sair ele atender, o trama segue
+  execFile(process.execPath, [path.join(__dirname, 'terminal-quem.cjs'), ...pids.map(String)], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, windowsHide: true, timeout: 3000 }, (_e, saida) => { try { diz(JSON.parse(saida)); } catch { diz(null); } });
 });
+const matar = (pids) => { for (const x of pids) if (x > 0) try { process.kill(x, 'SIGKILL'); } catch { /* já saiu */ } };
 /**
  * A ordem de fechar, uma vez só. No Windows ela devolve ao sistema o endereço do terminal, e uma segunda usaria esse endereço de
- * novo: dois cliques em Parar, ou Parar e logo fechar o trama, podiam travar o programa inteiro.
+ * novo: dois cliques em Parar, ou Parar e logo fechar o trama, podiam travar o programa inteiro. O "kill" da biblioteca fica na
+ * fila até o programa escrever a primeira letra, e há programa que nunca escreve: "direto" não espera.
  */
-const mandados = new WeakSet(), pedidos = new WeakSet();
-const mandar = (p) => { if (WIN && mandados.has(p)) return; mandados.add(p); try { p.kill(); } catch { /* já fechou */ } };
+const ordens = new WeakMap(), pedidos = new WeakSet(); // ordens: terminal → "fila" (espera a primeira letra) ou "foi"
+function mandar(p, direto) {
+  const calado = WIN && !p._isReady ? p._agent : null, vai = !!(direto && calado?.kill), ja = WIN ? ordens.get(p) : '';
+  if (ja === 'foi' || (ja === 'fila' && !vai)) return; ordens.set(p, calado && !direto ? 'fila' : 'foi');
+  try { if (vai) { p._deferreds = []; calado.kill(); } else p.kill(); } catch { /* já fechou */ } // a que esperava na fila seria a segunda
+}
 /** Parar um terminal com o trama aberto. */
-function fecharTerminal(p, antes = ANTIGO ? fecharQuemEsta : null) {
-  if (!antes) { mandar(p); return; }
+function fecharTerminal(p, perguntar = ANTIGO ? quemEsta : null) {
+  if (!perguntar) { mandar(p); return; }
   if (pedidos.has(p)) return; pedidos.add(p);
   void (async () => {
-    let saiu = false; p.onExit(() => { saiu = true; });
     for (let n = 0; n < 40 && !(p._agent?.innerPid > 0); n++) await espera(50); // o programa só nasce um instante depois de o terminal abrir
-    await antes([p]); await espera(1500); if (!saiu) mandar(p); // sem ninguém dentro ele costuma fechar sozinho, em um segundo
+    const quem = await perguntar([p]), a = p._agent;
+    // a biblioteca fecha o terminal e depois fecha quem estava nele: aqui ela já recebe a resposta certa
+    if (quem && a) a._getConsoleProcessList = () => espera(100).then(() => quem[a.innerPid] ?? []);
+    mandar(p, a?.innerPid > 0);
   })();
 }
 /**
- * Encerra os terminais abertos quando o trama vai fechar. Fora do Windows é só mandar fechar. No Windows:
+ * Encerra os terminais abertos ({ p, started }) quando o trama vai fechar. Fora do Windows é só mandar fechar. No Windows:
  *
  * 1. Nas versões antigas, os programas saem primeiro (ANTIGO). Só nelas a resposta é uma promessa, e o trama espera por ela.
  * 2. Soltar o fio. O que um programa escreve chega por um ajudante da biblioteca (node-pty), que corre dentro do próprio trama e
  *    só termina depois que o trama lê tudo. Fechando, ninguém lê mais: um esperava o outro, e o app ficava preso em segundo
  *    plano, sem janela e sem deixar abrir outro. O fio é solto antes da ordem porque, nas versões antigas, ela mesma espera a
  *    última leitura.
- * 3. Mandar fechar. O "kill" da biblioteca fica na fila até o programa escrever a primeira letra, e o programa só nasce um
- *    instante depois de o terminal abrir. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
+ * 3. Mandar fechar. Quem ainda não nasceu não nasce mais. Quem acabou de nascer é encerrado pelo número: ele pode ainda não ter
+ *    chegado ao terminal, e aí não fica sabendo que ele fechou.
  *
  * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o que faltava ler se perde.)
  */
-function encerrarTerminais(lista, antes = ANTIGO ? fecharQuemEsta : null) {
+function encerrarTerminais(lista, perguntar = ANTIGO ? quemEsta : null) {
+  const agente = (p) => (WIN ? p._agent : null);
   const fecha = () => {
-    const agente = (p) => (WIN ? p._agent : null);
-    for (const p of lista) try { agente(p)?.outSocket?.destroy(); } catch { /* já soltou */ }
-    for (const p of lista) {
-      const a = p._isReady ? null : agente(p), pid = a?.innerPid;
-      if (!a?.kill) mandar(p);
-      else { p._deferreds = []; mandados.add(p); try { a.kill(); } catch { /* já fechou */ } } // a ordem que esperava na fila seria a segunda
-      if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
-    }
+    for (const { p } of lista) try { agente(p)?.outSocket?.destroy(); } catch { /* já soltou */ }
+    for (const { p, started } of lista) { const novo = !p._isReady || Date.now() - started < 3000, pid = novo ? agente(p)?.innerPid : 0; mandar(p, true); matar([pid]); }
   };
-  if (antes && lista.length) return antes(lista).then(fecha);
-  fecha(); return null;
+  if (!perguntar || !lista.length) { fecha(); return null; }
+  return perguntar(lista.map((x) => x.p)).then((quem) => { matar(quem ? Object.values(quem).flat() : lista.map((x) => agente(x.p)?.innerPid)); fecha(); });
 }
 
 module.exports = { lancar, paraTerminal, fecharTerminal, encerrarTerminais, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

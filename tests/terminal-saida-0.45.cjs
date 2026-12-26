@@ -5,19 +5,19 @@
 //   node tests/terminal-saida-0.45.cjs [vezes] [caso]
 const { encerrarTerminais, fecharTerminal } = require('../electron/caminhos.cjs'), { encher, olhar, diz } = require('./apoio/terminais-cheios.cjs');
 const CASOS = {
-  falando: ['programas escrevendo sem parar', 'fala', 100_000], quietos: ['programas esperando a pessoa', 'quieto', 5], crus: ['programas lendo o teclado', 'cru', 5], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000],
+  falando: ['programas escrevendo sem parar', 'fala', 100_000], quietos: ['programas esperando a pessoa', 'quieto', 'pronto'], crus: ['programas lendo o teclado', 'cru', 'pronto'], nascendo: ['programas que acabaram de nascer', 'quieto', 1], acabando: ['programas que terminam sozinhos na mesma hora', 'acaba', 2000],
   parados: ['Parar, e logo fechar o trama', 'fala', 100_000], abrindo: ['terminais que acabaram de abrir', 'fala', 0], filhos: ['o programa abriu outro, que escreve sem parar', 'filho', 100_000], aparte: ['o programa abriu outro em outra janela', 'aparte', 100_000],
 };
 async function trama(caso) {
-  const { ts, letras, pids, ficam } = await encher(CASOS[caso][1], 4, CASOS[caso][2]), t0 = Date.now();
-  if (caso === 'parados') for (const t of ts) fecharTerminal(t.p); await encerrarTerminais(ts.map((t) => t.p)); diz({ letras, pids, ficam, ordem: Date.now() - t0 });
+  const { ts, viu, pids, ficam } = await encher(CASOS[caso][1], 4, CASOS[caso][2]), t0 = Date.now();
+  if (caso === 'parados') for (const t of ts) fecharTerminal(t.p); await encerrarTerminais(process.env.SEM_IDADE ? ts.map((t) => ({ p: t.p, started: 0 })) : ts); diz({ viu, pids, ficam, ordem: Date.now() - t0 });
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1200); process.exit(0); // daqui em diante o trama não lê mais nada
 }
 (async () => {
   if (process.argv[2] === 'trama') return trama(process.argv[3]);
   const erros = [], vezes = Number(process.argv[2]) || 2, so = process.argv[3];
   for (const caso of Object.keys(CASOS).filter((c) => !so || c === so)) for (let n = 1; n <= vezes; n++) {
-    const [nome, , letras] = CASOS[caso], x = await olhar(__filename, caso, 9000); if (x.r && x.r.letras < letras) x.erros.push(`os programas não chegaram a escrever (${x.r.letras})`); if (caso === 'aparte' && x.r?.ficam.length !== 4) x.erros.push('os programas à parte não abriram');
+    const [nome] = CASOS[caso], x = await olhar(__filename, caso, 9000); if (x.r && !x.r.viu) x.erros.push('os programas não chegaram a escrever'); if (caso === 'aparte' && x.r?.ficam.length !== 4) x.erros.push('os programas à parte não abriram');
     console.log(`${nome}, vez ${n}: ${x.preso ? 'PRESO' : `saiu em ${x.ms} ms`}, a ordem levou ${x.r?.ordem ?? '?'} ms`); erros.push(...x.erros.map((e) => `${nome}, vez ${n}: ${e}`));
   }
   console.log(JSON.stringify({ erros }, null, 1)); process.exit(erros.length ? 1 : 0);

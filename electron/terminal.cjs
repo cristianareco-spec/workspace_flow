@@ -314,7 +314,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   const fecharTodos = () => {
     if (saindo) return; saindo = true;
     for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); }
-    falta = encerrarTerminais([...sessions.values()].filter((s) => s.alive).map((s) => s.p));
+    falta = encerrarTerminais([...sessions.values()].filter((s) => s.alive));
   };
   // "will-quit", e não "before-quit": ali a pessoa ainda pode escolher Voltar. Aqui as janelas já fecharam, e a espera não se vê
   app.on('will-quit', (e) => { fecharTodos(); if (falta) { e.preventDefault(); void falta.then(() => { falta = null; app.quit(); }); } });

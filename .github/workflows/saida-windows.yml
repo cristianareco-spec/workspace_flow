@@ -10,9 +10,9 @@ permissions:
   contents: read
 
 jobs:
-  sonda:
+  terminais:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -31,3 +31,20 @@ jobs:
         run: node tests/terminal-saida-0.45.cjs 6
       - if: ${{ !cancelled() }}
         run: node tests/terminal-parar-0.45.cjs 6
+
+  # Quem acaba de nascer: com o cuidado e sem ele, para saber se era isso que sobrava no Windows novo.
+  nascendo:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node tests/terminal-saida-0.45.cjs 60 nascendo
+        continue-on-error: true
+        env:
+          SEM_IDADE: '1'
+      - run: node tests/terminal-saida-0.45.cjs 60 nascendo

@@ -13,7 +13,7 @@ async function trama(modo) {
   // "nascer" = sai quando todos já têm número; um tempo = sai depois dele, com quem estiver nascendo
   const espera = Number(process.argv[3]); if (espera >= 0) await dorme(espera); else while (ts.some((t) => !(pid(t) > 0))) await dorme(1);
   fs.writeSync(1, JSON.stringify({ nascendo: ts.filter((t) => !(pid(t) > 0)).length, naFila: WIN ? ts.filter((t) => !t._isReady).length : 0 }));
-  if (modo === 'kill') for (const t of ts) t.kill(); else await encerrarTerminais(ts);
+  if (modo === 'kill') for (const t of ts) t.kill(); else await encerrarTerminais(ts.map((p) => ({ p, started: Date.now() })));
   setTimeout(() => process.exit(0), 150); // o app também leva um instante entre a ordem de fechar e a saída
 }
 /** Os programas desta rodada que estão rodando de verdade. No Linux, quem já acabou e ainda não foi recolhido não conta. */

@@ -50,7 +50,7 @@ const parado = (t) => t.atividade === 'parado';
 async function rodar(PARTES) {
   const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES); process.exitCode = 1; // se algo nunca responder, o Node sai calado no meio: isso não é passar
   await Promise.all(quais.map((q) => PARTES[q]().catch((e) => erros.push(`${q}: ${e.stack}`))));
-  await encerrarTerminais([...abertos]); // como o app faz ao sair (electron/terminal.cjs)
+  await encerrarTerminais([...abertos].map((p) => ({ p, started: 0 }))); // como o app faz ao sair (electron/terminal.cjs)
   await dorme(300);
   // no Windows, um terminal que ainda está fechando segura a pasta em que estava: a sobra não é defeito do motor
   try { fs.rmSync(T, { recursive: true, force: true, maxRetries: WIN ? 6 : 3, retryDelay: 100 }); } catch (e) { if (!WIN) throw e; }
