@@ -72,10 +72,15 @@ try {
   ok(nav, 'a aba nova não fica na frente da pergunta');
   await app.evaluate(() => globalThis.__nav.close()); igual(await ate(async () => { const v = await app.evaluate(() => globalThis.__resposta); return v === 'esperando' ? null : [v]; }), [false], 'fechar a janela no meio vale como "não"');
 
+  /* Um comando com letras que não aparecem (as que viram o texto do avesso, as sem largura) mostra o número delas, na camada e na caixa do sistema. */
+  const escondido = 'node --test \u202E"hs.uam lruc"\u200B', comCodigo = () => app.evaluate(({ app: a, BrowserWindow }, x) => { globalThis.__escondido = 'esperando'; process.mainModule.require(`${a.getAppPath()}/electron/pergunta-segura.cjs`).perguntar({ titulo: 'Rodar a conferência em loja?', codigo: x, sim: 'Rodar', nao: 'Agora não', licenca: true }, BrowserWindow.getAllWindows()[0]).then((v) => { globalThis.__escondido = v; }); }, escondido);
+  await comCodigo(); c = await aberta(); ok(/⟨U\+202E⟩"hs\.uam lruc"⟨U\+200B⟩/.test(c?.codigo ?? ''), 'letra escondida aparece pelo número', c?.codigo); await espera(600); await tecla(c.id, 'Escape'); igual(await ate(async () => { const v = await app.evaluate(() => globalThis.__escondido); return v === 'esperando' ? null : [v]; }), [false], 'e Esc é "não"');
+
   /* 7. Se a camada não abrir, a caixa do sistema assume: a pergunta nunca fica sem dono. */
   await app.evaluate(({ session }) => session.fromPartition('trama-pergunta').webRequest.onBeforeRequest((_d, r) => r({ cancel: true })));
   await pede('reserva', 't.proj.scan(a[0])', tres); igual(await respondeu('reserva'), { erro: 'Pasta não liberada.' }, 'sem a camada, a resposta vem da caixa do sistema');
   const nativa = await app.evaluate(() => globalThis.__nativas); igual([nativa.length, nativa[0]?.message, nativa[0]?.detail, nativa[0]?.buttons], [1, 'Permitir que o trama leia e edite arquivos desta pasta?', tres, ['Permitir', 'Cancelar']], 'com o mesmo texto');
+  await comCodigo(); igual(await ate(async () => { const v = await app.evaluate(() => globalThis.__escondido); return v === 'esperando' ? null : [v]; }), [false], 'a do comando também'); const oculta = await app.evaluate(() => globalThis.__nativas[1]?.detail ?? ''); ok(/⟨U\+202E⟩"hs\.uam lruc"⟨U\+200B⟩/.test(oculta), 'e a caixa do sistema também mostra a letra escondida pelo número', oculta);
   await app.evaluate(({ session }) => session.fromPartition('trama-pergunta').webRequest.onBeforeRequest(null));
   await pede('volta', 't.proj.scan(a[0])', quatro); c = await aberta(); ok(!!c, 'e na próxima a camada volta'); await espera(550); await clicar(c.id, '.nao'); await respondeu('volta');
 } catch (e) { erros.push(String(e)); console.log(`parou: ${e}`); }

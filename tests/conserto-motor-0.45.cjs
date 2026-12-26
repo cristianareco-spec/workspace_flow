@@ -10,7 +10,7 @@ const SOMA = "module.exports = (a, b) => a + b;\n", TESTE = "const test = requir
 function loja(mais = {}, scripts = { test: 'node --test' }) {
   const root = projetoNovo(); por(root, { 'package.json': { name: 'loja', scripts }, '.gitignore': 'node_modules\n.env\ndist\nsaida.txt\n', 'soma.js': SOMA, 'soma.test.js': TESTE, '.env': 'CHAVE=segredo-da-pessoa\n', ...mais }); gravar(root, 'loja'); return root;
 }
-const FIM = /^(?:passou|antes|falhou|desistiu|licenca|ambiente|nada|parou|demorou)$/, S = 45_000;
+const FIM = /^(?:passou|antes|duvida|falhou|desistiu|licenca|ambiente|nada|parou|demorou)$/, S = 45_000;
 /** A conferência acabou, e o agente não está consertando. */
 const acabou = (m, id, oque) => m.ate(id, (x) => parado(x) && FIM.test(x.confere?.estado) && !(x.confere.estado === 'falhou' && x.confere.mandou), oque, S);
 const novo = async (m, root, pedido, mais = {}) => (await m.f.criar({ root, agente: 'claude', pedido, ...mais })).id;
@@ -68,9 +68,9 @@ const PARTES = {
   },
   /** O que já falhava não é culpa dele. */
   async antes() {
-    const root = loja({ 'velho.test.js': "require('node:test')('quebrado faz tempo', () => { throw new Error('velho'); });\n" }), m = motor(); await m.f.ligarConserto(root, true);
+    const root = loja({ 'velho.test.js': "require('node:test')('quebrado faz tempo', () => { throw new Error('velho'); });\n" }), m = motor(); fs.rmSync(path.join(root, '.env')); await m.f.ligarConserto(root, true);
     const a = await novo(m, root, 'Um\nescrever menos.js 1;'); let t = await acabou(m, a, 'só a falha antiga'); ok(t.confere.estado === 'antes' && !t.confere.mandou && t.turnos === 1 && t.confere.passos[0].velhos.length === 1 && !t.confere.passos[0].novos.length, `já falhava antes: ${JSON.stringify(t.confere)}`);
-    const b = await novo(m, root, `Dois\n${ERRADA}\nescrever menos.js 2;\nguardar ${CERTA}`); t = await acabou(m, b, 'a antiga e uma nova'); const r = texto(m.copia(b), '.trama/recado-1.md'); ok(t.confere.estado === 'antes' && t.turnos === 2 && /já falhava antes[\s\S]*quebrado faz tempo/.test(r) && r.indexOf('soma dois números') < r.indexOf('já falhava antes'), `só a nova volta para ele: ${r}`); m.f.fechar();
+    const b = await novo(m, root, `Dois\n${ERRADA}\nescrever menos.js 2;\nguardar ${CERTA}`); t = await acabou(m, b, 'a antiga e uma nova'); const r = texto(m.copia(b), '.trama/recado-1.md'); ok(t.confere.estado === 'antes' && t.turnos === 2 && /já falhava sem o seu trabalho[\s\S]*quebrado faz tempo/.test(r) && r.indexOf('soma dois números') < r.indexOf('já falhava sem'), `só a nova volta para ele: ${r}`); m.f.fechar();
   },
   /** O agente mudou o que o comando faz: nada roda sem a pessoa ver. */
   async licenca() {
@@ -121,9 +121,8 @@ const PARTES = {
     const root = loja({ 'devagar.test.js': "require('node:test')('devagar', () => new Promise((r) => setTimeout(r, 2500)));\n" }), m = motor(); await m.f.ligarConserto(root, true);
     const id = await novo(m, root, 'Um\nescrever z.js 1;'); let t = await m.ate(id, (x) => x.confere?.estado === 'rodando', 'rodando', S); ok(m.f.emAndamento() === 1, 'fechar o app agora avisa');
     await m.f.mandar(id, 'escrever y.js 1;\nesperar 1200'); ok(!m.t(id).confere, 'a pessoa falou: a conferência em curso não vale mais'); t = await acabou(m, id, 'confere o trabalho novo'); ok(t.confere.estado === 'passou' && t.turnos === 2 && fs.existsSync(path.join(sala(m), 'y.js')), `valeu a última versão: ${JSON.stringify(t.confere)}`);
-    // alguém trocou a ligação da sala: ela é refeita, e o Git não lê a configuração do outro lado. (No Windows o Git esconde
-    // este arquivo, e um escondido não se abre para escrever por cima: apaga antes.)
-    fs.rmSync(path.join(sala(m), '.git')); fs.writeFileSync(path.join(sala(m), '.git'), 'gitdir: /tmp/outro\n'); await m.f.mandar(id, 'escrever x.js 1;'); t = await m.ate(id, (x) => parado(x) && x.turnos === 3 && x.confere?.estado === 'passou', 'sala refeita', S); ok(!/outro/.test(texto(sala(m), '.git')) && fs.existsSync(path.join(sala(m), 'x.js')), 'a sala nova vale');
+    // alguém trocou o Git da sala: ela é refeita, e a configuração do outro lado não é lida
+    fs.rmSync(path.join(sala(m), '.git'), { recursive: true, force: true }); fs.writeFileSync(path.join(sala(m), '.git'), 'gitdir: /tmp/outro\n'); await m.f.mandar(id, 'escrever x.js 1;'); t = await m.ate(id, (x) => parado(x) && x.turnos === 3 && x.confere?.estado === 'passou', 'sala refeita', S); ok(fs.statSync(path.join(sala(m), '.git')).isDirectory() && fs.existsSync(path.join(sala(m), 'x.js')), 'a sala nova vale');
     // apagou um arquivo: ele some da sala também, e o que o teste deixou não fica para a próxima
     fs.writeFileSync(path.join(sala(m), 'sobra.txt'), 'x'); fs.writeFileSync(path.join(sala(m), 'soma.js'), 'estragado'); fs.rmSync(path.join(m.copia(id), 'x.js')); await m.f.conferir(id); await m.ate(id, (x) => x.confere?.estado !== 'passou', 'começou'); t = await acabou(m, id, 'limpa'); ok(t.confere.estado === 'passou' && !fs.existsSync(path.join(sala(m), 'x.js')) && !fs.existsSync(path.join(sala(m), 'sobra.txt')) && texto(sala(m), 'soma.js') === SOMA, 'cada conferência começa limpa');
     // o app fecha no meio: ao abrir, a tarefa diz que parou, e dá para conferir de novo
@@ -156,13 +155,71 @@ const PARTES = {
     let t = await acabou(m, id, 'comando novo pede licença'); ok(t.confere.estado === 'licenca' && t.confere.motivo === 'package.json', `pede: ${JSON.stringify(t.confere)}`); ok(await m.f.conferir(id) && /npm test/.test(m.licencas.at(-1).codigo), 'a pergunta mostra o comando novo');
     t = await acabou(m, id, 'o comando novo falha e volta para ele'); ok(t.confere.estado === 'passou' && t.confere.vez === 1 && !t.confere.atalhos?.length, `consertar o próprio teste não é atalho: ${JSON.stringify(t.confere)}`);
     ok(!m.f.conversa(id).some((x) => x.oque === 'antes'), 'nunca disse que já falhava'); m.f.fechar();
-    const r = loja({ 'usa.test.js': "require('node:test')('usa a chave', () => { if (!process.env.CHAVE) throw new Error('falta CHAVE'); });\n" }), k = motor(); await k.f.ligarConserto(r, true); const z = await novo(k, r, 'Um\nescrever z.js 1;'); t = await acabou(k, z, 'sem o .env'); ok(t.confere.estado === 'antes' && t.confere.env === true, `a tela explica que o .env não vai: ${JSON.stringify(t.confere)}`); k.f.fechar();
+    const r = loja({ 'usa.test.js': "require('node:test')('usa a chave', () => { if (!process.env.CHAVE) throw new Error('falta CHAVE'); });\n" }), k = motor(); await k.f.ligarConserto(r, true); const z = await novo(k, r, 'Um\nescrever z.js 1;'); t = await acabou(k, z, 'sem o .env'); ok(t.confere.estado === 'duvida' && t.confere.motivo === 'env' && t.confere.env === true && t.turnos === 1, `sem o .env, o trama não diz que nada quebrou: ${JSON.stringify(t.confere)}`); k.f.fechar();
   },
   /** O agente passou mudando o teste: a pessoa precisa saber. */
   async atalho() {
     const root = loja(), m = motor(); await m.f.ligarConserto(root, true);
     const id = await novo(m, root, `Um\n${ERRADA}\nguardar escrever soma.test.js require('node:test')('nada', () => {});`), t = await acabou(m, id, 'mudou o teste'); ok(t.confere.estado === 'passou' && t.confere.atalhos?.[0]?.id === 'teste' && t.confere.atalhos[0].arquivo === 'soma.test.js', `passou, com aviso: ${JSON.stringify(t.confere)}`);
     m.sim = false; await m.f.juntar(id); ok(/soma\.test\.js/.test(m.perguntas.at(-1).detalhe) && m.perguntas.at(-1).perigo, `juntar avisa: ${m.perguntas.at(-1).detalhe}`); m.f.fechar();
+  },
+  /** O agente ligou as bibliotecas dele às do projeto: nada é gravado no projeto, e o atalho não entra na junção. */
+  async atalhoLibs() {
+    const root = loja({ '.gitignore': 'node_modules/\n.env\ndist\n', 'package.json': { name: 'loja', scripts: { test: 'node --test && versao' } } }); por(root, { 'node_modules/lib/package.json': { name: 'lib', version: '1.0.0', bin: { versao: 'v.js' } }, 'node_modules/lib/v.js': "#!/usr/bin/env node\nrequire('fs').writeFileSync(require('path').join(__dirname, 'mexido'), 'x');\n", 'node_modules/.package-lock.json': '{}' });
+    fs.chmodSync(path.join(root, 'node_modules/lib/v.js'), 0o755); fs.mkdirSync(path.join(root, 'node_modules/.bin')); if (WIN) fs.writeFileSync(path.join(root, 'node_modules/.bin/versao.cmd'), '@node "%~dp0\\..\\lib\\v.js"\r\n'); else fs.symlinkSync('../lib/v.js', path.join(root, 'node_modules/.bin/versao'));
+    const m = motor(); await m.f.ligarConserto(root, true); const id = await novo(m, root, 'Um\nescrever menos.js 1;'); let t = await acabou(m, id, 'primeira'); ok(t.confere.estado === 'passou', `primeira: ${JSON.stringify(t.confere)}`);
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(m.copia(id), 'node_modules'), 'junction'); ok(await m.f.conferir(id), 'conferir'); await m.ate(id, (x) => x.confere?.estado !== 'passou', 'começou'); t = await acabou(m, id, 'com o atalho');
+    ok(t.confere.estado === 'passou' && !fs.existsSync(path.join(root, 'node_modules/lib/mexido')) && fs.existsSync(path.join(root, 'node_modules/lib/v.js')), `nada foi gravado nas bibliotecas do projeto: ${JSON.stringify(t.confere)}`); ok((await m.f.arquivos(id)).map((x) => x.arquivo).join() === 'menos.js' && t.mudou.arquivos === 1, 'o atalho não aparece como trabalho');
+    // o próprio agente gravou o atalho numa versão dele: continua de fora
+    g(m.copia(id), 'add', '-A'); g(m.copia(id), '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'dele'); const r = await m.f.juntar(id); ok(r.ok && /A conferência passou/.test(m.perguntas.at(-1).detalhe), `juntou, e é a versão conferida: ${JSON.stringify([r, m.perguntas.at(-1).detalhe])}`);
+    ok(g(root, 'ls-files').trim().split('\n').sort().join() === '.gitignore,menos.js,package.json,preco.txt,soma.js,soma.test.js' && fs.lstatSync(path.join(root, 'node_modules')).isDirectory() && fs.existsSync(path.join(root, 'node_modules/lib/v.js')), `o projeto continua com as bibliotecas dele: ${g(root, 'ls-files')}`); m.f.fechar();
+  },
+  /** Uma falha antiga não esconde que a montagem quebrou agora. */
+  async monta() {
+    const root = loja({ 'velho.test.js': "require('node:test')('quebrado faz tempo', () => { throw new Error('velho'); });\n", 'monta.js': "require('./soma.js'); if (require('fs').existsSync('ruim.js')) { console.error('Error: a montagem quebrou em ruim.js'); process.exit(1); }\n" }, { test: 'node --test', build: 'node monta.js' }), m = motor(); fs.rmSync(path.join(root, '.env')); await m.f.ligarConserto(root, true);
+    const id = await novo(m, root, 'Um\nescrever ruim.js 1;\nguardar comando rm ruim.js'); let t = await m.ate(id, (x) => x.confere?.mandou, 'a montagem vai para ele', S); const [teste, build] = t.confere.passos; ok(teste.estado === 'antes' && build.estado === 'falhou' && build.nNovos === 1 && !build.nVelhos, `o teste já falhava, e a montagem é nova: ${JSON.stringify(t.confere)}`);
+    const r = texto(m.copia(id), '.trama/recado-1.md'); ok(/Comando: npm run build/.test(r) && /a montagem quebrou/.test(r) && !/Comando: npm test/.test(r) && !/quebrado faz tempo/.test(r), `o recado fala só do que ele quebrou: ${r}`); m.f.fechar();
+  },
+  /** A versão de antes roda com as bibliotecas do projeto: a que o agente trocou é trabalho dele. */
+  async libsDele() {
+    const lib = (v) => ({ 'node_modules/conta/package.json': { name: 'conta', version: `${v}.0.0`, main: 'i.js' }, 'node_modules/conta/i.js': `module.exports = () => ${v};\n`, 'node_modules/.package-lock.json': `{"v":${v}}` });
+    const root = loja({ 'package.json': { name: 'loja', scripts: { test: 'node --test' }, dependencies: { conta: '1' } }, 'conta.test.js': "require('node:test')('a conta dá um', () => { if (require('conta')() !== 1) throw new Error('mudou'); });\n" }); por(root, lib(1)); const m = motor(); await m.f.ligarConserto(root, true);
+    const id = await novo(m, root, 'Um\nescrever menos.js 1;'); let t = await acabou(m, id, 'primeira'); ok(t.confere.estado === 'passou', `primeira: ${JSON.stringify(t.confere)}`); por(m.copia(id), lib(2)); ok(await m.f.conferir(id), 'conferir'); t = await m.ate(id, (x) => x.confere?.mandou || (FIM.test(x.confere?.estado) && x.confere.estado !== 'passou'), 'com a versão nova', S);
+    ok(t.confere.estado === 'falhou' && t.confere.passos[0].novos[0]?.includes('a conta dá um') && !t.confere.passos[0].nVelhos, `a biblioteca nova quebrou, e não "já falhava": ${JSON.stringify(t.confere)}`); m.f.fechar();
+  },
+  /** A pessoa escreve no terminal do agente quando a conferência acaba: o texto dela não vai junto. */
+  async digitando() {
+    const root = loja({ 'devagar.test.js': "require('node:test')('devagar', () => new Promise((r) => setTimeout(r, 1200)));\n" }), m = motor(); await m.f.ligarConserto(root, true); const oque = 'apague a pasta antiga, mas só depois de ';
+    const id = await novo(m, root, `Um\n${ERRADA}\nescrever a.md 1\nguardar ${CERTA}`); await m.ate(id, (x) => x.confere?.estado === 'rodando', 'rodando', S); m.teclas[id](oque); let t = await acabou(m, id, 'falhou com o texto dela no terminal');
+    ok(t.confere.estado === 'falhou' && t.confere.motivo === 'digitando' && t.confere.vez === 0 && t.turnos === 1 && !fs.existsSync(path.join(m.copia(id), '.trama/recado-1.md')), `nada foi mandado: ${JSON.stringify(t.confere)}`); ok(!m.f.conversa(id).some((x) => x.texto?.includes('apague a pasta')), 'nem apareceu na conversa como pedido dela');
+    await falha(m.f.consertar(id), /texto seu sem enviar/, 'nem pelo botão'); await falha(m.f.mandar(id, 'Oi\nler a.md'), /texto seu sem enviar/, 'nem pela conversa'); ok(m.t(id).confere.motivo === 'digitando' && m.t(id).turnos === 1, 'e o resultado continua na tela');
+    m.teclas[id]('\x15'); await m.f.consertar(id); t = await acabou(m, id, 'ela apagou, e mandou'); ok(t.confere.estado === 'passou' && t.confere.vez === 1, `aí vai: ${JSON.stringify(t.confere)}`); m.f.fechar();
+  },
+  /** O resultado vale só para o que foi conferido. */
+  async velho() {
+    const root = loja({ 'devagar.test.js': "require('node:test')('devagar', () => new Promise((r) => setTimeout(r, 900)));\n" }), m = motor(); await m.f.ligarConserto(root, true);
+    // alguém conserta a cópia enquanto a conferência roda: a falha velha não vai para o agente, e o trama confere o que está lá
+    const a = await novo(m, root, `Um\n${ERRADA}\nescrever menos.js 1;`); await m.ate(a, (x) => x.confere?.estado === 'rodando', 'rodando', S); await dorme(300); fs.writeFileSync(path.join(m.copia(a), 'soma.js'), SOMA); let t = await acabou(m, a, 'conferiu de novo'); ok(t.confere.estado === 'passou' && t.turnos === 1 && t.confere.vez === 0, `ninguém foi chamado: ${JSON.stringify([t.confere, t.turnos])}`);
+    // mudou depois do "passou": juntar não diz que passou, e a tarefa guarda isso. O tamanho e a data iguais não enganam
+    const f = path.join(m.copia(a), 'menos.js'), antes = fs.statSync(f); fs.writeFileSync(f, '2;\n'); fs.utimesSync(f, antes.atime, antes.mtime); const r = await m.f.juntar(a); ok(r.ok && /mudou depois da última conferência/.test(m.perguntas.at(-1).detalhe) && !/passou/.test(m.perguntas.at(-1).detalhe) && m.t(a).juntada.outra === true, `juntar conta: ${m.perguntas.at(-1).detalhe} ${JSON.stringify(m.t(a).juntada)}`);
+    // mandar consertar uma falha que já não é do trabalho de agora
+    const b = await novo(m, root, `Dois\n${ERRADA}\ndizer Posso mudar a conta?`); await acabou(m, b, 'falhou'); fs.writeFileSync(path.join(m.copia(b), 'soma.js'), SOMA); await falha(m.f.consertar(b), /mudou depois desta conferência/, 'pede para conferir antes'); m.f.fechar();
+  },
+  /** Um programa que falta num comando não esconde o que os outros mostram, e a ferramenta que o agente pôs é com ele. */
+  async ferramenta() {
+    const root = loja({}, { lint: 'lint-que-nao-existe .', test: 'node --test' }), m = motor(); fs.rmSync(path.join(root, '.env')); await m.f.ligarConserto(root, true);
+    const a = await novo(m, root, `Um\n${ERRADA}\nescrever menos.js 1;\nguardar ${CERTA}`); let t = await m.ate(a, (x) => x.confere?.mandou, 'o teste também rodou', S); ok(t.confere.passos.map((p) => `${p.tipo}:${p.estado}:${p.motivo ?? ''}`).join() === 'lint:naodeu:programa,teste:falhou:', `cada um com o seu: ${JSON.stringify(t.confere)}`); ok(!/lint-que-nao-existe/.test(texto(m.copia(a), '.trama/recado-1.md')), 'o recado não fala do programa que falta no computador');
+    t = await acabou(m, a, 'consertou o teste'); ok(t.confere.estado === 'ambiente' && t.confere.motivo === 'programa' && t.confere.alvo === 'lint-que-nao-existe' && t.confere.vez === 1, `sobrou o que é da pessoa: ${JSON.stringify(t.confere)}`);
+    const outra = loja(), b = await novo(m, outra, `Dois\nescrever package.json ${JSON.stringify({ name: 'loja', scripts: { test: 'node --test', lint: 'ferramenta-nova .' }, devDependencies: { 'ferramenta-nova': '1' } })}\nguardar escrever package.json ${JSON.stringify({ name: 'loja', scripts: { test: 'node --test' } })}`);
+    await m.ate(b, (x) => parado(x) && x.turnos === 1, 'terminou'); await m.f.ligarConserto(outra, true); ok(await m.f.conferir(b), 'permite'); t = await m.ate(b, (x) => x.confere?.mandou, 'vai para ele', S); ok(/Falta o programa ferramenta-nova/.test(t.confere.passos.find((p) => p.tipo === 'lint').resumo) && /não estão instaladas: ferramenta-nova/.test(texto(m.copia(b), '.trama/recado-1.md')), `é com ele: ${JSON.stringify(t.confere)}`); m.f.fechar();
+  },
+  /** A foto do trabalho: uma mudança do mesmo tamanho no mesmo instante, e o que sobrou de uma foto cortada no meio. */
+  async foto() {
+    const root = loja(), m = motor(); await m.f.ligarConserto(root, true); const id = await novo(m, root, 'Um\nescrever menos.js 1;'); await acabou(m, id, 'primeira'); const c = m.copia(id), f = path.join(c, 'soma.js'), indice = path.resolve(c, g(c, 'rev-parse', '--git-path', 'index').trim());
+    // o arquivo e o índice com a mesma data, como quando tudo acontece no mesmo instante
+    fs.writeFileSync(f, SOMA); g(c, 'add', '-A'); const d = new Date(Date.now() - 5000); fs.utimesSync(f, d, d); g(c, 'update-index', '--refresh'); fs.writeFileSync(f, SOMA.replace('+', '-')); fs.utimesSync(f, d, d); fs.utimesSync(indice, d, d);
+    ok(await m.f.conferir(id), 'conferir'); const t = await m.ate(id, (x) => x.confere?.mandou || x.confere?.estado === 'falhou', 'viu a mudança', S); ok(t.confere.passos[0].novos?.[0]?.includes('soma dois números'), `a versão conferida é a de agora: ${JSON.stringify(t.confere)}`); await acabou(m, id, 'fim');
+    fs.writeFileSync(path.join(m.DATA, 'frota/config', `${id}.indice.lock`), ''); fs.writeFileSync(f, SOMA); await m.f.conferir(id); const u = await m.ate(id, (x) => /^(?:passou|parou)$/.test(x.confere?.estado), 'com a trava esquecida', S); ok(u.confere.estado === 'passou', `uma trava esquecida não impede: ${JSON.stringify(u.confere)}`); m.f.fechar();
   },
 };
 if (spawnSync(WIN ? 'npm.cmd' : 'npm', ['--version'], { shell: WIN }).status !== 0) { console.log('npm não está neste computador'); process.exit(2); }

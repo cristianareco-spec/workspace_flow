@@ -12,7 +12,8 @@
  * src/data/pergunta.ts, na própria tela.
  *
  * p = { titulo, detalhe?, codigo?, nota?, sim?, nao?, foco?, perigo?, aviso?, licenca?, icone?, janela? }
- *   codigo   o que vai ser liberado (pasta, endereço, comando), inteiro e em letra de código
+ *   codigo   o que vai ser liberado (pasta, endereço, comando), inteiro e em letra de código. Uma letra invisível aparece pelo
+ *            número dela: ninguém libera o que não dá para ver
  *   nota     letra menor, embaixo do código: até quando vale, o que fica de fora
  *   foco     'sim' começa no botão que confirma; sem isso, começa no "não"
  *   aviso    um botão só, para ler
@@ -20,6 +21,7 @@
  *   janela   o título da caixa do sistema, quando ela for usada
  */
 const path = require('node:path');
+const { visivel } = require('./frota-regras.cjs');
 const PASTA = path.join(__dirname, 'pergunta');
 const ACORDA = 500, ESPERA = 5000;
 
@@ -34,7 +36,7 @@ async function nativa({ dialog }, win, p) {
   const o = {
     type: p.perigo ? 'warning' : p.aviso ? 'info' : 'question', buttons: p.aviso ? [p.sim || 'Entendi'] : [p.sim || 'Continuar', p.nao || 'Cancelar'],
     defaultId: p.aviso || p.foco === 'sim' ? 0 : 1, cancelId: p.aviso ? 0 : 1, noLink: true, title: p.janela || 'trama',
-    message: p.titulo, detail: [p.detalhe, p.codigo, p.nota].filter(Boolean).join('\n\n') || undefined,
+    message: p.titulo, detail: [p.detalhe, p.codigo && visivel(String(p.codigo)), p.nota].filter(Boolean).join('\n\n') || undefined,
   };
   const r = win ? await dialog.showMessageBox(win, o) : await dialog.showMessageBox(o);
   return p.aviso ? true : r.response === 0;
@@ -63,7 +65,7 @@ function camada(electron, win, p) {
 
     // a página só sabe o que está escrito nela, e só fala por estes três recados
     wc.ipc.handle('pergunta-segura:dados', () => ({
-      titulo: texto(p.titulo, 300), detalhe: texto(p.detalhe, 1600), codigo: texto(p.codigo, 20000), nota: texto(p.nota, 1600), sim: texto(p.sim || (p.aviso ? 'Entendi' : 'Continuar'), 40), nao: p.aviso ? '' : texto(p.nao || 'Cancelar', 40),
+      titulo: texto(p.titulo, 300), detalhe: texto(p.detalhe, 1600), codigo: visivel(texto(p.codigo, 20000)), nota: texto(p.nota, 1600), sim: texto(p.sim || (p.aviso ? 'Entendi' : 'Continuar'), 40), nao: p.aviso ? '' : texto(p.nao || 'Cancelar', 40),
       foco: p.aviso || p.foco === 'sim' ? 'sim' : 'nao', perigo: !!p.perigo, licenca: !!p.licenca, icone: texto(p.icone, 20), ...cores,
     }));
     wc.ipc.on('pergunta-segura:pronta', () => {

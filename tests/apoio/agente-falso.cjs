@@ -45,6 +45,6 @@ async function vez(prompt) {
 if (process.env.PERGUNTA_CONFIANCA) process.stdout.write('\x1b[1mTrust\x1b[1Cthis\x1b[1Crepository?\r\n');
 process.stdin.setRawMode(true);
 let linha = '';
-process.stdin.on('data', (c) => { for (const x of String(c)) { if (x === '\r') { const p = linha; linha = ''; if (p && !process.env.SURDO) vez(p); } else linha += x; } });
+process.stdin.on('data', (c) => { for (const x of String(c)) { if (x === '\r') { const p = linha; linha = ''; if (p && !process.env.SURDO) vez(p); } else if (x === '\x15') linha = ''; else linha += x; } }); // Ctrl+U apaga a linha
 setTimeout(() => sinal('SessionStart').then(() => vez(a.at(-1))), process.env.PERGUNTA_CONFIANCA ? 900 : 50);
 }

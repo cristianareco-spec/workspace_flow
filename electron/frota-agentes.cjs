@@ -300,6 +300,7 @@ const lerJson = (s) => { try { return typeof s === 'string' ? JSON.parse(s) : s;
 
 /* ================= Claude Code e Codex: a língua do motor ================= */
 const nosso = {
+  ctrlCLimpa: true, // com ele parado, Ctrl+C apaga o que está no campo
   ler: (d) => ({ avisos: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? [] : [d], quem: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? 'quadro' : '', pedido: d, conversa: d.transcript_path, ajudante: !!d.agent_id }),
   resposta: (_d, sim, motivo) => ({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: sim ? { behavior: 'allow' } : { behavior: 'deny', message: motivo || NEGOU } } }),
   nada: () => ({}), largar: () => ({}),

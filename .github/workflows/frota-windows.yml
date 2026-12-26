@@ -9,6 +9,7 @@ on:
     paths:
       - 'electron/frota*.cjs'
       - 'electron/conserto*.cjs'
+      - 'electron/digitado.cjs'
       - 'electron/caminhos.cjs'
       - 'electron/terminal.cjs'
       - 'electron/preparo.cjs'
@@ -17,6 +18,7 @@ on:
       - 'tests/frota-*.cjs'
       - 'tests/conserto-*.cjs'
       - 'tests/conserto-regras-0.45.mjs'
+      - 'tests/digitado-0.45.mjs'
       - 'tests/conserto-app-0.45.mjs'
       - 'tests/frota-app-0.41.mjs'
       - 'tests/fechar-app-0.41.mjs'
@@ -45,6 +47,8 @@ jobs:
         run: node tests/frota-agentes-dados-0.41.cjs
       - if: ${{ !cancelled() }}
         run: node tests/conserto-regras-0.45.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/digitado-0.45.mjs
       - if: ${{ !cancelled() }}
         run: node tests/terminal-fechar-0.41.cjs
       - if: ${{ !cancelled() }}

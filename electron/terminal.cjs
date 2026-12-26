@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { acharPrograma, encerrarTerminal, envComPath } = require('./caminhos.cjs');
+const { teclado } = require('./digitado.cjs');
 const { ipcMain, app } = require('electron');
 
 const WIN = process.platform === 'win32';
@@ -238,8 +239,8 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   });
   ipcMain.on('term:write', (e, id, data) => {
     if (e.sender !== getMain()?.webContents) return;
-    const s = sessions.get(safeId(id));
-    if (s?.alive) s.p.write(String(data).slice(0, 100_000));
+    const s = sessions.get(safeId(id)), x = String(data).slice(0, 100_000);
+    if (s?.alive) if (s.teclado) s.teclado.pessoa(x); else s.p.write(x);
   });
   ipcMain.on('term:resize', (e, id, cols, rows) => {
     if (e.sender !== getMain()?.webContents) return;
@@ -264,19 +265,21 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   /**
    * Terminal de um agente da frota (electron/frota.cjs, 0.41): abre o programa direto, sem shell no meio, e aparece
    * para a tela como qualquer outro terminal (attach, write, resize). Só o processo principal chama isto.
+   * `teclas`: { onde, limpa } de electron/digitado.cjs. O trama e a pessoa digitam no mesmo terminal, e um não envia o texto
+   * do outro.
    */
-  function abrir(id, { file, args, cwd, env, nome, aoTexto, aoSair, preset = 'frota' }) {
+  function abrir(id, { file, args, cwd, env, nome, aoTexto, aoSair, teclas, preset = 'frota' }) {
     const key = safeId(id), old = sessions.get(key);
     if (old?.alive) throw new Error('Este terminal já está aberto.');
     if (saindo) throw new Error('O trama está fechando.'); // uma tarefa ainda sendo preparada não abre um agente depois da saída
     const guarda = preset !== 'preparo'; // entrar na conta mostra códigos: isso não vai para o histórico em disco
     const p = loadPty().spawn(file, args, { name: 'xterm-256color', cols: 110, rows: 32, cwd, env: { ...env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' } });
     const s = { p, buf: old?.buf && preset === 'frota' ? old.buf + '\r\n' : '', preset, cwd, alive: true, logQ: guarda ? `\n===== ${new Date().toISOString()} · ${nome} · ${cwd} =====\n` : '', started: Date.now(), aviso: '' };
-    sessions.set(key, s);
+    s.teclado = teclado((d) => { if (s.alive) p.write(d); }, teclas); sessions.set(key, s);
     p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); if (guarda) s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
     p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.timer); flushLog(key, s); send('term:exit', key, exitCode); aoSair(exitCode); });
     s.timer = setInterval(() => flushLog(key, s), 3000);
-    return { write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) p.kill(); } };
+    return { ...s.teclado, write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) p.kill(); } };
   }
   /** A tarefa acabou: esquece o terminal e apaga o histórico dele. */
   function esquecer(id) {
