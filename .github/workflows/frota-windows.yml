@@ -10,6 +10,7 @@ on:
       - 'electron/frota*.cjs'
       - 'electron/conserto*.cjs'
       - 'electron/digitado.cjs'
+      - 'electron/pergunta-segura.cjs'
       - 'electron/caminhos.cjs'
       - 'electron/terminal.cjs'
       - 'electron/preparo.cjs'
@@ -19,6 +20,7 @@ on:
       - 'tests/conserto-*.cjs'
       - 'tests/conserto-regras-0.45.mjs'
       - 'tests/digitado-0.45.mjs'
+      - 'tests/pergunta-relogio-0.45.cjs'
       - 'tests/conserto-app-0.45.mjs'
       - 'tests/frota-app-0.41.mjs'
       - 'tests/fechar-app-0.41.mjs'
@@ -49,6 +51,8 @@ jobs:
         run: node tests/conserto-regras-0.45.mjs
       - if: ${{ !cancelled() }}
         run: node tests/digitado-0.45.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/pergunta-relogio-0.45.cjs
       - if: ${{ !cancelled() }}
         run: node tests/terminal-fechar-0.41.cjs
       - if: ${{ !cancelled() }}
