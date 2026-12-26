@@ -225,6 +225,45 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.45.0 — Conserto automático: quebrou, o próprio agente arruma (publicada)
+
+Pedido do dono em 25/12/2026: o Debug acha, o agente conserta e o trama confere sozinho. É a fase 2 da Frota.
+
+- [x] O agente termina e o trama roda os testes do projeto numa cópia à parte. A falha volta para ele, até 3 vezes.
+- [x] Só vai para o agente o que ele quebrou: o trama testa também a versão sem o trabalho.
+- [x] A pessoa liga por projeto e vê os comandos antes. O que publica, instala ou mexe em banco não roda sozinho.
+- [x] Cartão, detalhe, conversa e Workspace mostram o andamento. A pergunta de juntar conta o resultado.
+- [x] No Debug, juntou o conserto: o trama abre as mesmas telas sozinho e diz se o problema sumiu. Continua, um clique manda de novo.
+
+Ficou para depois:
+
+- [ ] Conserto pelo GitHub: a falha da verificação e os comentários do pull request voltam para o agente daquele trabalho.
+- [ ] Contar o resultado da conferência no resumo que a IA do trama lê da Frota.
+
+Entraram junto, pedidos pelo dono enquanto usava o trama (25/12/2026):
+
+- [x] Debug: nome comprido de tela não cai mais por cima do vizinho.
+- [x] Navegador: nenhum botão embaixo dos botões da janela no monitor grande.
+- [x] Navegador: a janelinha de "Entrar com…" abre, e link de outra aba funciona nas conversas, nos cards e na gaveta.
+- [x] Navegador: quando o Google recusa a entrada, o trama explica e oferece o navegador do computador.
+- [x] Navegador: o endereço digitado não some enquanto a página carrega.
+
+Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
+
+1. Na 0.46.0:
+   - [ ] Botão "Navegador" na tela dos espaços, ao lado da busca, com as abas abertas à vista também dentro do espaço, e uma página inicial própria.
+   - [ ] O trama vê quando o repositório clonado tem novidade no GitHub e atualiza sem clonar de novo. Mostra os pull requests e leva as telas novas para o workspace.
+2. Na 0.47.0:
+   - [ ] Conexões MCP para as ferramentas que o trama conecta, e para as de desenvolvimento, como Vercel e Supabase. Só leitura no começo, e a pessoa libera o resto.
+3. Sessão ao vivo: acompanhar no workspace um agente que está trabalhando fora do trama, com arquivos, código, terminal e fios em movimento.
+   - [ ] Neste computador, ao vivo. Na nuvem, pelo que o GitHub mostra: não há API pública para ler os passos de uma sessão do Claude Code na nuvem.
+4. O navegador para a pessoa e para a IA:
+   - [ ] A IA lê a página como lista de elementos e acerta de primeira, com as ideias do Freefall (código aberto, MIT).
+   - [ ] Trabalhar no Chrome da própria pessoa, com a permissão dela a cada conexão. É o caminho para o Google aceitar a entrada.
+   - [ ] Detector e baixador de vídeos, imagens e arquivos, bloqueador de anúncios e favoritos em pasta com senha. Vídeo protegido e YouTube ficam de fora.
+5. [ ] Google Workspace dentro do trama: Drive, Docs, Planilhas, Apresentações, Gmail e Agenda.
+6. [ ] Trama Bots: programa próprio, com identidade própria, começando pela ilha de avisos no Windows.
+
 ## 0.44.1 — As quatro pendências da lista (publicada)
 
 Pedido do dono em 25/12/2026: fazer o que estava anotado como limite, e publicar.
@@ -363,10 +402,10 @@ Pequenos acertos vistos na revisão (já eram assim antes da 0.41):
 - [ ] Criar novelo: os botões de modelo pronto estão sem estilo.
 - [ ] Menu lateral: a marca de seleção desliza mesmo com "menos movimento".
 - [ ] Espaços e Tela ao vivo em 1024 px: os filtros e a barra de endereço ficam apertados.
-- [ ] Versão do navegador: recarregar a página dentro de um espaço mostra a tela em branco (no app instalado não acontece).
+- [x] Versão do navegador: recarregar a página dentro de um espaço mostrava a tela em branco. Consertado na 0.44.1.
 
 Próximas fases da Frota:
-- [ ] Fase 2, conserto automático: quando o teste ou a conferência no GitHub falha, o agente recebe o erro e tenta de novo, com limite.
+- [x] Fase 2, conserto automático: quando o teste falha, o agente recebe o erro e tenta de novo, com limite (0.45.0). Falta a parte do GitHub.
 - [ ] Fase 3, chefe: o Mestre de obras divide o pedido e o Fiscal revisa antes de chegar em você.
 - [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
 - [ ] Depois: acompanhar pelo celular e rodar na nuvem.
