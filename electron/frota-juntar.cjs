@@ -84,7 +84,8 @@ async function eDaVersao({ pedacos, root }, versao, f, pedaco = false) {
 
 /**
  * Volta só o que a junção mexeu, e devolve o que não deu para voltar. Os arquivos saem de uma cópia do índice de antes: assim nada depende
- * de o Git do projeto estar livre. O que tem outro conteúdo é da pessoa (ela gravou bem nessa hora), e fica.
+ * de o Git do projeto estar livre. Com `-u`, a cópia anota o tamanho de cada um como ficou: no Windows a quebra de linha pode mudar, e sem isso
+ * o Git diria que o arquivo mudou. O que tem outro conteúdo é da pessoa (ela gravou bem nessa hora), e fica.
  */
 async function desfazer(ctx, l, pastas) {
   const { git, root, indice, cabeca, versao } = ctx, pasta = (f) => !!olhar(root, f)?.isDirectory(), arquivo = (f) => !!olhar(root, f)?.isFile();
@@ -97,7 +98,7 @@ async function desfazer(ctx, l, pastas) {
   for (const x of volta) if (x.tipo === 'A' && !x.havia && olhar(root, x.f) && !pasta(x.f)) try { fs.rmSync(path.join(root, x.f), { force: true }); } catch { /* um programa segura: vai na lista do que sobrou */ }
   // só pastas vazias que a junção criou: rmdir recusa o resto
   for (const p of [...pastas, ...l.filter((x) => x.tipo === 'A' && x.sub && !x.fora && !x.antes).map((x) => x.f)].sort((a, b) => b.length - a.length)) try { fs.rmdirSync(path.join(root, p)); } catch { /* tem coisa dentro, ou nem chegou a existir */ }
-  const velhos = [...volta.filter((x) => x.tipo !== 'A'), ...l.filter((x) => x.sub && x.tipo !== 'A' && x.antes && !olhar(root, x.f))].map((x) => x.f), traz = (f) => git(root, ['checkout-index', '-f', '-q', '-z', '--stdin'], { entrada: `${f.join('\0')}\0`, indice });
+  const velhos = [...volta.filter((x) => x.tipo !== 'A'), ...l.filter((x) => x.sub && x.tipo !== 'A' && x.antes && !olhar(root, x.f))].map((x) => x.f), traz = (f) => git(root, ['checkout-index', '-u', '-f', '-q', '-z', '--stdin'], { entrada: `${f.join('\0')}\0`, indice });
   if (velhos.length) await traz(velhos).catch(async () => { for (const f of velhos) await traz([f]).catch(() => {}); }); // um que falha não pode levar os outros
   const conferir = tocados.filter((x) => x.tipo !== 'A' && arquivo(x.f)), agora = await numeros(git, root, conferir.map((x) => x.f)), certos = new Set(); for (const [i, x] of conferir.entries()) if (agora[i] === x.velho || await eDaVersao(ctx, cabeca, x.f)) certos.add(x);
   const ligado = (x) => x.liga && !!olhar(root, x.f)?.isSymbolicLink() && numeroDoAtalho(root, x.f, x.velho) === x.velho;
