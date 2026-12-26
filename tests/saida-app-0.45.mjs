@@ -6,7 +6,7 @@ import { ambiente, computador, raiz, vivosDe, WIN } from './apoio/app-frota.mjs'
 const exe = createRequire(import.meta.url)('electron'), vezes = Number(process.argv[2]) || 3, espera = Number(process.argv[3]) || 0, erros = [], tempos = [], dorme = (ms) => new Promise((r) => { setTimeout(r, ms); }); let pilhas = Number(process.env.PILHAS) || 0;
 for (let n = 1; n <= vezes; n++) {
   const { T, proj, ud } = computador(), arq = path.join(T, 'saida.txt'), ler = () => { try { return fs.readFileSync(arq, 'utf8'); } catch { return ''; } }; fs.mkdirSync(ud, { recursive: true }); fs.writeFileSync(path.join(ud, 'pastas.json'), JSON.stringify([proj]));
-  const c = spawn(exe, ['-r', path.join(raiz, 'tests/apoio/motorista-saida.cjs'), raiz, '--no-sandbox', `--user-data-dir=${ud}`], { env: { ...ambiente(T), SAIDA_ARQ: arq, SAIDA_ROOT: proj, SAIDA_ESPERA: String(espera) }, stdio: 'ignore' }); let saiu = 0; c.on('exit', () => { saiu = Date.now(); });
+  const c = spawn(exe, ['-r', path.join(raiz, 'tests/apoio/motorista-saida.cjs'), process.env.APP_ASAR || raiz, '--no-sandbox', `--user-data-dir=${ud}`], { env: { ...ambiente(T), SAIDA_ARQ: arq, SAIDA_ROOT: proj, SAIDA_ESPERA: String(espera) }, stdio: 'ignore' }); let saiu = 0; c.on('exit', () => { saiu = Date.now(); });
   const ate = Date.now() + 60_000; while (Date.now() < ate && !saiu && !/mandou sair/.test(ler())) await dorme(20);
   const de = Date.now(); while (Date.now() - de < 15_000 && !saiu) await dorme(20);
   const preso = !saiu, ms = (saiu || Date.now()) - de, rastro = ler(); tempos.push(ms);
