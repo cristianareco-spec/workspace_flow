@@ -43,7 +43,8 @@ export function nomeDePasta(txt: string): string {
 /** A lista que a pessoa montou (0.41). Antes havia só o último projeto usado, em `trama.frota.projeto`: ele continua valendo. */
 export const CHAVE_PROJETOS = 'trama.frota.projetos', CHAVE_ULTIMO = 'trama.frota.projeto';
 const LIMITE = 40;
-const igualar = (r: string) => { const x = r.replace(/\\/g, '/').replace(/\/+$/, ''); return /^[a-z]:/i.test(x) ? x.toLowerCase() : x; };
+/** A pasta escrita de um jeito só: serve de chave para guardar uma coisa por projeto. */
+export const igualar = (r: string) => { const x = r.replace(/\\/g, '/').replace(/\/+$/, ''); return /^[a-z]:/i.test(x) ? x.toLowerCase() : x; };
 /** No Windows a mesma pasta pode vir com outra barra e outra maiúscula. */
 export const mesmaPasta = (a: string, b: string) => igualar(a) === igualar(b);
 export const nomeDaRaiz = (r: string) => r.split(/[\\/]/).filter(Boolean).pop() ?? r;

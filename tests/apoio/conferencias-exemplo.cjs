@@ -14,7 +14,7 @@ function montarConferencias(F) {
     parada('c6', 'Tela de login', c('passou', { vez: 1, passos: [tipos, lint, ok('npm test', 'teste', 8100)] })),
     parada('c7', 'Cupom de desconto', c('passou', { passos: [tipos, lint, ok('npm test', 'teste', 8100)], atalhos: [{ id: 'teste', arquivo: 'src/clientes/busca.test.ts' }] })),
     parada('c8', 'Endereço de entrega', c('antes', { passos: [tipos, lint, { ...falha, estado: 'antes', novos: [], nNovos: 0, resumo: '1 teste falhou' }] })),
-    parada('c9', 'Trocar a cor', c('licenca', { motivo: 'package.json' })),
+    parada('c9', 'Trocar a cor', c('licenca', { motivo: 'package.json', por: 'agente' })),
     parada('c10', 'Bibliotecas', c('ambiente', { motivo: 'instalar' })),
     parada('c11', 'Mudou depois', c('passou', { retrato: 'r0', passos: [tipos, lint] })),
     parada('c12', 'Nunca conferida', undefined),

@@ -403,7 +403,9 @@ export interface TarefaFrota {
   mudou: { arquivos: number; mais: number; menos: number };
   /** Arquivos mudados, contados a cada sinal do agente. */
   arquivos?: ArquivoFrota[];
-  conflito?: string[]; juntada?: { em: number; commit: string };
+  conflito?: string[];
+  /** `outra`: a versão que entrou no projeto não é a que o trama conferiu. */
+  juntada?: { em: number; commit: string; outra?: boolean };
   /** A pessoa apertou Esc no terminal: o agente parou no meio e espera uma nova ordem. */
   interrompida?: boolean;
   /** A tarefa já está no projeto, mas a cópia ficou no computador: por que, e o que existe só nela. */
@@ -421,17 +423,26 @@ export interface TarefaFrota {
 }
 /** O que o trama roda quando o agente termina: electron/conserto.cjs. */
 export interface ConfereFrota {
-  estado: 'fila' | 'preparando' | 'rodando' | 'passou' | 'antes' | 'falhou' | 'desistiu' | 'licenca' | 'ambiente' | 'demorou' | 'nada' | 'parou';
+  /** `antes`: só falhou o que falha também sem o trabalho. `duvida`: falhou, e não dá para saber se foi o trabalho. */
+  estado: 'fila' | 'preparando' | 'rodando' | 'passou' | 'antes' | 'duvida' | 'falhou' | 'desistiu' | 'licenca' | 'ambiente' | 'demorou' | 'nada' | 'parou';
   /** Quantas vezes a falha já voltou para o agente, e o limite. */
   vez: number; de: number;
+  /** Quem fez o trabalho conferido: a tarefa pode ter passado para outro agente depois. */
+  quem?: AgenteFrota;
   /** O ponto do trabalho que foi conferido (compare com o `retrato` da tarefa). Vazio enquanto está na fila. */
   retrato: string; em: number; passos: PassoConferencia[];
   /** Por que acabou assim, e de que ele fala (um comando, um programa, uma porta). */
   motivo?: string; alvo?: string; texto?: string;
+  /** Falta a permissão porque um arquivo mudou: quem mexeu nele. */
+  por?: 'agente' | 'projeto';
   /** A falha foi para o agente, e ele está consertando. */
   mandou?: boolean;
   /** Rodando a versão sem o trabalho, para separar o que já falhava. */
   antes?: boolean;
+  /** Rodando de novo o que falhou, para ver se falha sempre. */
+  denovo?: boolean;
+  /** Um teste falhou uma vez e passou na outra, sem ninguém mudar nada. */
+  instavel?: boolean;
   /** Arquivos das bibliotecas copiados até agora. */
   copiados?: number;
   /** Passou, mas para isso o agente mexeu no teste ou na regra, apagou um teste, ou mandou calar um aviso. */
@@ -441,12 +452,16 @@ export interface ConfereFrota {
 }
 export type TipoConferencia = 'tipos' | 'lint' | 'teste' | 'build' | 'geral';
 export interface PassoConferencia {
-  cmd: string; tipo: TipoConferencia; estado: 'espera' | 'rodando' | 'passou' | 'falhou' | 'antes' | 'pulou' | 'demorou';
+  /** `naodeu`: não rodou por causa deste computador (`motivo` e `alvo` dizem o quê). */
+  cmd: string; tipo: TipoConferencia; estado: 'espera' | 'rodando' | 'passou' | 'falhou' | 'antes' | 'duvida' | 'naodeu' | 'pulou' | 'demorou';
+  motivo?: string; alvo?: string; instavel?: boolean;
   desde?: number; ms?: number; codigo?: number | null;
   /** O que falhou, em poucas palavras, e o fim do que o comando mostrou. */
   resumo?: string; fim?: string;
   /** Falhas que este trabalho trouxe e as que já existiam: as primeiras doze, e quantas são. */
   novos?: string[]; nNovos?: number; velhos?: string[]; nVelhos?: number;
+  /** O que falhou, quando a versão sem o trabalho não respondeu e não dá para separar. */
+  vistas?: string[]; nVistas?: number;
 }
 /** Os comandos que o trama achou num projeto, e se o conserto automático está ligado nele. `fora`: por que um deles não vem ligado. */
 export interface ConferenciaProjeto { ligado: boolean; aceito: boolean; passos: { id: string; tipo: TipoConferencia; cmd: string; faz: string; ligado: boolean; fora?: 'aberto' | 'fora' }[] }
@@ -460,7 +475,7 @@ export interface FalaFrota {
   /** Qual agente falou, ou qual assumiu a tarefa. */
   quem?: AgenteFrota;
   /** Uma linha do trama: outro agente assumiu, a falha foi para o agente, ou como a conferência acabou. */
-  oque?: 'passou' | 'conserta' | 'conferiu' | 'antes' | 'falhou' | 'desistiu'; vez?: number;
+  oque?: 'passou' | 'conserta' | 'conferiu' | 'antes' | 'duvida' | 'falhou' | 'desistiu'; vez?: number;
   /** O que ele fez nesta vez. */
   passos?: Pick<PassoFrota, 'tipo' | 'alvo' | 'vezes' | 'ok' | 'negado'>[];
   fim?: 'terminou' | 'segue' | 'falhou' | 'interrompeu' | 'caiu'; motivo?: string;

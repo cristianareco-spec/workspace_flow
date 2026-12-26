@@ -49,7 +49,7 @@ export function situacao(t: TarefaFrota, agora = Date.now()): Situacao {
     // conserto automático: o agente terminou, e a vez ainda não é da pessoa
     if (conferindoAgora(t)) return { id: 'conferencia', coluna: 'validando', texto: 'O trama está conferindo', precisa: false, tom: 'vivo' };
     if (consertando(t)) return { id: 'trabalhando', coluna: 'construindo', texto: dizConsertando(t.confere!), precisa: false, tom: 'vivo' };
-    if (quebrou(t)) return { id: 'quebrou', coluna: 'revisao', texto: 'A conferência falhou', precisa: true, tom: 'erro', nota: notaDaFalha(t.confere!) };
+    if (quebrou(t)) return { id: 'quebrou', coluna: 'revisao', texto: 'A conferência falhou', precisa: true, tom: 'erro', nota: notaDaFalha(t) };
     return mudou ? { id: 'revisar', coluna: 'revisao', texto: 'Pronto para você revisar', precisa: true, tom: 'vivo' }
       : { id: 'respondeu', coluna: 'revisao', texto: 'Respondeu sem mudar arquivos', precisa: true, tom: 'neutro' };
   }

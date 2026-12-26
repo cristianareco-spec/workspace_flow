@@ -93,7 +93,7 @@ function Compor({ t, onde, quem, onTerminal }: { t: TarefaFrota; onde: OndeVai; 
       if (r.ok) { if (!entrou && r.novo !== 'fora') enviado(chave, texto); } else if (r.erro && !entrou) setAviso(r.erro);
     } finally { aoCampo(); }
   };
-  const nota = aviso || (onde === 'fila' ? (cheia ? `A fila está cheia (${MAX_FILA} recados).` : falhou ? `Um recado não foi entregue. Mande de novo quando o ${nome} terminar a vez.` : '') : '') || NOTA[onde]?.(nome) || (onde === 'agora' && conferindoAgora(t) ? 'A conferência para, e recomeça quando ele terminar.' : '');
+  const nota = aviso || (onde === 'fila' ? (cheia ? `A fila está cheia (${MAX_FILA} recados).` : falhou ? `Um recado não foi entregue. Mande de novo quando o ${nome} terminar a vez.` : '') : '') || NOTA[onde]?.(nome) || (onde === 'agora' && conferindoAgora(t) ? 'Enviar agora interrompe a conferência.' : '');
   return (
     <form className="fcv-compor nodrag nowheel" data-onde={onde} data-caixa-foco onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <textarea ref={campo} rows={1} value={texto} maxLength={MAX_RECADO} disabled={!fala} onChange={(e) => setTexto(e.target.value)} aria-label="Escrever para o agente"
@@ -120,7 +120,7 @@ export function ConversaTarefa({ t, agora, quem, onTerminal }: { t: TarefaFrota;
     let vale = true;
     desktop.frota.conversa(t.id).then((x) => { if (vale) { setL(x); setErro(''); } }, (e) => { if (vale) setErro(fraseDoErro(e, 'abrir a conversa')); });
     return () => { vale = false; };
-  }, [t.id, t.falas, t.exemplo, t.resposta]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t.id, t.falas, t.exemplo, t.resposta, t.exemplo && t.confere]); // eslint-disable-line react-hooks/exhaustive-deps -- no exemplo, o fim da conferência também é uma fala
   // só mostra que está abrindo se demorar: uma conversa que chega logo não pisca
   useEffect(() => { const h = window.setTimeout(() => setDemora(true), 260); return () => window.clearTimeout(h); }, []);
   const s = situacao(t, agora), onde = ondeVai(t, s), nome = NOME_FROTA[t.agente] ?? t.agente;

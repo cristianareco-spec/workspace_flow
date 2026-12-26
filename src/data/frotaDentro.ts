@@ -5,7 +5,7 @@
  */
 import type { PassoFrota, ProjectIndex, TarefaFrota } from '../platform';
 import { emAndamento, situacao } from './frota.ts';
-import { conferindoAgora, confereVale, consertando } from './conserto.ts';
+import { conferindoAgora, consertando, resultadoDeAgora } from './conserto.ts';
 import { mexendoEm, type DadosFio, type XY } from './frotaTeia.ts';
 import type { Ponta } from './frotaFios.ts';
 
@@ -62,7 +62,7 @@ function fioDaConferencia(t: TarefaFrota): DadosFio {
   const c = t.confere!, anda = { jeito: 'corre', vivo: true, pulso: c.em } as const;
   if (conferindoAgora(t)) return anda;
   if (consertando(t)) return { ...anda, volta: true };
-  return { jeito: confereVale(t) && /^(?:passou|antes|falhou|desistiu)$/.test(c.estado) ? 'passou' : 'parado' };
+  return { jeito: resultadoDeAgora(t) ? 'passou' : 'parado' };
 }
 /** `tudo`: mostra os passos antigos também. */
 export function montarTarefa(t: TarefaFrota, { agora, alturas, tudo = false }: { agora: number; alturas: Map<string, number>; tudo?: boolean }): { nos: NoDentro[]; fios: FioDentro[] } {

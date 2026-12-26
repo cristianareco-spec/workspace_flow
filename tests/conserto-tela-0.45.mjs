@@ -1,6 +1,6 @@
 /**
  * Conserto automático (0.45) na tela, com uma ponte de mentira: cartão, detalhe, conversa, a chave de cada projeto, por dentro e o exemplo da web.
- *   npm run build && npx vite preview --port 4173 &   →   node tests/conserto-tela-0.45.mjs [cartao|painel|conversa|chave|dentro|letra|cores|web] [pasta das fotos]
+ *   npm run build && npx vite preview --port 4173 &   →   node tests/conserto-tela-0.45.mjs [cartao|painel|duvida|conversa|lugar|chave|duas|atraso|sumiu|foco|botoes|leitor|dentro|letra|cores|web|demo] [pasta das fotos]
  */
 import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url), { chromium, espera, abrirTela } = req('./apoio/ponte-tela.cjs'), { montarConferencias } = req('./apoio/conferencias-exemplo.cjs');
@@ -27,7 +27,7 @@ const casos = {
     const espero = {
       'Busca de clientes': ['Validando', 'O trama está conferindo', []], 'Preparando a cópia': ['Validando', 'O trama está conferindo', []], 'Relatório do mês': ['Construindo', 'Consertando de novo (2 de 3)', []],
       'Filtro por cidade': ['Em revisão', 'A conferência falhou', []], 'Exportar em planilha': ['Em revisão', 'A conferência falhou', []], 'Tela de login': ['Em revisão', 'Pronto para você revisar', ['Conferido']],
-      'Cupom de desconto': ['Em revisão', 'Pronto para você revisar', ['Passou, mas mexeu no teste']], 'Endereço de entrega': ['Em revisão', 'Pronto para você revisar', ['Não quebrou nada']], 'Trocar a cor': ['Em revisão', 'Pronto para você revisar', ['Falta permitir a conferência']],
+      'Cupom de desconto': ['Em revisão', 'Pronto para você revisar', ['Passou, mas mexeu no teste']], 'Endereço de entrega': ['Em revisão', 'Pronto para você revisar', ['Nada novo falhou']], 'Trocar a cor': ['Em revisão', 'Pronto para você revisar', ['Falta permitir a conferência']],
       Bibliotecas: ['Em revisão', 'Pronto para você revisar', ['Não deu para conferir']], 'Mudou depois': ['Em revisão', 'Pronto para você revisar', ['Mudou depois da conferência']], 'Nunca conferida': ['Em revisão', 'Pronto para você revisar', []],
     };
     for (const [nome, [c, sinal, selo]] of Object.entries(espero)) igual(await le(nome), { coluna: c, sinal, selo }, `cartão ${nome}`);
@@ -75,7 +75,7 @@ const casos = {
     ok(await p.locator('.fr-rodape').getByRole('button', { name: 'Juntar ao projeto' }).isEnabled(), 'conferindo: dá para juntar sem esperar'); await fechaPainel(p);
     await vejo('Relatório do mês', { titulo: 'O Claude Code está consertando', texto: 'Volta 2 de 3. O trama confere de novo no fim.', botoes: [] }); await fechaPainel(p);
     await vejo('Tela de login', { titulo: 'A conferência passou', texto: 'O Claude Code consertou o que falhava, e agora nada falha.', botoes: ['Conferir de novo'] }, 'passou'); igual(await p.locator('.fr-rodape .btn.p').innerText().then(junto), 'Juntar ao projeto', 'passou: o principal é juntar'); await fechaPainel(p);
-    await vejo('Endereço de entrega', { titulo: 'Este trabalho não quebrou nada', texto: 'O que falha já falhava antes dele.', botoes: ['Conferir de novo'] }); igual(await cf.locator('.cf-diz').last().innerText(), '1 teste falhou, e já falhava antes', 'e o comando diz que já falhava'); await fechaPainel(p);
+    await vejo('Endereço de entrega', { titulo: 'Nada novo falhou', texto: 'O que falha também falha sem este trabalho.', botoes: ['Conferir de novo'] }); igual(await cf.locator('.cf-diz').last().innerText(), '1 teste falhou, e já falhava antes', 'e o comando diz que já falhava'); await fechaPainel(p);
     await vejo('Trocar a cor', { titulo: 'Os comandos da conferência mudaram', texto: 'O Claude Code mexeu em package.json, que decide o que eles fazem. Veja antes de permitir.', botoes: ['Ver e permitir'] }, 'licenca'); await fechaPainel(p);
     await vejo('Bibliotecas', { titulo: 'Faltam as bibliotecas do projeto', texto: 'Instale as bibliotecas na pasta do projeto e confira de novo.', botoes: ['Conferir de novo'] }); await fechaPainel(p);
     await vejo('Mudou depois', { titulo: 'O trabalho mudou depois da conferência', texto: 'Confira de novo para o resultado valer.', botoes: ['Conferir de novo'] }); await fechaPainel(p);
@@ -100,6 +100,39 @@ const casos = {
     erros.push(...t.erros); await t.fecha();
   },
 
+  /** O que o motor não sabe ao certo: a tela não acusa o trabalho, não absolve, e mostra o que ele viu. */
+  async duvida() {
+    const t = await abrirTela(nav, { montar: cena(`
+      const n = F.lista.find((x) => x.id === 'c4'), base = n.confere.passos, falha = { ...base[2], novos: [], nNovos: 0 }, nova = (id, titulo, x, confere = {}) => F.lista.push({ ...n, id, titulo, criada: Date.now(), confere: { estado: x.estado, vez: 0, de: 3, retrato: 'r1', em: Date.now(), passos: [base[0], base[1]], ...confere } });
+      nova('c20', 'Sem a chave', { estado: 'duvida' }, { motivo: 'env', env: true, passos: [base[0], base[1], { ...falha, estado: 'duvida', motivo: 'env', resumo: '1 teste falhou' }] });
+      nova('c21', 'Antes não respondeu', { estado: 'duvida' }, { motivo: 'semResposta', passos: [base[0], base[1], { ...falha, estado: 'duvida', motivo: 'semResposta', velhos: [], nVelhos: 0, resumo: '14 testes falharam', vistas: Array.from({ length: 12 }, (_, i) => 'clientes › caso ' + (i + 1)), nVistas: 14 }] });
+      nova('c22', 'Falta o pnpm', { estado: 'ambiente' }, { motivo: 'programa', alvo: 'pnpm', passos: [base[0], { cmd: 'pnpm lint', tipo: 'lint', estado: 'naodeu', motivo: 'programa', alvo: 'pnpm', ms: 20, codigo: 127, fim: 'sh: 1: pnpm: not found' }, { cmd: 'pnpm test', tipo: 'teste', estado: 'pulou' }] });
+      nova('c23', 'Falha às vezes', { estado: 'passou' }, { instavel: true, passos: [base[0], base[1], { cmd: 'npm test', tipo: 'teste', estado: 'passou', ms: 8100, codigo: 0, instavel: true }] });
+      nova('c24', 'Sem espaço', { estado: 'ambiente' }, { motivo: 'disco', passos: [base[0], { cmd: 'npm test', tipo: 'teste', estado: 'naodeu', motivo: 'disco', ms: 900, codigo: 1, fim: 'ENOSPC: no space left on device' }, { cmd: 'npm run build', tipo: 'build', estado: 'pulou', motivo: 'parou' }] });
+      nova('c25', 'Projeto mexeu', { estado: 'licenca' }, { motivo: 'package.json', por: 'projeto', passos: [] });
+    `), h: 1000 }), { p } = t, cf = p.locator('.fr-painel .cf');
+    const vejo = async (nome, titulo, texto, passos) => {
+      await abre(p, nome); const r = p.getByRole('tab', { name: 'Resumo' }); if (await r.getAttribute('aria-selected') !== 'true') await r.click(); await foto(p, `duvida-${nome.normalize('NFD').replace(/[^a-z]+/gi, '-')}`, p.locator('.fr-painel'));
+      igual([junto(await cf.locator('h2, h3, h4').first().innerText()), junto(await cf.locator(':scope > p').first().innerText())], [titulo, texto], `${nome}: o que diz`);
+      if (passos) igual(await cf.locator('.cf-passos > li').evaluateAll((l) => l.map((e) => [e.className, e.querySelector('.cf-diz').textContent, !!e.querySelector('i svg path, i svg circle, i svg line')])), passos.map((x) => [...x, true]), `${nome}: cada comando, com o ícone dele`);
+      const cor = await cf.locator('.cf-passos > li > i').evaluateAll((l) => l.map((e) => [e.parentElement.className, getComputedStyle(e).color])), amarelo = await p.evaluate(() => { const e = document.createElement('i'); e.style.color = 'var(--warn)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; });
+      igual(cor.filter(([c]) => /e-(?:duvida|naodeu)/.test(c)).map(([, c]) => c), cor.filter(([c]) => /e-(?:duvida|naodeu)/.test(c)).map(() => amarelo), `${nome}: amarelo, e não cinza nem vermelho`);
+      igual(await cf.evaluate((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('b, .cf-diz, li, p, .btn')].filter((e) => { const x = e.getBoundingClientRect(); return x.width && (x.right > r.right + 1 || (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')); }).map((e) => e.textContent.slice(0, 40)); }), [], `${nome}: nada cortado`);
+      igual(await cf.locator('.cf-nome code').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)), [], `${nome}: o comando aparece inteiro`);
+    };
+    const oks = [['e-passou', 'Passou em 6 s'], ['e-passou', 'Passou em 2 s']], sumarios = () => cf.locator('.cf-falhas summary').allInnerTexts();
+    await vejo('Sem a chave', 'Não deu para saber se algo quebrou', 'O que falha também falha sem este trabalho. Pode ser a falta do seu .env, que não vai para a conferência.', [...oks, ['e-duvida', '1 teste falhou, e falha também sem este trabalho']]);
+    igual([await sumarios(), await cf.locator('.fr-dica').count()], [['1 falha que já existia', 'O que o comando mostrou'], 0], 'sem o .env: o que falha fica à mão, e o aviso do .env não se repete'); igual(await p.locator('.fr-rodape .btn.p').innerText().then(junto), 'Juntar ao projeto', 'na dúvida a pessoa decide, e o Juntar continua ali'); await fechaPainel(p);
+    await vejo('Antes não respondeu', 'Não deu para saber se algo quebrou', 'Falhou, e o trama não conseguiu ver se já falhava antes.', [...oks, ['e-duvida', '14 testes falharam, e não deu para ver se já falhava antes']]);
+    igual([await cf.locator('.cf-falhas > ul > li').count(), await cf.locator('.cf-falhas > ul > li').last().innerText(), await sumarios()], [13, 'e mais 2', ['O que o comando mostrou']], 'sem comparação: o que falhou fica à vista, com a conta do que não coube'); await fechaPainel(p);
+    await vejo('Falta o pnpm', 'Falta o programa pnpm', 'Instale neste computador e confira de novo.', [oks[0], ['e-naodeu', 'Falta o programa pnpm'], ['e-pulou', 'Não rodou: outra falhou antes']]); igual(await sumarios(), ['O que o comando mostrou'], 'não rodou: a saída do comando fica à mão'); await fechaPainel(p);
+    await vejo('Sem espaço', 'Falta espaço no computador', 'Libere espaço e confira de novo. A conferência usa uma cópia das bibliotecas.', [oks[0], ['e-naodeu', 'Falta espaço no computador'], ['e-pulou', 'Não rodou']]); await fechaPainel(p);
+    await vejo('Falha às vezes', 'Passou, mas falha às vezes', 'Um teste falhou uma vez e passou na outra, sem ninguém mudar nada.', [...oks, ['e-passou', 'Passou na segunda vez']]); await fechaPainel(p);
+    await vejo('Projeto mexeu', 'Os comandos da conferência mudaram', 'O package.json do projeto mudou desde a sua permissão. Veja antes de permitir.'); await fechaPainel(p);
+    igual(await Promise.all(['Sem a chave', 'Falta o pnpm', 'Falha às vezes'].map((n) => cartao(p, n).locator('.cf-selo').innerText().then(junto))), ['Não deu para saber se quebrou', 'Não deu para conferir', 'Passou, mas falha às vezes'], 'e os selos do cartão contam o mesmo');
+    erros.push(...t.erros); await t.fecha();
+  },
+
   /** Na conversa: quem falou com o agente foi o trama, e isso aparece como fala dele. */
   async conversa() {
     const t = await abrirTela(nav, { montar: cena(), h: 1000 }), { p } = t, naConversa = async (nome) => { await abre(p, nome); const a = p.getByRole('tab', { name: 'Conversa' }); if (await a.getAttribute('aria-selected') !== 'true') await a.click(); await p.locator('.fr-painel .fcv').waitFor(); await espera(500); };
@@ -109,7 +142,7 @@ const casos = {
     igual(await p.locator('.fr-painel .fcv-fala.voce').count(), 1, 'o recado do trama não aparece como se fosse da pessoa');
     igual(await botoes(p.locator('.fr-painel .cf-pe')), ['Pedir o conserto', 'Conferir de novo'], 'no fim da conversa, os próximos passos'); await fechaPainel(p);
     await naConversa('Busca de clientes'); const viva = p.locator('.fr-painel .cf-fala.viva'); igual([junto(await viva.locator('b').first().innerText()), await viva.locator('p').first().innerText()], ['O trama está conferindo', 'Rodando npm test'], 'conferindo: uma linha viva no fim');
-    igual(await viva.locator('.cf-passos > li').count(), 3, 'com os três comandos'); igual(await p.locator('.fcv-compor-nota').innerText(), 'A conferência para, e recomeça quando ele terminar.', 'e a nota diz o que acontece se a pessoa escrever'); await foto(p, 'conversa-viva', p.locator('.fr-painel'));
+    igual(await viva.locator('.cf-passos > li').count(), 3, 'com os três comandos'); igual(await p.locator('.fcv-compor-nota').innerText(), 'Enviar agora interrompe a conferência.', 'e a nota diz o que acontece se a pessoa escrever, com a chave ligada ou desligada'); await foto(p, 'conversa-viva', p.locator('.fr-painel'));
     // passou enquanto a pessoa olha
     await t.muda((F) => { const x = F.lista.find((y) => y.id === 'c1'); x.confere = { ...x.confere, estado: 'passou', passos: x.confere.passos.map((y) => ({ ...y, estado: 'passou', ms: 4100 })) }; F.conversas.c1.push({ em: Date.now(), de: 'trama', oque: 'conferiu', vez: 0, texto: '' }); x.falas = 9; });
     ok(await ate(async () => (await p.locator('.fr-painel .cf-fala.viva').count()) === 0), 'a linha viva sai quando termina'); ok(await ate(async () => (await p.locator('.fr-painel .cf-fala.t-ok b').allInnerTexts()).includes('O trama conferiu, e passou')), 'e fica a fala com o resultado');
@@ -157,6 +190,67 @@ const casos = {
     await fechaPainel(p); await t.muda((F) => { const x = F.lista.find((y) => y.id === 'c6'); x.juntada = { em: Date.now(), commit: 'abc' }; x.viva = false; }); await espera(300); await abre(p, 'Tela de login'); igual([await ch.count(), await botoes(p.locator('.fr-painel .cf'))], [0, []], 'no projeto: sem chave e sem botão de conferir'); erros.push(...t.erros); await t.fecha();
   },
 
+  /** A mesma chave em dois lugares da tela conta a mesma coisa, mesmo quando a pasta vem escrita de outro jeito. */
+  async duas() {
+    const t = await abrirTela(nav, { montar: cena(`F.conserto['/p/loja/'] = F.conserto['/p/loja']; F.lista.find((x) => x.id === 'c6').raiz = '/p/loja/';`), w: 1700, h: 1000 }), { p } = t, noPainel = p.locator('.fr-painel .cf-chave').getByRole('switch'), naNova = p.locator('.fr-nova .cf-chave').getByRole('switch'), as2 = async () => [await noPainel.getAttribute('aria-checked'), await naNova.getAttribute('aria-checked')];
+    await abre(p, 'Tela de login'); await noPainel.waitFor(); const abreNova = () => p.getByRole('button', { name: 'Nova tarefa' }).first().press('Enter'); await abreNova(); // pelo teclado: o painel fica por cima do botão
+    await naNova.waitFor(); await ate(async () => (await naNova.getAttribute('aria-checked')) === 'true'); igual(await as2(), ['true', 'true'], 'as duas começam ligadas'); await foto(p, 'duas');
+    await naNova.click(); await ate(async () => (await naNova.getAttribute('aria-checked')) === 'false'); await espera(200); igual(await as2(), ['false', 'false'], 'desligou numa, desligou na outra');
+    await p.keyboard.press('Escape'); await p.locator('.fr-nova').waitFor({ state: 'detached' }); await noPainel.click(); ok(await ate(async () => (await noPainel.getAttribute('aria-checked')) === 'true'), 'o clique seguinte liga de verdade'); igual((await t.chamadas('ligarConserto')).map((x) => x[1]), [false, true], 'e o motor recebe um desligar e um ligar');
+    // o que ela está marcando numa não some porque a outra mudou
+    const ch = p.locator('.fr-painel .cf-chave'); await ch.locator('summary').click(); await ch.getByLabel(/npm run lint/).uncheck(); await abreNova(); await naNova.waitFor(); await espera(200); await naNova.click(); await ate(async () => (await naNova.getAttribute('aria-checked')) === 'false'); await p.keyboard.press('Escape'); await p.locator('.fr-nova').waitFor({ state: 'detached' });
+    igual([await noPainel.getAttribute('aria-checked'), await ch.getByLabel(/npm run lint/).isChecked(), await ch.getByLabel(/npm test/).isChecked()], ['false', false, true], 'a chave conta a verdade, e a escolha dela continua ali'); erros.push(...t.erros); await t.fecha();
+  },
+
+  /** Uma leitura que saiu antes do clique chega depois dele: não religa a chave. */
+  async atraso() {
+    const t = await abrirTela(nav, { montar: cena(), h: 1000 }), { p } = t, sw = p.locator('.fr-painel .cf-chave').getByRole('switch'); await abre(p, 'Tela de login'); await ate(async () => (await sw.getAttribute('aria-checked')) === 'true'); const lidas = (await t.chamadas('conferencia')).length;
+    await t.muda((F) => { F.demoraConferencia = 900; const x = F.lista.find((y) => y.id === 'c6'); x.confere = { ...x.confere, estado: 'antes' }; }); ok(await ate(async () => (await t.chamadas('conferencia')).length > lidas), 'um resultado novo faz a tela ler de novo');
+    await sw.click(); ok(await ate(async () => (await sw.getAttribute('aria-checked')) === 'false'), 'desligou'); await espera(1300); igual(await sw.getAttribute('aria-checked'), 'false', 'a leitura velha chegou e não valeu');
+    // e a que sai depois do clique continua valendo
+    await t.muda((F) => { F.demoraConferencia = 10; F.conserto['/p/loja'].ligado = true; const x = F.lista.find((y) => y.id === 'c6'); x.confere = { ...x.confere, estado: 'passou' }; }); ok(await ate(async () => (await sw.getAttribute('aria-checked')) === 'true'), 'a leitura nova vale'); erros.push(...t.erros); await t.fecha();
+  },
+
+  /** Um comando marcado saiu do projeto enquanto a pergunta estava aberta: ligou, e a tela diz que ligou. */
+  async sumiu() {
+    const t = await abrirTela(nav, { montar: cena(`F.conserto['/p/loja'].ligado = false; F.aoLigar = (c) => { c.passos = c.passos.filter((x) => x.cmd !== 'npm run lint'); };`), h: 1000 }), { p } = t, ch = p.locator('.fr-painel .cf-chave'), sw = ch.getByRole('switch'); await abre(p, 'Tela de login'); await ch.locator('summary').waitFor(); igual(await ch.locator('summary').innerText(), 'Roda npm run typecheck, npm run lint, npm test', 'começa com os três');
+    await sw.click(); ok(await ate(async () => (await sw.getAttribute('aria-checked')) === 'true'), 'o motor ligou, e a chave mostra'); igual(await ch.locator('summary').innerText(), 'Roda npm run typecheck, npm test', 'com o que ficou no projeto');
+    // o "não" com o projeto mudado: a chave conta a verdade, e a escolha dela fica
+    await t.muda((F) => { F.conserto['/p/loja'].ligado = false; F.recusa = true; F.aoLigar = (c) => { c.passos = c.passos.filter((x) => x.cmd !== 'npm run build'); }; const x = F.lista.find((y) => y.id === 'c6'); x.confere = { ...x.confere, estado: 'antes' }; }); await ate(async () => (await sw.getAttribute('aria-checked')) === 'false');
+    if (!(await ch.locator('label').first().isVisible())) await ch.locator('summary').click(); await ch.getByLabel(/npm run typecheck/).uncheck(); await sw.click(); ok(await ate(async () => (await ch.locator('label').count()) === 2), 'o comando que saiu some da lista'); igual([await sw.getAttribute('aria-checked'), await ch.getByLabel(/npm run typecheck/).isChecked(), await ch.getByLabel(/npm test/).isChecked()], ['false', false, true], 'o não deixa desligada, e a escolha dela continua'); erros.push(...t.erros); await t.fecha();
+  },
+
+  /** Pelo teclado, a chave não perde o foco enquanto a pergunta está aberta, e o Esc continua fechando o painel. */
+  async foco() {
+    const t = await abrirTela(nav, { montar: cena(`F.demoraLigar = 700;`), h: 1000 }), { p } = t, ch = p.locator('.fr-painel .cf-chave'), sw = ch.getByRole('switch'), onde = () => p.evaluate(() => { const e = document.activeElement; return e === document.body ? 'nada' : e.getAttribute('role') ?? e.className; }); await abre(p, 'Tela de login'); await ate(async () => (await sw.getAttribute('aria-checked')) === 'true');
+    await sw.focus(); await p.keyboard.press('Space'); await espera(250); igual([await onde(), await sw.isDisabled()], ['switch', true], 'esperando a resposta: a chave não atende, e o foco continua nela'); await p.keyboard.press('Space'); await ate(async () => (await sw.getAttribute('aria-checked')) === 'false'); await espera(900); igual([(await t.chamadas('ligarConserto')).length, await onde(), await sw.getAttribute('aria-checked')], [1, 'switch', 'false'], 'o segundo toque não vira outro pedido, e o foco continua na chave');
+    // escolher comandos: os botões somem depois do sim, e o foco fica na chave deles
+    await sw.press('Space'); await ate(async () => (await sw.getAttribute('aria-checked')) === 'true'); if (!(await ch.locator('label').first().isVisible())) await ch.locator('summary').click(); await ch.getByLabel(/npm run lint/).uncheck(); const usar = ch.getByRole('button', { name: 'Usar estes comandos' }); await usar.focus(); await p.keyboard.press('Enter'); await usar.waitFor({ state: 'detached' }); await espera(120); ok(/\bcf-chave\b/.test(await onde()), `o foco fica na chave do projeto: ${await onde()}`);
+    await p.keyboard.press('Escape'); await p.locator('.fr-painel').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {}); igual(await p.locator('.fr-painel').count(), 0, 'e o Esc fecha o painel'); erros.push(...t.erros); await t.fecha();
+  },
+
+  /** Os botões da conferência somem quando ela começa: o foco vai para o que ficou em volta, no detalhe e na conversa. */
+  async botoes() {
+    const t = await abrirTela(nav, { montar: cena(`F.aoConferir = (x) => { x.confere = { estado: 'fila', vez: x.confere?.vez ?? 0, de: 3, retrato: 'r1', em: Date.now(), passos: [] }; }; F.aoConsertar = (x) => Object.assign(x, { viva: true, atividade: 'trabalhando', desde: Date.now(), ultimoSinal: Date.now(), confere: { ...x.confere, mandou: true, vez: 1, motivo: undefined } });`), h: 1000 }), { p } = t, painel = p.locator('.fr-painel');
+    const dentro = () => p.evaluate(() => { const a = document.activeElement; return a && a !== document.body && !!a.closest('.fr-painel') ? a.className : 'perdido'; }), esc = async (o) => { await p.keyboard.press('Escape'); await painel.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {}); igual(await painel.count(), 0, `${o}: o Esc fecha o painel`); if (await painel.count()) await fechaPainel(p); };
+    const some = async (nome, botao, aba, onde) => { await abre(p, nome); const a = p.getByRole('tab', { name: aba }); if (await a.getAttribute('aria-selected') !== 'true') await a.click(); await espera(300); const b = painel.getByRole('button', { name: botao }); await b.focus(); await p.keyboard.press('Enter'); await b.waitFor({ state: 'detached' }); await espera(150); const d = await dentro(); ok(onde.test(d), `${nome}, ${aba}: o foco fica no painel (${d})`); await esc(`${nome}, ${aba}`); };
+    await some('Tela de login', 'Conferir de novo', 'Resumo', /(?:^| )cf(?: |$)/); await some('Nunca conferida', 'Conferir agora', 'Resumo', /(?:^| )cf(?: |$)/); await some('Exportar em planilha', 'Pedir o conserto', 'Conversa', /\bfcv\b/); await some('Filtro por cidade', 'Pedir o conserto', 'Resumo', /(?:^| )cf(?: |$)/);
+    // abrir um arquivo do atalho troca de aba, e o foco também não cai
+    await abre(p, 'Cupom de desconto'); await painel.locator('.cf-atalhos button').focus(); await p.keyboard.press('Enter'); await painel.locator('.cf').waitFor({ state: 'detached' }); await espera(200); ok((await dentro()) !== 'perdido', 'ver o arquivo: o foco continua no painel'); await esc('ver o arquivo');
+    // quem já foi para outro lugar não é puxado de volta
+    await abre(p, 'Endereço de entrega'); await t.muda((F) => { const antes = F.aoConferir; F.aoConferir = (x) => setTimeout(() => { antes(x); F.emitir(); }, 500); }); await painel.getByRole('button', { name: 'Conferir de novo' }).click(); await painel.getByRole('tab', { name: 'Resumo' }).focus(); await espera(1000); igual(await p.evaluate(() => document.activeElement.getAttribute('role')), 'tab', 'quem saiu do botão continua onde foi'); await fechaPainel(p);
+    // com o mouse, o clique não deixa contorno em volta da conferência
+    await t.muda((F) => { const x = F.lista.find((y) => y.id === 'c8'); x.confere = { ...x.confere, estado: 'passou' }; }); await abre(p, 'Endereço de entrega'); await painel.getByRole('button', { name: 'Conferir de novo' }).click(); await painel.getByRole('button', { name: 'Conferir de novo' }).waitFor({ state: 'detached' }); await espera(200); igual(await painel.locator('.cf').evaluate((e) => getComputedStyle(e).outlineStyle), 'none', 'com o mouse, sem contorno'); erros.push(...t.erros); await t.fecha();
+  },
+
+  /** O leitor de tela ouve o resultado, e não a conta dos arquivos copiados a cada meio segundo. */
+  async leitor() {
+    const t = await abrirTela(nav, { montar: cena(), h: 1000 }), { p } = t; await abre(p, 'Preparando a cópia'); const viva = p.locator('.fr-painel .cf [aria-live]'); igual([await viva.count(), await p.locator('.fr-painel .cf').getAttribute('aria-live')], [1, null], 'uma região viva só, e não a conferência inteira'); igual(junto(await viva.innerText()), 'O trama está conferindo', 'com o título'); igual(await p.locator('.fr-painel .cf').evaluate((e) => Math.round(e.querySelector(':scope > p').getBoundingClientRect().top - e.querySelector('.tit').getBoundingClientRect().bottom)), 10, 'o título continua com o respiro dele');
+    await viva.evaluate((e) => { window.__n = 0; new MutationObserver((l) => { window.__n += l.length; }).observe(e, { subtree: true, characterData: true, childList: true }); });
+    for (const k of [13_000, 14_500, 16_200]) { await t.muda((F, n) => { F.lista.find((y) => y.id === 'c2').confere.copiados = n; }, k); await espera(80); } ok(/Copiando 16\.200 arquivos/.test(await p.locator('.fr-painel .cf').innerText()), 'a conta anda na tela'); igual(await p.evaluate(() => window.__n), 0, 'e não é lida em voz alta');
+    await t.muda((F) => { const x = F.lista.find((y) => y.id === 'c2'); x.confere = { ...x.confere, estado: 'passou', copiados: undefined, passos: [{ cmd: 'npm test', tipo: 'teste', estado: 'passou', ms: 900 }] }; }); await espera(200); igual([junto(await viva.innerText()), (await p.evaluate(() => window.__n)) > 0], ['A conferência passou', true], 'o resultado é'); erros.push(...t.erros); await t.fecha();
+  },
+
   /** Por dentro da tarefa, no Workspace: a conferência fica entre o que mudou e a entrega, com o fio na cor do resultado. */
   async dentro() {
     const caixas = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.react-flow__node')].map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.id, { x: r.x, y: r.y, w: r.width, h: r.height }]; })));
@@ -201,6 +295,12 @@ const casos = {
     const i = visto.indexOf('Consertando o que falhou'); ok(i > 0 && visto[i - 1] === 'O trama está conferindo' && visto[i + 1] === 'O trama está conferindo' && visto[i + 2] === 'Pronto para você revisar', `o exemplo faz a volta inteira: ${visto.join(' → ')}`);
     await abre(p, 'Tela de login mais simples'); const cf = p.locator('.fr-painel .cf'), ch = p.locator('.fr-painel .cf-chave'); igual(junto(await cf.locator('h2, h3, h4').first().innerText()), 'A conferência passou', 'o exemplo tem o resultado'); await foto(p, 'web', p.locator('.fr-painel'));
     ok(await cf.getByRole('button', { name: 'Conferir de novo' }).isDisabled(), 'e o botão não finge'); ok(/Exemplo: funciona no app para computador\./.test(await cf.innerText()), 'dizendo por quê'); ok(await ch.getByRole('switch').isDisabled(), 'a chave também não finge'); erros.push(...t.erros); await t.fecha();
+  },
+
+  /** Na web, com a conversa aberta o tempo todo: a volta inteira aparece ali, inclusive o resultado do fim. */
+  async demo() {
+    const t = await abrirTela(nav, { h: 1000 }), { p } = t; await abre(p, 'Relatório mensal'); const a = p.getByRole('tab', { name: 'Conversa' }); if (await a.getAttribute('aria-selected') !== 'true') await a.click(); await p.locator('.fr-painel .fcv').waitFor();
+    const falas = () => p.locator('.fr-painel .cf-fala b').allInnerTexts(), visto = []; ok(await ate(async () => { const l = await falas(); for (const x of l) if (visto.at(-1) !== x) visto.push(x); return l.includes('O trama conferiu de novo, e agora passa'); }, 50_000), `o fim da volta aparece na conversa aberta: ${visto.join(' → ')}`); await foto(p, 'demo', p.locator('.fr-painel')); erros.push(...t.erros); await t.fecha();
   },
 };
 for (const [n, f] of Object.entries(casos)) if (!qual || qual === n || qual === '-') await f().catch((e) => erros.push(`${n}: ${e.stack?.slice(0, 900)}`));
