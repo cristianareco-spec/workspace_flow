@@ -245,4 +245,4 @@ function setup({ app, getMain, shell, readSecrets, writeSecrets }) {
   });
 }
 
-module.exports = { setup, entrar, conferirToken, pessoaDe, limparConfig, validarConfig, PROVEDORES };
+module.exports = { setup, entrar, conferirToken, pessoaDe, limparConfig, validarConfig, PROVEDORES, PAGINA };
