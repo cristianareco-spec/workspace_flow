@@ -1,0 +1,16 @@
+{
+  "client_id": "https://cdn.jsdelivr.net/gh/cristianareco-spec/workspace_flow@main/docs/ficha-do-trama.json",
+  "client_name": "Trama",
+  "client_uri": "https://github.com/cristianareco-spec/workspace_flow",
+  "logo_uri": "https://cdn.jsdelivr.net/gh/cristianareco-spec/workspace_flow@main/build/icon.png",
+  "redirect_uris": [
+    "http://127.0.0.1:47615/volta",
+    "http://127.0.0.1:47616/volta",
+    "http://127.0.0.1:47617/volta",
+    "http://127.0.0.1/volta"
+  ],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "application_type": "native"
+}

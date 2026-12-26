@@ -9,6 +9,8 @@ const crypto = require('node:crypto'), http = require('node:http');
 const R = require('./conexoes-regras.cjs'), { PAGINA } = require('./sso.cjs');
 
 const VERSAO = '2026-07-28', LIMITE = 1 << 20, PRAZO = 20_000, ESPERA = 10 * 60_000;
+/** A ficha pública do trama (docs/ficha-do-trama.json): quem ele é e em que portas deste computador a resposta volta. Os três têm de bater. */
+const FICHA = 'https://cdn.jsdelivr.net/gh/cristianareco-spec/workspace_flow@main/docs/ficha-do-trama.json', PORTAS = [47615, 47616, 47617];
 const b64u = (b) => Buffer.from(b).toString('base64url'), aleatorio = (n) => b64u(crypto.randomBytes(n));
 const igual = (a, b) => { const [x, y] = [a, b].map((v) => Buffer.from(String(v ?? ''))); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const semBarra = (u) => String(u ?? '').replace(/\/+$/, ''), curto = (t, n = 200) => String(t ?? '').replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -34,7 +36,7 @@ function soLeitura(escopos) {
 }
 
 /** `pega`: o fetch. `abrir`: abre o navegador da pessoa. `identidade`: endereço público com a ficha do trama, se houver. */
-function criarEntrada({ pega = fetch, abrir, agora = Date.now, espera = ESPERA, nome = 'Trama', identidade = '' }) {
+function criarEntrada({ pega = fetch, abrir, agora = Date.now, espera = ESPERA, nome = 'Trama', identidade = '', portas = PORTAS }) {
   async function pede(u, init, { de, local }) {
     const x = R.endereco(u, { de, local }); if (!x) throw erro('O servidor mandou um endereço que o trama não aceita.', { recusado: true });
     const r = await pega(x.href, { redirect: 'error', signal: AbortSignal.timeout(PRAZO), ...init }), texto = await ler(r); let j = null; try { j = JSON.parse(texto); } catch { /* não é JSON */ }
@@ -63,13 +65,14 @@ function criarEntrada({ pega = fetch, abrir, agora = Date.now, espera = ESPERA, 
     return { url: u.href, local, recurso, emissor: m.issuer, m, escopos: pedidos };
   }
 
-  /** Quem é o trama para este servidor: a ficha pública, ou o cadastro automático na hora. */
-  async function apresentar(d, volta) {
-    if (identidade && d.m.client_id_metadata_document_supported === true) return { id: identidade, metodo: 'none' };
+  /** Quem é o trama para este servidor: o cadastro automático na hora, ou a ficha pública. `ficha`: ela primeiro (o catálogo sabe quem só aceita assim). */
+  async function apresentar(d, volta, ficha) {
+    const pelaFicha = identidade && d.m.client_id_metadata_document_supported === true ? { id: identidade, metodo: 'none' } : null; if (pelaFicha && (ficha || !d.m.registration_endpoint)) return pelaFicha;
     if (!d.m.registration_endpoint) throw erro('Este servidor só aceita programas cadastrados por ele.', { fechado: true });
     const aceita = Array.isArray(d.m.token_endpoint_auth_methods_supported) ? d.m.token_endpoint_auth_methods_supported : ['client_secret_basic'], metodo = ['none', 'client_secret_post', 'client_secret_basic'].find((x) => aceita.includes(x)) ?? 'none';
     const r = await pede(d.m.registration_endpoint, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ client_name: nome, redirect_uris: [volta], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: metodo, application_type: 'native' }) }, { de: d.url, local: d.local });
-    if (r.st < 200 || r.st > 299 || typeof r.j?.client_id !== 'string') throw erro(r.st >= 500 ? `O servidor de acesso falhou (${r.st}). Tente de novo daqui a pouco.` : 'Este servidor só aceita programas cadastrados por ele.', { fechado: r.st < 500, porque: curto(r.j?.error_description || r.j?.error) });
+    const entrou = r.st >= 200 && r.st < 300 && typeof r.j?.client_id === 'string'; if (!entrou && pelaFicha && r.st < 500) return pelaFicha;
+    if (!entrou) throw erro(r.st >= 500 ? `O servidor de acesso falhou (${r.st}). Tente de novo daqui a pouco.` : 'Este servidor só aceita programas cadastrados por ele.', { fechado: r.st < 500, porque: curto(r.j?.error_description || r.j?.error) });
     const segredo = typeof r.j.client_secret === 'string' && r.j.client_secret ? r.j.client_secret : undefined, dado = r.j.token_endpoint_auth_method;
     return { id: r.j.client_id, ...(segredo && { segredo, ...(Number(r.j.client_secret_expires_at) > 0 && { ate: Number(r.j.client_secret_expires_at) * 1000 }) }), metodo: !segredo ? 'none' : dado === 'client_secret_basic' || dado === 'client_secret_post' ? dado : metodo === 'none' ? (aceita.includes('client_secret_post') ? 'client_secret_post' : 'client_secret_basic') : metodo };
   }
@@ -89,7 +92,7 @@ function criarEntrada({ pega = fetch, abrir, agora = Date.now, espera = ESPERA, 
   }
 
   /** O caminho inteiro. `aoAbrir(desistir)` avisa que o navegador abriu e entrega o jeito de cancelar. */
-  async function entrar(url, { local = false, ler: soLer = false, padrao = false, cliente, porta = 0, aoAbrir = () => {} } = {}) {
+  async function entrar(url, { local = false, ler: soLer = false, padrao = false, ficha = false, cliente, porta = 0, aoAbrir = () => {} } = {}) {
     const d = await descobrir(url, { local }); if (d.livre) return { livre: true };
     let terminar, desistir; const resposta = new Promise((sim, nao) => { terminar = sim; desistir = nao; }), estado = aleatorio(24), prova = aleatorio(48); resposta.catch(() => {});
     const srv = http.createServer((q, s) => {
@@ -100,11 +103,13 @@ function criarEntrada({ pega = fetch, abrir, agora = Date.now, espera = ESPERA, 
       terminar(p);
     });
     const ouvir = (n) => new Promise((sim, nao) => { srv.once('error', nao); srv.listen(n, '127.0.0.1', () => { srv.off('error', nao); sim(); }); });
-    // o cadastro vale para a mesma porta: se ela estiver ocupada agora, o trama se apresenta de novo
-    let meu = cliente && cliente.emissor === d.emissor && !(cliente.ate && cliente.ate < agora()) ? cliente : null; try { await ouvir(meu ? porta : 0); } catch { meu = null; await ouvir(0); }
+    // o cadastro automático vale para a porta dele: ocupada agora, o trama se apresenta de novo. A ficha vale para as portas escritas nela
+    let meu = cliente && cliente.emissor === d.emissor && !(cliente.ate && cliente.ate < agora()) ? cliente : null; const daFicha = !!meu && meu.id === identidade;
+    if (meu) try { await ouvir(porta); } catch { if (!daFicha) meu = null; }
+    for (const p of srv.listening ? [] : [...portas, 0]) try { await ouvir(p); break; } catch (e) { if (!p) throw e; }
     let relogio;
     try {
-      const n = srv.address().port, volta = `http://127.0.0.1:${n}/volta`; if (!meu) meu = { ...(await apresentar(d, volta)), emissor: d.emissor };
+      const n = srv.address().port, volta = `http://127.0.0.1:${n}/volta`; if (!meu) meu = { ...(await apresentar(d, volta, ficha)), emissor: d.emissor };
       const quer = soLer && !padrao ? soLeitura(d.escopos) : null, escopos = [...new Set([...(quer ?? d.escopos), ...(Array.isArray(d.m.scopes_supported) && d.m.scopes_supported.includes('offline_access') ? ['offline_access'] : [])])];
       const a = new URL(d.m.authorization_endpoint); for (const [k, v] of Object.entries({ response_type: 'code', client_id: meu.id, redirect_uri: volta, state: estado, code_challenge: b64u(crypto.createHash('sha256').update(prova).digest()), code_challenge_method: 'S256', resource: d.recurso, ...(escopos.length && { scope: escopos.join(' ') }), ...(escopos.includes('offline_access') && { prompt: 'consent' }) })) a.searchParams.set(k, v);
       await abrir(a.href); aoAbrir(() => desistir(erro('Entrada cancelada.', { cancelado: true })));
@@ -126,4 +131,4 @@ function criarEntrada({ pega = fetch, abrir, agora = Date.now, espera = ESPERA, 
   }
   return { descobrir, entrar, renovar, sair };
 }
-module.exports = { criarEntrada, lerDesafio, soLeitura, ler, curto, VERSAO };
+module.exports = { criarEntrada, lerDesafio, soLeitura, ler, curto, VERSAO, FICHA, PORTAS };
