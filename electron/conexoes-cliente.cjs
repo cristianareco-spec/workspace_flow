@@ -23,8 +23,24 @@ async function* emPartes(corpo) {
   } finally { void g.cancel().catch(() => {}); }
 }
 
+/** As ferramentas de uma resposta, conferidas e com limite. O que não tem nome ou formato certo fica de fora. */
+function ferramentasDe(lista, visto = new Set()) {
+  const l = [];
+  for (const f of Array.isArray(lista) ? lista : []) {
+    if (!f || typeof f.name !== 'string' || !/^[\w.\-/:]{1,128}$/.test(f.name) || visto.has(f.name) || !f.inputSchema || typeof f.inputSchema !== 'object') continue; visto.add(f.name);
+    l.push({ name: f.name, ...(typeof f.title === 'string' && { title: curto(f.title, 120) }), description: String(f.description ?? '').slice(0, 12_000), inputSchema: f.inputSchema, ...(f.annotations && typeof f.annotations === 'object' && { annotations: Object.fromEntries(['title', 'readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'].filter((k) => k in f.annotations).map((k) => [k, k === 'title' ? curto(f.annotations[k], 120) : f.annotations[k] === true])) }) });
+  }
+  return l;
+}
+/** O que a ferramenta respondeu, sem o que o agente não usa. */
+function respostaDe(r) {
+  if (r.resultType === 'input_required') throw erro('Esta ação espera uma resposta que só dá para dar na própria ferramenta.', { espera: true });
+  const partes = (Array.isArray(r.content) ? r.content : []).filter((c) => c && typeof c === 'object' && ['text', 'image', 'audio', 'resource_link', 'resource'].includes(c.type)).map(({ _meta, ...c }) => c);
+  return { content: partes.length ? partes : [{ type: 'text', text: r.structuredContent ? JSON.stringify(r.structuredContent) : 'Feito.' }], ...(r.structuredContent && typeof r.structuredContent === 'object' && { structuredContent: r.structuredContent }), ...(r.isError === true && { isError: true }) };
+}
+
 /**
- * `acesso(outra)`: os cabeçalhos com a chave ou o acesso; `outra` = o servidor recusou o de agora, tente renovar. null = precisa entrar.
+ * `acesso(recusados)`: os cabeçalhos com a chave ou o acesso; `recusados` = estes o servidor não aceitou, tente renovar. null = precisa entrar.
  */
 function criarCliente({ url, local = false, pega = fetch, acesso = async () => ({}), nome = 'trama', versao = '0' }) {
   const u = R.endereco(url, { local }); if (!u) throw erro('Endereço inválido. Use um que comece com https.');
@@ -32,13 +48,13 @@ function criarCliente({ url, local = false, pega = fetch, acesso = async () => (
   const meta = () => ({ 'io.modelcontextprotocol/protocolVersion': VERSAO, 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': quem });
 
   /** Manda uma mensagem. Devolve { st, m } (m = a resposta deste pedido) ou explica por que não deu. */
-  async function manda(msg, { cab = {}, sinal, prazo = 60_000, aoAviso } = {}, outra = false) {
-    const h = await acesso(outra); if (!h) throw erro('A entrada venceu. Entre de novo.', { entrar: true });
+  async function manda(msg, { cab = {}, sinal, prazo = 60_000, aoAviso } = {}, recusados) {
+    const h = await acesso(recusados); if (!h) throw erro('A entrada venceu. Entre de novo.', { entrar: true });
     const corte = AbortSignal.any([AbortSignal.timeout(prazo), ...(sinal ? [sinal] : [])]); let r;
     try { r = await pega(u.href, { method: 'POST', redirect: 'error', signal: corte, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...h, ...cab }, body: JSON.stringify(msg) }); }
     catch (e) { if (sinal?.aborted) throw erro('Pedido cancelado.', { cancelado: true }); if (e?.name === 'TimeoutError' || corte.aborted) throw erro('O servidor não respondeu a tempo.', { lento: true }); throw erro(/^(?:fetch failed|net::)/.test(String(e?.message)) || !e?.message ? 'Não consegui falar com o servidor. Confira a internet.' : e.message, { semRede: true }); }
     const d = lerDesafio(r.headers.get('www-authenticate'));
-    if (r.status === 401) { void r.body?.cancel().catch(() => {}); if (!outra) return manda(msg, { cab, sinal, prazo, aoAviso }, true); throw erro('O servidor não aceitou a entrada. Entre de novo.', { entrar: true }); }
+    if (r.status === 401) { void r.body?.cancel().catch(() => {}); if (!recusados) return manda(msg, { cab, sinal, prazo, aoAviso }, h); throw erro('O servidor não aceitou a entrada. Entre de novo.', { entrar: true }); }
     if (r.status === 403) { const t = await ler(r).catch(() => ''); throw d.error === 'insufficient_scope' ? erro('Falta permissão para isto nesta entrada.', { falta: d.scope ?? '' }) : erro(`O servidor não deixou: ${curto(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t)?.[1] ?? 'sem permissão')}`, { proibido: true }); }
     if (r.status === 429) { void r.body?.cancel().catch(() => {}); const s = Number(r.headers.get('retry-after')); throw erro(`O servidor pediu uma pausa.${s > 0 && s < 86_400 ? ` Tente de novo em ${s < 90 ? `${Math.ceil(s)} segundos` : `${Math.ceil(s / 60)} minutos`}.` : ' Tente de novo daqui a pouco.'}`, { pausa: true }); }
     const nova = r.headers.get('mcp-session-id'); if (nova && /^[\x21-\x7e]{1,500}$/.test(nova)) sessao = nova;
@@ -84,10 +100,7 @@ function criarCliente({ url, local = false, pega = fetch, acesso = async () => (
     const l = [], visto = new Set(); let cursor; esquemas = new Map();
     for (let i = 0; i < 40 && l.length < FERRAMENTAS; i++) {
       const r = await pedir('tools/list', cursor === undefined ? {} : { cursor }, { prazo: 30_000, ...o });
-      for (const f of Array.isArray(r.tools) ? r.tools : []) {
-        if (!f || typeof f.name !== 'string' || !/^[\w.\-/:]{1,128}$/.test(f.name) || visto.has(f.name) || !f.inputSchema || typeof f.inputSchema !== 'object') continue; visto.add(f.name); esquemas.set(f.name, f.inputSchema);
-        l.push({ name: f.name, ...(typeof f.title === 'string' && { title: curto(f.title, 120) }), description: String(f.description ?? '').slice(0, 12_000), inputSchema: f.inputSchema, ...(f.annotations && typeof f.annotations === 'object' && { annotations: Object.fromEntries(['title', 'readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'].filter((k) => k in f.annotations).map((k) => [k, k === 'title' ? curto(f.annotations[k], 120) : f.annotations[k] === true])) }) });
-      }
+      for (const f of ferramentasDe(r.tools, visto)) { esquemas.set(f.name, f.inputSchema); l.push(f); }
       if (typeof r.nextCursor !== 'string' || !r.nextCursor || r.nextCursor === cursor) break; cursor = r.nextCursor;
     }
     return l.slice(0, FERRAMENTAS);
@@ -96,10 +109,10 @@ function criarCliente({ url, local = false, pega = fetch, acesso = async () => (
   async function chamar(name, args = {}, o = {}) {
     const cab = { 'mcp-name': noCabecalho(name) }; for (const [k, v] of Object.entries(esquemas.get(name)?.properties ?? {})) { const n = v?.['x-mcp-header'], x = args?.[k]; if (typeof n === 'string' && /^[\w-]{1,60}$/.test(n) && ['string', 'number', 'boolean'].includes(typeof x)) cab[`mcp-param-${n}`.toLowerCase()] = noCabecalho(x); }
     let r; try { r = await pedir('tools/call', { name, arguments: args }, { prazo: 180_000, ...o, cab }); } catch (e) { if (e.codigo) return { content: [{ type: 'text', text: e.message }], isError: true }; throw e; }
-    if (r.resultType === 'input_required') throw erro('Esta ação espera uma resposta que só dá para dar na própria ferramenta.', { espera: true });
-    const partes = (Array.isArray(r.content) ? r.content : []).filter((c) => c && typeof c === 'object' && ['text', 'image', 'audio', 'resource_link', 'resource'].includes(c.type)).map(({ _meta, ...c }) => c);
-    return { content: partes.length ? partes : [{ type: 'text', text: r.structuredContent ? JSON.stringify(r.structuredContent) : 'Feito.' }], ...(r.structuredContent && typeof r.structuredContent === 'object' && { structuredContent: r.structuredContent }), ...(r.isError === true && { isError: true }) };
+    return respostaDe(r);
   }
-  return { listar, chamar, pedir, modo: () => modo };
+  /** A lista guardada de outra vez: quem chama sem listar antes também manda os cabeçalhos que o servidor pede. */
+  const conhecer = (l) => { for (const f of l) esquemas.set(f.name, f.inputSchema); };
+  return { listar, chamar, pedir, conhecer, modo: () => modo };
 }
-module.exports = { criarCliente, emPartes, noCabecalho, ANTIGAS };
+module.exports = { criarCliente, ferramentasDe, respostaDe, emPartes, noCabecalho, ANTIGAS, LIMITE };

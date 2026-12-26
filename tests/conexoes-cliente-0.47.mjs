@@ -33,7 +33,7 @@ await com({}, async ({ c }) => { const r = await c.chamar('nao_ha'); igual([r.is
 // 3. o acesso
 await com({ livre: false }, async ({ s }) => {
   s.acessos.set('novo', {}); const vezes = [], c = criarCliente({ url: s.url, local: true, acesso: async (o) => { vezes.push(o); return { authorization: `Bearer ${o ? 'novo' : 'velho'}` }; } });
-  igual([(await c.listar()).length, vezes], [5, [false, true]], 'acesso vencido: renova uma vez e entrega');
+  igual([(await c.listar()).length, vezes.map((x) => x?.authorization ?? '')], [5, ['', 'Bearer velho']], 'acesso vencido: renova uma vez, sabendo qual foi recusado, e entrega');
   const d = criarCliente({ url: s.url, local: true, acesso: async () => ({ authorization: 'Bearer morto' }) }), e = await falha(d.listar()); igual([e.entrar, s.pedidos.filter((p) => p.h.authorization === 'Bearer morto').length], [true, 2], 'continua recusado: pede para entrar, sem insistir');
   igual((await falha(criarCliente({ url: s.url, local: true, acesso: async () => null }).listar())).entrar, true, 'sem acesso guardado: pede para entrar');
 });

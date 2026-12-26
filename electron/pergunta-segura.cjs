@@ -11,7 +11,7 @@
  * As perguntas que não são licença (descartar uma tarefa, fechar sem salvar) continuam em electron/pergunta.cjs e
  * src/data/pergunta.ts, na própria tela.
  *
- * p = { titulo, detalhe?, codigo?, nota?, sim?, nao?, foco?, perigo?, aviso?, licenca?, icone?, janela? }
+ * p = { titulo, detalhe?, codigo?, nota?, sim?, nao?, foco?, perigo?, aviso?, licenca?, icone?, janela?, sinal? }
  *   codigo   o que vai ser liberado (pasta, endereço, comando), inteiro e em letra de código. Uma letra invisível aparece pelo
  *            número dela: ninguém libera o que não dá para ver
  *   nota     letra menor, embaixo do código: até quando vale, o que fica de fora
@@ -19,6 +19,7 @@
  *   aviso    um botão só, para ler
  *   licenca  mostra que só a pessoa responde
  *   janela   o título da caixa do sistema, quando ela for usada
+ *   sinal    quem perguntou desistiu (AbortSignal): a pergunta sai da tela, ou da fila, e vale como "não"
  */
 const path = require('node:path');
 const { visivel } = require('./frota-regras.cjs');
@@ -38,6 +39,7 @@ async function nativa({ dialog }, win, p) {
     defaultId: p.aviso || p.foco === 'sim' ? 0 : 1, cancelId: p.aviso ? 0 : 1, noLink: true, title: p.janela || 'trama',
     message: p.titulo, detail: [p.detalhe, p.codigo && visivel(String(p.codigo)), p.nota].filter(Boolean).join('\n\n') || undefined,
   };
+  if (p.sinal) o.signal = p.sinal;
   const r = win ? await dialog.showMessageBox(win, o) : await dialog.showMessageBox(o);
   return p.aviso ? true : r.response === 0;
 }
@@ -49,7 +51,7 @@ function camada(electron, win, p) {
     const caber = () => { const { width, height } = win.getContentBounds(); view.setBounds({ x: 0, y: 0, width, height }); };
     const focar = () => { win.flashFrame(false); if (aberta) wc.focus(); };
     const largar = () => {
-      acabou = true; clearTimeout(prazo); clearInterval(vigia);
+      acabou = true; clearTimeout(prazo); clearInterval(vigia); p.sinal?.removeEventListener('abort', fechou);
       if (!win.isDestroyed()) {
         win.removeListener('resize', caber); win.removeListener('focus', focar); win.removeListener('closed', fechou);
         try { win.contentView.removeChildView(view); } catch { /* a janela está saindo */ }
@@ -61,7 +63,7 @@ function camada(electron, win, p) {
     const reserva = () => { if (acabou) return; largar(); res(nativa(electron, win.isDestroyed() ? null : win, p)); };
     const fechou = () => responder(!!p.aviso);
     const prazo = setTimeout(reserva, ESPERA);
-    win.on('resize', caber); win.on('focus', focar); win.once('closed', fechou);
+    win.on('resize', caber); win.on('focus', focar); win.once('closed', fechou); p.sinal?.addEventListener('abort', fechou, { once: true });
 
     // a página só sabe o que está escrito nela, e só fala por estes três recados
     wc.ipc.handle('pergunta-segura:dados', () => ({
@@ -87,7 +89,7 @@ function camada(electron, win, p) {
 function perguntar(p, win) {
   const electron = require('electron'), viva = win && !win.isDestroyed?.() ? win : null;
   if (!viva?.contentView || !electron.WebContentsView) return nativa(electron, viva, p);
-  const vez = (filas.get(viva) ?? Promise.resolve()).then(() => (viva.isDestroyed() ? !!p.aviso : camada(electron, viva, p)));
+  const vez = (filas.get(viva) ?? Promise.resolve()).then(() => (viva.isDestroyed() || p.sinal?.aborted ? !!p.aviso : camada(electron, viva, p)));
   filas.set(viva, vez.catch(() => false));
   return vez;
 }
