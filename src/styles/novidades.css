@@ -6,8 +6,9 @@
 /* na barra do editor de telas: só o ícone, e o número quando há o que trazer */
 .nvd.nvd-c { height: 32px; border: 1px solid transparent; gap: 5px; padding: 0 8px; border-radius: var(--r-ctl); } .nvd.nvd-c > b { display: inline; }
 /* O nome do projeto vem antes: numa linha apertada, o selo fica só com o ícone e o número, e a busca e o "Ao vivo" cedem o resto do lugar. */
-@container livre (max-width: 1240px) { .tt-topo > .nvd > span { display: none; } .tt-topo > .nvd > b { display: inline; } .tt-topo:has(> .nvd) > .tt-busca { width: 176px; } }
-@container livre (max-width: 1080px) { .tt-topo:has(> .nvd) > .tt-busca { width: 38px; } .tt-topo:has(> .nvd) > .tt-leu.vivo { width: 38px; padding: 0; justify-content: center; } .tt-topo:has(> .nvd) > .tt-leu.vivo > span { display: none; } }
+/* Com novidade, e sem a escolha do código do projeto na linha, o selo diz por extenso enquanto couber: é a hora em que a pessoa precisa dele. */
+@container livre (max-width: 1240px) { .tt-topo > .nvd:not(.novo) > span, .tt-topo:has(> .tt-proj) > .nvd > span { display: none; } .tt-topo:has(> .tt-proj) > .nvd > b { display: inline; } .tt-topo:has(> .nvd) > .tt-busca { width: 176px; } }
+@container livre (max-width: 1080px) { .tt-topo > .nvd.novo > span { display: none; } .tt-topo > .nvd > b { display: inline; } .tt-topo:has(> .nvd) > .tt-busca { width: 38px; } .tt-topo:has(> .nvd) > .tt-leu.vivo { width: 38px; padding: 0; justify-content: center; } .tt-topo:has(> .nvd) > .tt-leu.vivo > span { display: none; } }
 @container livre (max-width: 560px) { .tt-topo.com-abas > .nvd { order: 1; } }
 
 .nvd-pop { position: fixed; z-index: 1000; box-sizing: border-box; width: min(392px, calc(100vw - 24px)); padding: 16px; border-radius: 16px; overflow-y: auto; scrollbar-width: thin; } .nvd-pop:focus-visible { outline: none; box-shadow: var(--e3); }

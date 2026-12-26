@@ -124,6 +124,9 @@ const CASOS = {
       await abre(); await espera(300); const j = await jan.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, d: r.right, f: r.bottom, w: innerWidth, h: innerHeight, lado: e.scrollWidth - e.clientWidth }; }); ok(j.x >= 0 && j.y >= 0 && j.d <= j.w && j.f <= j.h && j.lado <= 0, `${w}: a janelinha cabe: ${JSON.stringify(j)}`); ok(await selo.isVisible(), `${w}: o selo à vista`);
       const acha = await jan.getByRole('button', { name: 'Atualizar o projeto' }).evaluate((e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.bottom <= innerHeight - 12 && (t === e || e.contains(t)); }); ok(acha, `${w}: o botão de atualizar está à vista sem rolar`); await foto('aberta'); await fecha();
     }
+    { // sem cópia de agente não há o que escolher na linha, e sobra lugar: numa tela de notebook o selo diz por extenso
+      const { p, selo, foto, fecha, muda } = await abrir('larguras-telas', { onde: '/frota?dentro=p:/p/loja&ver=telas', est: muitos, w: 1440, h: 900 }); await muda(() => { const F = window.__f; F.lista = []; F.emitir(); }); await p.locator('.tt-lente').waitFor({ state: 'detached' }); await foto('linha'); igual(junto(await selo.innerText()), '128 novidades', '1440, nas Telas: o selo por extenso');
+      const l = await p.evaluate(() => { const t = document.querySelector('.tt-topo'), b = [...t.children].filter((e) => !e.classList.contains('grow')).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }).sort((x, y) => x[0] - y[0]); return b.every((r, k) => !k || r[0] >= b[k - 1][1] - 1); }); ok(l && await p.locator('.tt-onde > b').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), '1440, nas Telas: nada em cima de nada, e o nome do projeto inteiro'); await fecha(); }
   },
 
   /** No editor de telas, um botão pequeno com o número. */
