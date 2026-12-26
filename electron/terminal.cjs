@@ -14,7 +14,7 @@
 const fs = require('./disco.cjs');
 const os = require('node:os');
 const path = require('node:path');
-const { acharPrograma, encerrarTerminal, envComPath, fecharTerminal } = require('./caminhos.cjs');
+const { acharPrograma, encerrarTerminais, envComPath, fecharTerminal } = require('./caminhos.cjs');
 const { teclado } = require('./digitado.cjs');
 const { ipcMain, app } = require('electron');
 
@@ -310,9 +310,14 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   };
 
   let saindo = false;
-  const killAll = () => { saindo = true; for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) encerrarTerminal(s.p); } };
-  app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
-  return { abrir, esquecer, fecharEm, usando };
+  /** O trama vai fechar: todos de uma vez, os da pessoa e os dos agentes. A Frota chama antes, assim que acaba de gravar. */
+  const fecharTodos = () => {
+    if (saindo) return; saindo = true;
+    for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); }
+    encerrarTerminais([...sessions.values()].filter((s) => s.alive).map((s) => s.p));
+  };
+  app.on('will-quit', fecharTodos); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
+  return { abrir, esquecer, fecharEm, usando, fecharTodos };
 }
 
 module.exports = { setup, PRESETS, linhaAgente, linhaComAviso };

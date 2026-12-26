@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const WIN = process.platform === 'win32';
 const HOME = os.homedir();
@@ -235,22 +235,33 @@ const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); ret
  */
 const fechados = new WeakSet();
 function fecharTerminal(p) { if (WIN && fechados.has(p)) return; fechados.add(p); try { p.kill(); } catch { /* já fechou */ } }
+/** Fecha programas pelo número, com tudo o que cada um abriu. */
+const fecharArvores = (pids) => { if (pids.length) spawnSync('taskkill', [...pids.flatMap((x) => ['/PID', String(x)]), '/T', '/F'], { windowsHide: true, timeout: 3000, stdio: 'ignore' }); };
+/** Antes do Windows 11 24H2, o terminal que fecha nem sempre leva junto um programa que ainda está escrevendo nele. */
+const ANTIGO = WIN && Number(os.release().split('.')[2]) < 26100;
 /**
- * Encerra um terminal quando o trama vai fechar. No Windows, o "kill" da biblioteca (node-pty) fica na fila até o programa
- * escrever a primeira letra, e o programa só nasce um instante depois de o terminal abrir. Fechando o trama nesse meio-tempo,
- * o agente continuava rodando sozinho. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
+ * Encerra os terminais abertos quando o trama vai fechar. Fora do Windows é só mandar fechar. No Windows são três passos:
  *
- * O que o programa escreve chega por um ajudante da biblioteca, que corre dentro do próprio trama e só termina depois que o
- * trama lê tudo. Fechando, ninguém lê mais: o ajudante esperava o trama, o trama esperava o ajudante, e o app ficava preso em
- * segundo plano, sem janela e sem deixar abrir outro. Por isso o trama solta primeiro a ponta dele, e só então manda fechar.
+ * 1. Soltar o fio. O que um programa escreve chega por um ajudante da biblioteca (node-pty), que corre dentro do próprio trama e
+ *    só termina depois que o trama lê tudo. Fechando, ninguém lê mais: um esperava o outro, e o app ficava preso em segundo
+ *    plano, sem janela e sem deixar abrir outro. O fio é solto antes da ordem porque, nas versões antigas, ela mesma espera a
+ *    última leitura.
+ * 2. Nas versões antigas, fechar os programas pelo número (ANTIGO).
+ * 3. Mandar fechar. O "kill" da biblioteca fica na fila até o programa escrever a primeira letra, e o programa só nasce um
+ *    instante depois de o terminal abrir. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
+ *
  * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o que faltava ler se perde.)
  */
-function encerrarTerminal(p) {
-  const a = WIN ? p._agent : null, pid = p._isReady ? 0 : a?.innerPid;
-  try { a?.outSocket?.destroy(); } catch { /* já soltou */ }
-  if (!a?.kill || p._isReady) fecharTerminal(p);
-  else { p._deferreds = []; fechados.add(p); try { a.kill(); } catch { /* já fechou */ } } // a ordem que esperava na fila seria a segunda
-  if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
+function encerrarTerminais(lista, fecharProgramas = ANTIGO ? fecharArvores : null) {
+  const agente = (p) => (WIN ? p._agent : null);
+  for (const p of lista) try { agente(p)?.outSocket?.destroy(); } catch { /* já soltou */ }
+  fecharProgramas?.(lista.map((p) => agente(p)?.innerPid).filter((x) => x > 0));
+  for (const p of lista) {
+    const a = p._isReady ? null : agente(p), pid = a?.innerPid;
+    if (!a?.kill) fecharTerminal(p);
+    else { p._deferreds = []; fechados.add(p); try { a.kill(); } catch { /* já fechou */ } } // a ordem que esperava na fila seria a segunda
+    if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
+  }
 }
 
-module.exports = { lancar, paraTerminal, fecharTerminal, encerrarTerminal, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };
+module.exports = { lancar, paraTerminal, fecharTerminal, encerrarTerminais, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

@@ -4,7 +4,7 @@
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const pty = require('@lydell/node-pty');
-const { criarFrota } = require('../../electron/frota.cjs'), { encerrarTerminal } = require('../../electron/caminhos.cjs'), { teclado } = require('../../electron/digitado.cjs');
+const { criarFrota } = require('../../electron/frota.cjs'), { encerrarTerminais } = require('../../electron/caminhos.cjs'), { teclado } = require('../../electron/digitado.cjs');
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); }; const WIN = process.platform === 'win32';
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-'));
@@ -50,7 +50,7 @@ const parado = (t) => t.atividade === 'parado';
 async function rodar(PARTES) {
   const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES); process.exitCode = 1; // se algo nunca responder, o Node sai calado no meio: isso não é passar
   await Promise.all(quais.map((q) => PARTES[q]().catch((e) => erros.push(`${q}: ${e.stack}`))));
-  for (const p of abertos) encerrarTerminal(p); // como o app faz ao sair (electron/terminal.cjs)
+  encerrarTerminais([...abertos]); // como o app faz ao sair (electron/terminal.cjs)
   await dorme(300);
   // no Windows, um terminal que ainda está fechando segura a pasta em que estava: a sobra não é defeito do motor
   try { fs.rmSync(T, { recursive: true, force: true, maxRetries: WIN ? 6 : 3, retryDelay: 100 }); } catch (e) { if (!WIN) throw e; }

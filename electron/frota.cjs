@@ -61,7 +61,7 @@ const real = (p) => { for (const f of [fs.realpathSync.native, fs.realpathSync])
  * - licenciar(p): a pergunta que só a pessoa responde, para rodar comandos sozinho (electron/conserto.cjs)
  * - acharPrograma(nome): o caminho de um programa comum (npm, pytest, cargo) ou null
  */
-function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar = () => {}, aoEsquecer = () => {}, avisar = () => {}, trocando = () => false, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now, prazo = 120_000, licenciar = confirmar, acharPrograma = (nome) => require('./caminhos.cjs').acharPrograma(nome), prazoPasso, folgaSala }) {
+function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar = () => {}, aoEsquecer = () => {}, avisar = () => {}, trocando = () => false, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now, prazo = 120_000, licenciar = confirmar, acharPrograma = (nome) => require('./caminhos.cjs').acharPrograma(nome), prazoPasso, folgaSala, fecharTerminais }) {
   const PASTA = path.join(DATA, 'frota'), ARQ = path.join(DATA, 'frota.json'), CONFIG = path.join(PASTA, 'config'), VAZIO = path.join(PASTA, 'sem-ganchos'), LIBERADOS = path.join(DATA, 'frota-liberados.json');
   const conversas = criarConversas(path.join(DATA, 'frota-conversas'));
   const tarefas = new Map(); // id -> fatos (o que vai para o disco)
@@ -1109,7 +1109,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const emAndamento = () => [...tarefas.values()].filter((t) => (!t.juntada && (ocupado(t) || ajudando(t) || conserto.emAndamento(t.id))) || travas.has(t.id)).length;
   /** As tarefas com este agente aberto agora, trabalhando ou esperando a pessoa: trocar o programa dele estragaria. */
   const usando = (agente) => [...vivos.keys()].map((id) => tarefas.get(id)).filter((t) => t?.agente === agente).map((t) => t.titulo);
-  function fechar() { fechando = true; conserto.fechar(); clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const x of conta.values()) clearTimeout(x); salvarJa(); for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
+  function fechar() { fechando = true; conserto.fechar(); clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const x of conta.values()) clearTimeout(x); salvarJa(); if (fecharTerminais) fecharTerminais(); else for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
   const pastaDe = (id) => { const t = pegar(id); if (t.juntada) return t.sobrou && fs.existsSync(t.copia) ? t.copia : t.root; temCopia(t); return naCopia(t); };
   /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
@@ -1128,7 +1128,7 @@ function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando, p
   const frota = criarFrota({
     DATA, env: envComPath, trocando,
     achar: (a) => acharPrograma(AGENTES[a]?.bin ?? a, a === 'claude' ? [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')] : []),
-    abrir: terminal.abrir, aoEsquecer: terminal.esquecer, largar: (pasta) => { soltar(pasta); terminal.fecharEm(pasta); },
+    abrir: terminal.abrir, fecharTerminais: terminal.fecharTodos, aoEsquecer: terminal.esquecer, largar: (pasta) => { soltar(pasta); terminal.fecharEm(pasta); },
     confirmar: ({ titulo, detalhe, botao, perigo, icone }) => pergunta({ janela: 'Frota do trama', titulo, detalhe, botao, perigo, icone }),
     licenciar: (p) => require('./pergunta-segura.cjs').perguntar(p, getMain()), acharPrograma,
     aoMudar: (l) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('frota:mudou', l); },
