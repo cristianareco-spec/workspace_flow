@@ -57,6 +57,8 @@ const { calada } = require(path.join(__dirname, '..', 'electron', 'retratos.cjs'
   // o que a pessoa copiou pode ser uma senha: ler é outra coisa, e pergunta como o microfone
   igual([await pede(CASA, LOCAL, 'clipboard-read'), perguntas.length], [false, 7], 'ler o que a pessoa copiou pergunta antes (0.45)'); ok(/localhost:5173 quer ler o que você copiou\./.test(perguntas[6]), 'e a pergunta diz o que o site quer', perguntas[6]);
   respostas.push(0); igual([await pede(NAV, SITE, 'clipboard-read'), await pede(NAV, SITE, 'clipboard-read'), perguntas.length], [true, true, 8], 'permitido, vale até fechar o trama');
+  // o site pede de novo antes de a pessoa responder: é a mesma pergunta, e os dois pedidos recebem a mesma resposta (0.45)
+  { const OUTRO = 'https://insistente.exemplo.com/'; respostas.push(0, 1); igual([...await Promise.all([pede(NAV, OUTRO, 'media'), pede(NAV, OUTRO, 'media'), pede(NAV, OUTRO, 'media')]), perguntas.length], [true, true, true, 9], 'o site pede três vezes seguidas: uma pergunta só'); respostas.length = 0; perguntas.length = 8; }
   igual([await pede(NAV, SITE, 'openExternal'), await pede(CASA, LOCAL, 'fileSystem'), await pede(CASA, LOCAL, 'display-capture'), await pede(CASA, LOCAL, 'usb'), await pede(NAV, SITE, 'midiSysex'), perguntas.length], [false, false, false, false, false, 8], 'abrir outro programa, mexer em arquivos, gravar a tela e USB são negados sem pergunta');
   igual([NAV.confere({}, 'media'), NAV.confere({}, 'fullscreen'), CASA.confere({}, 'notifications')], [false, true, false], 'a conferência sem pergunta só confirma o que passa sempre');
   ok(typeof calada === 'function' && calada({}) === false, 'uma janela comum não está na lista das caladas');
