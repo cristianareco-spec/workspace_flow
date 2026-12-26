@@ -1,0 +1,39 @@
+name: Saída no Windows
+
+# Medida temporária: fecha o trama muitas vezes com agentes acabando de abrir, com o código de antes e com o de agora.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/saida-windows.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  saida:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        codigo: [antes, agora]
+        n: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - if: ${{ matrix.codigo == 'antes' }}
+        run: git checkout 3385ac8 -- electron
+      - run: npx vite build
+      - run: npm install --no-save playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      - run: node tests/fechar-app-0.41.mjs 50 abrindo
