@@ -818,6 +818,7 @@ body:has(.sb:not(.wide)) .bv-lista { left: 80px; }
 .guia-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .guia-side { display: flex; flex-direction: column; gap: 20px; }
 .guia-card { padding: 22px 24px 24px; border-radius: 16px; }
+.guia-card > .tit { margin-bottom: 14px; }
 .guia-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: 13px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
 .guia-steps { gap: 18px; }
 .guia-steps li { gap: 14px; font-size: 15px; line-height: 1.6; }
