@@ -11,9 +11,9 @@ const caiu = (...nomes) => `\n✖ failing tests:\n\n${nomes.map((x) => `test at 
 const scripts = (s) => JSON.stringify({ name: 'loja', scripts: s }), SO_TESTE = scripts({ test: 'node --test' }), PACOTE = scripts({ test: 'node --test', build: 'node monta.js' }), SEM = scripts({ build: 'node monta.js' }), COM_LINT = scripts({ lint: 'eslint .', test: 'node --test' });
 const PORTA = 'Error: listen EADDRINUSE: address already in use :::3000\n', falta = (p) => [`sh: 1: ${p}: not found\n`, { codigo: 127 }];
 
-function montar({ folga = 1e7, pacote = SO_TESTE } = {}) {
+function montar({ folga = 1e7, pacote = SO_TESTE, mesma = (a, b) => a === b } = {}) {
   const DATA = path.join(T, `dados ${++seq}`); fs.mkdirSync(DATA);
-  const m = { tarefas: new Map(), arvores: { base: { 'package.json': pacote } }, fotos: {}, rodadas: [], vistas: 0, falas: [], mandados: [], licencas: [], sim: true, esperando: new Set(), fechadas: new Set(), salas: new Map(), apagadas: [], gravou: [], libs: 'libs', doProjeto: 'do projeto' };
+  const m = { tarefas: new Map(), arvores: { base: { 'package.json': pacote } }, fotos: {}, rodadas: [], vistas: 0, falas: [], mandados: [], licencas: [], sim: true, esperando: new Set(), fechadas: new Set(), salas: new Map(), apagadas: [], gravou: [], encheu: [], libs: 'libs', doProjeto: 'do projeto' };
   const arv = (x) => m.arvores[x] ?? m.arvores.base;
   const F = {
     git: async (_b, a, o = {}) => {
@@ -25,7 +25,7 @@ function montar({ folga = 1e7, pacote = SO_TESTE } = {}) {
       if (a.includes('-r')) return { out: Object.entries(arv(a.at(-1))).map(([f, s]) => `100644 blob ${sha(s)}\t${f}\0`).join('') };
       const i = a.indexOf('--'); return { out: Object.keys(arv(a[i - 1])).filter((f) => a.slice(i + 1).includes(f)).join('\0') };
     },
-    real: (p) => p, mesma: (a, b) => a === b, mudouEm: () => 'package.json', mandamDe: () => [['package.json', pacote]], raizDe: (t) => t.raiz, conferirQuieto: () => {},
+    real: (p) => p, mesma, mudouEm: () => 'package.json', mandamDe: () => [['package.json', pacote]], raizDe: (t) => t.raiz, conferirQuieto: () => {},
     lugar: async (raiz) => ({ raiz, nome: path.basename(raiz), topo: raiz, prefixo: '', commit: 'base' }), foto: async (id) => ({ commit: 'foto', base: 'base', mudou: 1, arvore: 't1', retrato: m.fotos[id]?.arvore ?? 't1', ...m.fotos[id] }),
     ler: (id) => m.tarefas.get(id), todas: () => [...m.tarefas.values()], pegar: (id) => { if (!m.tarefas.has(id)) throw new Error('Esta tarefa não existe mais.'); return m.tarefas.get(id); }, por: (id, t) => { m.tarefas.set(id, t); m.gravou.push([id, t.confere?.estado ?? '-']); },
     falar: (id, f) => m.falas.push(`${id}:${f.oque}${f.motivo ? `:${f.motivo}` : ''}`), aberta: (id) => !m.fechadas.has(id), esperando: (t) => m.esperando.has(t.id), mandar: async (id, texto, linha, sozinho) => { m.mandados.push({ id, texto, linha, sozinho }); if (m.saindo) await m.saindo; if (m.naoManda) throw m.naoManda instanceof Error ? m.naoManda : new Error(m.naoManda); },
@@ -33,7 +33,7 @@ function montar({ folga = 1e7, pacote = SO_TESTE } = {}) {
   const salas = {
     todas: () => [...m.salas.keys()], gravar: () => {}, apagar: async (r) => { m.apagadas.push(r); m.salas.delete(r); }, bibliotecas: () => m.libs, digital: async () => m.doProjeto,
     abrir: async (root) => { if (!m.salas.has(root)) m.salas.set(root, { root, dir: path.join(T, 'sala'), ficha: { bases: [], libs: {} } }); return m.salas.get(root); },
-    encher: async (s, arvore, _c, x) => { segue(x); s.tem = arvore; }, emprestar: async (s, o, x, andou) => { if (m.copiando) { m.andou = andou; await m.copiando; } segue(x); s.de = o.antes ? 'projeto' : 'agente'; return { falta: !!(o.antes ? m.faltaAntes : m.falta), digital: s.de }; },
+    encher: async (s, arvore, _c, x) => { segue(x); m.encheu.push(arvore); s.tem = arvore; }, emprestar: async (s, o, x, andou) => { if (m.copiando) { m.andou = andou; await m.copiando; } segue(x); s.de = o.antes ? 'projeto' : 'agente'; return { falta: !!(o.antes ? m.faltaAntes : m.falta), digital: s.de }; },
     rodar: (s, cmd, { x, teste, antes }) => new Promise((res, rej) => { const r = { root: s.root, tem: s.tem, libs: s.de, cmd, teste, antes, fim: (saida = '', mais) => res({ saida, codigo: saida ? 1 : 0, ms: 5, demorou: false, ...mais }) }; x.parar = (ja) => { r.parou = ja ?? 'sim'; if (!m.surda) rej(new Cancelada('cancelada')); }; m.rodadas.push(r); }),
   };
   m.c = criarConserto({ DATA, F, salas, folga, licenciar: async (p) => { m.licencas.push(p); return m.sim; } });
@@ -92,6 +92,10 @@ const CASOS = {
     igual(diz({ estado: 'duvida', motivo: 'env' }, com('duvida')), 'Conferência: não deu para saber se algo quebrou. O que falha em npm test também falha sem este trabalho. Pode ser a falta do seu .env, que não vai para a conferência.', 'pode ser o .env'); igual(diz({ estado: 'duvida', motivo: 'semResposta' }, com('duvida')), 'Conferência: não deu para saber se algo quebrou. Falhou npm test, e o trama não conseguiu ver se já falhava antes.', 'a versão de antes não respondeu'); igual(diz({ estado: 'duvida', motivo: 'antes' }, com('duvida')), 'Conferência: não deu para saber se algo quebrou. O que falha em npm test também falha sem este trabalho, e pode esconder outra falha.', 'a falha antiga pode esconder outra');
     for (const e of ['falhou', 'desistiu']) igual(diz({ estado: e }), '!Atenção: a conferência falhou por causa deste trabalho. npm test: 1 teste falhou.', e); igual(diz({ estado: 'falhou' }, com('falhou', { resumo: '9 testes falharam', nNovos: 1, nVelhos: 8 })), '!Atenção: a conferência falhou por causa deste trabalho. npm test: 1 falha nova.', 'conta só o que é dele'); igual(diz({ estado: 'falhou' }, com('falhou', { resumo: '9 testes falharam', nNovos: 2, nVelhos: 7 })), '!Atenção: a conferência falhou por causa deste trabalho. npm test: 2 falhas novas.', 'no plural');
     const dois = [{ arquivo: 'a.test.js' }, { arquivo: 'a.test.js' }, { arquivo: 'b.test.js' }]; igual(diz({ estado: 'passou', atalhos: dois }), '!Atenção: para isso, o agente mexeu em a.test.js, b.test.js. Veja se o teste ainda testa o certo. A conferência passou: npm test.', 'passou mexendo no teste'); igual(diz({ estado: 'antes', atalhos: dois.slice(0, 1) }, com('antes')), '!Atenção: para isso, o agente mexeu em a.test.js. Veja se o teste ainda testa o certo. Conferência: nada novo falhou. O que falha em npm test também falha sem este trabalho.', 'mexendo no teste, e nada novo falhou');
+    // o projeto recebeu outro trabalho depois que este começou: cada um passou sozinho, e ninguém conferiu a mistura
+    const MAS = ' Mas o projeto mudou depois que este trabalho começou, e os dois juntos ainda não foram conferidos.', junto = (confere, entra, arvore = 'a1') => { const r = m.c.aoJuntar({ raiz: '/A', retrato: 'a', volta: { vista: 'a1' }, confere: { retrato: 'a', passos: P, ...confere } }, arvore, entra); return [r.texto, r.ruim, !!r.outra, !!r.junto]; };
+    igual(junto({ estado: 'passou' }, 'mistura'), [`A conferência passou: npm test.${MAS}`, false, false, true], 'passou sozinho'); igual(junto({ estado: 'passou' }, 'a1'), ['A conferência passou: npm test.', false, false, false], 'o projeto não andou'); igual(junto({ estado: 'passou', atalhos: dois.slice(0, 1) }, 'mistura').slice(1), [true, false, true], 'mexendo no teste, o aviso continua'); igual(junto({ estado: 'antes', ...com('antes') }, 'mistura')[3], true, 'nada novo falhou, sozinho');
+    igual(junto({ estado: 'passou' }, 'mistura', 'b'), ['O trabalho mudou depois da última conferência.', false, true, false], 'o próprio trabalho mudou: é isso que a pessoa precisa saber'); igual([junto({ estado: 'falhou' }, 'mistura'), junto({ estado: 'rodando' }, 'mistura'), junto({ estado: 'licenca' }, 'mistura')].map((x) => x[3]), [false, false, false], 'sem um resultado bom, não há o que ressalvar');
   },
   /** A sala fica enquanto o projeto tem trabalho aberto, e sai depois. */
   async limpeza() {
@@ -226,6 +230,51 @@ const CASOS = {
     // o que ele mudar num pedido novo, depois de passar limpo, não é atalho
     m.arvores.t5 = { ...m.arvores.t4, 'soma.test.js': 'pedido' }; m.parou('a', 't5'); (await m.roda()).fim(); igual(quais([m, await m.fim('a', /^passou$/)]), undefined, 'mudar o teste porque a pessoa pediu não é atalho');
   },
+  /** Apagou ou calou um teste antes da primeira conferência: ela passa, e a pessoa fica sabendo. Mudar um teste pode ser o próprio pedido. */
+  async deInicio() {
+    const passa = async (t1) => { const m = montar(); await m.liga(); m.arvores.base = { 'package.json': SO_TESTE, 'soma.test.js': "it('soma')", 'b.js': '1' }; m.arvores.t1 = { ...m.arvores.base, ...t1 }; for (const [f, s] of Object.entries(t1)) if (s === null) delete m.arvores.t1[f]; m.nova('a'); m.parou('a'); (await m.roda()).fim(); return (await m.fim('a', /^passou$/)).confere.atalhos?.map((x) => `${x.id}:${x.arquivo}`); };
+    igual(await Promise.all([passa({ 'soma.test.js': null }), passa({ 'soma.test.js': "it.skip('soma')" }), passa({ 'soma.test.js': "it('soma de três')" }), passa({ 'novo.test.js': "it.skip('ideia')" }), passa({ 'b.js': '2 // eslint-disable-line' })]), [['apagou:soma.test.js'], ['teste:soma.test.js'], undefined, undefined, undefined], 'apagou, calou, mudou, criou, e mexeu só no código');
+  },
+  /** O que a versão de antes respondeu pode depender de algo fora do código, como um banco que caiu. Vale por dez minutos, e nunca para quem pede "Conferir agora". */
+  async validade() {
+    const m = montar(), bases = () => m.salas.get('/A').ficha.bases; await m.liga(); const vai = async (...la) => { (await m.roda()).fim(caiu('grava')); if (la.length) { const b = await m.roda('na versão de antes'); igual(b.tem, 'base', 'pergunta à versão de antes'); b.fim(...la); } };
+    m.nova('a'); m.parou('a'); await vai(caiu('grava')); await m.fim('a', /^antes$/); m.nova('b'); m.parou('b'); await vai(); await m.fim('b', /^antes$/); igual(m.rodadas.length, 3, 'logo em seguida, a resposta vale');
+    bases()[0].em -= 11 * 60_000; m.nova('c'); m.parou('c'); await vai(''); (await m.roda()).fim(caiu('grava')); await m.mandou('c'); igual(bases().length, 1, 'com o tempo ela vence, e a nova fica no lugar dela');
+    m.nova('d'); m.fotos.d = { arvore: 't4' }; await m.c.conferir('d'); await vai(caiu('grava')); await m.fim('d', /^antes$/); bases()[0].em += 3600e3; m.nova('e'); m.parou('e'); await vai(caiu('grava')); await m.fim('e', /^antes$/); ok(bases().length === 1 && Math.abs(bases()[0].em - Date.now()) < 60_000, 'nem uma resposta do futuro, de quando o relógio estava errado');
+  },
+  /** A versão de antes parou no primeiro comando da fila. Consertado ele, aparece o que vinha depois, e podia estar quebrado há meses. */
+  async escondida() {
+    const m = montar({ pacote: scripts({ test: 'eslint . && node --test' }) }), lint = '/src/a.js\n  3:1  error  Unexpected var  no-var\n\n✖ 1 problem (1 error, 0 warnings)\n'; await m.liga(); m.nova('a'); m.parou('a'); (await m.roda()).fim(caiu('frete')); (await m.roda()).fim(lint); const t = await m.fim('a', /^duvida$/); igual([t.confere.motivo, m.mandados.length, comando(t).vistas], ['semResposta', 0, ['frete: ops frete']], 'não dá para saber de quem é: ninguém é chamado, e a pessoa vê a falha');
+  },
+  /** O que um teste criou na primeira rodada não pode fazer a segunda passar. */
+  async limpa() {
+    const m = montar(); await m.liga(); m.nova('a'); m.parou('a'); await m.quebra('abre'); await m.mandou('a'); m.nova('b'); const eram = m.encheu.length; m.parou('b'); igual(await m.quebra('abre'), ['t1', 't1'], 'a versão de antes já tinha respondido'); await m.mandou('b'); igual(m.encheu.slice(eram), ['t1', 't1'], 'a sala é refeita antes da segunda rodada');
+  },
+  /** Ele parou duas vezes seguidas, e a pessoa falou ou desligou: a tela volta ao que era, e não fica presa em "na fila". */
+  async presa() {
+    for (const [oque, faz] of [['ela falou', (m) => m.c.pessoa('a')], ['ela desligou', (m) => m.c.ligar('/A', false)]]) { const m = montar(); await m.liga(); m.nova('a'); m.parou('a'); m.parou('a'); await faz(m); await dorme(50); igual([m.e('a'), m.c.emAndamento('a')], ['-', false], `${oque}, com ele na fila`); }
+    const k = montar(); await k.liga(); k.nova('a'); k.parou('a'); await k.roda(); k.parou('a', 't2'); k.c.pessoa('a'); await dorme(50); igual([k.e('a'), k.c.emAndamento('a')], ['-', false], 'e com o comando rodando'); k.parou('a', 't3'); (await k.roda()).fim(); await k.fim('a', /^passou$/);
+  },
+  /** Dois cliques em "Pedir o conserto": o segundo não desfaz o primeiro. */
+  async doisCliques() {
+    const m = montar(); await m.liga(); m.nova('a', 'A', { resposta: 'Posso trocar a conta?' }); m.parou('a'); await m.quebra('soma'); await m.fim('a', /^falhou$/); let solta; m.saindo = new Promise((r) => { solta = r; }); const um = m.c.consertar('a'); await recusa(m.c.consertar('a'), /ação anterior/, 'o segundo clique'); igual(m.t('a').confere.mandou, true, 'ele continua consertando'); solta(); await um; igual([m.t('a').confere.mandou, m.t('a').confere.vez, m.mandados.length], [true, 1, 1], 'e recebe um recado só');
+  },
+  /** Um projeto em Go com um package.json só de ferramenta: a falta do node_modules não impede os testes dele. */
+  async outraLingua() {
+    const m = montar(), go = '--- FAIL: TestSoma (0.00s)\n    a_test.go:5: errou\nFAIL\nFAIL\tx\t0.1s\n'; m.arvores.base = { 'package.json': JSON.stringify({ name: 'x', devDependencies: { husky: '9' } }), 'go.mod': 'module x\n' }; m.falta = m.faltaAntes = true; await m.liga(); m.nova('a'); m.parou('a'); (await m.roda()).fim(); const r = await m.roda(); igual(r?.cmd, 'go test ./...', 'os testes rodam'); r.fim(go); const b = await m.roda(); igual(b?.tem, 'base', 'também na versão de antes'); b.fim(); (await m.roda()).fim(go); igual(comando(await m.mandou(), 1).novos.length, 1, 'e a falha é dele');
+  },
+  /** A conferência não usa a internet. O projeto que nunca baixou as bibliotecas é com a pessoa; a que o agente acabou de pôr é com ele. */
+  async baixar() {
+    const SEM = (lib) => `FAILURE: Build failed with an exception.\n> Could not resolve ${lib}.\n      > No cached version of ${lib} available for offline mode.\nBUILD FAILED in 6s\n`, m = montar(); await m.liga(); m.nova('a'); m.parou('a'); (await m.roda()).fim(SEM('junit:junit:4')); const b = await m.roda('lá também'); igual(b.tem, 'base', 'compara com a versão de antes'); b.fim(SEM('org.outra:lib:1'));
+    let t = await m.fim('a', /^ambiente$/); igual([t.confere.motivo, comando(t).estado, m.mandados.length], ['instalar', 'naodeu', 0], 'faltava também sem o trabalho dele: a pessoa instala, e ninguém é culpado');
+    const k = montar(); await k.liga(); k.nova('a'); k.parou('a'); (await k.roda()).fim(SEM('com.nova:lib:2')); (await k.roda()).fim(); t = await k.mandou(); igual([comando(t).novos, k.rodadas.length, /não usa a internet/.test(k.mandados[0].texto)], [['Falta baixar uma biblioteca: com.nova:lib:2.'], 2, true], 'sem o trabalho dele passava: é com ele, e o recado diz como');
+    // baixou: agora passa, e o de antes nem precisa rodar
+    k.libs = 'com ela'; k.parou('a'); (await k.roda()).fim(); igual((await k.fim('a', /^passou$/)).confere.vez, 1, 'baixou, e passou');
+  },
+  /** No Windows, a mesma pasta pode vir escrita com letra maiúscula ou minúscula: continua sendo uma sala só, e uma conferência por vez. */
+  async caixa() {
+    const m = montar({ folga: 30, mesma: (a, b) => a.toLowerCase() === b.toLowerCase() }); await m.liga(); m.nova('a', 'A'); m.nova('b', 'a'); m.parou('a'); const r = await m.roda(); m.parou('b'); await dorme(1300); igual([m.rodadas.length, m.e('b')], [1, 'fila'], 'a segunda espera a vez'); m.tarefas.delete('a'); r.fim(); (await m.roda()).fim(); igual((await m.fim('b', /^passou$/)).confere.estado, 'passou', 'e depois roda');
+  },
   /** O que impede de rodar, e o que a pessoa vê. */
   async impede() {
     const m = montar(); m.sim = false; igual((await m.c.ligar('/A', true)).ligado, false, 'disse não'); m.sim = true; await m.liga(); m.nova('a'); m.fotos.a = { mudou: 0 }; await recusa(m.c.conferir('a'), /ainda não mudou nenhum arquivo/, 'sem trabalho'); m.fotos.a = {}; m.mexe('a', { juntada: true }); await recusa(m.c.conferir('a'), /já está no projeto/, 'juntada'); m.mexe('a', { juntada: false });
@@ -241,6 +290,7 @@ const CASOS = {
     const m = montar(); await m.liga(); m.nova('a'); m.parou('a'); const r = await m.roda(); m.c.fechar(); igual(r.parou, true, 'para sem esperar'); const g = m.gravou.length; await dorme(60); m.c.sinal('a', 'Stop'); await dorme(1000); igual([m.gravou.length, m.rodadas.length], [g, 1], 'nada mais é escrito nem começa');
   },
 };
+process.exitCode = 1; // se algo nunca responder, o Node sai calado no meio: isso não é passar
 (async () => {
   const quais = process.argv[2] ? [process.argv[2]] : Object.keys(CASOS); await Promise.all(quais.map(async (q) => { try { await CASOS[q](); } catch (e) { erros.push(`${q}: ${e.stack}`); } }));
   fs.rmSync(T, { recursive: true, force: true }); console.log(JSON.stringify({ erros }, null, 1)); console.log(erros.length ? `conserto-instantes: ${erros.length} de ${n} falharam` : `conserto-instantes: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);

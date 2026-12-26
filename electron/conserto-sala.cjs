@@ -8,13 +8,14 @@
  * Ela separa os trabalhos, mas não é um cofre: os comandos rodam com a conta da pessoa neste computador. Por isso eles
  * só rodam com a licença dela (electron/conserto.cjs).
  */
-const fs = require('node:fs');
+// dentro do Electron, o fs comum trata um arquivo .asar como pasta: não copia nem apaga
+const fs = (() => { try { return require('original-fs'); } catch { return require('node:fs'); } })();
 const fsp = fs.promises;
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
-const { spawn, execFile } = require('node:child_process');
+const { spawn, spawnSync, execFile } = require('node:child_process');
 const { lancar, chavePath } = require('./caminhos.cjs');
 const A = require('./frota-arquivo.cjs');
 
@@ -25,10 +26,12 @@ const FICA = '.cache', SOBRA = /^(?:\.cache|\.vite|\.vite-temp|\.tmp|\.DS_Store)
 const DO_COMPUTADOR = new Set('npm npx pnpm pnpx yarn bun bunx node deno corepack cargo go mvn gradle dotnet python python3 py pip pip3 uv poetry pipenv composer php ruby bundle gem flutter dart swift make sh bash'.split(' '));
 /** Quem acha que fala com um robô muda o que escreve. */
 const DE_ROBO = /^(?:AI_AGENT|AGENT|CLAUDECODE|CLAUDE_CODE(?:_.+)?|CURSOR_(?:AGENT|TRACE_ID)|GEMINI_CLI|CODEX_.+|OPENCODE(?:_.+)?|AUGMENT_AGENT|GOOSE_TERMINAL|PI_CODING_AGENT|ANTIGRAVITY_AGENT|REPL_ID)$/i;
-/** Nada se instala sozinho durante uma conferência, e nada fica de plantão depois dela. */
+/** Nada se baixa nem se instala sozinho durante uma conferência, e nada fica de plantão depois dela. O resultado dos testes também não vai para a nuvem de ninguém. */
 const SEM_SURPRESA = {
-  npm_config_yes: 'false', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false', BUN_CONFIG_REGISTRY: 'http://127.0.0.1:9', UV_NO_SYNC: '1',
-  TURBO_DAEMON: 'false', NX_DAEMON: 'false', MSBUILDDISABLENODEREUSE: '1', UseSharedCompilation: 'false',
+  npm_config_yes: 'false', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false', BUN_CONFIG_REGISTRY: 'http://127.0.0.1:9', UV_NO_SYNC: '1', UV_OFFLINE: '1', CARGO_NET_OFFLINE: 'true', GOPROXY: 'off', GOTOOLCHAIN: 'local', npm_config_manage_package_manager_versions: 'false', COREPACK_ENABLE_NETWORK: '0', MAVEN_ARGS: '-o',
+  // uma ferramenta que instala por conta própria (o "next build", quando falta o TypeScript) chama o gerente por dentro
+  npm_config_offline: 'true', pnpm_config_offline: 'true', YARN_REGISTRY: 'http://127.0.0.1:9', YARN_ENABLE_NETWORK: 'false',
+  TURBO_DAEMON: 'false', NX_DAEMON: 'false', NX_NO_CLOUD: 'true', MSBUILDDISABLENODEREUSE: '1', UseSharedCompilation: 'false',
   npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false', GIT_TERMINAL_PROMPT: '0', BROWSER: 'none', NO_COLOR: '1', TERM: 'dumb', PYTHONDONTWRITEBYTECODE: '1',
 };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms)), curto = (t) => crypto.createHash('sha1').update(t).digest('hex').slice(0, 12);
@@ -37,10 +40,12 @@ const visto = (p) => fs.lstatSync(p, { throwIfNoEntry: false }), pastaMesmo = (p
 const dentro = (p, base) => { const r = path.relative(base, p); return !r.startsWith('..') && !path.isAbsolute(r) ? r : null; };
 /** A pessoa seguiu em frente: quem está no meio para aqui, sem virar erro na tela. */
 class Cancelada extends Error {}
+/** Windows: fecha os programas que têm a pasta da sala na linha de comando. */
+const FECHA = 'Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match $env:TRAMA_PASTA } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }';
 const segue = (x) => { if (x?.cancelado) throw new Cancelada('cancelada'); };
 
 function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env = () => process.env, achar }) {
-  const casaDe = (root) => path.join(PASTA, crypto.createHash('sha256').update(win ? root.toLowerCase() : root).digest('hex').slice(0, 8));
+  const igual = (root) => (win ? root.toLowerCase() : root), casaDe = (root) => path.join(PASTA, crypto.createHash('sha256').update(igual(root)).digest('hex').slice(0, 8)); // no Windows, C:\Loja e c:\loja são a mesma pasta
   const fichaDe = (dir) => `${dir}.json`, gitDe = (dir) => `${dir}.git`, outrasDe = (dir) => `${dir}.outras`;
   const lerFicha = (dir) => { try { const f = JSON.parse(fs.readFileSync(fichaDe(dir), 'utf8')); return f?.v === FICHA && typeof f.root === 'string' && typeof f.config === 'string' ? { libs: {}, outras: {}, bases: [], ...f } : null; } catch { return null; } };
   const gravar = (s) => A.gravar(fichaDe(s.dir), s.ficha);
@@ -77,7 +82,7 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
   async function criar(root) {
     const dir = casaDe(root), g = gitDe(dir); await apagar(root); fs.mkdirSync(dir, { recursive: true });
     const sha256 = (await git(root, ['rev-parse', '--show-object-format'], { aceita: [0, 128, 129] })).out.trim() === 'sha256';
-    await git(dir, [`--git-dir=${g}`, `--work-tree=${dir}`, 'init', '-q', '--template=', ...(sha256 ? ['--object-format=sha256'] : [])]);
+    await git(dir, ['-c', 'init.defaultRefFormat=files', `--git-dir=${g}`, `--work-tree=${dir}`, 'init', '-q', '--template=', `--object-format=${sha256 ? 'sha256' : 'sha1'}`]);
     const config = fs.readFileSync(path.join(g, 'config'), 'utf8').split('\n').filter((l) => !/^\s*worktree\s*=/i.test(l)).join('\n');
     const s = { dir, root, git: g, ficha: { v: FICHA, root, config, libs: {}, outras: {}, bases: [] } }; gravar(s); return s;
   }
@@ -87,23 +92,34 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
     const entre = (x) => `"${x.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n').replace(/\t/g, '\\t')}"`;
     return l.map((x) => { const i = x.indexOf('\n'), k = i < 0 ? x : x.slice(0, i), a = k.indexOf('.'), b = k.lastIndexOf('.'); return `[${k.slice(0, a)}${b > a ? ` ${entre(k.slice(a + 1, b))}` : ''}]\n\t${k.slice(b + 1)}${i < 0 ? '' : ` = ${entre(x.slice(i + 1))}`}\n`; }).join('');
   }
+  /** Num clone com sparse-checkout, a sala escreve só a mesma parte do projeto: o resto pode nem estar neste computador. */
+  async function parteDe(onde) {
+    const v = async (k) => (await git(onde, ['config', '--includes', '--type=bool', '--get', k], { aceita: [0, 1] })).out.trim(); if (await v('core.sparseCheckout') !== 'true') return null;
+    const f = path.resolve(onde, (await git(onde, ['rev-parse', '--git-path', 'info/sparse-checkout'])).out.trim()); let texto; try { texto = fs.readFileSync(f); } catch { return null; }
+    return { texto, config: `[core]\n\tsparseCheckout = true\n\tsparseCheckoutCone = ${await v('core.sparseCheckoutCone') || 'true'}\n` };
+  }
   async function ligar(s) {
+    const parte = await parteDe(s.copia ?? s.root);
     const [objetos, atributos, raso] = (await git(s.root, ['rev-parse', '--git-path', 'objects', '--git-path', 'info/attributes', '--git-path', 'shallow'])).out.split(/\r?\n/).map((x) => path.resolve(s.root, x)), le = (f) => { try { return fs.readFileSync(f); } catch { return null; } };
     // o Git LFS procura os arquivos grandes no projeto, e não na internet
-    s.liga = { config: `${s.ficha.config + await jeitoDe(s.root)}[lfs]\n\turl = "${pathToFileURL(s.root).href}"\n${s.recibos ? '\tfetchexclude = *\n' : ''}`, 'objects/info/alternates': `${objetos.replace(/\\/g, '/')}\n`, 'info/attributes': le(atributos), shallow: le(raso) };
+    s.liga = { config: `${s.ficha.config + await jeitoDe(s.root)}[lfs]\n\turl = "${pathToFileURL(s.root).href}"\n${s.recibos ? '\tfetchexclude = *\n' : ''}${parte?.config ?? ''}`, 'info/sparse-checkout': parte?.texto ?? null, 'objects/info/alternates': `${objetos.replace(/\\/g, '/')}\n`, 'info/attributes': le(atributos), shallow: le(raso) };
     escrever(s.git, s.liga); fs.rmSync(path.join(s.git, 'index.lock'), { force: true }); // o app pode ter fechado no meio
   }
   function escrever(g, arqs) { for (const [f, t] of Object.entries(arqs)) if (t === null) fs.rmSync(path.join(g, f), { force: true }); else { fs.mkdirSync(path.dirname(path.join(g, f)), { recursive: true }); fs.writeFileSync(path.join(g, f), t); } }
   /** O Git que os testes enxergam: a versão que está na sala, com os ramos e as etiquetas do projeto. */
-  async function gitDosTestes(s, commit) {
+  async function gitDosTestes(s, commit, trabalho) {
+    if (trabalho) commit = (await doTrama(s, ['-c', 'user.name=trama', '-c', 'user.email=trama@localhost', 'commit-tree', trabalho, '-p', commit, '-m', 'o trabalho'])).out.trim();
     const g = path.join(s.dir, '.git'), ramos = (await git(s.root, ['for-each-ref', '--format=%(objectname) %(refname)'])).out;
     await tirar(g); for (const p of ['objects', 'refs/heads', 'refs/tags']) fs.mkdirSync(path.join(g, p), { recursive: true });
-    escrever(g, { ...s.liga, HEAD: `${commit}\n`, 'packed-refs': ramos }); fs.copyFileSync(path.join(s.git, 'index'), path.join(g, 'index'));
+    escrever(g, { ...s.liga, 'objects/info/alternates': `${s.liga['objects/info/alternates']}${path.join(s.git, 'objects').replace(/\\/g, '/')}\n`, HEAD: `${commit}\n`, 'packed-refs': ramos }); fs.copyFileSync(path.join(s.git, 'index'), path.join(g, 'index'));
   }
 
   /** A sala deste projeto, para o trabalho que está em `copia`. */
   async function abrir(root, copia) {
-    const dir = casaDe(root), ficha = lerFicha(dir), s = ficha && ficha.root === root && pastaMesmo(dir) && pastaMesmo(gitDe(dir)) ? { dir, root, git: gitDe(dir), ficha } : await criar(root);
+    const dir = casaDe(root); if (!varridas.has(dir)) { varridas.add(dir); await varrer(seloDe(dir), dir); } // sobrou de quando o app fechou à força
+    const ficha = lerFicha(dir); let s = ficha && igual(ficha.root) === igual(root) && pastaMesmo(dir) && pastaMesmo(gitDe(dir)) ? { dir, root, git: gitDe(dir), ficha } : null;
+    // o relógio voltou: a hora dos arquivos já não diz o que é de antes e o que é de depois. A sala nasce de novo
+    if (s && fs.statSync(fichaDe(dir)).mtimeMs > await agoraNoDisco(s)) s = null; s ??= await criar(root);
     s.copia = copia; await ligar(s); return s;
   }
   /** As casas de onde um atalho pode vir: o projeto e a cópia do agente. Aqui, ele leva ao mesmo lugar da sala. */
@@ -111,7 +127,7 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
   const emCasa = (p, cs) => { const q = real(p); for (const c of cs) { const r = dentro(p, c) ?? dentro(q, c); if (r !== null) return r; } return null; }; // a mesma pasta pode ter dois nomes: o curto do Windows ("ANAMAR~1"), ou o de uma pasta de cima que é um atalho
   const alvoDe = async (p) => path.resolve(path.dirname(p), (await fsp.readlink(p)).replace(/^\\\\\?\\/, ''));
   /** Põe uma versão na sala, igual ao Git: o que a conferência anterior criou, mudou ou apagou não fica. */
-  async function encher(s, arvore, commit, x) {
+  async function encher(s, arvore, commit, x, trabalho) {
     const por = async () => {
       if (!pastaMesmo(s.dir)) throw new Error('a sala foi trocada'); // por um atalho, tudo iria parar na pasta da pessoa
       await doTrama(s, ['read-tree', '--reset', '-u', arvore]); segue(x);
@@ -121,12 +137,13 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
         await tirar(path.join(s.dir, nome)); segue(x);
       }
       // um atalho que o agente guardou no trabalho dele não pode levar os testes para a pasta da pessoa
-      for (const l of (await doTrama(s, ['ls-files', '-s', '-z'])).out.split('\0')) if (l.startsWith('120000 ')) {
+      for (const l of (await doTrama(s, ['ls-files', '-s', '-z'])).out.split('\0')) if (l.startsWith('160000 ')) { const p = path.join(s.dir, l.slice(l.indexOf('\t') + 1)); await tirar(p); fs.mkdirSync(p, { recursive: true }); } // o Git não olha dentro de um submódulo
+      else if (l.startsWith('120000 ')) {
         const p = path.join(s.dir, l.slice(l.indexOf('\t') + 1)); if (!visto(p)?.isSymbolicLink()) continue;
         if (/^(?:node_modules|vendor)$/.test(path.basename(p))) { await tirar(p); continue; } // as bibliotecas vêm copiadas
         const alvo = await fsp.readlink(p), r = path.isAbsolute(alvo) ? emCasa(alvo, casas(s)) : null; if (r !== null) { await tirar(p); await fsp.symlink(path.relative(path.dirname(p), path.join(s.dir, r)) || '.', p); }
       }
-      await gitDosTestes(s, commit);
+      await gitDosTestes(s, commit, trabalho);
     };
     if (s.ficha.recibos) { fs.rmSync(path.join(s.git, 'index'), { force: true }); delete s.ficha.recibos; } // da outra vez faltava um arquivo grande: escreve tudo de novo, para o caso de ele ter chegado
     try { await por(); } catch (e) {
@@ -184,8 +201,18 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
   }
 
   const venvDe = (...bases) => bases.flatMap((b) => ['.venv', 'venv', 'env'].map((v) => path.join(b, v))).find((v) => ehArquivo(path.join(v, 'pyvenv.cfg')));
+  const pacotesDoVenv = (v) => { let l = []; if (v) try { l = win ? [path.join(v, 'Lib', 'site-packages')] : fs.readdirSync(path.join(v, 'lib')).map((x) => path.join(v, 'lib', x, 'site-packages')); } catch { /* ainda vazio */ } return l.filter(ehPasta); };
   /** O que está instalado num ambiente do Python. */
-  const marcaDoVenv = (v) => { let l = []; if (v) try { l = win ? [path.join(v, 'Lib', 'site-packages')] : fs.readdirSync(path.join(v, 'lib')).map((x) => path.join(v, 'lib', x, 'site-packages')); } catch { /* ainda vazio */ } return l.filter(ehPasta).map(marcaDe); };
+  const marcaDoVenv = (v) => pacotesDoVenv(v).map(marcaDe);
+  /** Os pacotes que o projeto instalou "em edição" apontam para a pasta dele, ou da cópia. Na sala, valem os daqui. */
+  function emEdicao(s, v) {
+    const l = [], cs = casas(s), ler = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }, por = (p) => { const r = path.isAbsolute(p) ? emCasa(p, cs) : null; if (r !== null) l.push(path.join(s.dir, r)); };
+    for (const d of pacotesDoVenv(v)) for (const f of fs.readdirSync(d)) {
+      if (f.endsWith('.pth')) for (const x of ler(path.join(d, f)).split(/\r?\n/)) por(x.trim());
+      else if (/^__editable___.+_finder\.py$/.test(f)) for (const m of ler(path.join(d, f)).matchAll(/'[^'\n]*': '([^'\n]+)'/g)) por(path.dirname(m[1].replace(/\\\\/g, '\\')));
+    }
+    return [...new Set(l)];
+  }
   /** A digital das bibliotecas do projeto para uma versão que ainda não está na sala. Não copia nada. */
   async function digital(s, arvore, prefixo = '') {
     const l = fontesDe(await pastasDe(s, arvore), s, true).slice(0, MAX_PASTAS).map((f) => `${path.posix.join(f.d, f.lib)}=${marcaDe(f.de)}`).sort();
@@ -319,27 +346,37 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
   }
 
   /* ---------- rodar ---------- */
-  /** Quem se soltou do comando (um programa que fica de plantão) leva o selo dele no ambiente: dá para achar e fechar. */
-  function varrer(selo) {
+  /** O selo dos comandos de uma sala. Dois tramas abertos guardam os dados em pastas diferentes: um não fecha os programas do outro. */
+  const seloDe = (dir) => curto(path.resolve(dir)), varridas = new Set();
+  /**
+   * Fecha quem se soltou de um comando, como o servidor que um teste deixou no ar: o próximo teste falaria com ele, e não com
+   * o código de agora. Ele leva o selo no ambiente. O Windows não deixa ler o ambiente de outro programa: ali sai quem tem a
+   * pasta da sala na linha de comando. `ja`: o trama está fechando, e não dá para esperar.
+   */
+  function varrer(selo, dir, ja = false) {
     const fim = (pid) => { try { process.kill(pid, 'SIGKILL'); } catch { /* já fechou */ } }, marca = `TRAMA_SALA=${selo}`;
-    if (process.platform === 'linux') { let l = []; try { l = fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x)); } catch { /* sem a lista */ } for (const p of l) try { if (+p !== process.pid && fs.readFileSync(`/proc/${p}/environ`, 'latin1').split('\0').includes(marca)) fim(+p); } catch { /* de outra pessoa, ou já fechou */ } }
-    if (process.platform === 'darwin') execFile('ps', ['-axEww', '-o', 'pid=,command='], { maxBuffer: 64 << 20 }, (_e, out) => { for (const l of String(out).split('\n')) if (l.includes(marca)) { const p = parseInt(l, 10); if (p > 1 && p !== process.pid) fim(p); } });
+    if (process.platform === 'linux') { let l = []; try { l = fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x)); } catch { /* sem a lista */ } for (const p of l) try { if (+p !== process.pid && fs.readFileSync(`/proc/${p}/environ`, 'latin1').split('\0').some((v) => v.startsWith(marca))) fim(+p); } catch { /* de outra pessoa, ou já fechou */ } return; }
+    const [file, args, o, ler] = win
+      ? [path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', FECHA], { windowsHide: true, timeout: 20_000, env: { ...process.env, TRAMA_PASTA: [...new Set([dir, real(dir)])].map((d) => d.split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\#]/g, '\\$&')).join('[\\\\/]+')).join('|') } }, () => {}]
+      : ['ps', ['-axEww', '-o', 'pid=,command='], { maxBuffer: 64 << 20, timeout: 20_000 }, (out) => { for (const l of String(out).split('\n')) if (l.includes(marca)) { const p = parseInt(l, 10); if (p > 1 && p !== process.pid) fim(p); } }];
+    if (ja) { if (!win) ler(spawnSync(file, args, { ...o, timeout: 2000 }).stdout ?? ''); return; } // no Windows ele demora a abrir: o que sobrar fecha quando a sala for usada de novo
+    return new Promise((ok) => execFile(file, args, o, (_e, out) => { ler(out); ok(); }));
   }
   /** Fecha o comando e o que ele abriu. */
   const matar = (p, selo, ja = false) => {
-    if (win) { if (p.exitCode === null) execFile('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }, () => {}); return; }
+    if (win) { const args = ['/pid', String(p.pid), '/T', '/F']; if (p.exitCode !== null) return; if (ja) spawnSync('taskkill', args, { windowsHide: true, timeout: 3000 }); else execFile('taskkill', args, { windowsHide: true }, () => {}); return; }
     const sinal = (n) => { try { process.kill(-p.pid, n); } catch { /* já fechou */ } };
-    if (ja) { sinal('SIGKILL'); varrer(selo); return; } // o trama está fechando: não há tempo para pedir com calma
+    if (ja) { sinal('SIGKILL'); varrer(selo, '', true); return; } // o trama está fechando: não há tempo para pedir com calma
     sinal('SIGTERM'); setTimeout(() => sinal('SIGKILL'), 1500).unref?.();
   };
   function ambiente(s, prefixo, { teste, antes, selo }) {
     const dir = path.join(s.dir, prefixo), venv = venvDe(...(antes || !s.copia ? [] : [path.join(s.copia, prefixo), s.copia]), path.join(s.root, prefixo), s.root), e = { ...env() }, k = chavePath(e);
-    for (const x of Object.keys(e)) if (/^(?:ELECTRON_.+|TRAMA_.+|GIT_(?:DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR)|FORCE_COLOR|CI|NODE_TEST_CONTEXT)$/i.test(x) || DE_ROBO.test(x)) delete e[x];
+    for (const x of Object.keys(e)) if (/^(?:ELECTRON_.+|TRAMA_.+|GIT_(?:DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR)|FORCE_COLOR|CI|NODE_TEST_CONTEXT|TURBO_(?:TOKEN|TEAM|TEAMID|API)|NX_CLOUD_\w+)$/i.test(x) || DE_ROBO.test(x)) delete e[x];
     const daqui = [...new Set([dir, s.dir])].flatMap((d) => [path.join(d, 'node_modules', '.bin'), path.join(d, 'vendor', 'bin')]), doVenv = venv ? [path.join(venv, win ? 'Scripts' : 'bin')] : [];
     e[k] = [...doVenv, ...daqui, e[k]].filter(Boolean).join(path.delimiter);
     if (venv) Object.assign(e, { VIRTUAL_ENV: venv, UV_PROJECT_ENVIRONMENT: venv });
     // um pacote instalado "em edição" aponta para a pasta do projeto: a da sala vem antes
-    if (ehArquivo(path.join(dir, 'pyproject.toml')) || ehArquivo(path.join(dir, 'setup.py')) || ehArquivo(path.join(dir, 'setup.cfg'))) e.PYTHONPATH = [dir, path.join(dir, 'src'), e.PYTHONPATH].filter(Boolean).join(path.delimiter);
+    const daCasa = emEdicao(s, venv); if (daCasa.length || ehArquivo(path.join(dir, 'pyproject.toml')) || ehArquivo(path.join(dir, 'setup.py')) || ehArquivo(path.join(dir, 'setup.cfg'))) e.PYTHONPATH = [dir, path.join(dir, 'src'), ...daCasa, e.PYTHONPATH].filter(Boolean).join(path.delimiter);
     return { doVenv, daqui, env: { ...e, ...SEM_SURPRESA, GRADLE_OPTS: [e.GRADLE_OPTS, '-Dorg.gradle.daemon=false'].filter(Boolean).join(' '), TRAMA_SALA: selo, ...(teste ? { CI: 'true' } : {}) } };
   }
   function programa(nome, dir, a) {
@@ -352,7 +389,7 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
    * pessoa, sem teclado e com prazo. No fim, o que ele deixou aberto fecha junto. `cortada`: a saída não coube inteira.
    */
   function rodar(s, cmd, { prefixo = '', prazo, x, teste = false, antes = false }) {
-    const selo = crypto.randomUUID(), dir = path.join(s.dir, prefixo), a = ambiente(s, prefixo, { teste, antes, selo }), [nome, ...args] = cmd.split(' '), em = Date.now();
+    const selo = `${seloDe(s.dir)}-${crypto.randomUUID()}`, dir = path.join(s.dir, prefixo), a = ambiente(s, prefixo, { teste, antes, selo }), [nome, ...args] = cmd.split(' '), em = Date.now();
     for (const l of Object.values(s.ficha.libs)) l.suja = true; gravar(s);
     return new Promise((res, rej) => {
       const nada = (codigo, saida) => res({ codigo, saida, ms: Date.now() - em });
@@ -364,9 +401,10 @@ function criarSalas({ PASTA, git, real, win = process.platform === 'win32', env 
       p.stdout.on('data', guarda); p.stderr.on('data', guarda);
       const relogio = setTimeout(() => { demorou = true; matar(p, selo); }, prazo);
       x.parar = (ja) => matar(p, selo, ja);
-      const acabar = (codigo, sinal) => {
+      const acabar = async (codigo, sinal) => {
         if (fim) return; fim = true; clearTimeout(relogio); clearTimeout(depois); x.parar = null;
-        if (!win) { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* não sobrou ninguém */ } varrer(selo); }
+        if (!win) try { process.kill(-p.pid, 'SIGKILL'); } catch { /* não sobrou ninguém */ }
+        await varrer(selo, s.dir); // antes de seguir: o próximo comando usa a mesma pasta
         for (const c of [p.stdout, p.stderr]) c.destroy();
         if (x.cancelado) rej(new Cancelada('cancelada')); else res({ codigo: codigo ?? 128 + (os.constants.signals[sinal] ?? 1), saida: Buffer.concat(partes).toString('utf8'), ms: Date.now() - em, ...(demorou ? { demorou } : {}), ...(cortada ? { cortada } : {}) });
       };

@@ -48,7 +48,7 @@ const falha = async (p, re, m) => { try { await p; erros.push('devia recusar: ' 
 const parado = (t) => t.atividade === 'parado';
 /** Roda as partes ao mesmo tempo (ou só a pedida na linha de comando) e diz o que falhou. */
 async function rodar(PARTES) {
-  const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES);
+  const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES); process.exitCode = 1; // se algo nunca responder, o Node sai calado no meio: isso não é passar
   await Promise.all(quais.map((q) => PARTES[q]().catch((e) => erros.push(`${q}: ${e.stack}`))));
   for (const p of abertos) encerrarTerminal(p); // como o app faz ao sair (electron/terminal.cjs)
   await dorme(300);

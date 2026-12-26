@@ -40,7 +40,7 @@ export const dizConsertando = (c: Pick<ConfereFrota, 'vez' | 'de'>) => (c.vez > 
 /* ---------- os comandos ---------- */
 const NOMES: Record<TipoConferencia, string> = { tipos: 'Tipos', lint: 'Escrita', teste: 'Testes', build: 'Montagem', geral: 'Geral' };
 export const nomeConferencia = (tipo: string) => NOMES[tipo as TipoConferencia] ?? NOMES.geral;
-const PORQUE = { aberto: 'Fica aberto e não termina sozinho.', fora: 'Parece publicar, instalar ou mexer num banco de dados.' };
+const PORQUE = { aberto: 'Fica aberto e não termina sozinho.', fora: 'Parece publicar, instalar ou mexer num banco de dados.', escuro: 'Parte do que ele roda está num arquivo que o trama não lê.' };
 /** Por que um comando achado no projeto não vem ligado. */
 export const porQueNaoRoda = (fora?: string) => PORQUE[fora as keyof typeof PORQUE] ?? '';
 export function tempoPasso(ms: number) {
@@ -89,6 +89,7 @@ function motivoCurto(t: Conferida) {
     case 'fechado': return t.viva ? '' : 'O agente está fechado.';
     case 'naoFoi': return 'O recado não chegou ao agente.';
     case 'digitando': return 'Há um texto seu sem enviar no terminal.';
+    case 'noTerminal': return 'Pode haver algo seu aberto no terminal.';
     case 'meio': return 'O agente parou no meio do conserto.';
     default: return '';
   }
@@ -112,7 +113,8 @@ export function dizConferencia(t: Conferida, agente: string): DizConferencia | n
   if (consertando(t) && FALHOU.test(c.estado)) return d('vivo', 'reload', `O ${agente} está consertando`, c.vez > 1 ? `Volta ${c.vez} de ${c.de}. O trama confere de novo no fim.` : 'O trama mandou a falha para ele, e confere de novo no fim.');
   const sem = SEM_CONFERIR[c.estado], deu = RESULTADO.test(c.estado); if (!sem && !deu) return null;
   // já está no projeto: não há mais o que mandar fazer, só o que aconteceu
-  if (t.juntada) return sem ? d('neutro', 'minus', 'Entrou no projeto sem conferência', sem) : mudouDepois(t) ? d('neutro', 'history', 'Mudou depois da última conferência', 'O trabalho entrou no projeto sem conferir de novo.') : resultado(t, agente);
+  if (t.juntada) return sem ? d('neutro', 'minus', 'Entrou no projeto sem conferência', sem) : mudouDepois(t) ? d('neutro', 'history', 'Mudou depois da última conferência', 'O trabalho entrou no projeto sem conferir de novo.')
+    : t.juntada.junto && /^(?:passou|antes)$/.test(c.estado) && !atalhoDe(c) ? d('neutro', 'history', 'Conferido antes de entrar', 'O projeto já tinha recebido outro trabalho, e os dois juntos não foram conferidos.') : resultado(t, agente);
   // com o agente trabalhando a tela não tem botão nenhum
   if (naVez(t)) return deu ? d('neutro', 'history', 'Este resultado é de antes', `O ${agente} voltou a trabalhar depois desta conferência.`) : d('neutro', 'history', 'Este trabalho ainda não foi conferido', `O ${agente} está trabalhando agora.`);
   if (mudouDepois(t)) return d('neutro', 'history', 'O trabalho mudou depois da conferência', 'Confira de novo para o resultado valer.');
@@ -150,6 +152,7 @@ function porQueParou(t: Conferida, agente: string) {
     case 'fechado': return t.viva ? `A falha ainda não foi para o ${agente}. Peça o conserto.` : `O ${agente} está fechado. Peça o conserto, e ele abre de novo.`;
     case 'naoFoi': return `O recado não chegou ao ${agente}. Peça o conserto de novo.`;
     case 'digitando': return `Há um texto seu sem enviar no terminal do ${agente}. Envie ou apague, e peça o conserto.`;
+    case 'noTerminal': return `Pode haver um texto seu sem enviar, ou um menu aberto, no terminal do ${agente}. Veja lá, e peça o conserto.`;
     case 'meio': return `O ${agente} parou no meio do conserto. Peça o conserto de novo.`;
     default: return 'Isto quebrou com este trabalho.';
   }

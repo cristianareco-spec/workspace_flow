@@ -404,8 +404,8 @@ export interface TarefaFrota {
   /** Arquivos mudados, contados a cada sinal do agente. */
   arquivos?: ArquivoFrota[];
   conflito?: string[];
-  /** `outra`: a versão que entrou no projeto não é a que o trama conferiu. */
-  juntada?: { em: number; commit: string; outra?: boolean };
+  /** `outra`: a versão que entrou no projeto não é a que o trama conferiu. `junto`: foi conferida sozinha, e entrou com mudanças que o projeto recebeu depois. */
+  juntada?: { em: number; commit: string; outra?: boolean; junto?: boolean };
   /** A pessoa apertou Esc no terminal: o agente parou no meio e espera uma nova ordem. */
   interrompida?: boolean;
   /** A tarefa já está no projeto, mas a cópia ficou no computador: por que, e o que existe só nela. */
@@ -464,7 +464,7 @@ export interface PassoConferencia {
   vistas?: string[]; nVistas?: number;
 }
 /** Os comandos que o trama achou num projeto, e se o conserto automático está ligado nele. `fora`: por que um deles não vem ligado. */
-export interface ConferenciaProjeto { ligado: boolean; aceito: boolean; passos: { id: string; tipo: TipoConferencia; cmd: string; faz: string; ligado: boolean; fora?: 'aberto' | 'fora' }[] }
+export interface ConferenciaProjeto { ligado: boolean; aceito: boolean; passos: { id: string; tipo: TipoConferencia; cmd: string; faz: string; ligado: boolean; fora?: 'aberto' | 'fora' | 'escuro' }[] }
 /** `conserta`: o trama mandou uma falha da conferência para ele. */
 export type TipoPasso = 'voce' | 'conserta' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'segue' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
 /** `projeto`: nas próximas tarefas dele também. Só para conferências simples, como os testes. */

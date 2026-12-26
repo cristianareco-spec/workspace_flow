@@ -13,7 +13,7 @@ const A = require('./frota-arquivo.cjs');
 const { visivel } = require('./frota-regras.cjs');
 
 const resumo = (x) => crypto.createHash('sha256').update(x).digest('hex').slice(0, 16);
-const LER = /^(?:package\.json|turbo\.json|nx\.json|pyproject\.toml|setup\.cfg|tox\.ini|pubspec\.yaml|GNUmakefile|[Mm]akefile)$/;
+const LER = /^(?:package\.json|turbo\.jsonc?|nx\.json|pyproject\.toml|setup\.cfg|tox\.ini|pubspec\.yaml|GNUmakefile|[Mm]akefile)$/;
 const COM_TEXTO = 4, CABE = 18_000, UM_SO = 2000;
 /** Decidem o que o comando faz. O tsconfig muda a regra dos tipos, e não o que roda: mexer nele não derruba a licença. */
 const pedeLicenca = (f) => R.manda(f) && !/(?:^|\/)tsconfig[^/]*\.json$/.test(f) && !/(?:^|\/)node_modules\//.test(f);
@@ -35,8 +35,8 @@ const linhasDe = (p) => [{ onde: '$', nome: p.id, texto: p.cmd }, ...(p.roda ?? 
  * é novo ou mudou vem com "+". O que não couber é contado, e nunca some calado. Uma letra invisível aparece pelo número
  * dela: não dá para esconder um comando. Devolve { texto, marcas }.
  */
-function mostrar(passos, visto = null) {
-  let marcas = 0; const AVISA = { fora: '   (atenção: parece publicar, instalar ou mexer num banco de dados)', aberto: '   (atenção: pode não terminar sozinho)' };
+function mostrar(passos, visto = null, cabe = CABE) {
+  let marcas = 0; const AVISA = { fora: '   (atenção: parece publicar, instalar ou mexer num banco de dados)', aberto: '   (atenção: pode não terminar sozinho)', escuro: '   (atenção: parte do que ele roda está num arquivo que o trama não lê)' };
   const marcaDe = (x) => { const ja = visto?.[chaveDe(x)], m = !visto || ja?.includes(textoDe(x)) ? '' : ja ? 'mudou' : 'novo'; if (m) marcas++; return m; };
   const blocos = passos.map((p) => {
     const grupos = new Map(), [cmd, ...roda] = linhasDe(p), dela = marcaDe(cmd);
@@ -45,12 +45,12 @@ function mostrar(passos, visto = null) {
       const marca = marcaDe(x); if (marca) g.marca = g.marca === 'mudou' ? g.marca : marca; grupos.set(k, g);
     }
     return { cabeca: `${dela ? '+ ' : ''}${p.cmd}${AVISA[p.fora] ?? ''}${dela ? `   (${dela})` : ''}`, linhas: [...grupos.values()].map((g) => {
-      const t = g.texto.trim(), corte = t.length > UM_SO ? `${t.slice(0, UM_SO)} … (cortado: faltam ${t.length - UM_SO} letras)` : t;
+      const t = visivel(g.texto.trim()), corte = t.length > UM_SO ? `${t.slice(0, UM_SO)} … (cortado: faltam ${t.length - UM_SO} letras)` : t;
       return { marca: g.marca, texto: `${g.marca ? ' + ' : '   '}${g.nome}: ${corte.replace(/\n/g, '\n      ')}${g.onde.length ? `   (em ${g.onde.slice(0, 6).join(', ')}${g.onde.length > 6 ? ` e mais ${g.onde.length - 6}` : ''})` : ''}${g.marca ? `   (${g.marca})` : ''}` };
     }) };
   });
   // cada comando tem o seu espaço, e o que mudou passa na frente do que ela já conhece
-  const cada = Math.floor(CABE / Math.max(1, blocos.length));
+  const cada = Math.floor(cabe / Math.max(1, blocos.length));
   const texto = blocos.map(({ cabeca, linhas }) => {
     let n = cabeca.length; const entra = new Set(); for (const l of [...linhas.filter((x) => x.marca), ...linhas.filter((x) => !x.marca)]) { if (entra.size && n + l.texto.length > cada) continue; entra.add(l); n += l.texto.length + 1; }
     const fica = linhas.filter((l) => !entra.has(l)), novas = fica.filter((l) => l.marca).length;
@@ -67,7 +67,7 @@ function mostrar(passos, visto = null) {
  */
 function criarLicencas({ ARQ, F, licenciar }) {
   const lista = Array.isArray, certa = (x) => typeof x?.raiz === 'string' && lista(x.passos) && x.passos.every((p) => typeof p?.id === 'string' && lista(p.cmds)) && lista(x.digitais) && x.digitais.every((d) => typeof d?.h === 'string' && lista(d.ids));
-  let licencas = (() => { try { const l = JSON.parse(fs.readFileSync(ARQ, 'utf8')); return lista(l) ? l.filter(certa) : []; } catch { return []; } })();
+  let licencas = (() => { try { const l = JSON.parse(fs.readFileSync(fs.existsSync(ARQ) ? ARQ : `${ARQ}.novo`, 'utf8')); return lista(l) ? l.filter(certa) : []; } catch { return []; } })();
   const de = (raiz) => licencas.find((x) => F.mesma(x.raiz, raiz));
   // primeiro no disco: se ele recusa, a pessoa vê o erro e nada fica valendo só na memória
   const guardar = (x) => { const l = [...licencas.filter((y) => !F.mesma(y.raiz, x.raiz)), x].slice(-200); A.gravar(ARQ, l); licencas = l; };
@@ -88,11 +88,12 @@ function criarLicencas({ ARQ, F, licenciar }) {
     await ler([...manda, ...le]);
     // um arquivo que é um atalho vale pelo que está no lugar para onde ele leva
     for (const x of new Set([...manda, ...le].filter((y) => y.atalho))) { let a = x, caminho = ''; for (let n = 0; a?.atalho && n < 8; n++) { await ler([a]); const para = textos.get(a.sha) ?? ''; caminho += `-> ${para}\n`; a = todos.get(path.posix.normalize(path.posix.join(path.posix.dirname(a.f), para))); } if (a && !a.atalho) await ler([a]); x.leva = { caminho, texto: a && !a.atalho ? textos.get(a.sha) ?? '' : '' }; }
-    const texto = (x) => x?.leva?.texto ?? textos.get(x?.sha) ?? '', um = (n) => (todos.has(prefixo + n) ? texto(todos.get(prefixo + n)) : ['turbo.json', 'nx.json'].includes(n) && todos.has(n) ? texto(todos.get(n)) : undefined);
+    const texto = (x) => x?.leva?.texto ?? textos.get(x?.sha) ?? '', um = (n) => (todos.has(prefixo + n) ? texto(todos.get(prefixo + n)) : ['turbo.json', 'turbo.jsonc', 'nx.json'].includes(n) && todos.has(n) ? texto(todos.get(n)) : undefined);
     const dentro = manda.filter((x) => path.posix.basename(x.f) === 'package.json' && x.f !== `${prefixo}package.json`).map((x) => ({ p: lerJson(texto(x)), onde: path.posix.relative(prefixo || '.', path.posix.dirname(x.f)) || '.' })).filter(({ p }) => p?.scripts && typeof p.scripts === 'object' && !Array.isArray(p.scripts)).map(({ p, onde }) => ({ onde, nome: String(p.name ?? ''), scripts: p.scripts }));
+    const semLer = manda.some((x) => /(?:^|\/)project\.json$|\/turbo\.jsonc?$/.test(x.f) || (path.posix.basename(x.f) === 'package.json' && lerJson(texto(x))?.nx?.targets));
     const r = {
       digital: digitalDe(manda.map((x) => [x.f, (x.leva?.caminho ?? '') + texto(x)])), nomes: new Set(daqui), env: l.map((x) => x.f).filter(ehEnv),
-      passos: R.acharPassos({ pacote: lerJson(um('package.json')), nomes: daqui, textos: Object.fromEntries([...new Set([...daqui.filter((n) => LER.test(n)), 'turbo.json', 'nx.json'])].filter((n) => um(n) !== undefined).map((n) => [n, um(n)])), dentro }),
+      passos: R.acharPassos({ pacote: lerJson(um('package.json')), nomes: daqui, textos: Object.fromEntries([...new Set([...daqui.filter((n) => LER.test(n)), 'turbo.json', 'turbo.jsonc', 'nx.json'])].filter((n) => um(n) !== undefined).map((n) => [n, um(n)])), dentro, semLer }),
     };
     vistas.set(k, r); if (vistas.size > 12) vistas.delete(vistas.keys().next().value); return r;
   }
@@ -149,7 +150,7 @@ function criarLicencas({ ARQ, F, licenciar }) {
     const sim = await licenciar({
       titulo: permite ? `Permitir estes comandos em ${nome}?` : ligado ? `Ligar o conserto automático em ${nome}?` : `Rodar a conferência em ${nome}?`, janela: 'Conserto automático', licenca: true, icone: 'shield-check', sim: permite ? 'Permitir' : ligado ? 'Ligar' : 'Rodar', nao: 'Agora não', perigo: !!f,
       detalhe: `${comeco}${ligado ? 'Quando um agente terminar, o trama roda estes comandos sozinho. Se algo falhar por causa do trabalho dele, ele conserta e o trama confere de novo, até 3 vezes.' : 'O trama roda estes comandos com o trabalho do agente.'} Roda numa cópia à parte, e nada entra no projeto sem a sua aprovação.`,
-      codigo: `${m.texto}${so.length ? `\n\nNa versão de antes deste trabalho:\n${mostrar(so).texto}` : ''}`.slice(0, 19_900),
+      codigo: `${so.length ? mostrar(passos, l?.visto ?? null, CABE / 2).texto : m.texto}${so.length ? `\n\nNa versão de antes deste trabalho:\n${mostrar(so, null, CABE / 2).texto}` : ''}`,
       nota: `Eles rodam neste computador o código que o agente escreveu.${ligado ? ' O agente também pode rodar estes comandos na cópia dele, sem perguntar.' : ''} ${vai.length ? `Este projeto guarda ${vai.slice(0, 3).join(', ')} no histórico, então ${vai.length === 1 ? 'esse arquivo vai junto' : 'esses arquivos vão junto'}. O .env que o Git ignora não vai.` : 'O arquivo .env não vai junto.'} Se o que eles fazem mudar, o trama pergunta de novo.`,
     });
     if (!sim) return null;
