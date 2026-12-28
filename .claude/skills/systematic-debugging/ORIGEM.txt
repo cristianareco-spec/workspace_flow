@@ -1,0 +1,6 @@
+Skill de terceiros (MIT), copiada do Agentic Awesome Skills (https://github.com/sickn33/agentic-awesome-skills),
+versão v23.7.0 (commit 3a7ab962799c), caminho skills/systematic-debugging.
+Origem e autoria: MIT; adapted from obra/superpowers @a08f088 (skills/systematic-debugging).
+Lida e auditada antes de entrar (segurança e licença). Não entra no instalador do trama.
+Arquivos tirados de propósito: test-academic.md, test-pressure-1.md, test-pressure-2.md, test-pressure-3.md, find-polluter.sh, CREATION-LOG.md.
+Para atualizar: node scripts/skills-aas.mjs conferir, ler a diferença e só então instalar.

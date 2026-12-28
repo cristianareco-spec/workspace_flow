@@ -1,0 +1,5 @@
+Skill de terceiros (CC-BY-4.0), copiada do Agentic Awesome Skills (https://github.com/sickn33/agentic-awesome-skills),
+versão v23.7.0 (commit 3a7ab962799c), caminho skills/rust-tokio-cancellation-safe-io.
+Origem e autoria: CC-BY-4.0; AAS original (source: self), author ShianMike, PR #2699.
+Lida e auditada antes de entrar (segurança e licença). Não entra no instalador do trama.
+Para atualizar: node scripts/skills-aas.mjs conferir, ler a diferença e só então instalar.

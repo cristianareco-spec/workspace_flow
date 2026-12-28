@@ -1,0 +1,43 @@
+name: Novidades das skills
+
+# Toda segunda-feira procura uma versão nova do Agentic Awesome Skills (AAS) e, se alguma skill da lista mudou,
+# abre um aviso (issue) com a diferença para ler. Não instala nada: skill é instrução que o agente segue,
+# então só entra depois de lida, com "node scripts/skills-aas.mjs instalar --tag <versão>".
+on:
+  schedule:
+    - cron: '17 11 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A trava bate com o que está no repositório
+        run: node scripts/skills-aas.mjs verificar
+      - name: Procurar versão nova
+        id: conferir
+        run: |
+          node scripts/skills-aas.mjs conferir --relatorio relatorio.md | tee saida.txt
+          head -1 saida.txt | grep -q '^novidade' && echo "novidade=1" >> "$GITHUB_OUTPUT" || true
+          cat saida.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Abrir aviso
+        if: steps.conferir.outputs.novidade == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          titulo="Skills: $(head -1 relatorio.md | sed 's/^novidade: //') para ler"
+          if gh issue list --state open --search "\"$titulo\" in:title" --json number --jq '.[0].number' | grep -q .; then
+            echo "Já existe um aviso aberto para esta versão."
+          else
+            head -c 60000 relatorio.md > corpo.md
+            gh issue create --title "$titulo" --body-file corpo.md
+          fi
