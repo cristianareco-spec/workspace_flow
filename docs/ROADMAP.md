@@ -253,7 +253,11 @@ Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
 1. Na 0.46.0 (publicada):
    - [x] Botão "Navegador" na tela dos espaços, ao lado da busca, com as abas abertas à vista também dentro do espaço, e uma página inicial própria.
    - [x] O trama vê quando o repositório clonado tem novidade no GitHub e atualiza sem clonar de novo. Mostra os pull requests e leva as telas novas para o workspace.
-2. Na 0.47.0:
+2. Na 0.47.0, passou na frente a pedido do dono (28/12/2026):
+   - [x] APK Star: ler um APK e mostrar a ficha dele, com o núcleo em Rust, no plano tramapify. dev (`docs/PLANO-APK-STAR.md`).
+   - [x] Editar ao vivo uma tela aberta num Chrome deste computador.
+   - [ ] Usar, instalar e editar num Android de verdade, sem programa de outra empresa.
+   Na próxima:
    - [ ] Os consertos da revisão que ficaram fora da 0.46.0 (`docs/ENTREGA-0.46.0.md`, parte 3).
    - [ ] Conexões MCP para as ferramentas que o trama conecta, e para as de desenvolvimento, como Vercel e Supabase. Só leitura no começo, e a pessoa libera o resto.
 3. Sessão ao vivo: acompanhar no workspace um agente que está trabalhando fora do trama, com arquivos, código, terminal e fios em movimento.

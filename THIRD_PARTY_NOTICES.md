@@ -3,6 +3,15 @@
 O Trama usa ideias, comportamentos e, em poucos casos, trechos adaptados dos projetos abaixo.
 Cada um traz a própria licença, que permite o uso desde que este aviso acompanhe o projeto.
 
+## Bibliotecas em Rust do APK Star
+
+O programa `apk-star` usa bibliotecas de código aberto (entre elas zip, serde, tungstenite e sha2). A lista completa, com o
+texto de cada licença, é gerada por `scripts/impressao-star.mjs` e vai dentro do app instalado, em `resources/licencas`.
+
+## ApkStart — https://github.com/routinemiku/apkstart
+
+Referência de estudo do APK Star (MIT). Só as ideias foram aproveitadas; nenhum trecho foi copiado.
+
 ## affectUI — https://github.com/flohoeller/affectui
 
 - **Adaptado do código aberto (MIT):** `comment-thread` (em `src/components/agentes/ComentarioThread.tsx`),

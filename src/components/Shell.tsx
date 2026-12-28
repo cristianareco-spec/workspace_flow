@@ -26,7 +26,7 @@ const NAV: [string, IconName, string][] = [
   ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
 ];
 /** A área do tramapify. dev: o que envolve desenvolvimento fica aqui, separado do resto. */
-const DEV: [string, IconName, string][] = [['Frota', 'terminal', '/frota'], ['Debug', 'debug', '/debug']];
+const DEV: [string, IconName, string][] = [['Frota', 'terminal', '/frota'], ['Debug', 'debug', '/debug'], ['APK Star', 'phone', '/apk-star']];
 const OTHER: [string, IconName, string][] = [['Ajuda', 'book', '/ajuda'], ['Ajustes', 'cog', '/ajustes']];
 const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
 

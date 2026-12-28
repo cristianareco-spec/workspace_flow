@@ -18,6 +18,27 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'apk-star', title: 'APK Star: veja o que tem num APK antes de instalar', icon: 'phone', version: '0.47',
+    what: 'Solte um APK e o trama conta quem é o app, em quais celulares ele roda e o que ele pede para acessar. Não precisa de celular nem de outro programa.',
+    img: '/guia/apk-star.png', imgAlt: 'Tela APK Star com um app de exemplo: o nome, a versão e o ícone no alto, o quadro Antes de confiar com os acessos delicados e a assinatura, e embaixo o Android de que ele precisa, o tamanho e tudo o que ele pede',
+    steps: [
+      'No menu, embaixo de tramapify. dev, clique em "APK Star".',
+      'Solte o arquivo na janela ou clique em "Escolher um APK". Sem um por perto, clique em "Ver um exemplo".',
+      'Leia "Antes de confiar": os acessos delicados que o app pede e se ele tem assinatura.',
+      'Mais abaixo, em "O que ele pede", cada acesso aparece explicado. Os delicados vêm primeiro.',
+    ],
+    tips: [
+      'Ler não instala nem abre o app, e o arquivo não sai do seu computador.',
+      'O trama mostra o que está escrito no arquivo. Ele não diz se o app é seguro nem confere de quem é a assinatura.',
+      'Os APKs lidos ficam em "Lidos há pouco" até você fechar o trama.',
+      'Usar o app precisa de um Android. Essa parte ainda está em construção.',
+    ],
+    ideas: [
+      'Recebeu um APK por mensagem? Veja o que ele pede antes de mandar para o celular.',
+      'Fez um app? Confira o nome, a versão e os acessos antes de entregar.',
+    ],
+  },
+  {
     id: 'navegador-inicio', title: 'Navegador: página inicial e abas à vista', icon: 'globe', version: '0.46',
     what: 'O navegador do trama ganhou porta própria. O botão Navegador fica na tela dos espaços, ao lado da busca, e abre na página inicial, com os seus favoritos, os sites dos seus espaços, as abas abertas e o que você visitou há pouco.',
     img: '/guia/navegador-inicio.png', imgAlt: 'Página inicial do navegador do trama: o campo de busca no meio, os favoritos com o ícone de cada site, os sites de cada espaço ligados por um fio, as abas abertas e os sites visitados há pouco',

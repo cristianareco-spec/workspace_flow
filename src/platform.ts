@@ -114,6 +114,8 @@ type Bridge = {
   };
   /** Debug (0.44): visita as telas de um sistema em que a pessoa entrou. Ele só olha, e a senha nunca chega até a tela do trama. */
   debug?: MotorDebug;
+  /** APK Star: ler um APK não precisa de Android. O aparelho só entra se um adb já estiver rodando neste computador. */
+  star?: PonteStar;
   /** Retratos das telas do projeto (0.43): a foto de cada tela. Só de endereços deste computador, e só do projeto (nunca da cópia de um agente). */
   retratos?: {
     /** As fotos que já existem deste projeto. */ ver: (root: string) => Promise<Record<string, Retrato>>;
@@ -618,6 +620,43 @@ export function importText(ext: string[]): Promise<string | null> {
     i.click();
   });
 }
+
+/* ---------- APK Star ---------- */
+/** Um pedaço de um ícone que muda de forma: uma imagem do APK, ou uma cor (#AARRGGBB). */
+export type CamadaIcone = { caminho: string | null; cor: string | null; bytes_base64: string | null };
+export type IconeApk = {
+  caminho: string; tipo: 'png' | 'webp' | 'adaptativo' | 'vetor' | 'outro';
+  /** Só em png e webp. */ bytes_base64: string | null;
+  /** Só no adaptativo. */ camadas: { fundo: CamadaIcone | null; frente: CamadaIcone | null } | null;
+};
+/** A ficha de um APK, como star/crates/star-apk escreve. Tudo aqui vem do arquivo: é o que o app diz de si. */
+export type ApkInfo = {
+  pacote: string; versao_nome: string | null; versao_codigo: number; sdk_min: number | null; sdk_alvo: number | null;
+  rotulo: string | null; atividade_inicial: string | null; atividades: string[]; permissoes: string[];
+  orientacao: 'retrato' | 'paisagem' | null; /** Pastas de código nativo (arm64-v8a, x86_64…). Vazia: roda em qualquer processador. */ abis: string[];
+  depuravel: boolean; assinaturas: { v1: boolean; v2: boolean; v3: boolean }; icone: IconeApk | null; tamanho_bytes: number; sha256: string;
+};
+/** `token`: o tíquete para instalar. `arquivo`: só o nome; o caminho não sai do trama. */
+export type StarApk = { token: string; arquivo: string; info: ApkInfo };
+export type Aparelho = {
+  serial: string; /** Como o adb escreve. Pronto para usar é só `device`. */ estado: string; detalhe: string | null;
+  modelo: string | null; produto: string | null; aparelho: string | null; usb: string | null; transporte: number | null;
+};
+export type AvisoStar = { tipo: 'cdp'; sessao: string; metodo: string; params: any } | { /** Acabou sem a tela pedir. Depois de `desligarTela` não vem aviso. */ tipo: 'fechou'; sessao: string };
+export type PonteStar = {
+  estado: () => Promise<{ pronto: boolean; versao?: string; erro?: string }>;
+  /** Abre a janela de escolher arquivo. null: a pessoa desistiu. */ escolherApk: () => Promise<StarApk | null>;
+  /** O caminho de um arquivo solto na tela, para `lerApk`. Vazio: não veio do disco. */ arquivoSolto: (file: File) => string;
+  lerApk: (caminho: string) => Promise<StarApk>;
+  /** `semAdb`: não há adb rodando neste computador. */ aparelhos: () => Promise<{ lista: Aparelho[]; semAdb: boolean }>;
+  /** Pergunta antes. false: a pessoa disse não. */ instalar: (token: string, serial: string) => Promise<boolean>;
+  abrir: (serial: string, pacote: string) => Promise<void>;
+  /** As telas de apps que aceitam depuração neste aparelho. */ telas: (serial: string) => Promise<{ soquete: string; pacote?: string }[]>;
+  /** `porta`: a porta de depuração de um Chrome deste computador. */ ligarTela: (onde: { serial: string; soquete: string } | { porta: number }) => Promise<{ sessao: string; url: string; titulo: string }>;
+  enviarTela: (sessao: string, metodo: string, params?: object) => Promise<any>;
+  desligarTela: (sessao: string) => Promise<void>;
+  aoAviso: (cb: (a: AvisoStar) => void) => () => void;
+};
 
 /** Base de dados do Notion já convertida em texto: colunas e linhas (só leitura). */
 export type NotionProp = { name: string; type: string; options?: { name: string; color: string }[] };

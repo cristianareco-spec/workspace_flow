@@ -31,6 +31,7 @@ const CanvasRoute = lazy(() => import('./screens/canvas/CanvasScreen'));
 const Novelos = lazy(() => import('./screens/Novelos'));
 const Frota = lazy(() => import('./screens/Frota'));
 const Debug = lazy(() => import('./screens/Debug'));
+const ApkStar = lazy(() => import('./screens/ApkStar'));
 const Trilhas = lazy(() => import('./screens/Trilhas'));
 const Materiais = lazy(() => import('./screens/Materiais'));
 const Pessoas = lazy(() => import('./screens/Pessoas'));
@@ -116,6 +117,7 @@ export default function App() {
         <Route path="/novelos" element={<TelaBloqueada recurso="novelos" voltar={() => navigate('/')}><Novelos /></TelaBloqueada>} />
         <Route path="/frota" element={<Frota />} />
         <Route path="/debug" element={<Debug />} />
+        <Route path="/apk-star" element={<ApkStar />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>

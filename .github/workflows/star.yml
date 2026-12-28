@@ -1,0 +1,50 @@
+name: APK Star
+
+# O programa em Rust do APK Star (star/) e a ponte dele com o trama, em Linux e em Windows de verdade.
+# Os APKs, o adb e o aparelho são de mentira, feitos pelos próprios testes. Nada do Android é baixado.
+# Só testa. Não monta instalador e não publica nada.
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'star/**'
+      - 'electron/apk-star.cjs'
+      - 'electron/star-cliente.cjs'
+      - 'electron/preload.cjs'
+      - 'scripts/impressao-star.mjs'
+      - 'tests/star-ponte-dados.mjs'
+      - '.github/workflows/star.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  star:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # O Rust já vem na máquina do GitHub; aqui só se escolhe a versão.
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+      - working-directory: star
+        run: cargo fmt --all --check
+      - if: ${{ !cancelled() }}
+        working-directory: star
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - if: ${{ !cancelled() }}
+        working-directory: star
+        run: cargo test --workspace --locked
+      # A ponte com o programa de verdade, e a montagem do que vai no instalador. Só Node: não precisa do npm ci.
+      - if: ${{ !cancelled() }}
+        working-directory: star
+        run: cargo build --locked -p apk-star
+      - if: ${{ !cancelled() }}
+        run: node tests/star-ponte-dados.mjs --real --montar

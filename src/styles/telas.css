@@ -83,3 +83,11 @@
 
 @media (prefers-reduced-motion: reduce) { .tp, .tl-fio, .tl-divisa::after { transition: none; } .tl-faixa { animation: none; } }
 html.leve :is(.tp, .tl-fio) { transition: none; } html.leve .tl-faixa { animation: none; }
+
+/* ---------- a tela que está em outro lugar (APK Star): a imagem dela, e o teclado que vai para lá ---------- */
+.tl-onde { flex: 0 1 auto; min-width: 0; max-width: 260px; display: inline-flex; align-items: center; gap: 7px; height: 32px; color: var(--text-2); font-size: 13px; } .tl-onde .ic { flex: none; } .tl-onde b { min-width: 0; font-weight: 550; overflow: hidden; text-overflow: ellipsis; }
+.tl-espelho { position: relative; cursor: default; user-select: none; } .tl-espelho canvas { display: block; width: 100%; height: 100%; transition: opacity .2s; } .tl-espelho.parada canvas { opacity: .45; }
+.tl-espelho textarea { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; outline: 0; opacity: 0; resize: none; overflow: hidden; pointer-events: none; }
+/* onde a página começa dentro da imagem: é daqui que o fio sai */
+.tl-pagina { position: absolute; inset: 0; pointer-events: none; }
+.tl-folha:has(.tl-espelho.anel) { box-shadow: 0 0 0 2px var(--accent), var(--e2); }

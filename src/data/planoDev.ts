@@ -28,6 +28,7 @@ export const PRONTO_DEV: GrupoDev[] = [
     { icone: 'debug', texto: 'Debug do sistema', nota: 'Abre cada tela e acha o que quebrou.', guia: 'debug', destaque: true },
     { icone: 'teste', texto: 'Conserto conferido', nota: 'Juntou, e ele vê se o erro sumiu.', guia: 'debug-conserto' },
     { icone: 'pipes', texto: 'Saúde da API', nota: 'Cada chamada conferida, só lendo.', guia: 'debug-api' },
+    { icone: 'pacote', texto: 'APK Star', nota: 'Solte um APK e veja o que ele pede.', guia: 'apk-star', destaque: true },
     { icone: 'dev', texto: 'Editor de código', nota: 'Busca, definição e depurador.', guia: 'oficina-codigo', destaque: true },
     { icone: 'terminal', texto: 'Terminal de verdade', nota: 'No quadro, ao lado do plano.', guia: 'terminal' },
     { icone: 'rede', texto: 'Mapa do projeto', nota: 'Telas, APIs, tabelas, total de linhas.', guia: 'modo-dev' },
@@ -48,6 +49,8 @@ export const PRONTO_DEV: GrupoDev[] = [
 
 /** Ainda não funciona. Fica separado e com o nome certo: quem assina sabe o que recebe hoje e o que vem. */
 export const EM_CONSTRUCAO: ItemDev[] = [
+  { icone: 'automacao', texto: 'Editar o app no celular', nota: 'Mude a tela no aparelho, ao vivo.' },
+  { icone: 'pacote', texto: 'Usar um APK no trama', nota: 'O app aberto no seu computador.' },
   { icone: 'automacao', texto: 'Conserto pelo GitHub', nota: 'Falhou lá, o erro volta ao agente.' },
   { icone: 'rede', texto: 'Um chefe para a equipe', nota: 'Um divide o trabalho, outro revisa.' },
   { icone: 'cadeado', texto: 'Aprovar vendo a tela', nota: 'O antes e o depois, lado a lado.' },

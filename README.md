@@ -619,6 +619,17 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## APK Star: veja o que tem num APK antes de instalar (0.47.0)
+
+A pessoa solta um APK e o trama conta quem é o app, em quais celulares roda e o que ele pede. Faz parte do plano tramapify. dev.
+
+- **Onde abre:** menu, embaixo de tramapify. dev → **APK Star**.
+- **Sem nada de fora:** quem lê é um programa nosso, em Rust (`star/`), que vai dentro do instalador. Não precisa de Android.
+- **Editar ao vivo (para quem desenvolve):** a tela aberta num Chrome deste computador aparece no Editor de telas, e a mudança vai para o código do projeto.
+- **Limites:** usar um APK precisa de um Android. Instalar, abrir e editar num celular só foi testado com um aparelho simulado, e segue em construção. O trama não diz se um app é seguro nem confere de quem é a assinatura.
+
+Guia de uso: Ajuda → "APK Star". Testes: `tests/star-*.mjs` e `cargo test` em `star/`. Notas em `docs/ENTREGA-0.47.0.md`, plano em `docs/PLANO-APK-STAR.md`.
+
 ## Navegador à mão e novidades do repositório (0.46.0, publicada)
 
 - **Botão Navegador** na tela dos espaços, ao lado da busca. As abas abertas também aparecem de dentro do espaço.

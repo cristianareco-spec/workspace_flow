@@ -1,5 +1,5 @@
 // Ponte segura entre a interface e o processo principal (window.trama).
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 // Conta nova (beta 0.39): o que a página guardou no navegador interno também começa do zero.
 try {
   if (ipcRenderer.sendSync('state:zerado')) {
@@ -176,6 +176,21 @@ contextBridge.exposeInMainWorld('trama', {
     apiParar: (id) => ipcRenderer.invoke('debug:api-parar', id),
     apiChave: (id, c) => ipcRenderer.invoke('debug:api-chave', id, c),
     apiChamar: (vez, o) => ipcRenderer.invoke('debug:api-chamar', vez, o),
+  },
+  /** APK Star: lê a ficha de um APK, instala no aparelho com o sim da pessoa e liga na tela de um app. */
+  star: {
+    estado: () => ipcRenderer.invoke('star:estado'),
+    escolherApk: () => ipcRenderer.invoke('star:escolher'),
+    arquivoSolto: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } },
+    lerApk: (caminho) => ipcRenderer.invoke('star:ler', caminho),
+    aparelhos: () => ipcRenderer.invoke('star:aparelhos'),
+    instalar: (token, serial) => ipcRenderer.invoke('star:instalar', token, serial),
+    abrir: (serial, pacote) => ipcRenderer.invoke('star:abrir', serial, pacote),
+    telas: (serial) => ipcRenderer.invoke('star:telas', serial),
+    ligarTela: (onde) => ipcRenderer.invoke('star:ligar', onde),
+    enviarTela: (sessao, metodo, params) => ipcRenderer.invoke('star:enviar', sessao, metodo, params),
+    desligarTela: (sessao) => ipcRenderer.invoke('star:desligar', sessao),
+    aoAviso: (cb) => { const h = (_e, a) => cb(a); ipcRenderer.on('star:aviso', h); return () => ipcRenderer.removeListener('star:aviso', h); },
   },
   retratos: {
     ver: (root) => ipcRenderer.invoke('telas:retratos', root),

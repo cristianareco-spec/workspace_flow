@@ -27,16 +27,26 @@ jobs:
       - run: npm ci
       # A tela antiga tinha letras no lugar dos logos. Se ela voltar numa junção de ramos, para aqui: nada é montado nem publicado.
       - run: node --experimental-strip-types --no-warnings tests/ferramentas-dados-0.41.mjs
+      # APK Star: o programa em Rust (star/) vai dentro do instalador. O Rust já vem na máquina do GitHub; aqui só se escolhe a versão.
+      # Ele é testado e montado antes, sem o certificado por perto. Se falhar, nada é montado nem publicado.
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+      - working-directory: star
+        run: cargo test --workspace --locked
+      - run: node scripts/impressao-star.mjs --plataforma win32 --exigir
       # Assinatura digital: liga sozinha quando os segredos WIN_CSC_LINK (certificado .pfx em base64) e
       # WIN_CSC_KEY_PASSWORD existirem no repositório. Sem eles, o instalador sai sem assinatura, como hoje.
       # O certificado só é entregue em main e nas tags v*: código enviado a outros ramos nunca o recebe.
       - run: npm run dist:win
         env:
+          # Aqui o APK Star não pode faltar. No computador de quem não tem Rust, o dist:win monta o trama sem ele.
+          TRAMA_STAR_EXIGIR: '1'
           CSC_LINK: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WIN_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WIN_CSC_KEY_PASSWORD || '' }}
       # Blindagem: o app limpo precisa abrir, recusar modo de inspeção e não abrir com código alterado.
       # Se falhar, nada é publicado.
       - run: node tests/blindagem-app.mjs release/win-unpacked
+      # O APK Star dentro do app montado (já assinado, quando houver certificado): é o mesmo que foi construído aqui, e abre.
+      - run: node tests/star-ponte-dados.mjs release/win-unpacked
       - uses: actions/upload-artifact@v4
         with:
           name: Trama-instalador-windows
