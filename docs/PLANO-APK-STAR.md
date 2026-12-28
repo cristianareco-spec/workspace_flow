@@ -9,6 +9,8 @@ ele por JSON em linhas. Fica na área tramapify. dev.
 - 28/12/2026: "poder ir editando o apk em tempo real, com conexão ao código", como no Editor de telas.
 - 28/12/2026: "ele deve abrir apks em geral, não só o que eu desenvolver": usar APKs no dia a dia e, às vezes, testar os
   que a pessoa criar com as ferramentas do trama.
+- 28/12/2026: "ele vai estar dentro do plano tramapify dev". Entra na lista do plano dev, junto da Frota e do Debug, e o
+  código fica fechado, sem licença aberta.
 
 ## Dois usos, o mesmo núcleo
 
