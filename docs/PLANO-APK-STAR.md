@@ -11,6 +11,16 @@ ele por JSON em linhas. Fica na área tramapify. dev.
   que a pessoa criar com as ferramentas do trama.
 - 28/12/2026: "ele vai estar dentro do plano tramapify dev". Entra na lista do plano dev, junto da Frota e do Debug, e o
   código fica fechado, sem licença aberta.
+- 28/12/2026: "a ideia é que a trama seja independente, que ele não dependa de outros pacotes, ainda mais que não são dele".
+
+## Independência (regra desta frente)
+
+- A pessoa instala o trama e mais nada. Nenhuma função pronta do APK Star pede programa de outra empresa.
+- Biblioteca aberta que vai compilada dentro do trama pode, com o aviso de licença junto.
+- Sem emulador do Google. `star/ESPEC-EMULADOR.md` fica só como registro do que foi estudado.
+- Para falar com o celular, a meta é o nosso próprio cliente em Rust, direto por Wi-Fi, no lugar do programa `adb`.
+- Para rodar o app no computador sem depender do Google, o caminho é o Android aberto dentro do trama. É um projeto grande,
+  a estudar à parte, e muitos apps não abrem sem os serviços do Google.
 
 ## Dois usos, o mesmo núcleo
 
