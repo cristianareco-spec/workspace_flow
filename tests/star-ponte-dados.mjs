@@ -61,7 +61,9 @@ const falso = (modo = '', o = {}) => C.criarCliente({ achar: () => ({ comando: p
   const ordem = []; await Promise.all([80, 40, 1].map((ms) => c.chamar('demora', { ms }).then((r) => ordem.push(r.ms)))); igual(ordem, [1, 40, 80], 'cada resposta vai para quem pediu, na ordem em que chega');
   igual(await c.chamar('pedacos'), 'çã🙂', 'resposta em pedaços de um byte, com lixo antes');
   { const e = await erroDe(c.chamar('erro')); igual([e.message, e.codigo, e.detalhe], ['não deu', 'adb', 'adb_sem_servidor'], 'o erro do programa'); }
-  process.env.TESTE_API_KEY = 'segredo'; { const d = falso(); const l = await d.chamar('ambiente'); ok(!l.some((k) => /KEY|PATH|HOME/i.test(k)), `o ambiente do trama não vai junto: ${l}`); await d.fechar(); }
+  process.env.TESTE_API_KEY = 'segredo'; { const d = falso(); const l = await d.chamar('ambiente'); // No Windows, o Node sempre acrescenta estas ao programa que abre (lista fixa do libuv). Fora elas, nada do ambiente passa.
+    const doNode = process.platform === 'win32' ? /^(?:HOMEDRIVE|HOMEPATH|LOGONSERVER|PATH|SYSTEMDRIVE|SYSTEMROOT|TEMP|USERDOMAIN|USERNAME|USERPROFILE|WINDIR)$/i : /^$/;
+    ok(l.length && !l.includes('TESTE_API_KEY') && !l.some((k) => !doNode.test(k) && /KEY|PATH|HOME/i.test(k)), `o ambiente do trama não vai junto: ${l}`); await d.fechar(); }
   igual(await codigo(c.chamar('nunca', {}, { prazo: 60 })), 'prazo', 'sem resposta no prazo'); igual(await codigo(c.chamar('demora', { ms: 80 }, { prazo: 20 })), 'prazo', 'resposta atrasada'); await espera(120); igual(await c.chamar('eco', { b: 1 }), { b: 1 }, 'a atrasada não atrapalha o próximo');
   igual(await codigo(c.chamar('eco', { t: 'x'.repeat(C.MAX_VAI) })), 'pedido_grande', 'pedido grande nem sai'); igual(await c.chamar('eco', { b: 2 }), { b: 2 }, 'e a conversa segue');
   { let antes; await c.chamar('juntos', {}, { aoChegar: (r) => { antes = [r.sessao, visto.length]; } }); await ate(() => visto.length); igual([antes, visto.length], [['s1', 0], 1], 'a sessão fica conhecida antes do primeiro aviso dela'); }

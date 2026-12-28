@@ -5,7 +5,7 @@ mod comum;
 use std::time::{Duration, Instant};
 
 use comum::{
-    BINARIO, Pasta, Servidor, adb_falso, alvo_enxurrada, alvo_falso, alvo_mudo, apk_de_exemplo,
+    Pasta, Servidor, adb_falso, alvo_enxurrada, alvo_falso, alvo_mudo, apk_de_exemplo,
     porta_fechada,
 };
 use serde_json::{Value, json};
@@ -401,7 +401,7 @@ fn saida_parada_nao_acumula_eventos_na_memoria() {
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
     let porta = alvo_enxurrada("Page.screencastFrame", 1 << 20, Duration::ZERO);
-    let mut filho = Command::new(BINARIO)
+    let mut filho = Command::new(comum::BINARIO)
         .arg("--stdio")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
