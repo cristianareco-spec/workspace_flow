@@ -17,7 +17,7 @@ ele por JSON em linhas. Fica na área tramapify. dev.
 | Usar | Abre qualquer APK e usa numa janela, com ícone e atalho | Android rodando no computador, ou o celular dela |
 | Criar | Testa o próprio app, vê os erros e edita a tela ao vivo | O mesmo, mais o código e um app com depuração ligada |
 
-"Usar" vem primeiro: sem o Android rodando, "Criar" também não anda. Edição ao vivo só vale para app com o código da
+Para usar um APK de verdade é preciso um Android em algum lugar: emulador, celular ou outro computador. Edição ao vivo só vale para app com o código da
 pessoa e tela feita em web (WebView com depuração). App de outra pessoa abre, roda e mostra a ficha; não é alterado.
 
 ## Onde o Android roda (a decidir antes de vender)
@@ -28,8 +28,11 @@ pessoa e tela feita em web (WebView com depuração). App de outra pessoa abre, 
 | Android aberto (AOSP) em máquina virtual | Pode ir junto com o trama, cumpridas as licenças abertas | Sem Play Services e sem tradução de ARM pronta: muito app não abre. Mais trabalho |
 | Celular da pessoa, por cabo ou Wi-Fi | Todo app que roda no celular; não pesa no computador | Precisa do celular por perto e da depuração USB ligada |
 
-Os três falam adb, então o núcleo é o mesmo. Ordem proposta: celular e emulador já instalado, depois baixar o emulador
-com a licença na tela, depois estudar o Android aberto.
+Os três falam adb, então o núcleo é o mesmo.
+
+**Decisão de 28/12/2026:** o dono não consegue testar o emulador no PC atual, então ele espera (`star/ESPEC-EMULADOR.md`
+guarda o desenho). Segue primeiro o que não precisa de Android nem de nada do Google: ler APK, a tela do APK Star e a
+edição ao vivo, provada com o Chrome, que fala o mesmo protocolo do WebView.
 
 ## Limites que não dependem do trama
 
@@ -41,11 +44,12 @@ com a licença na tela, depois estudar o Android aberto.
 
 ## Etapas
 
-- [ ] 1. Núcleo em Rust: ler APK, falar adb, ligar na tela do app (em revisão).
-- [ ] 2. Ponte com o trama e a tela do APK Star: escolher o APK, ver a ficha, instalar e abrir no aparelho.
-- [ ] 3. Android no computador: achar o emulador, conferir a virtualização, baixar com aceite, ligar e desligar.
+- [x] 1. Núcleo em Rust: ler APK, falar adb, ligar na tela do app. 241 testes, revisão com 9 achados corrigidos. Ainda não
+  foi provado num aparelho Android de verdade.
+- [ ] 2. Ponte com o trama e a tela do APK Star: escolher o APK, ver a ficha, instalar e abrir no aparelho ligado.
+- [ ] 3. (parada) Android no computador: achar o emulador, conferir a virtualização, baixar com aceite, ligar e desligar.
 - [ ] 4. Uso diário: janela própria, ícone, atalho, abrir com dois cliques no `.apk`, som, teclado e arquivos.
-- [ ] 5. Criar: edição ao vivo ligada ao código, erros do app no Debug.
+- [ ] 5. Criar: edição ao vivo ligada ao código (vem logo depois da 2), erros do app no Debug.
 - [ ] 6. iOS Star: app companheiro ou teste por um Mac. App de iPhone não roda no Windows.
 
 ## Navegador do trama em Rust (pergunta de 28/12/2026)

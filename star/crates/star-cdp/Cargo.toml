@@ -1,0 +1,13 @@
+[package]
+name = "star-cdp"
+description = "Cliente mínimo do Chrome DevTools Protocol para o WebView do Android e o Chrome, só em 127.0.0.1"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tungstenite.workspace = true
