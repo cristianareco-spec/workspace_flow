@@ -16,11 +16,11 @@ const texto = (v, max) => { if (typeof v !== 'string' || !v || v.length > max) t
 /** O nome que o app diz ter, numa linha só e sem letra escondida. */
 const nomeLimpo = (v, n) => { const s = visivel(String(v ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim()); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const digital = (info) => crypto.createHash('sha256').update(JSON.stringify(info)).digest('hex');
-/** A página de um app: a primeira que tem endereço. Só vale a que mora na porta que foi pedida. */
-function paginaDe(alvos, porta) {
+/** As páginas abertas ali, menos as vazias quando há outra. Só valem as que moram na porta que foi pedida. */
+function paginasDe(alvos, porta) {
   const daqui = (ws) => { try { const u = new URL(ws); return u.protocol === 'ws:' && ['127.0.0.1', 'localhost'].includes(u.hostname) && Number(u.port || 80) === porta; } catch { return false; } };
   const l = (Array.isArray(alvos) ? alvos : []).filter((a) => a?.tipo === 'page' && daqui(a.ws) && !/^(?:devtools|chrome-extension):/.test(a.url));
-  return l.find((a) => a.url && a.url !== 'about:blank') ?? l[0];
+  const cheias = l.filter((a) => a.url && a.url !== 'about:blank'); return cheias.length ? cheias : l.slice(0, 1);
 }
 
 function setup({ getMain, DATA, electron = require('electron'), perguntar = require('./pergunta-segura.cjs').perguntar, cliente: opcoes = {} }) {
@@ -134,23 +134,37 @@ function setup({ getMain, DATA, electron = require('electron'), perguntar = requ
     const todas = () => { for (const n of [...telas.keys()]) void desligar(n); };
     wc.on('did-navigate', todas); wc.once('destroyed', todas);
   }
+  /** A porta em que a tela atende: a do Chrome, ou uma que o adb abre até o aparelho. */
+  async function chegar(onde) {
+    if (onde && Number.isInteger(onde.porta) && onde.porta > 0 && onde.porta < 65536) return { porta: onde.porta };
+    const serial = texto(onde?.serial, 255), soquete = texto(onde?.soquete, 255);
+    soltarAntigas();
+    return { serial, porta: (await cliente.chamar('adb.encaminhar', { serial, soquete })).porta_local };
+  }
+  async function verPaginas(porta) {
+    const l = paginasDe(await cliente.chamar('cdp.alvos', { porta }), porta);
+    if (!l.length) throw new Error('Não achei uma página aberta para ligar. Abra a tela do app e tente de novo.');
+    return l;
+  }
+  const dizer = (a) => ({ url: String(a.url ?? '').slice(0, 4096), titulo: String(a.titulo ?? '').slice(0, 300) });
+  /** O que está aberto lá, para a pessoa escolher. Só a lista: nenhuma página é ligada. */
+  async function paginas(onde) {
+    const t = await chegar(onde);
+    try { return (await verPaginas(t.porta)).filter((a) => typeof a.id === 'string' && a.id && a.id.length <= 255).slice(0, 100).map((a) => ({ id: a.id, ...dizer(a) })); } finally { void soltarPorta(t); }
+  }
+  /** Com mais de uma página aberta, `onde.pagina` diz qual. O trama nunca liga na que calhar: ela pode ser a do banco. */
   async function ligarTela(e, onde) {
-    let porta, serial;
-    if (onde && Number.isInteger(onde.porta) && onde.porta > 0 && onde.porta < 65536) porta = onde.porta;
-    else {
-      serial = texto(onde?.serial, 255); const soquete = texto(onde?.soquete, 255);
-      soltarAntigas();
-      porta = (await cliente.chamar('adb.encaminhar', { serial, soquete })).porta_local;
-    }
+    const qual = onde?.pagina == null ? '' : texto(onde.pagina, 255), { porta, serial } = await chegar(onde);
     vigiar(e.sender);
     const numero = crypto.randomUUID(), t = { dentro: '', serial, porta, fila: [] };
     try {
-      const a = paginaDe(await cliente.chamar('cdp.alvos', { porta }), porta);
-      if (!a) throw new Error('Não achei uma página aberta para ligar. Abra a tela do app e tente de novo.');
+      const l = await verPaginas(porta), a = qual ? l.find((x) => x.id === qual) : l[0];
+      if (!a) throw new Error('Esta página não está mais aberta. Escolha outra.');
+      if (!qual && l.length > 1) throw new Error('Há mais de uma página aberta. Escolha em qual o trama vai ligar.');
       await cliente.chamar('cdp.ligar', { ws: a.ws, ...(a.url && a.url.length <= 2000 ? { url: a.url } : {}) }, { aoChegar: (r) => { t.dentro = r.sessao; telas.set(numero, t); } });
       // o que chegar antes da resposta espera: a tela primeiro conhece o número, depois ouve os avisos dele
       setImmediate(() => { const fila = t.fila; t.fila = null; if (t.acabou) telas.delete(numero); for (const x of fila) contar(x); });
-      return { sessao: numero, url: String(a.url ?? '').slice(0, 4096), titulo: String(a.titulo ?? '').slice(0, 300) };
+      return { sessao: numero, ...dizer(a) };
     } catch (x) { void soltarPorta(t); throw x; }
   }
 
@@ -167,6 +181,7 @@ function setup({ getMain, DATA, electron = require('electron'), perguntar = requ
   ouve('instalar', (_e, token, serial) => instalar(token, serial));
   ouve('abrir', async (_e, serial, pacote) => { await cliente.chamar('adb.abrir', { serial: texto(serial, 255), pacote: texto(pacote, 255) }); });
   ouve('telas', async (_e, serial) => (await cliente.chamar('adb.webviews', { serial: texto(serial, 255) })).map((s) => ({ soquete: s.nome, ...(s.pacote ? { pacote: s.pacote } : {}) })));
+  ouve('paginas', (_e, onde) => paginas(onde));
   ouve('ligar', (e, onde) => ligarTela(e, onde));
   ouve('enviar', (_e, sessao, metodo, params) => {
     const t = telas.get(texto(sessao, 64)); if (!t || t.acabou) throw new Error('Esta tela não está mais ligada.');
@@ -182,4 +197,4 @@ function setup({ getMain, DATA, electron = require('electron'), perguntar = requ
   });
 }
 
-module.exports = { setup, paginaDe };
+module.exports = { setup, paginasDe };

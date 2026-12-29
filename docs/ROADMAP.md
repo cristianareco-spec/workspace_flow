@@ -263,6 +263,13 @@ Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
 3. Sessão ao vivo: acompanhar no workspace um agente que está trabalhando fora do trama, com arquivos, código, terminal e fios em movimento.
    - [ ] Neste computador, ao vivo. Na nuvem, pelo que o GitHub mostra: não há API pública para ler os passos de uma sessão do Claude Code na nuvem.
 4. O navegador para a pessoa e para a IA:
+   Pedido em 29/12/2026, próximo trabalho:
+   - [ ] Microfone funcionando nas páginas.
+   - [ ] Perfis, cada um com a sua conta do Google.
+   - [ ] Cores do navegador separadas das cores do trama.
+   - [ ] Aba anônima e pesquisa anônima.
+   - [ ] Grupos de abas, e um grupo trancado com senha para guardar pesquisas e páginas.
+   - [ ] O que os navegadores de IA têm, com Rust onde fizer diferença.
    - [ ] A IA lê a página como lista de elementos e acerta de primeira, com as ideias do Freefall (código aberto, MIT).
    - [ ] Trabalhar no Chrome da própria pessoa, com a permissão dela a cada conexão. É o caminho para o Google aceitar a entrada.
    - [ ] Detector e baixador de vídeos, imagens e arquivos, bloqueador de anúncios e favoritos em pasta com senha. Vídeo protegido e YouTube ficam de fora.

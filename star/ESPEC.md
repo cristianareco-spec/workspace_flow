@@ -34,7 +34,9 @@ Regras gerais
 - `ApkInfo` (serde, campos em português, `snake_case`):
   `pacote`, `versao_nome`, `versao_codigo: u64`, `sdk_min`, `sdk_alvo`, `rotulo` (texto resolvido ou nulo),
   `atividade_inicial` (MAIN+LAUNCHER, aceitando `activity-alias` com `targetActivity`, nome completo com o pacote),
-  `atividades: Vec<String>`, `permissoes: Vec<String>`, `orientacao: Option<"retrato"|"paisagem">`
+  `atividades: Vec<String>`, `permissoes: Vec<String>`,
+  `vinculos: Vec<String>` (o `android:permission` de cada `service` e `receiver`: é onde aparecem acessibilidade, leitura de
+  notificações, VPN e administrador), `acessos_cortados: bool` (não coube tudo nas listas), `orientacao: Option<"retrato"|"paisagem">`
   (valores do Android: landscape=0, portrait=1, sensorLandscape=6, sensorPortrait=7, reverseLandscape=8,
   reversePortrait=9, userLandscape=11, userPortrait=12; retrato = {1,7,9,12}, paisagem = {0,6,8,11}, o resto não
   conta; a atividade inicial pesa 4x; empate = nulo), `abis: Vec<String>` (pastas `lib/*/`), `depuravel: bool`,

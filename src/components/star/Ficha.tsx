@@ -30,13 +30,14 @@ export function Ficha({ apk }: { apk: StarApk }) {
         {!p.total && <p className="as-nada">Este app não pede nenhuma permissão.</p>}
         {p.sensiveis.length > 0 && <Acessos nome="Delicados" classe="delicado" lista={p.sensiveis} />}
         {p.comuns.length > 0 && <Acessos nome="Comuns em quase todo app" lista={p.comuns} />}
-        {p.outras.length > 0 && <div className="as-grupo"><Rotulo icone="tag">Que o trama não conhece</Rotulo><p>Em geral são do próprio app ou da marca do celular.</p><ul className="as-crus">{p.outras.slice(0, MUITAS).map((x) => <li key={x}><code>{x}</code></li>)}</ul>{p.outras.length > MUITAS && <p>E mais {p.outras.length - MUITAS}.</p>}</div>}
+        {p.outras.length > 0 && <div className="as-grupo"><Rotulo icone="tag">Que o trama não conhece</Rotulo><p>{p.doAndroid ? 'Algumas são do Android, e o trama ainda não sabe o que elas liberam.' : 'Em geral são do próprio app ou da marca do celular.'}</p><ul className="as-crus">{p.outras.slice(0, MUITAS).map((x) => <li key={x}><code>{x}</code></li>)}</ul>{p.outras.length > MUITAS && <p>E mais {p.outras.length - MUITAS}.</p>}</div>}
       </section>
       <details className="as-tecnico"><summary>Detalhes para quem desenvolve</summary>
         <dl>
           {([['Pacote', i.pacote], ['Tela inicial', i.atividade_inicial ?? 'Nenhuma'], ['Telas no manifesto', String(i.atividades.length)], ['Código da versão', String(i.versao_codigo)], ['Nível da API', `mínimo ${i.sdk_min ?? 'não diz'}, alvo ${i.sdk_alvo ?? 'não diz'}`], ['Assinatura', (['v1', 'v2', 'v3'] as const).filter((v) => i.assinaturas[v]).join(', ') || 'Nenhuma'], ['Processadores', i.abis.map((a) => limpo(a, 40)).join(', ') || 'Nenhum'], ['SHA-256', i.sha256]] as const).map(([r, v]) => <div key={r}><Rotulo como="dt" icone="hash">{r}</Rotulo><dd><code>{limpo(v, 255)}</code></dd></div>)}
         </dl>
         {i.permissoes.length > 0 && <><Rotulo icone="lock">Permissões, pelo nome do Android</Rotulo><ul className="as-crus">{i.permissoes.slice(0, 200).map((x, n) => <li key={n}><code>{limpo(x, 160)}</code></li>)}</ul></>}
+        {i.vinculos.length > 0 && <><Rotulo icone="plug">Exigidas pelos serviços do app</Rotulo><ul className="as-crus">{i.vinculos.slice(0, 200).map((x) => <li key={x}><code>{limpo(x, 160)}</code></li>)}</ul></>}
       </details>
     </article>
   );

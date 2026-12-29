@@ -9,7 +9,7 @@ export const APK_EXEMPLO: StarApk = {
   info: {
     pacote: 'com.exemplo.feiradavila', versao_nome: '2.4.1', versao_codigo: 241, sdk_min: 26, sdk_alvo: 35, rotulo: 'Feira da Vila',
     atividade_inicial: 'com.exemplo.feiradavila.Inicio', atividades: ['Inicio', 'Produto', 'Cesta', 'Entrega'].map((x) => `com.exemplo.feiradavila.${x}`),
-    permissoes: ['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'CAMERA', 'POST_NOTIFICATIONS', 'VIBRATE'].map((x) => `android.permission.${x}`).concat('com.exemplo.feiradavila.permission.CUPOM'),
+    permissoes: ['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'CAMERA', 'POST_NOTIFICATIONS', 'VIBRATE'].map((x) => `android.permission.${x}`).concat('com.exemplo.feiradavila.permission.CUPOM'), vinculos: [], acessos_cortados: false,
     orientacao: 'retrato', abis: ['arm64-v8a', 'armeabi-v7a'], depuravel: false, assinaturas: { v1: false, v2: true, v3: true },
     icone: { caminho: 'res/mipmap-anydpi-v26/icone.xml', tipo: 'adaptativo', bytes_base64: null, camadas: { fundo: { caminho: null, cor: '#FF0E8A43', bytes_base64: null }, frente: { caminho: 'res/mipmap-xhdpi/cesta.png', cor: null, bytes_base64: CESTA } } },
     tamanho_bytes: 25_690_112, sha256: 'e'.repeat(64),

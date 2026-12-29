@@ -54,7 +54,7 @@
 
 /* para quem desenvolve: a porta de um Chrome. Fica fechado, embaixo do que importa */
 .as-dev { min-width: 0; font-size: 13px; line-height: 19px; color: var(--text-2); } .as-dev > summary { width: max-content; max-width: 100%; color: var(--text-2); cursor: pointer; } .as-dev > summary:hover { color: var(--text); } .as-dev > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
-.as-dev code { display: block; padding: 7px 9px; border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 12px; overflow-wrap: anywhere; user-select: all; } .as-dev form { display: flex; align-items: end; gap: 8px; } .as-dev label { flex: 1; min-width: 0; display: grid; gap: 4px; } .as-dev .btn { flex: none; }
+.as-dev code { display: block; padding: 7px 9px; border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 12px; overflow-wrap: anywhere; user-select: all; } .as-cmd { display: flex; align-items: start; gap: 6px; } .as-cmd code { flex: 1; min-width: 0; } .as-dev form { display: flex; align-items: end; gap: 8px; } .as-dev label { flex: 1; min-width: 0; display: grid; gap: 4px; } .as-dev .btn { flex: none; }
 .as-comeco > .as-dev { grid-column: 1 / -1; justify-self: center; width: min(460px, 100%); } .as-comeco > .as-dev > summary { margin-inline: auto; }
 
 /* em que pasta está o código da tela que vai abrir */

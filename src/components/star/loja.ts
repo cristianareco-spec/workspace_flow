@@ -29,7 +29,8 @@ const comMaiuscula = (s: string) => s && s[0].toUpperCase() + s.slice(1);
 const semPonte = 'O leitor de APK não veio nesta versão do app. Atualize o trama.';
 /** A frase pronta: a do trama quando ele conhece o erro, ou a que veio, com a voz da marca. */
 const dizer = (e: unknown, conhece: (m: string) => string) => { const m = fraseCrua(e); return conhece(m) || comMaiuscula(vozDoErro(m).texto); };
-export const fraseStar = (e: unknown, acao: string) => `Não deu para ${acao}. ${dizer(e, erroDeAparelho)}`;
+/** `chrome`: a tela vem de um Chrome deste computador, e não de um aparelho. */
+export const fraseStar = (e: unknown, acao: string, chrome = false) => `Não deu para ${acao}. ${dizer(e, (m) => erroDeAparelho(m, chrome))}`;
 
 export async function acordar() {
   if (!starReal) return;

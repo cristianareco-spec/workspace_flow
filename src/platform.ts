@@ -633,6 +633,7 @@ export type IconeApk = {
 export type ApkInfo = {
   pacote: string; versao_nome: string | null; versao_codigo: number; sdk_min: number | null; sdk_alvo: number | null;
   rotulo: string | null; atividade_inicial: string | null; atividades: string[]; permissoes: string[];
+  /** O que os serviços do app exigem de quem os chama. Controlar a tela, ler notificações e VPN só aparecem aqui. */ vinculos: string[]; /** Pede tanta coisa que as duas listas não trazem tudo. */ acessos_cortados: boolean;
   orientacao: 'retrato' | 'paisagem' | null; /** Pastas de código nativo (arm64-v8a, x86_64…). Vazia: roda em qualquer processador. */ abis: string[];
   depuravel: boolean; assinaturas: { v1: boolean; v2: boolean; v3: boolean }; icone: IconeApk | null; tamanho_bytes: number; sha256: string;
 };
@@ -652,7 +653,8 @@ export type PonteStar = {
   /** Pergunta antes. false: a pessoa disse não. */ instalar: (token: string, serial: string) => Promise<boolean>;
   abrir: (serial: string, pacote: string) => Promise<void>;
   /** As telas de apps que aceitam depuração neste aparelho. */ telas: (serial: string) => Promise<{ soquete: string; pacote?: string }[]>;
-  /** `porta`: a porta de depuração de um Chrome deste computador. */ ligarTela: (onde: { serial: string; soquete: string } | { porta: number }) => Promise<{ sessao: string; url: string; titulo: string }>;
+  /** As páginas abertas ali, sem ligar em nenhuma. */ paginas: (onde: { serial: string; soquete: string } | { porta: number }) => Promise<{ id: string; url: string; titulo: string }[]>;
+  /** `porta`: a porta de depuração de um Chrome deste computador. `pagina`: em qual ligar; sem ela, só liga quando há uma só. */ ligarTela: (onde: ({ serial: string; soquete: string } | { porta: number }) & { pagina?: string }) => Promise<{ sessao: string; url: string; titulo: string }>;
   enviarTela: (sessao: string, metodo: string, params?: object) => Promise<any>;
   desligarTela: (sessao: string) => Promise<void>;
   aoAviso: (cb: (a: AvisoStar) => void) => () => void;

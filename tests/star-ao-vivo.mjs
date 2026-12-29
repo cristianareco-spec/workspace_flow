@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Sessao } from '../src/data/telas/sessao.ts';
-import { canalDaPonte, enderecoDoProjeto, ligarRemota } from '../src/data/telas/paginaRemota.ts';
+import { canalDaPonte, enderecoDoProjeto, ligarRemota, pareceSer, qualPagina, telaDoProjeto } from '../src/data/telas/paginaRemota.ts';
 import { ate, chromium, espera, ioDoDisco } from './apoio/telas-sessao.mjs';
 import { abrirStar, PROGRAMA, temPrograma } from './apoio/star-ponte.mjs';
 import { portaLivre, projetoHtml, projetoReact, todos } from './apoio/star-projeto.mjs';
@@ -22,6 +22,14 @@ if (!temPrograma()) { console.log(`Falta o programa em Rust: ${PROGRAMA}\nMonte 
 /* ---------- só endereço do projeto ---------- */
 eq(['http://localhost:5173/a', 'https://localhost/', 'http://127.0.0.1:80/', 'https://exemplo.com/', 'http://192.168.0.10:5173/', 'file:///android_asset/www/index.html', 'chrome-error://chromewebdata/', 'about:blank', '', 'localhost:5173'].map((u) => !!enderecoDoProjeto(u)), [true, true, true, false, false, false, false, false, false, false], 'sem nada combinado, só vale este computador');
 eq(['http://192.168.0.10:5173/tela?x=1', 'http://192.168.0.10:5174/', 'https://192.168.0.10:5173/', 'http://192.168.0.10.exemplo.com:5173/', 'http://a@192.168.0.10:5173/'].map((u) => !!enderecoDoProjeto(u, ['http://192.168.0.10:5173', 'lixo', 'file:///'])), [true, false, false, false, false], 'o endereço combinado vale inteiro: protocolo, nome e porta');
+
+// num aparelho, localhost é o próprio aparelho: um app pronto de outra pessoa abre a tela dele em https://localhost
+eq(['http://localhost:5173/a', 'https://localhost/', 'http://127.0.0.1/', 'http://localhost/', 'http://192.168.0.10:5173/'].map((u) => !!enderecoDoProjeto(u, [], true)), [false, false, false, false, false], 'num aparelho, sem nada combinado, nenhum endereço vale');
+eq([['http://localhost:5173/a', ['http://localhost:5173']], ['http://localhost:5174/', ['http://localhost:5173']], ['https://localhost/', ['https://localhost']], ['http://192.168.0.10:5173/', ['http://192.168.0.10:5173']]].map(([u, o]) => !!enderecoDoProjeto(u, o, true)), [true, false, false, true], 'vale o que a pessoa disse, e o localhost sem porta não vale nem assim');
+eq([['https://localhost/', true], ['http://localhost/', true], ['file:///android_asset/www/index.html', true], ['http://localhost:5173/', true], ['http://192.168.0.7:5173/', true], ['https://banco.exemplo/', true], ['http://192.168.0.7:5173/', false], ['file:///x', false], ['', true]].map((x) => pareceSer(...x)), ['pronto', 'pronto', 'pronto', 'talvez', 'talvez', 'fora', 'talvez', 'fora', 'fora'], 'e o que cada endereço parece ser');
+eq([telaDoProjeto('/clientes', 'http://localhost:5173/a?x=1'), telaDoProjeto('/clientes', 'https://conta.exemplo.com/entrar'), telaDoProjeto('/clientes', 'data:text/html,oi'), telaDoProjeto('/clientes', ''), telaDoProjeto('http://', 'http://localhost:5173/'), telaDoProjeto('//outro.com/x', 'http://localhost:5173/')], ['http://localhost:5173/clientes', '', '', '', '', ''], 'a lista de telas parte só do endereço do projeto');
+{ const B = { id: 'B', url: 'https://banco.exemplo/', titulo: 'Banco' }, D = { id: 'D', url: 'http://localhost:5173/', titulo: 'Projeto' }, O = { id: 'O', url: 'http://localhost:3000/', titulo: 'Outro' }, q = (l, o) => qualPagina(l, o)?.id ?? null;
+  eq([q([B]), q([B, D]), q([B, O, D]), q([B, O, D], { casa: 'http://localhost:5173/x' }), q([B, O, D], { antes: 'O' }), q([B, { ...B, id: 'C' }]), q([]), q([B, D], { noAparelho: true }), q([B, D], { noAparelho: true, origens: ['http://localhost:5173'] })], ['B', 'D', null, 'D', 'O', null, null, null, 'D'], 'com várias páginas abertas, o trama só escolhe sozinho quando não há dúvida'); }
 
 /* ---------- um canal de mentira: o WebView antigo, e a ponte que não responde ---------- */
 { const pedidos = [], chamou = []; let fala, cai, caiu = 0, mudo = false; const responde = (e) => (/readyState/.test(e) ? ['http://localhost:5173/', 'complete'] : 'ok');
@@ -114,6 +122,10 @@ try {
     await pag2.close(); }
 
   /* ---------- 6. projeto no endereço da rede, como o celular vê ---------- */
+  { // a tela de um aparelho no localhost dele: sem a pessoa dizer que é dela, o editor não entra nem escuta
+    const p = await celular.newPage(); await p.goto(projeto.url); await p.locator('button').first().waitFor(); const pediu = [], espia = { ...star, enviarTela: (s, m, x) => { pediu.push(m); return star.enviarTela(s, m, x); } }, s0 = nova(P), tela = await star.ligarTela({ porta }, projeto.url), fora = []; const r = ligarRemota(s0, canalDaPonte(espia, tela), { noAparelho: true, aoFora: (x) => fora.push(x) });
+    await ate(() => fora.length, 4000); await p.evaluate(GRITO); await p.reload(); await espera(900); eq([fora[0], s0.vista().fase, s0.vista().mudancas, await camada(p), pediu, await r.ir(projeto.url)], [projeto.url, 'abrindo', 0, 0, ['Page.enable'], false], 'aparelho: no localhost dele o editor não entra, não escuta e não roda nada'); await r.desligar(); await star.desligarTela(tela.sessao);
+    const s9 = nova(P), t9 = await ligar(s9, projeto.url, { noAparelho: true, origens: [projeto.url] }); await calma(s9); eq([s9.vista().fase, t9.dentro()], ['pronta', true], 'aparelho: a pessoa disse que é dela, e ele entra'); await t9.desligar(); await star.desligarTela(t9.tela.sessao); await p.close(); }
   { const p = await celular.newPage(), u = projeto.url.replace('localhost', '127.0.0.3'); await p.goto(u); await p.locator('button').first().waitFor(); const s1 = nova(P), t1 = await ligar(s1, u); await ate(() => t1.visto.fora.length, 4000); await espera(300); eq([t1.visto.fora, s1.vista().fase, await camada(p)], [[u], 'abrindo', 0], 'endereço da rede sem ser combinado: o editor não entra'); await t1.desligar(); await star.desligarTela(t1.tela.sessao);
     const s2 = nova(P), t2 = await ligar(s2, u, { origens: [u] }); await calma(s2); v = await toca(p, s2, 'button'); eq([v.lugar?.arquivo, v.lugar?.linha, t2.visto.fora], ['src/Botao.jsx', 2, []], 'combinado, ele entra e acha o código'); await t2.desligar(); await star.desligarTela(t2.tela.sessao); await p.close(); }
 

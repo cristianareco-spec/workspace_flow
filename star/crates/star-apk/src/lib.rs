@@ -110,6 +110,14 @@ pub struct ApkInfo {
     pub atividade_inicial: Option<String>,
     pub atividades: Vec<String>,
     pub permissoes: Vec<String>,
+    /// Permissões que os serviços e receptores do app exigem de quem os chama (`android:permission`), sem repetir.
+    /// `BIND_ACCESSIBILITY_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_VPN_SERVICE` e
+    /// `BIND_DEVICE_ADMIN` aparecem aqui, não em `permissoes`.
+    #[serde(default)]
+    pub vinculos: Vec<String>,
+    /// O APK pede tantos acessos que `permissoes` ou `vinculos` não trazem todos.
+    #[serde(default)]
+    pub acessos_cortados: bool,
     pub orientacao: Option<Orientacao>,
     /// Pastas `lib/<abi>/`.
     pub abis: Vec<String>,
@@ -192,6 +200,8 @@ fn ler_de<R: Read + Seek>(mut r: R, tamanho: u64, sha256: String) -> Result<ApkI
         atividade_inicial: m.atividade_inicial,
         atividades: m.atividades,
         permissoes: m.permissoes,
+        vinculos: m.vinculos,
+        acessos_cortados: m.acessos_cortados,
         orientacao: m.orientacao,
         abis,
         depuravel: m.depuravel,

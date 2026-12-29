@@ -580,3 +580,46 @@ fn erros_basicos() {
         assert!(!e.to_string().is_empty());
     }
 }
+
+#[test]
+fn servicos_que_controlam_o_aparelho_aparecem_nos_vinculos() {
+    let acessibilidade = "android.permission.BIND_ACCESSIBILITY_SERVICE";
+    let admin = "android.permission.BIND_DEVICE_ADMIN";
+    let info = ler(&ApkFalso::novo("com.exemplo.lanterna")
+        .permissao("android.permission.INTERNET")
+        .servico(".Um", Some(acessibilidade))
+        .servico(".Dois", Some(acessibilidade))
+        .servico(".Comum", None)
+        .servico(".Ruim", Some("a b"))
+        .receptor(".Admin", Some(admin)));
+    assert_eq!(info.permissoes, ["android.permission.INTERNET"]);
+    assert_eq!(info.vinculos, [acessibilidade, admin]);
+    assert!(!info.acessos_cortados);
+}
+
+#[test]
+fn permissao_da_aplicacao_vale_para_o_servico_sem_a_sua() {
+    let vpn = "android.permission.BIND_VPN_SERVICE";
+    let apk = ApkFalso::novo("com.exemplo.vpn").permissao_da_aplicacao(vpn);
+    assert!(ler(&apk).vinculos.is_empty());
+    assert_eq!(ler(&apk.servico(".S", None)).vinculos, [vpn]);
+}
+
+#[test]
+fn acessos_demais_sao_avisados() {
+    let mut apk = ApkFalso::novo("com.exemplo.muitos");
+    for i in 0..10_000 {
+        apk = apk.permissao(&format!("a.b.P{i}"));
+    }
+    // repetida não conta como cortada
+    let cheio = ler(&apk.clone().permissao("a.b.P1"));
+    assert_eq!(
+        (cheio.permissoes.len(), cheio.acessos_cortados),
+        (10_000, false)
+    );
+    let info = ler(&apk.permissao("android.permission.READ_SMS"));
+    assert_eq!(
+        (info.permissoes.len(), info.acessos_cortados),
+        (10_000, true)
+    );
+}

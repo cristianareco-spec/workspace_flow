@@ -63,7 +63,7 @@ const falso = (modo = '', o = {}) => C.criarCliente({ achar: () => ({ comando: p
   { const e = await erroDe(c.chamar('erro')); igual([e.message, e.codigo, e.detalhe], ['não deu', 'adb', 'adb_sem_servidor'], 'o erro do programa'); }
   process.env.TESTE_API_KEY = 'segredo'; { const d = falso(); const l = await d.chamar('ambiente'); // No Windows, o Node sempre acrescenta estas ao programa que abre (lista fixa do libuv). Fora elas, nada do ambiente passa.
     const doNode = process.platform === 'win32' ? /^(?:HOMEDRIVE|HOMEPATH|LOGONSERVER|PATH|SYSTEMDRIVE|SYSTEMROOT|TEMP|USERDOMAIN|USERNAME|USERPROFILE|WINDIR)$/i : /^$/;
-    ok(l.length && !l.includes('TESTE_API_KEY') && !l.some((k) => !doNode.test(k) && /KEY|PATH|HOME/i.test(k)), `o ambiente do trama não vai junto: ${l}`); await d.fechar(); }
+    ok(Array.isArray(l) && !l.includes('TESTE_API_KEY') && !l.some((k) => !doNode.test(k) && /KEY|PATH|HOME/i.test(k)), `o ambiente do trama não vai junto: ${l}`); await d.fechar(); }
   igual(await codigo(c.chamar('nunca', {}, { prazo: 60 })), 'prazo', 'sem resposta no prazo'); igual(await codigo(c.chamar('demora', { ms: 80 }, { prazo: 20 })), 'prazo', 'resposta atrasada'); await espera(120); igual(await c.chamar('eco', { b: 1 }), { b: 1 }, 'a atrasada não atrapalha o próximo');
   igual(await codigo(c.chamar('eco', { t: 'x'.repeat(C.MAX_VAI) })), 'pedido_grande', 'pedido grande nem sai'); igual(await c.chamar('eco', { b: 2 }), { b: 2 }, 'e a conversa segue');
   { let antes; await c.chamar('juntos', {}, { aoChegar: (r) => { antes = [r.sessao, visto.length]; } }); await ate(() => visto.length); igual([antes, visto.length], [['s1', 0], 1], 'a sessão fica conhecida antes do primeiro aviso dela'); }
@@ -141,7 +141,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   if (metodo === 'adb.instalar') return diz(p.serial === 'A1' ? bom({}) : mau('adb', 'não'));
   if (metodo === 'adb.webviews') return diz(bom([{ nome: 'webview_devtools_remote_9', remoto: 'x', tipo: 'webview', pid: 9, pacote: 'com.exemplo.app' }, { nome: 'chrome_devtools_remote', pacote: null }]));
   if (metodo === 'adb.encaminhar') return diz(bom({ porta_local: 4100 }));
-  if (metodo === 'cdp.alvos') return diz(bom(p.porta === 9 ? [] : [{ tipo: 'service_worker', url: 'https://x/', ws: 'ws://127.0.0.1:' + p.porta + '/w' }, { tipo: 'page', url: 'https://longe/', ws: 'ws://10.0.0.1:' + p.porta + '/a' }, { tipo: 'page', url: 'about:blank', titulo: '', ws: 'ws://127.0.0.1:' + p.porta + '/b' }, { tipo: 'page', url: 'https://app.local/', titulo: 'Início', ws: 'ws://127.0.0.1:' + p.porta + '/c' }]));
+  if (metodo === 'cdp.alvos') return diz(bom(p.porta === 9 ? [] : p.porta === 7 ? [{ id: 'B', tipo: 'page', url: 'https://banco.exemplo/conta', titulo: 'Banco', ws: 'ws://127.0.0.1:7/b' }, { id: 'P', tipo: 'page', url: 'http://localhost:5173/', titulo: 'Projeto', ws: 'ws://127.0.0.1:7/p' }, { id: 'V', tipo: 'page', url: 'about:blank', titulo: '', ws: 'ws://127.0.0.1:7/v' }, { id: 'L', tipo: 'page', url: 'https://longe/', ws: 'ws://10.0.0.1:7/l' }] : [{ tipo: 'service_worker', url: 'https://x/', ws: 'ws://127.0.0.1:' + p.porta + '/w' }, { tipo: 'page', url: 'https://longe/', ws: 'ws://10.0.0.1:' + p.porta + '/a' }, { tipo: 'page', url: 'about:blank', titulo: '', ws: 'ws://127.0.0.1:' + p.porta + '/b' }, { tipo: 'page', url: 'https://app.local/', titulo: 'Início', ws: 'ws://127.0.0.1:' + p.porta + '/c' }]));
   if (metodo === 'cdp.ligar') { const sessao = 's' + ++s; return diz(bom({ sessao }), { aviso: 'cdp.evento', dados: { sessao, metodo: 'Inspector.cedo', params: { n: 1 } } }); }
   if (metodo === 'cdp.enviar' && p.metodo === 'fecha') return diz(bom({}), { aviso: 'cdp.fechou', dados: { sessao: p.sessao } });
   if (metodo === 'cdp.enviar' && p.metodo === 'morre') return process.exit(1);
@@ -152,7 +152,7 @@ const diario = () => { try { return fs.readFileSync(DIARIO, 'utf8').trim().split
 const comStar = (o = {}) => ponte({ ...o, extra: { achar: () => ({ comando: process.execPath, args: [STAR] }), ...o.extra } }), msg = async (p) => (await erroDe(p))?.message ?? 'foi';
 {
   const p = comStar(), apk = path.join(T, 'meu app.apk'), copias = () => { try { return fs.readdirSync(path.join(p.dados, 'apk-star')); } catch { return []; } }; fs.writeFileSync(apk, 'conteudo');
-  igual([...p.canais.keys()].sort(), ['abrir', 'aparelhos', 'desligar', 'enviar', 'escolher', 'estado', 'instalar', 'ler', 'ligar', 'telas'].map((x) => `star:${x}`), 'os canais');
+  igual([...p.canais.keys()].sort(), ['abrir', 'aparelhos', 'desligar', 'enviar', 'escolher', 'estado', 'instalar', 'ler', 'ligar', 'paginas', 'telas'].map((x) => `star:${x}`), 'os canais');
   for (const [c, f] of p.canais) igual((await erroDe(() => f({ sender: {} })))?.message, 'Sem permissão.', `${c} só ouve a tela do trama`);
   { const pre = fs.readFileSync(path.join(raiz, 'electron/preload.cjs'), 'utf8'); for (const c of p.canais.keys()) ok(pre.includes(`'${c}'`), `${c} está na ponte da tela`); ok(!/apk.?star|['"`]star:|star-cliente/i.test(['tools', 'tools-novelo', 'mcp-stdio', 'agente'].map((f) => fs.readFileSync(path.join(raiz, `electron/${f}.cjs`), 'utf8')).join('')), 'nenhuma ferramenta da IA fala do APK Star'); }
   igual(await p.pede('estado'), { pronto: true, versao: '1.2.3' }, 'pronto');
@@ -181,6 +181,10 @@ const comStar = (o = {}) => ponte({ ...o, extra: { achar: () => ({ comando: proc
   igual(await p.pede('enviar', t.sessao, 'Runtime.evaluate', { expression: '1' }), { recebi: { sessao: 's1', metodo: 'Runtime.evaluate', params: { expression: '1' }, prazo_ms: 30000 } }, 'o comando');
   igual([await msg(p.pede('enviar', 's1', 'Page.enable')), await msg(p.pede('enviar', t.sessao, 'Page.enable', [1]))], ['Esta tela não está mais ligada.', 'Pedido inválido.'], 'só o número que a ponte deu, e só um objeto'); igual(await msg(p.pede('ligar', { porta: 9 })), 'Não achei uma página aberta para ligar. Abra a tela do app e tente de novo.', 'sem página');
   igual([await msg(p.pede('ligar', { porta: 0 })), await msg(p.pede('ligar', { porta: '9222' })), await msg(p.pede('ligar'))], ['Pedido inválido.', 'Pedido inválido.', 'Pedido inválido.'], 'porta estranha');
+  { // duas páginas abertas: o trama conta quais são, e só entra na que foi dita
+    igual(await p.pede('paginas', { porta: 7 }), [{ id: 'B', url: 'https://banco.exemplo/conta', titulo: 'Banco' }, { id: 'P', url: 'http://localhost:5173/', titulo: 'Projeto' }], 'a lista das páginas, sem a vazia nem a de outro computador'); const antes = feitos('cdp.ligar').length;
+    igual([await msg(p.pede('ligar', { porta: 7 })), await msg(p.pede('ligar', { porta: 7, pagina: 'L' })), await msg(p.pede('ligar', { porta: 7, pagina: 3 })), feitos('cdp.ligar').length - antes], ['Há mais de uma página aberta. Escolha em qual o trama vai ligar.', 'Esta página não está mais aberta. Escolha outra.', 'Pedido inválido.', 0], 'sem dizer qual, não liga em nenhuma'); const dita = await p.pede('ligar', { porta: 7, pagina: 'P' }); igual([dita.url, feitos('cdp.ligar').at(-1)[1].ws], ['http://localhost:5173/', 'ws://127.0.0.1:7/p'], 'e liga na que foi dita'); await p.pede('desligar', dita.sessao);
+    igual([await msg(p.pede('paginas', { porta: 9 })), await msg(p.pede('paginas'))], ['Não achei uma página aberta para ligar. Abra a tela do app e tente de novo.', 'Pedido inválido.'], 'sem página'); await p.pede('paginas', { serial: 'A1', soquete: 'x' }); ok(await ate(() => feitos('adb.desencaminhar').length === 1), 'ver a lista de um aparelho não deixa porta aberta'); limpaDiario(); await espera(20); p.foi.length = 1; }
   await p.pede('desligar', t.sessao); igual([feitos('cdp.desligar').length, feitos('adb.desencaminhar').map((x) => x[1])], [1, [{ serial: 'A1', porta_local: 4100 }]], 'desligar fecha a sessão e a porta'); igual(p.foi.length, 1, 'e não avisa quem pediu');
   const u = await p.pede('ligar', { porta: 9222 }); p.foi.length = 0; await p.pede('enviar', u.sessao, 'fecha'); await ate(() => p.foi.some(([, a]) => a.tipo === 'fechou')); igual(p.foi.filter(([, a]) => a.tipo === 'fechou').map(([, a]) => a.sessao), [u.sessao], 'fechou do outro lado'); igual(feitos('adb.desencaminhar').length, 1, 'porta do computador não é do adb');
   const v = await p.pede('ligar', { serial: 'A1', soquete: 'x' }); p.foi.length = 0; await msg(p.pede('enviar', v.sessao, 'morre')); ok(await ate(() => p.foi.some(([, a]) => a.tipo === 'fechou' && a.sessao === v.sessao)), 'o programa caiu: a tela fica sabendo'); await p.pede('aparelhos'); ok(await ate(() => feitos('adb.desencaminhar').length === 2), 'e a porta que ficou aberta é fechada depois');
@@ -190,7 +194,8 @@ const comStar = (o = {}) => ponte({ ...o, extra: { achar: () => ({ comando: proc
 { const p = ponte({ extra: { achar: () => { throw new C.ErroStar('O APK Star não veio nesta instalação do trama.', 'sem_programa'); } } }); igual(await p.pede('estado'), { pronto: false, erro: 'O APK Star não veio nesta instalação do trama.' }, 'sem o programa, a tela diz por quê'); igual(await msg(p.pede('escolher')), 'O APK Star não veio nesta instalação do trama.', 'e nem abre a janela de arquivo'); }
 
 /* ---------- o programa de verdade ---------- */
-const alvo = path.resolve(process.env.CARGO_TARGET_DIR ?? path.join(raiz, 'star/target')), nome = process.platform === 'win32' ? 'apk-star.exe' : 'apk-star', REAL = ['release', 'debug'].map((d) => path.join(alvo, d, nome)).find((f) => fs.existsSync(f));
+const alvo = path.resolve(process.env.CARGO_TARGET_DIR ?? path.join(raiz, 'star/target')), nome = process.platform === 'win32' ? 'apk-star.exe' : 'apk-star', /** O do STAR_BIN, ou o montado por último: um release esquecido na pasta não passa na frente do que acabou de ser feito. */
+  REAL = [process.env.STAR_BIN, ...['release', 'debug'].map((d) => path.join(alvo, d, nome)).filter((f) => fs.existsSync(f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)].find((f) => f && fs.existsSync(f));
 /** APKs inventados pelo star-apk: um programinha em Rust, feito aqui e agora, só para gravá-los. */
 function fabrica() {
   const d = path.join(T, 'fabrica'); fs.mkdirSync(path.join(d, 'src'), { recursive: true }); fs.copyFileSync(path.join(raiz, 'star/Cargo.lock'), path.join(d, 'Cargo.lock'));
@@ -198,7 +203,8 @@ function fabrica() {
   fs.writeFileSync(path.join(d, 'src/main.rs'), `use star_apk::fixtures::ApkFalso; use std::path::Path;
 fn main() { let d = std::env::args().nth(1).unwrap(); let d = Path::new(&d);
   let a = |v: u32| ApkFalso::novo("com.exemplo.estrela").rotulo_texto("Estrela").versao(v, "1.7").sdk(24, 34).atividade_inicial(".Principal").permissao("android.permission.INTERNET").icone_png(480).abi("arm64-v8a").assinatura_v2();
-  a(7).gravar(&d.join("estrela.apk")).unwrap(); a(8).gravar(&d.join("outra.apk")).unwrap(); }`);
+  a(7).gravar(&d.join("estrela.apk")).unwrap(); a(8).gravar(&d.join("outra.apk")).unwrap();
+  ApkFalso::novo("com.exemplo.lanterna").rotulo_texto("Lanterna").permissao("android.permission.INTERNET").servico(".A", Some("android.permission.BIND_ACCESSIBILITY_SERVICE")).servico(".N", Some("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE")).assinatura_v2().gravar(&d.join("lanterna.apk")).unwrap(); }`);
   const r = spawnSync('cargo', ['run', '--quiet', '--', d], { cwd: d, env: { ...process.env, CARGO_TARGET_DIR: alvo }, encoding: 'utf8', timeout: 600_000 });
   if (r.status !== 0) throw new Error(`a fábrica de APK não rodou: ${(r.stderr ?? r.error?.message ?? '').slice(-600)}`); return d;
 }
@@ -226,6 +232,9 @@ else {
   const a = await p.pede('ler', apk), i = a.info; igual([i.pacote, i.rotulo, i.versao_nome, i.versao_codigo, i.sdk_min, i.sdk_alvo, i.permissoes, i.abis, i.assinaturas.v2, i.icone.tipo], ['com.exemplo.estrela', 'Estrela', '1.7', 7, 24, 34, ['android.permission.INTERNET'], ['arm64-v8a'], true, 'png'], 'a ficha de verdade');
   igual(i.sha256, crypto.createHash('sha256').update(fs.readFileSync(apk)).digest('hex'), 'a impressão do APK'); { // os campos que a tela conhece são os que o programa manda
     const t = fs.readFileSync(path.join(raiz, 'src/platform.ts'), 'utf8'), corpo = /export type ApkInfo = \{([\s\S]*?)\n\};/.exec(t)[1].replace(/\/\*\*.*?\*\//g, '').replace(/\{[^}]*\}/g, ''); igual([...corpo.matchAll(/(\w+):/g)].map((m) => m[1]).sort(), Object.keys(i).sort(), 'os campos em src/platform.ts'); }
+  { // uma lanterna que lê a tela e as notificações: só os serviços dela contam isso
+    const L = await import('../src/components/star/leitura.ts'), l = (await p.pede('ler', path.join(d, 'lanterna.apk'))).info; igual([l.permissoes, l.vinculos, l.acessos_cortados], [['android.permission.INTERNET'], ['android.permission.BIND_ACCESSIBILITY_SERVICE', 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'], false], 'o programa conta o que os serviços do app exigem');
+    igual([L.fatos(l)[0], L.fatos(i).find((x) => x.id === 'acessos')].map((x) => [x.id, x.tom, x.titulo]), [['acessos', 'atencao', 'Pede 2 acessos delicados'], ['acessos', 'ok', 'Não pede acesso delicado']], 'e a ficha avisa'); }
   fs.writeFileSync(path.join(d, 'ruim.apk'), 'não é zip'); ok(!/undefined|panic/.test(await msg(p.pede('ler', path.join(d, 'ruim.apk')))), 'arquivo ruim vira frase'); ok(await msg(p.pede('ler', path.join(d, 'ruim.apk'))) !== 'foi', 'arquivo ruim é erro');
   const adb = await adbFalso();
   if (!adb) avisos.push('a porta 5037 já está em uso: a instalação com o programa de verdade não foi conferida');

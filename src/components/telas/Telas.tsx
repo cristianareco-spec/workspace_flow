@@ -7,13 +7,15 @@ import { desktop, type RunCmd } from '../../platform';
 import { nomeDaRaiz } from '../../data/comecar';
 import { soltarCodigo, encaixarCodigo, useAbertos, type DadoCard } from '../../data/frotaAbertos';
 import { enderecoLocal, type Aba } from '../../data/telas/gente';
-import { enderecoDoProjeto } from '../../data/telas/paginaRemota';
+import { enderecoDoProjeto, telaDoProjeto } from '../../data/telas/paginaRemota';
 import type { Sessao } from '../../data/telas/sessao';
 import { abrirEditor, abrirTerminal, IrCtx } from '../frota/Abertos';
 import { Carregando, Estado } from '../MarcaMotion';
 import { abrirLink } from '../NavDentro';
 import { NovidadesRepo } from '../NovidadesRepo';
 import { BotaoCarregando, CarregandoTrama } from '../plano';
+import { limpo } from '../star/leitura';
+import { Titulo } from '../Titulo';
 import { Icon } from '../ui';
 import type { IconName } from '../icons';
 import { PainelCodigo } from './Codigo';
@@ -87,7 +89,9 @@ function Mesa({ id, d, de, mudar, r, rem }: P & { r: Rodando; rem?: TelaRemota }
   // onde a página começa e quanto ela está reduzida: a barra do navegador fica em cima dela, e a página pode ter o próprio zoom
   const naTela = rem ? { x: pos.x, y: pos.y + rem.m.topo * e, e: e * rem.m.zoom } : pos;
   const solto = !!d.par, larg = Math.round(Math.max(236, Math.min(area.todo - 340, area.todo * parte))), codigo = !solto && area.todo > 600, janela = useAbertos((x) => { const j = x.janelas.find((y) => y.id === id), c = x.janelas.find((y) => y.id === d.par); return Math.max(j?.z ?? 0, c?.z ?? 0); });
-  const noAr = rem ? rem.jaLigou : r.fase === 'no-ar' && !!pagina, sobraIA = v.mudancas - v.grava, rota = (() => { try { return new URL(pagina).pathname; } catch { return ''; } })();
+  const noAr = rem ? rem.jaLigou : r.fase === 'no-ar' && !!pagina, sobraIA = v.mudancas - v.grava, rota = (() => { try { return rem?.fora ? '' : new URL(pagina).pathname; } catch { return ''; } })();
+  // a lista de telas parte do endereço do projeto. Com a tela de fora dele, parte de casa, e só se o trama consegue levar até lá
+  const daCasa = rem ? (rem.fora ? (rem.leva ? rem.casa : '') : pagina) : pagina;
 
   const teclas = (k: React.KeyboardEvent) => {
     const x = k.target as HTMLElement; if (x.closest('input,textarea,select,[contenteditable]')) return; const c = k.ctrlKey || k.metaKey, l = k.key.toLowerCase(), pega = () => { k.preventDefault(); k.stopPropagation(); };
@@ -110,7 +114,7 @@ function Mesa({ id, d, de, mudar, r, rem }: P & { r: Rodando; rem?: TelaRemota }
         {rem && !rem.chrome ? <span className="tl-onde" title={nomeDoLugar(rem)}><Icon name="phone" size={14} /><b>{nomeDoLugar(rem)}</b></span>
           : <div className="seg" role="radiogroup" aria-label="Largura da tela">{APARELHOS.map((x) => <button key={x.v} role="radio" aria-checked={x.v === aparelho} className={x.v === aparelho ? 'on' : ''} disabled={!!rem && rem.fase !== 'ligada'} onClick={() => setAparelho(x.v)} title={rem && x.v === 'computador' ? 'Do tamanho da janela do Chrome' : `${x.t}, ${x.w} de largura`}><Icon name={x.i} size={14} /><span>{rem ? NO_CHROME[x.v] : x.t}</span></button>)}</div>}
         <div className="seg" role="radiogroup" aria-label="O que o clique faz">{([['editar', 'Editar', 'cursor', 'O clique escolhe uma parte da tela para mexer'], ['usar', 'Usar', 'hand', 'O clique usa a página: abre links, menus e telas']] as const).map(([x, t, i, q]) => <button key={x} role="radio" aria-checked={v.modo === x} className={v.modo === x ? 'on' : ''} title={q} disabled={!noAr} onClick={() => s.modo(x)}><Icon name={i} size={14} /><span>{t}</span></button>)}</div>
-        {rotas.length > 1 && noAr && !!pagina && (!rem || rem.fase === 'ligada') && <label className="tl-rota" title="Ir para outra tela"><Icon name="route" size={13} /><select aria-label="Tela aberta" value={rotas.some((x) => x.rota === rota) ? rota : ''} onChange={(x) => { if (rem) { const u = enderecoDoProjeto(new URL(x.target.value, pagina).href, d.origens); if (u) rem.ir(u); return; } const u = enderecoLocal(new URL(x.target.value, pagina).href) || (desktop?.proj ? '' : new URL(x.target.value, pagina).href); if (!u) return; setPagina(u); mudar({ url: u }); }}>{!rotas.some((x) => x.rota === rota) && <option value="">{rota || '/'}</option>}{rotas.map((x) => <option key={x.rota} value={x.rota}>{x.nome}</option>)}</select></label>}
+        {rotas.length > 1 && noAr && !!daCasa && (!rem || rem.fase === 'ligada') && <label className="tl-rota" title="Ir para outra tela"><Icon name="route" size={13} /><select aria-label="Tela aberta" value={rotas.some((x) => x.rota === rota) ? rota : ''} onChange={(x) => { if (rem) { const u = telaDoProjeto(x.target.value, daCasa, d.origens, !rem.chrome); if (u) rem.ir(u); return; } const u = enderecoLocal(new URL(x.target.value, pagina).href) || (desktop?.proj ? '' : new URL(x.target.value, pagina).href); if (!u) return; setPagina(u); mudar({ url: u }); }}>{!rotas.some((x) => x.rota === rota) && <option value="">{rem?.fora ? 'Ir para uma tela' : rota || '/'}</option>}{rotas.map((x) => <option key={x.rota} value={x.rota}>{x.nome}</option>)}</select></label>}
         {todas && root && <button className="btn i g tl-todas" onClick={() => todas(root)} aria-label="Ver todas as telas do projeto" title="Ver todas as telas do projeto, cada uma num cartão"><Icon name="grid" size={15} /></button>}
         {root && !root.startsWith('frota:') && <NovidadesRepo root={root} nome={nomeDaRaiz(root)} compacto />}
         <span className="tl-voltas"><button className="btn i g" disabled={!v.desfaz || v.fase !== 'pronta'} onClick={() => void s.desfazer()} aria-label="Desfazer" title="Desfazer (Ctrl+Z)"><Icon name="undo" size={15} /></button><button className="btn i g" disabled={!v.refaz || v.fase !== 'pronta'} onClick={() => void s.refazer()} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)"><Icon name="redo" size={15} /></button></span>
@@ -125,9 +129,10 @@ function Mesa({ id, d, de, mudar, r, rem }: P & { r: Rodando; rem?: TelaRemota }
           {rem ? noAr && area.w > 0 && <div className={`tl-folha ${rem.chrome ? aparelho : 'celular'}`} style={{ left: pos.x, top: pos.y, width: largura * e, height: altura * e }} onPointerDownCapture={frente}><QuadroRemoto s={s} r={rem} w={largura * e} h={altura * e} cabe={{ w: Math.min(cabe, largura), h: Math.min(alto, altura) }} modo={v.modo} escrevendo={v.escrevendo} tamanho={rem.chrome && aparelho !== 'computador' ? { w: a.w, h: a.h } : null} /><i ref={folha} className="tl-pagina" style={{ top: rem.m.topo * e }} aria-hidden /></div>
             : noAr && area.w > 0 && <div ref={folha} className={`tl-folha ${aparelho}`} style={{ left: pos.x, top: pos.y, width: largura * e, height: altura * e }}><Quadro key={volta} s={s} url={pagina} largura={largura} altura={altura} escala={e} puxando={v.puxando} aoTocar={frente} aoFalhar={() => void r.ver()} aoNavegar={(u) => { setPagina(u); mudar({ url: u }); }} aoFora={setFora} /></div>}
           {!rem && noAr && v.fase === 'abrindo' && !r.caiu && !fora && <div className="tl-espera"><CarregandoTrama detalhe="Abrindo a tela do projeto" /></div>}
-          {!noAr && (rem ? <Ligando rem={rem} /> : <Parado r={r} root={root} de={de} />)}
+          {rem?.fase === 'escolher' && <QualPagina rem={rem} origens={d.origens} />}
+          {!noAr && (rem ? rem.fase !== 'escolher' && <Ligando rem={rem} /> : <Parado r={r} root={root} de={de} />)}
           {noAr && v.el && v.modo === 'editar' && v.fase !== 'abrindo' && <Painel s={s} v={v} area={area} folha={naTela} aba={aba} aoAbrir={setAba} pedindo={pedindo} aoPedir={setPedindo} mandar={(t) => pedir(s.pedido(false, t))} />}
-          {noAr && (avisoDeFora ?? (fora ? <Faixa tom="atencao" acao={<button className="btn sm" onClick={voltar}>Voltar ao projeto</button>}>Esta página é de fora do projeto ({lugarDe(fora)}). Aqui o editor não mexe. {v.mudancas ? 'Suas mudanças continuam guardadas.' : ''}</Faixa>
+          {noAr && rem?.fase !== 'escolher' && (avisoDeFora ?? (fora ? <Faixa tom="atencao" acao={<button className="btn sm" onClick={voltar}>Voltar ao projeto</button>}>Esta página é de fora do projeto ({lugarDe(fora)}). Aqui o editor não mexe. {v.mudancas ? 'Suas mudanças continuam guardadas.' : ''}</Faixa>
             : r.caiu ? <Faixa tom="atencao" acao={<><button className="btn sm" onClick={() => void r.rodar()}>Rodar de novo</button>{r.temTerminal && <button className="btn sm" onClick={r.verTerminal}><Icon name="terminal" size={13} />Ver o terminal</button>}</>}>O servidor do projeto parou. {v.mudancas ? 'Suas mudanças continuam guardadas aqui.' : ''}</Faixa>
             : dono === 'outro' && !rem ? <Faixa tom="atencao" acao={<button className="btn sm" onClick={() => void r.rodar()}>Rodar este projeto</button>}>Quem está no ar neste endereço é outro projeto.</Faixa>
               : v.recado && <Faixa tom={v.recado.tom} acao={v.recado.ia ? <button className="btn sm" onClick={recadoIA}><Icon name="spark" size={13} />Pedir à IA</button> : null} fechar={() => s.calar()}>{v.recado.texto}</Faixa>))}
@@ -148,14 +153,30 @@ function AvisoDaLigacao({ rem, guardou, outro, minha }: { rem: TelaRemota; guard
   if (rem.fase === 'ligando') return <div className="tl-faixa" role="status"><Carregando texto="Ligando de novo" tam="p" /></div>;
   if (rem.fase !== 'ligada') return <Faixa tom="atencao" acao={<button className="btn sm" onClick={rem.ligar}><Icon name="reload" size={13} />Ligar de novo</button>}>{rem.erro || (rem.chrome ? 'A ligação com o Chrome caiu.' : 'A ligação com o aparelho caiu.')}{calma}</Faixa>;
   if (rem.aviso) return <Faixa tom="atencao">{rem.chrome ? 'A página abriu um aviso e espera a sua resposta. Responda na janela do Chrome.' : 'O app abriu um aviso e espera a sua resposta. Responda no aparelho.'}</Faixa>;
-  if (rem.muda) return <Faixa tom="atencao">{rem.chrome ? 'Esta página está atrás de outra no Chrome. Deixe ela na frente para continuar.' : 'O app não está na frente. Abra ele no aparelho para continuar.'}{calma}</Faixa>;
-  if (rem.calada) return <Faixa tom="atencao" acao={<button className="btn sm" onClick={() => rem.ir(rem.casa || rem.url)}><Icon name="reload" size={13} />Tentar de novo</button>}>{rem.chrome ? 'O projeto não abriu no Chrome. Veja se ele está rodando.' : 'O projeto não abriu no aparelho. Veja se ele está rodando e se o aparelho chega até ele.'}{calma}</Faixa>;
-  if (rem.fora) return rem.daRede ? <Faixa tom="atencao" acao={<button className="btn sm" onClick={() => minha(new URL(rem.fora).origin)}>É o meu projeto</button>}>A tela está em {new URL(rem.fora).host}. Se for o endereço do seu projeto, o editor pode mexer nela.</Faixa>
-    : <Faixa tom="atencao" acao={rem.casa ? <button className="btn sm" onClick={() => rem.ir(rem.casa)}>Ir para o projeto</button> : null}>{/^https?:/.test(rem.fora) ? `Esta página é de fora do projeto (${lugarDe(rem.fora)}). Aqui o editor não mexe.` : 'Esta tela ainda não é do seu projeto.'}{rem.casa ? '' : ' Abra nela o endereço em que o projeto roda.'}{calma}</Faixa>;
+  if (rem.muda) return <Faixa tom="atencao">{rem.chrome ? 'O Chrome parou de mostrar esta página. Deixe ela na frente e visível, com as duas janelas lado a lado.' : 'O app não está na frente. Abra ele no aparelho para continuar.'}{calma}</Faixa>;
+  if (rem.calada) return <Faixa tom="atencao" acao={<button className="btn sm" onClick={rem.denovo}><Icon name="reload" size={13} />Tentar de novo</button>}>{rem.chrome ? 'O projeto não abriu no Chrome. Veja se ele está rodando.' : 'O projeto não abriu no aparelho. Veja se ele está rodando e se o aparelho chega até ele.'}{calma}</Faixa>;
+  if (rem.fora) {
+    const ver = rem.tapada && !/^(?:about|chrome):/.test(rem.fora) && <button className="btn sm" onClick={rem.mostrar} title="O trama passa a mostrar esta página e a mandar o mouse e o teclado para ela">Ver assim mesmo</button>;
+    if (rem.parece === 'pronto') return <Faixa tom="atencao" acao={ver}>Este app traz a tela dentro dele: dá para ver, mas não para editar. Para editar, abra nele o endereço em que o projeto roda.</Faixa>;
+    if (rem.parece === 'talvez') { const { origin, host } = new URL(rem.fora); return <Faixa tom="atencao" acao={<><button className="btn sm" onClick={() => minha(origin)}>É o meu projeto</button>{ver}</>}>A tela está em {host}{enderecoLocal(rem.fora) ? ', um endereço do próprio aparelho' : ''}. Se for o endereço do seu projeto, o editor pode mexer nela.</Faixa>; }
+    const volta = rem.naoFoi || !rem.leva ? (rem.casa ? ` Volte para o projeto ${rem.chrome ? 'no Chrome' : 'pelo aparelho'}.` : ' Abra nela o endereço em que o projeto roda.') : '';
+    return <Faixa tom="atencao" acao={<>{rem.leva && !rem.naoFoi && <button className="btn sm" onClick={() => rem.ir(rem.casa)} title="Abre o projeto nesta mesma página">Ir para o projeto</button>}{ver}</>}>{/^https?:/.test(rem.fora) ? `Esta página é de fora do projeto (${lugarDe(rem.fora)}). Aqui o editor não mexe.` : 'Esta tela ainda não é do seu projeto.'}{volta}{calma}</Faixa>;
+  }
+  if (rem.naoFoi) return <Faixa tom="atencao" fechar={() => rem.sobre({ naoFoi: false })}>Não deu para levar a tela até lá. Abra o endereço direto {rem.chrome ? 'no Chrome' : 'no aparelho'}.</Faixa>;
   return outro ? <Faixa tom="atencao">Esta tela não é do projeto escolhido. Para trocar, feche a janela e escolha outra pasta no APK Star.</Faixa> : null;
 }
 /** A primeira ligação: a caminho, ou o que faltou para ela. */
 const Ligando = ({ rem }: { rem: TelaRemota }) => <div className="tl-espera">{rem.fase === 'ligando' ? <CarregandoTrama detalhe={rem.chrome ? 'Ligando no Chrome' : 'Ligando na tela do aparelho'} /> : <Estado tipo="erro" titulo="A tela não abriu." texto={rem.erro} acao={<button className="btn p" onClick={rem.ligar}><Icon name="reload" size={14} />Tentar de novo</button>} />}</div>;
+
+/** Há mais de uma página aberta lá. O trama não entra em nenhuma antes de a pessoa dizer qual. */
+function QualPagina({ rem, origens }: { rem: TelaRemota; origens?: string[] }) {
+  return (
+    <div className="tl-espera"><section className="tl-paginas">
+      <Titulo tom="atencao" icone="monitor" dica="O trama só liga na que você escolher. As outras ficam como estão." lado={<button className="btn g i" onClick={rem.ligar} aria-label="Ver as páginas de novo" title="Ver de novo"><Icon name="reload" size={14} /></button>}>Qual página é a do projeto?</Titulo>
+      <ul>{rem.paginas.map((p) => { const nossa = !!enderecoDoProjeto(p.url, origens, !rem.chrome), url = limpo(p.url, 200); return <li key={p.id}><button onClick={() => rem.escolher(p)} title={url}><Icon name={nossa ? 'folder' : 'globe'} size={16} /><span><b>{limpo(p.titulo, 80) || 'Página sem título'}</b><small>{url.replace(/^https?:\/\//, '')}</small></span></button></li>; })}</ul>
+    </section></div>
+  );
+}
 
 /** O nome do site de um endereço, para mostrar à pessoa. */
 const lugarDe = (u: string) => { try { return new URL(u).hostname; } catch { return 'outro endereço'; } };

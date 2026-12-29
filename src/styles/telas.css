@@ -90,4 +90,11 @@ html.leve :is(.tp, .tl-fio) { transition: none; } html.leve .tl-faixa { animatio
 .tl-espelho textarea { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; outline: 0; opacity: 0; resize: none; overflow: hidden; pointer-events: none; }
 /* onde a página começa dentro da imagem: é daqui que o fio sai */
 .tl-pagina { position: absolute; inset: 0; pointer-events: none; }
+/* a página de fora do projeto não aparece até a pessoa pedir */
+.tl-tapada { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; background: var(--surface-2); color: var(--text-2); font-size: 13px; text-align: center; }
+/* em qual das páginas abertas ligar */
+.tl-paginas { width: min(460px, 100%); padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--e2); text-align: left; }
+.tl-paginas ul { max-height: 320px; margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; overflow: auto; }
+.tl-paginas li button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: 400 13.5px/20px var(--font); text-align: left; cursor: pointer; } .tl-paginas li button:hover { background: var(--hover); } .tl-paginas li .ic { flex: none; color: var(--text-2); }
+.tl-paginas li span { min-width: 0; display: grid; } .tl-paginas li :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tl-paginas li b { font-weight: 550; } .tl-paginas li small { color: var(--text-2); font-size: 12px; line-height: 16px; }
 .tl-folha:has(.tl-espelho.anel) { box-shadow: 0 0 0 2px var(--accent), var(--e2); }

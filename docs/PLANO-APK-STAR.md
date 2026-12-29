@@ -58,10 +58,11 @@ edição ao vivo, provada com o Chrome, que fala o mesmo protocolo do WebView.
 
 - [x] 1. Núcleo em Rust: ler APK, falar adb, ligar na tela do app. 241 testes, revisão com 9 achados corrigidos. Ainda não
   foi provado num aparelho Android de verdade.
-- [ ] 2. Ponte com o trama e a tela do APK Star: escolher o APK, ver a ficha, instalar e abrir no aparelho ligado.
+- [x] 2. Ponte com o trama e a tela do APK Star: escolher o APK e ver a ficha (0.47.0). Instalar e abrir está pronto no código, mas
+  sem prova num Android de verdade.
 - [ ] 3. (parada) Android no computador: achar o emulador, conferir a virtualização, baixar com aceite, ligar e desligar.
 - [ ] 4. Uso diário: janela própria, ícone, atalho, abrir com dois cliques no `.apk`, som, teclado e arquivos.
-- [ ] 5. Criar: edição ao vivo ligada ao código (vem logo depois da 2), erros do app no Debug.
+- [ ] 5. (pela metade: funciona com o Chrome, falta o celular) Criar: edição ao vivo ligada ao código (vem logo depois da 2), erros do app no Debug.
 - [ ] 6. iOS Star: app companheiro ou teste por um Mac. App de iPhone não roda no Windows.
 
 ## Navegador do trama em Rust (pergunta de 28/12/2026)

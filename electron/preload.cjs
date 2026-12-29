@@ -187,6 +187,7 @@ contextBridge.exposeInMainWorld('trama', {
     instalar: (token, serial) => ipcRenderer.invoke('star:instalar', token, serial),
     abrir: (serial, pacote) => ipcRenderer.invoke('star:abrir', serial, pacote),
     telas: (serial) => ipcRenderer.invoke('star:telas', serial),
+    paginas: (onde) => ipcRenderer.invoke('star:paginas', onde),
     ligarTela: (onde) => ipcRenderer.invoke('star:ligar', onde),
     enviarTela: (sessao, metodo, params) => ipcRenderer.invoke('star:enviar', sessao, metodo, params),
     desligarTela: (sessao) => ipcRenderer.invoke('star:desligar', sessao),

@@ -227,9 +227,11 @@ export class Sessao {
   }
   private texto(de: string, para: string, fim: '' | 'sim' | 'nao') {
     const v = this.vivo, gesto = `t${this.vez}:${de}`; if (!v) return; const novo = para.replace(/\s+/g, ' ').trim();
-    if (novo) this.passo(gesto, [{ tipo: 'texto', em: v.lugar, de, para: novo }]); if (fim) { const u = this.passos[this.passos.length - 1]; if (u?.gesto === gesto) { if (novo === de) this.passos.pop(); else u.gesto = `m${++this.g}`; } this.por({ escrevendo: false }); }
+    if (novo) this.passo(gesto, [{ tipo: 'texto', em: v.lugar, de, para: novo }]); if (fim) { const u = this.passos[this.passos.length - 1]; if (u?.gesto === gesto) { if (fim === 'nao' || (novo === de && !this.trocado(v.lugar, de))) this.passos.pop(); else u.gesto = `m${++this.g}`; } this.por({ escrevendo: false }); }
     void this.atualizar();
   }
+  /** Este texto já tinha sido trocado antes do último passo? Então escrever o original de novo é uma mudança: ela desfaz a troca. */
+  private trocado(em: Lugar, de: string) { const l = (t: string) => t.replace(/\s+/g, ' ').trim(); return somar(this.passos.slice(0, -1).flatMap((p) => p.ops)).some((o) => o.tipo === 'texto' && chaveDe(o.em) === chaveDe(em) && l(o.de) === l(de)); }
   /** Operações prontas, da IA ou de um arquivo: entram como um passo só, com o mesmo cuidado das feitas à mão. */
   async aplicar(ops: Operacao[]): Promise<{ entrou: number; nao: string[] }> {
     const nao: string[] = [], boas: Operacao[] = [];

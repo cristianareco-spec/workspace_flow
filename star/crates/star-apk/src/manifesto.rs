@@ -29,6 +29,8 @@ pub(crate) struct Manifesto {
     pub atividade_inicial: Option<String>,
     pub atividades: Vec<String>,
     pub permissoes: Vec<String>,
+    pub vinculos: Vec<String>,
+    pub acessos_cortados: bool,
     pub orientacao: Option<Orientacao>,
     pub depuravel: bool,
     /// Valor cru do `android:icon` (da aplicação ou, sem ele, da atividade inicial).
@@ -83,6 +85,19 @@ fn permissao_valida(p: &str) -> bool {
         && p.len() <= 255
         && p.bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+}
+
+/// Guarda a permissão uma vez só. `false` quando ela é nova e não coube na lista.
+fn guardar_permissao(lista: &mut Vec<String>, vistas: &mut HashSet<String>, p: String) -> bool {
+    if !permissao_valida(&p) || vistas.contains(&p) {
+        return true;
+    }
+    if lista.len() >= LIMITE_LISTA {
+        return false;
+    }
+    vistas.insert(p.clone());
+    lista.push(p);
+    true
 }
 
 /// Classifica um valor de `screenOrientation` do Android.
@@ -183,12 +198,7 @@ pub(crate) fn extrair(doc: &Documento, tabela: Option<&Tabela<'_>>) -> Result<Ma
     ] {
         for (_, e) in doc.filhos_com_nome(ri, tag) {
             if let Some(p) = nome_attr(e, &r) {
-                if m.permissoes.len() < LIMITE_LISTA
-                    && permissao_valida(&p)
-                    && vistas.insert(p.clone())
-                {
-                    m.permissoes.push(p);
-                }
+                m.acessos_cortados |= !guardar_permissao(&mut m.permissoes, &mut vistas, p);
             }
         }
     }
@@ -199,6 +209,22 @@ pub(crate) fn extrair(doc: &Documento, tabela: Option<&Tabela<'_>>) -> Result<Ma
     m.depuravel = r.booleano(app.atributo(ids::DEBUGGABLE, "debuggable")) == Some(true);
     m.rotulo = r.texto(app.atributo(ids::LABEL, "label"));
     m.icone = app.atributo(ids::ICON, "icon").cloned();
+
+    // O que os serviços e receptores exigem de quem os chama. É por aqui, e não por `uses-permission`, que um app
+    // pede acessibilidade, leitura de notificações, VPN e administração do aparelho. Os desativados contam: o
+    // próprio app pode ligá-los depois. A permissão da aplicação vale para o componente que não declara a sua.
+    let mut vinculos_vistos: HashSet<String> = HashSet::new();
+    let da_aplicacao = r.texto(app.atributo(ids::PERMISSION, "permission"));
+    for tag in ["service", "receiver"] {
+        for (_, e) in doc.filhos_com_nome(ai, tag) {
+            let p = r
+                .texto(e.atributo(ids::PERMISSION, "permission"))
+                .or_else(|| da_aplicacao.clone());
+            if let Some(p) = p {
+                m.acessos_cortados |= !guardar_permissao(&mut m.vinculos, &mut vinculos_vistos, p);
+            }
+        }
+    }
 
     // atividades e a inicial (activity ou activity-alias, na ordem do documento)
     let mut inicial: Option<(String, usize)> = None;

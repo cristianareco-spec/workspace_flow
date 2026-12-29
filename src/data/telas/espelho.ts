@@ -65,6 +65,15 @@ export function daRedeDeCasa(url: string): boolean {
   try { const u = new URL(url), n = u.hostname.split('.').map(Number); if (!/^https?:$/.test(u.protocol) || u.username || u.password) return false; if (/^[a-z0-9-]+\.local$/i.test(u.hostname)) return true;
     return /^\d+\.\d+\.\d+\.\d+$/.test(u.hostname) && (n[0] === 10 || (n[0] === 192 && n[1] === 168) || (n[0] === 172 && n[1] >= 16 && n[1] <= 31)); } catch { return false; }
 }
+/**
+ * O comando que abre um Chrome pronto para o trama, numa pasta de perfil só para isso. No Windows o Chrome não está no caminho
+ * dos programas, e quem acha ele é o `start`; com o `cmd /c` na frente, a linha vale na janela Executar, no Prompt e no
+ * PowerShell. A última opção: sem ela, o Chrome do Windows para de desenhar quando outra janela fica por cima dele.
+ */
+export function comandoDoChrome(sistema: string, porta = 9222): string {
+  const op = (pasta: string) => `--remote-debugging-port=${porta} --user-data-dir=${pasta} --disable-backgrounding-occluded-windows`;
+  return sistema === 'win32' ? `cmd /c start chrome ${op('"%TEMP%\\trama-chrome"')}` : sistema === 'darwin' ? `open -na "Google Chrome" --args ${op('"$HOME/.trama-chrome"')}` : `google-chrome ${op('"$HOME/.trama-chrome"')}`;
+}
 /** A porta que a pessoa escreveu: "9222", ou um endereço deste computador que termina nela. */
 export function lerPorta(t: string): number {
   const m = /^\s*(?:(?:https?:\/\/)?(?:localhost|127\.0\.0\.1):)?(\d{2,5})\/?\s*$/i.exec(t), n = Number(m?.[1] ?? 0); return n > 0 && n < 65536 ? n : 0;

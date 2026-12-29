@@ -78,6 +78,8 @@ pub struct ApkFalso {
     atividades: Vec<AtividadeFalsa>,
     aliases: Vec<(String, String)>,
     permissoes: Vec<String>,
+    componentes: Vec<(&'static str, String, Option<String>)>,
+    permissao_app: Option<String>,
     icones_png: Vec<u16>,
     icone_webp: bool,
     icone_adaptativo: bool,
@@ -109,6 +111,8 @@ impl ApkFalso {
             atividades: Vec::new(),
             aliases: Vec::new(),
             permissoes: Vec::new(),
+            componentes: Vec::new(),
+            permissao_app: None,
             icones_png: Vec::new(),
             icone_webp: false,
             icone_adaptativo: false,
@@ -208,6 +212,26 @@ impl ApkFalso {
 
     pub fn permissao(mut self, nome: &str) -> Self {
         self.permissoes.push(nome.to_string());
+        self
+    }
+
+    /// `<service>` com o `android:permission` dado.
+    pub fn servico(mut self, nome: &str, permissao: Option<&str>) -> Self {
+        self.componentes
+            .push(("service", nome.to_string(), permissao.map(str::to_string)));
+        self
+    }
+
+    /// `<receiver>` com o `android:permission` dado.
+    pub fn receptor(mut self, nome: &str, permissao: Option<&str>) -> Self {
+        self.componentes
+            .push(("receiver", nome.to_string(), permissao.map(str::to_string)));
+        self
+    }
+
+    /// `android:permission` do `<application>`, que vale para os componentes sem o seu.
+    pub fn permissao_da_aplicacao(mut self, nome: &str) -> Self {
+        self.permissao_app = Some(nome.to_string());
         self
     }
 
@@ -491,6 +515,9 @@ impl ApkFalso {
         if let Some(id) = icone_id {
             app = app.attr_android("icon", ids::ICON, ValorAxml::Referencia(id));
         }
+        if let Some(p) = &self.permissao_app {
+            app = app.attr_android("permission", ids::PERMISSION, ValorAxml::Texto(p.clone()));
+        }
         if let Some(d) = self.depuravel {
             app = app.attr_android("debuggable", ids::DEBUGGABLE, ValorAxml::Booleano(d));
         }
@@ -541,6 +568,17 @@ impl ApkFalso {
                     )
                     .filho(filtro()),
             );
+        }
+        for (tag, nome, permissao) in &self.componentes {
+            let mut el = ElementoAxml::novo(tag).attr_android(
+                "name",
+                ids::NAME,
+                ValorAxml::Texto(nome.clone()),
+            );
+            if let Some(p) = permissao {
+                el = el.attr_android("permission", ids::PERMISSION, ValorAxml::Texto(p.clone()));
+            }
+            app = app.filho(el);
         }
         raiz = raiz.filho(app);
         if !self.mapa_recursos {
