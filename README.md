@@ -619,7 +619,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Segurança e microfone (0.47.1)
+## Segurança e microfone (0.47.1, publicada)
 
 - **Sites:** microfone, câmera e localização só com a sua resposta. O cadeado ao lado do endereço mostra e muda o que cada site pode.
 - **O que vem de fora:** quadro, card, backup e projeto recebidos não rodam programa sozinhos. Arquivo `.html` do computador abre isolado e sem internet, até você permitir.

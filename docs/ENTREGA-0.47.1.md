@@ -1,5 +1,7 @@
 # Entrega da 0.47.1: segurança e microfone
 
+Publicada em 29/12/2026: https://github.com/cristianareco-spec/workspace_flow/releases/tag/v0.47.1 · instalador: https://github.com/cristianareco-spec/workspace_flow/releases/download/v0.47.1/Trama-Setup-0.47.1.exe
+
 Pedido do dono em 29/12/2026: "Use as skills de segurança, ok? O navegador precisa ser muito seguro". A revisão achou pontos fracos que já estavam nas versões publicadas. Por isso esta versão saiu antes das funções novas do navegador.
 
 **Quem usa a 0.47.0 ou uma anterior deve atualizar.** Não há sinal de que alguém tenha usado esses pontos fracos, mas o trama também não tinha como registrar isso.
