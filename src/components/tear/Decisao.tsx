@@ -13,7 +13,7 @@ import { desktop, type AgentId } from '../../platform';
 import { aprovar, avisoDesfazer, desfazerTrabalho, NOME_AGENTE, responder } from '../../ai/novelos';
 import { mutiroes } from '../../ai/mutirao';
 import { foiParada, maisUmTanto, nuncaRodou, ORCAMENTO, preverGasto, type Tarefa } from '../../data/mutirao';
-import { liberaAteOFim, type Novelo, type Trabalho } from '../../data/novelos';
+import { botaoAteOFim, type Novelo, type Trabalho } from '../../data/novelos';
 import { comoTerminou } from '../../data/painelNovelos';
 import { emTokens, historicoDeGasto, juntar, numeroCurto, type SituacaoDoTear } from '../../data/tearMutirao';
 import { HUMOR_DO_FECHO } from '../agentes/comum';
@@ -86,7 +86,7 @@ function Fim({ titulo, texto, botoes }: { titulo: string; texto?: string; botoes
 }
 
 function Pergunta({ sit }: Props) {
-  const q = sit.pedidos[0];
+  const q = sit.pedidos[0], ate = botaoAteOFim(q);
   return <>
     <div className="te-pe-txt">
       <TextoAnimado as="b" texto={q.texto} />
@@ -95,7 +95,7 @@ function Pergunta({ sit }: Props) {
     <div className="te-pe-bt">
       {sit.pedidos.length > 1 && <span className="te-quantos">1 de {sit.pedidos.length}</span>}
       <button className="btn nodrag" onClick={() => responder(q.trabalho, false, false, q.em)}>Recusar</button>
-      {liberaAteOFim(q.ferramenta) && <button className="btn nodrag" onClick={() => responder(q.trabalho, true, true, q.em)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
+      {ate && <button className="btn nodrag" onClick={() => responder(q.trabalho, true, true, q.em)} title={ate.dica}>{ate.nome}</button>}
       <button className="btn p nodrag" onClick={() => responder(q.trabalho, true, false, q.em)}>Permitir</button>
     </div>
   </>;

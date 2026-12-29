@@ -18,10 +18,13 @@ ok(!/script|robo/i.test(JSON.stringify(quemE('<script>robo</script>'))), 'o text
 console.log('\nO nome chega ao app');
 const dados = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-quem-')), chegou = [], app = http.createServer((q, r) => { let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => { chegou.push(JSON.parse(b)); r.end('{"ok":true,"result":{"feito":true}}'); }); });
 await new Promise((r) => app.listen(0, '127.0.0.1', r)); fs.writeFileSync(path.join(dados, 'mcp.json'), JSON.stringify({ port: app.address().port, token: 'x' }));
+// 0.47.1: uma IA de fora chega com o código da ligação dela, sorteado por este servidor e nunca pela IA (ela tenta em `arguments`)
+const semLigacao = (m) => { const { __conexao, ...args } = m.args, { novelo, ...resto } = m; if (__conexao === undefined) return m; ok(/^[a-f0-9]{32}$/.test(novelo) && __conexao === novelo && novelo !== FORJADO, 'a ligação tem o código dela, e não o que a IA mandou', novelo); return { ...resto, args }; };
+const FORJADO = 'f'.repeat(32);
 const chama = (params, env = {}) => new Promise((res, rej) => {
   const p = spawn(process.execPath, [fileURLToPath(new URL('../electron/mcp-stdio.cjs', import.meta.url)), '--data', dados], { env: { ...process.env, TRAMA_NOVELO: '', TRAMA_FERRAMENTAS: '', ...env }, stdio: ['pipe', 'pipe', 'inherit'] }), t = setTimeout(() => { p.kill(); rej(new Error('sem resposta')); }, 8000); let b = '';
-  p.stdout.on('data', (c) => { b += c; if (b.split('\n').length > 2) { clearTimeout(t); p.kill(); res(chegou.pop()); } });
-  p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params })}\n${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'ver_debug', arguments: { sistema: 'Loja' } } })}\n`);
+  p.stdout.on('data', (c) => { b += c; if (b.split('\n').length > 2) { clearTimeout(t); p.kill(); res(semLigacao(chegou.pop())); } });
+  p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params })}\n${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'ver_debug', arguments: { sistema: 'Loja', __conexao: FORJADO } } })}\n`);
 });
 eq(await chama({ clientInfo: { name: 'claude-code', version: '2' } }), { tool: 'ver_debug', args: { sistema: 'Loja' }, quem: 'claude-code' }, 'a ferramenta vai com o nome de quem se apresentou');
 eq(await chama({}), { tool: 'ver_debug', args: { sistema: 'Loja' } }, 'quem não se apresenta chega sem nome, como antes');

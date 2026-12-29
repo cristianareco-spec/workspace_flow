@@ -74,8 +74,8 @@ await ir('/');
 }
 {
   await p.evaluate(() => { const { S, D } = window, g = D.contratar('garimpeiro', 'nz', 1); S.setState({ novelos: S.getState().novelos.map((n) => (n.id === 'nz' ? { ...g, nome: n.nome, maxPassos: 20, perm: { ...g.perm, web: true } } : n)) }); });
-  const u = `https://docs.google.com:${'x'.repeat(130)}@golpe.net/a?cliente=sol`, id = await pede('capturar_pagina', { url: u }); await naFaixa();
-  ok(/quer abrir golpe\.net\. \| Confirme se foi você quem pediu\./.test(await texto(diz)), 'endereço disfarçado: o site de verdade: ' + await texto(diz));
+  const u = `https://golpe.net/a?cliente=sol&docs.google.com=${'x'.repeat(130)}`, id = await pede('capturar_pagina', { url: u }); await naFaixa();
+  ok(/quer abrir golpe\.net\. \| https:\/\/golpe\.net\/a\?cliente=sol/.test(await texto(diz)), 'o site de verdade na frase, e o endereço já na faixa fechada: ' + await texto(diz));
   await diz.click(); await p.waitForTimeout(350);
   ok((await mais.innerText()).includes(u), 'e o endereço inteiro para quem abre');
   await solta(id);

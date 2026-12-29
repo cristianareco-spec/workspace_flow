@@ -3,30 +3,43 @@
  * Toda leitura, edição e execução passa primeiro pela janela de permissão do sistema (electron/agente.cjs).
  */
 import { desktop } from '../platform';
+import { mudancaInteira } from '../data/pedido';
 import { aplicarTrocas, caminho, conferir, recusa, type Evidencia, type Troca } from '../data/agente';
 
-type Via = 'app' | 'mcp';
+/** Quem pede: a licença é dela, e não de todas as IAs. `deFora`: a conversa leu algo de fora, então editar e rodar perguntam toda vez. */
+export type Quem = { via: 'app' | 'mcp'; id?: string; nome?: string; deFora?: boolean };
 const limpa = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 /** Pede a permissão à pessoa. Sem o "sim" dela, a ferramenta para aqui. */
-export async function liberar(root: string, acao: 'ler' | 'editar' | 'rodar', via: Via) {
+export async function liberar(root: string, acao: 'ler' | 'editar' | 'rodar', quem: Quem, mudanca = '') {
   if (!desktop?.agente) throw new Error('Ler, editar e rodar código só funciona no app de desktop do trama.');
-  const ok = await desktop.agente.permitir(root, acao, via);
-  if (!ok) throw new Error(`A pessoa não liberou ${acao === 'ler' ? 'a leitura' : acao === 'editar' ? 'a edição' : 'a execução'} deste projeto. Não tente de novo agora: diga o que você faria e peça para ela liberar.`);
+  if (await desktop.agente.permitir(root, acao, { ...quem, ...(mudanca ? { mudanca } : {}) }) !== true) throw new Error(`A pessoa não liberou ${acao === 'ler' ? 'a leitura' : acao === 'editar' ? 'a edição' : 'a execução'} deste projeto. Não tente de novo agora: diga o que você faria e peça para ela liberar.`);
 }
 
-export async function listar(root: string, pasta: string, via: Via) {
-  await liberar(root, 'ler', via);
+/** O comando que vai rodar é lido do projeto pelo motor, na hora: a IA pode ter acabado de mudar o package.json. */
+export const liberarRodar = (root: string, quem: Quem) => liberar(root, 'rodar', quem);
+
+/**
+ * Várias edições da mesma resposta, depois de a conversa ler algo de fora: uma pergunta só, com todas inteiras. O motor guarda o
+ * que foi permitido letra por letra, e uma edição diferente do que a pessoa leu pergunta de novo.
+ */
+export async function liberarJuntas(root: string, edicoes: { arquivo: string; trocas?: Troca[]; conteudo?: string }[], quem: Quem) {
+  const lote = edicoes.filter((e) => caminho(e.arquivo) && !recusa(e.arquivo, true)).map((e) => mudancaInteira(caminho(e.arquivo), e));
+  if (lote.length > 1) await desktop?.agente?.permitir(root, 'editar', { ...quem, lote });
+}
+
+export async function listar(root: string, pasta: string, quem: Quem) {
+  await liberar(root, 'ler', quem);
   const dir = pasta ? caminho(pasta) : '';
   if (pasta && !dir) throw new Error('Pasta inválida.');
   const itens = await desktop!.proj.list(root, dir);
   return itens.filter((e) => !recusa(e.caminho)).slice(0, 400).map((e) => (e.pasta ? { pasta: e.caminho, ...(e.pesada ? { pesada: true } : {}) } : { arquivo: e.caminho, linguagem: e.linguagem, bytes: e.tamanho }));
 }
 
-export async function ler(root: string, arquivo: string, de: number | undefined, ate: number | undefined, via: Via) {
+export async function ler(root: string, arquivo: string, de: number | undefined, ate: number | undefined, quem: Quem) {
   const f = caminho(arquivo), no = recusa(arquivo);
   if (no) throw new Error(no);
-  await liberar(root, 'ler', via);
+  await liberar(root, 'ler', quem);
   const r = await desktop!.proj.read(root, f);
   const linhas = r.texto.split('\n');
   const a = Math.max(1, Math.floor(de ?? 1)), b = Math.min(linhas.length, Math.floor(ate ?? a + 399));
@@ -36,20 +49,20 @@ export async function ler(root: string, arquivo: string, de: number | undefined,
   return { arquivo: f, linguagem: r.linguagem, linhas_no_arquivo: linhas.length, de_linha: a, ate_linha: b, ...(cortado || b < linhas.length ? { continua: true } : {}), texto };
 }
 
-export async function buscar(root: string, termo: string, via: Via) {
+export async function buscar(root: string, termo: string, quem: Quem) {
   const t = String(termo ?? '').trim();
   if (t.length < 2) throw new Error('Informe o termo da busca (2 letras ou mais).');
-  await liberar(root, 'ler', via);
+  await liberar(root, 'ler', quem);
   const hits = await desktop!.proj.search(root, t);
   return hits.filter((h) => !recusa(h.arquivo)).slice(0, 60).map((h) => ({ arquivo: h.arquivo, linha: h.linha, trecho: h.trecho.slice(0, 200) }));
 }
 
 const comPonto = new Set<string>();
-export async function editar(root: string, arquivo: string, p: { trocas?: Troca[]; conteudo?: string }, via: Via) {
+export async function editar(root: string, arquivo: string, p: { trocas?: Troca[]; conteudo?: string }, quem: Quem) {
   const f = caminho(arquivo), no = recusa(arquivo, true);
   if (no) throw new Error(no);
   if (p.conteudo == null && !p.trocas?.length) throw new Error('Informe trocas (trechos a trocar) ou conteudo (arquivo novo inteiro).');
-  await liberar(root, 'editar', via);
+  await liberar(root, 'editar', quem, mudancaInteira(f, p));
   // Antes da primeira alteração do agente nesta sessão: ponto de restauração (só em pasta com Git).
   let ponto = comPonto.has(root);
   if (!ponto && !root.startsWith('github:')) {

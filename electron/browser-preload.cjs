@@ -54,6 +54,12 @@ contextBridge.exposeInMainWorld('nav', {
   onFocusInicio: (cb) => ipcRenderer.on('nav:focus-inicio', () => cb()),
   onIcones: (cb) => ipcRenderer.on('nav:icones', (_e, m) => cb(m)),
   onTirou: (cb) => ipcRenderer.on('nav:tirou', (_e, texto) => cb(texto)),
+  // o cadeado e as permissões dos sites
+  perm: {
+    ver: () => ipcRenderer.invoke('nav:perm'), todas: () => ipcRenderer.invoke('nav:perm-todas'), muda: (sessao, chave, tipo, valor) => ipcRenderer.invoke('nav:perm-muda', sessao, chave, tipo, valor),
+    esquece: (sessao, chave) => ipcRenderer.invoke('nav:perm-esquece', sessao, chave), sistema: (tipo) => ipcRenderer.send('nav:perm-sistema', tipo),
+    aoMudar: (cb) => ipcRenderer.on('nav:perm-mudou', () => cb()), aoAbrir: (cb) => ipcRenderer.on('nav:perm-abre', () => cb()),
+  },
   onTema: (cb) => ipcRenderer.on('nav:tema', (_e, t) => cb(t)),
   onFind: (cb) => ipcRenderer.on('nav:find', () => cb()),
 });

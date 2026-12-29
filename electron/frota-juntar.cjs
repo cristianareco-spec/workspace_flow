@@ -173,6 +173,7 @@ async function andar({ git, pedacos, root, cabeca, commit, verbo }) {
     for (let vez = 0; ; vez++) {
       const comeco = Date.now();
       try { disse = (await git(root, ['merge', '--ff-only', '--no-stat', '--no-overwrite-ignore', '--no-autostash', '--no-verify-signatures', commit])).erro; break; } catch (err) {
+        if (err.antes) throw err; // electron/git-seguro.cjs: o Git nem abriu
         const s = err.saida || '', motivo = recusa(s, verbo);
         if (vez < 3 && /index\.lock': File exists/.test(s)) { await espera(400); continue; } // o editor da pessoa só estava olhando
         if (motivo) throw new Error(motivo); // o Git parou antes de tocar em qualquer arquivo: não há o que voltar

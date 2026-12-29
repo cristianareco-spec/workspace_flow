@@ -2,13 +2,14 @@
  * Rede de proteção das telas: se uma tela quebrar, o app mostra o que houve e um botão para tentar de novo,
  * em vez de ficar todo em branco. O resto do app (menu, conversas, dados) continua funcionando.
  * Com `calada`, a peça que quebrou só some: serve para o que fica por cima das telas (o aviso dos novelos).
+ * Com `senao`, só a peça que quebrou dá lugar a ele: um card com defeito não leva o quadro junto.
  */
 import { Component, type ReactNode } from 'react';
 import { Estado } from './MarcaMotion';
 import { VOZ } from '../data/voz';
 
-type Props = { children: ReactNode; chave?: string; aoInicio?: () => void; calada?: boolean };
-type EstadoP = { erro: Error | null; chave?: string };
+type Props = { children: ReactNode; chave?: unknown; aoInicio?: () => void; calada?: boolean; senao?: ReactNode };
+type EstadoP = { erro: Error | null; chave?: unknown };
 
 export class Protecao extends Component<Props, EstadoP> {
   state: EstadoP = { erro: null, chave: this.props.chave };
@@ -20,6 +21,7 @@ export class Protecao extends Component<Props, EstadoP> {
     const e = this.state.erro;
     if (!e) return this.props.children;
     if (this.props.calada) return null;
+    if (this.props.senao) return this.props.senao;
     return (
       <div className="protecao">
         <Estado tipo="erro" titulo={VOZ.erro.titulo} texto="Seus dados estão salvos. Tente de novo. Se continuar, mande um print desta tela."

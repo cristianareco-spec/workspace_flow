@@ -18,6 +18,26 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'navegador-permissoes', title: 'Navegador: microfone, câmera e o que cada site pode', icon: 'lock', version: '0.47.1',
+    what: 'Fale e apareça em chamadas pelo navegador do trama, e veja num lugar só o que você permitiu a cada site.',
+    steps: [
+      'Abra o site da chamada no navegador do trama. Quando ele pedir o microfone ou a câmera, responda na pergunta do trama.',
+      'Enquanto um site usa o microfone ou a câmera, a aba dele mostra isso.',
+      'Para mudar uma resposta, clique no cadeado ao lado do endereço.',
+      'Para ver todos os sites de uma vez, abra o menu do navegador e escolha "Permissões dos sites".',
+    ],
+    tips: [
+      'Permitir o microfone não libera a câmera. São duas perguntas.',
+      'Se o Windows estiver bloqueando o microfone, o trama avisa e abre a configuração certa.',
+      'Um arquivo .html do seu computador abre sem internet. Se ele precisar, a barra oferece "Permitir internet neste arquivo".',
+      'O trama nunca abre sozinho o que foi baixado, e avisa quando um programa tem nome de documento.',
+    ],
+    ideas: [
+      'Entre na reunião com o quadro do projeto aberto ao lado.',
+      'Recebeu um quadro de outra pessoa? Ele chega parado: nada roda e nenhuma página abre sem o seu clique.',
+    ],
+  },
+  {
     id: 'apk-star', title: 'APK Star: veja o que tem num APK antes de instalar', icon: 'phone', version: '0.47',
     what: 'Solte um APK e o trama conta quem é o app, em quais celulares ele roda e o que ele pede para acessar. Não precisa de celular nem de outro programa.',
     img: '/guia/apk-star.png', imgAlt: 'Tela APK Star com um app de exemplo: o nome, a versão e o ícone no alto, o quadro Antes de confiar com os acessos delicados e a assinatura, e embaixo o Android de que ele precisa, o tamanho e tudo o que ele pede',

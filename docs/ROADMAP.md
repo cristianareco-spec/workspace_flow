@@ -257,6 +257,10 @@ Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
    - [x] APK Star: ler um APK e mostrar a ficha dele, com o núcleo em Rust, no plano tramapify. dev (`docs/PLANO-APK-STAR.md`).
    - [x] Editar ao vivo uma tela aberta num Chrome deste computador.
    - [ ] Usar, instalar e editar num Android de verdade, sem programa de outra empresa.
+   Na 0.47.1, antes das funções novas do navegador: segurança e microfone (`docs/ENTREGA-0.47.1.md`).
+   - [x] Revisão de segurança do app e consertos.
+   - [ ] Atualização assinada com uma chave só do dono (a decidir).
+   - [ ] Trocar `file://` por um endereço próprio do app, levando os dados guardados.
    Na próxima:
    - [ ] Os consertos da revisão que ficaram fora da 0.46.0 (`docs/ENTREGA-0.46.0.md`, parte 3).
    - [ ] Conexões MCP para as ferramentas que o trama conecta, e para as de desenvolvimento, como Vercel e Supabase. Só leitura no começo, e a pessoa libera o resto.
@@ -264,7 +268,7 @@ Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
    - [ ] Neste computador, ao vivo. Na nuvem, pelo que o GitHub mostra: não há API pública para ler os passos de uma sessão do Claude Code na nuvem.
 4. O navegador para a pessoa e para a IA:
    Pedido em 29/12/2026, próximo trabalho:
-   - [ ] Microfone funcionando nas páginas.
+   - [x] Microfone funcionando nas páginas (0.47.1).
    - [ ] Perfis, cada um com a sua conta do Google.
    - [ ] Cores do navegador separadas das cores do trama.
    - [ ] Aba anônima e pesquisa anônima.

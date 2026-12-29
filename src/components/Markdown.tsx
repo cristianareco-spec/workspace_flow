@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { linkParaMostrar } from '../data/enderecos';
 
 /** Markdown simples (títulos, listas, tabelas, blocos de código, links, negrito e itálico) sem HTML cru. */
 export function Markdown({ text }: { text: string }) {
@@ -47,11 +48,16 @@ export function Markdown({ text }: { text: string }) {
 const celulas = (l: string) => l.trim().slice(1, -1).split('|').map((c) => c.trim());
 
 function inline(s: string): ReactNode[] {
-  const parts = s.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^()\s]+\)|\*[^*]+\*|(?<!\w)_[^_]+_(?!\w))/g); // nome_de_arquivo não vira itálico
+  const parts = s.split(/(\*\*[^*]+\*\*|`[^`]+`|!?\[[^\]]*\]\([^()\s]+\)|\*[^*]+\*|(?<!\w)_[^_]+_(?!\w))/g); // nome_de_arquivo não vira itálico
   return parts.map((p, i) => {
-    const l = /^\[([^\]]+)\]\(([^()\s]+)\)$/.exec(p);
-    // só endereço da internet vira link; caminho de arquivo aparece como nome
-    if (l) return /^https?:\/\//.test(l[2]) ? <a key={i} href={l[2]} target="_blank" rel="noreferrer">{l[1]}</a> : <code key={i} title={l[2]}>{l[1]}</code>;
+    const l = /^(!?)\[([^\]]*)\]\(([^()\s]+)\)$/.exec(p);
+    if (l) {
+      const d = linkParaMostrar(l[2], l[3]);
+      // Imagem de fora nunca carrega: só pedir a imagem já contaria a alguém o que está no endereço dela.
+      if (l[1]) return <code key={i} title={l[3]}>{`imagem: ${d?.texto || l[2] || l[3]}${d?.site ? ` (${d.site})` : ''}`}</code>;
+      // Só endereço da internet vira link, e o site de verdade aparece junto; caminho de arquivo aparece como nome.
+      return d ? <a key={i} href={d.href} title={d.href} target="_blank" rel="noreferrer">{d.texto}{d.site && <small> ({d.site})</small>}</a> : <code key={i} title={l[3]}>{l[2]}</code>;
+    }
     if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={i}>{p.slice(2, -2)}</strong>;
     if (/^`[^`]+`$/.test(p)) return <code key={i}>{p.slice(1, -1)}</code>;
     if (/^(\*[^*]+\*|_[^_]+_)$/.test(p)) return <em key={i}>{p.slice(1, -1)}</em>;

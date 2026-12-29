@@ -128,6 +128,11 @@ function juntar(blocos: string[]): string {
 }
 
 /* ---------- Cada ferramenta ---------- */
+/** A mudança de código inteira, linha por linha e sem corte: é o que a pessoa lê quando a conversa já leu algo de fora. */
+export function mudancaInteira(arquivo: string, p: { trocas?: { de?: unknown; por?: unknown }[]; conteudo?: unknown }): string {
+  const linhas = (x: unknown, sinal: string) => String(x ?? '').replace(/\r/g, '').split('\n').map((l) => `${sinal} ${l}`);
+  return [arquivo, ...(p.trocas ?? []).flatMap((t) => ['', ...linhas(t.de, '-'), ...linhas(t.por, '+')]), ...(p.conteudo == null ? [] : ['', ...linhas(p.conteudo, '+')])].join('\n');
+}
 export function emPalavras(ferramenta: string, args: Args, q: OndeVai): string {
   const itens = (k: string) => (Array.isArray(args[k]) ? (args[k] as unknown[]) : []).filter(objeto), textos = (k: string) => (Array.isArray(args[k]) ? (args[k] as unknown[]) : []).map((x) => limpa(x)).filter(Boolean);
   // Quem nasce nesta mesma chamada é ligado pela `ref`.
@@ -174,7 +179,7 @@ export function emPalavras(ferramenta: string, args: Args, q: OndeVai): string {
     case 'registrar_achado_qa': return bloco(`Gravar no relatório de QA: ${inteiro(limpa(args.titulo)) || 'sem título'}`, campos(args, 'titulo').campos);
     case 'registrar_investigacao': return bloco(`Gravar no Raio-X: ${inteiro(limpa(args.titulo ?? args.pergunta)) || 'sem título'}`, campos(args, limpa(args.titulo) ? 'titulo' : 'pergunta').campos);
     case 'montar_estrategia_marketing': return bloco('Montar a estratégia de marketing neste quadro', campos(args).campos);
-    case 'capturar_pagina': case 'ler_tela': case 'explicar_tela': return bloco(inteiro(limpa(args.url), 2000) || `A tela ${limpa(args.id) ? nome(args.id) : 'aberta'}`, campos(args, 'url', 'x', 'y').campos);
+    case 'capturar_pagina': case 'ler_tela': case 'explicar_tela': return bloco(inteiro(limpa(args.url), 8000) || `A tela ${limpa(args.id) ? nome(args.id) : 'aberta'}`, campos(args, 'url', 'x', 'y').campos);
     case 'rodar_projeto': return limpa(args.elemento_id) ? `O projeto de ${nome(args.elemento_id)}` : '';
     case 'editar_codigo': {
       const trocas = itens('trocas'), linhas = (x: unknown, sinal: string) => String(x ?? '').replace(/\r/g, '').split('\n').map((l) => `  ${sinal} ${inteiro(l, 300)}`), novo = args.conteudo == null ? undefined : String(args.conteudo);

@@ -148,7 +148,7 @@ export function MenuCriar({ nasce, origem, primeiro, aoCriar, aoSoltar, aoFechar
       if (alvo) { andou.current = true; irAoGrupo(alvo.id); }
     }
   };
-  const pedir = () => { if (!termo) return; aoFechar(); useChatUI.getState().ask(`Crie no quadro: ${termo}`); };
+  const pedir = () => { if (!termo) return; aoFechar(); useChatUI.getState().ask(`Crie no quadro: ${termo}`, false, undefined, termo); };
 
   /* ---------- arrastar para escolher o lugar ---------- */
   const pegou = useRef<(() => void) | null>(null), arrastou = useRef(false);

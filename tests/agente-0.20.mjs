@@ -68,6 +68,45 @@ r.recusa = (await g.permitir(neg, 'editar', 'mcp')) === false;
 r.naoInsiste = (await g.permitir(neg, 'editar', 'mcp')) === false && perguntas.length === 5;
 relogio = 130000;
 r.perguntaDeNovoDepois = (await g.permitir(neg, 'editar', 'mcp')) === false && perguntas.length === 6;
+// A licença é de quem pediu (0.47.1): a que a pessoa deu à IA do chat não serve para a de fora, nem a de uma ligação para outra.
+{
+  const vistos = []; let sim = true;
+  const l = create({ confirm: async (p) => { vistos.push(p); return p.opcoes ? sim : sim === true; }, agora: () => relogio });
+  await l.permitir(proj, 'editar', { via: 'app' });
+  await l.permitir(proj, 'editar', 'mcp'); r.licencaDeQuemPediu = vistos.length === 2;
+  await l.permitir(proj, 'editar', { via: 'mcp', id: 'lig1', nome: 'Claude Desktop' }); await l.permitir(proj, 'editar', { via: 'mcp', id: 'lig1' }); await l.permitir(proj, 'editar', { via: 'mcp', id: 'lig2', nome: 'Claude Desktop' });
+  r.licencaDaLigacao = vistos.length === 4 && /se apresenta como “Claude Desktop”/.test(vistos[2].detalhe);
+  // depois de ler algo de fora, a licença dada antes não vale: pergunta a cada mudança, com ela inteira à vista
+  const antes = vistos.length;
+  for (const m of ['- a\n+ b', '- c\n+ d']) await l.permitir(proj, 'editar', { via: 'app', deFora: true, mudanca: m });
+  await l.permitir(proj, 'rodar', { via: 'app', deFora: true }); await l.permitir(proj, 'rodar', { via: 'app', deFora: true });
+  r.deForaPerguntaSempre = vistos.length === antes + 4 && vistos[antes].codigo.includes('+ b') && vistos[antes + 1].codigo.includes('+ d') && /leu conteúdo de fora/.test(vistos[antes].detalhe);
+  await l.permitir(proj, 'rodar', 'app'); r.deForaNaoViraLicenca = vistos.length === antes + 5;
+  r.mudancaQueNaoCabe = /grande demais/.test(await l.permitir(proj, 'editar', { via: 'app', deFora: true, mudanca: 'x'.repeat(700000) }).catch((e) => e.message)) && vistos.length === antes + 5;
+  // uma mudança comprida aparece inteira, com rolagem, em vez de ser recusada
+  const grande = 'y'.repeat(300000); r.mudancaGrandeInteira = (await l.permitir(proj, 'editar', { via: 'app', deFora: true, mudanca: grande }).catch(() => false)) === true && vistos.at(-1).codigo.endsWith(grande);
+  // a pergunta da conversa: só desta vez, até o fim, ou não
+  sim = 0; r.perguntaUma = (await l.permitir('', 'pergunta', { titulo: 'Abrir?', codigo: 'https://a.test/x', tambem: 'Este site' })) === true;
+  sim = 1; r.perguntaTambem = (await l.permitir('', 'pergunta', { titulo: 'Abrir?', codigo: 'https://a.test/y', tambem: 'Este site' })) === 'tambem';
+  sim = true; r.perguntaSim = (await l.permitir('', 'pergunta', { titulo: 'Mudar?', codigo: 'x' })) === true;
+  sim = false; r.perguntaNao = (await l.permitir('', 'pergunta', { titulo: 'Abrir?', codigo: 'https://b.test/', tambem: 'Este site' })) === false;
+  const n = vistos.length; r.perguntaNaoInsiste = (await l.permitir('', 'pergunta', { titulo: 'Abrir?', codigo: 'https://b.test/', tambem: 'Este site' })) === false && vistos.length === n;
+}
+// Menos perguntas (0.47.1): ler e editar na mesma pergunta, o resto do motor avisado, e várias edições de uma vez
+{
+  const vistos = [], avisos = []; let sim = 0;
+  const m = create({ confirm: async (p) => { vistos.push(p); return p.opcoes ? sim : true; }, agora: () => relogio, comando: () => 'npm run dev', aoLiberar: (...a) => avisos.push(a) });
+  const chat = { via: 'app', id: 'chat:geral:1' };
+  r.lerEEditarJuntos = (await m.permitir(proj, 'ler', chat)) === true && (await m.permitir(proj, 'editar', chat)) === true && vistos.length === 1 && /Ler e editar/.test(vistos[0].opcoes?.[0]) && /Só ler/.test(vistos[0].opcoes?.[1]);
+  r.rodarMostraOComando = (await m.permitir(proj, 'rodar', chat)) === true && vistos.length === 2 && vistos[1].codigo === `${proj}\nComando: npm run dev` && /podem mexer no seu computador/.test(vistos[1].nota);
+  r.segundaVezZero = (await m.permitir(proj, 'ler', { ...chat, id: 'chat:geral:2' })) && (await m.permitir(proj, 'editar', { ...chat, id: 'chat:e1:9' })) && (await m.permitir(proj, 'rodar', chat)) && vistos.length === 2;
+  r.avisaOMotor = JSON.stringify(avisos) === JSON.stringify([[proj, 'editar', false], [proj, 'rodar', false]]);
+  sim = 1; const so = path.join(os.tmpdir(), 'so-ler'); await m.permitir(so, 'ler', chat); await m.permitir(so, 'editar', chat); r.soLerNaoEdita = vistos.length === 4 && !vistos[3].opcoes && avisos[2].join() === `${so},ler,false`;
+  const fora = { ...chat, deFora: true }, lote = ['a.ts\n\n- a\n+ b', 'b.ts\n\n- c\n+ d'], n = vistos.length;
+  r.loteNumaPergunta = (await m.permitir(proj, 'editar', { ...fora, lote })) === true && (await m.permitir(proj, 'editar', { ...fora, mudanca: lote[0] })) === true && (await m.permitir(proj, 'editar', { ...fora, mudanca: lote[1] })) === true && vistos.length === n + 1 && lote.every((x) => vistos[n].codigo.includes(x));
+  await m.permitir(proj, 'editar', { ...fora, mudanca: lote[0] }); await m.permitir(proj, 'editar', { ...fora, mudanca: `${lote[1]} mais` }); r.loteValeUmaVez = vistos.length === n + 3;
+  await m.permitir(proj, 'editar', { ...fora, id: 'chat:outra:1', lote }); await m.permitir(proj, 'editar', { ...fora, mudanca: lote[0] }); r.loteEDaConversa = vistos.length === n + 5;
+}
 r.lista = g.lista().length === 2 && g.lista()[0].acoes.join() === 'ler,editar,rodar';
 r.revogar = g.revogar(proj).length === 1 && g.revogar().length === 0;
 r.acaoInvalida = /desconhecida/.test(await g.permitir(proj, 'apagar', 'mcp').catch((e) => e.message));
@@ -80,7 +119,7 @@ r.github = valida('github:dono/repo@claude/ramo') === 'github:dono/repo@claude/r
   const d = create({ confirm: async (p) => { vistos.push(p); return sim; }, agora: () => relogio, sistema: async (id) => (id === sis.id ? sis : null) });
   r.debugPergunta = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 1 && /Loja da Ana/.test(vistos[0].codigo) && vistos[0].codigo.includes('https://staging.loja.test') && /de fora do trama/.test(vistos[0].detalhe) && /abrir as telas de novo/.test(vistos[0].detalhe);
   r.debugDizOQueVai = /fotos/i.test(vistos[0].nota) && /senha/i.test(vistos[0].nota) && !/arquivos de código|\.env/.test(vistos[0].detalhe + vistos[0].nota);
-  r.debugUmaVezSo = (await d.permitir('debug:s1', 'ler', 'app')) === true && vistos.length === 1;
+  r.debugUmaVezSo = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 1;
   sis = { ...sis, url: 'https://outro.test/' }; // a pessoa trocou o endereço: o "sim" era para o outro sistema
   r.debugOutroEndereco = (await d.permitir('debug:s1', 'ler', 'mcp')) === true && vistos.length === 2 && vistos[1].codigo.includes('https://outro.test');
   sis = { ...sis, id: 's2', url: 'https://www.loja.test/', ambiente: 'producao' };

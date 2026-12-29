@@ -12,13 +12,16 @@ import { useTrama } from '../data/store';
 import { aguardarDevolver } from './assumir';
 import { ATALHOS, FERR_CAMPOS, traduzir } from '../data/atalhos';
 import { anotarLeitura, somarGasto, tokensDe, type Uso } from '../data/gasto';
-import { comOsDeDentro, emPalavras, nomeDoElemento } from '../data/pedido';
-import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, espacoDe, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, relogioDePerguntas, respondeA, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Alvo, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
+import { abertosPelaPessoa } from '../data/abertos';
+import { arrumarEnderecos, endereco, enderecosDaPessoa, enderecosEm, livre, planilhasEm, type Liberados } from '../data/enderecos';
+import { comOsDeDentro, mudancaInteira, nomeDoElemento } from '../data/pedido';
+import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, espacoDe, ferramentasDe, itensDoRegistro, liberaAteOFim, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, relogioDePerguntas, respondeA, trazDeFora, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Alvo, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
 import { alvoDaGravacao, juntarAlvo } from '../data/passeio';
 import { gravarAbertos } from './live';
 import type { Board } from '../data/types';
 import { stepBoardKey } from '../screens/canvas/context';
-import { miniaturas, runTool } from './tools';
+import { detalheDe, enderecoDaChamada, enderecosNoQuadro, runTool } from './tools';
+import { portaDoProjeto, quemAbre, vistosEm } from './trava';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const hex32 = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -48,17 +51,26 @@ export const useFalaNovelo = create<{ fala: Record<string, string>; set: (id: st
 export const coordenador: { responder?: (id: string, sim: boolean) => boolean; parar?: (id: string) => boolean; /** A pessoa aprovou a entrega. */ aprovou?: (t: Trabalho) => void } = {};
 /** Trabalhos em que a pessoa liberou as próximas mudanças no quadro, sem perguntar uma por uma. */
 const liberados = new Set<string>();
+/** Sites que a pessoa liberou até o fim, pelo trabalho que manda na entrega: vale para os ajudantes dele também. */
+const sitesLivres = new Map<string, string[]>();
+/** Portas dos projetos que ela mandou rodar nesta entrega: o card da interface deles abre sozinho. */
+const projetosDe = new Map<string, string[]>();
 const nasceu = relogioDePerguntas();
 
 /**
- * Resposta da pessoa. `todas` vale só para mudanças no quadro depois de ler conteúdo de fora (têm prévia e desfazer):
- * apagar, código, abrir endereço e criar espaço continuam perguntando toda vez. `em` diz a qual pergunta ela responde:
+ * Resposta da pessoa. `todas` vale para mudanças no quadro depois de ler conteúdo de fora (têm prévia e desfazer) e para o
+ * site da pergunta: apagar, código, endereço novo num card e criar espaço continuam perguntando toda vez. `em` diz a qual pergunta ela responde:
  * se essa já não está aberta (clique duplo, tela que ainda não mudou), nada acontece.
  */
 export function responder(trabalhoId: string, sim: boolean, todas = false, em?: number) {
-  if (!respondeA(atual(trabalhoId), em)) return;
+  const t = atual(trabalhoId), p = t?.pergunta;
+  if (!respondeA(t, em)) return;
   if (coordenador.responder?.(trabalhoId, sim)) return;
-  if (sim && todas) liberados.add(trabalhoId);
+  if (sim && todas && t && p) {
+    const raiz = raizDe(t);
+    if (p.site) sitesLivres.set(raiz, [...new Set([...(sitesLivres.get(raiz) ?? []), p.site])]);
+    else if (!p.novos && liberaAteOFim(p.ferramenta)) liberados.add(trabalhoId);
+  }
   esperas.get(trabalhoId)?.(sim);
 }
 /** Trabalhos que nasceram deste (ajudantes e Fiscal), dos mais fundos para cima. */
@@ -125,7 +137,7 @@ type Ctx = {
   encerrou?: string; porque?: Porque; avisouLimite?: boolean;
   /** Fila das perguntas: a IA pode pedir duas coisas juntas, e a pessoa responde uma de cada vez. */
   perguntas?: Promise<unknown>; acabou?: boolean;
-  t: Trabalho; n: Novelo; espaco: string; leuDeFora: boolean; reg: Registro; urlsLivres: string[]; /** Novelos do trabalho, do primeiro a este. */ cadeia: string[]; /** Trabalhos passados a ajudantes. */ filhos: string[] };
+  t: Trabalho; n: Novelo; espaco: string; leuDeFora: boolean; reg: Registro; urlsLivres: string[]; /** O que a pessoa permitiu abrir, os links das páginas lidas e o que ela recusou neste trabalho. */ permitidas: string[]; vistos: string[]; negados: Set<string>; naos: number; /** Novelos do trabalho, do primeiro a este. */ cadeia: string[]; /** Trabalhos passados a ajudantes. */ filhos: string[] };
 const hoje = () => new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 const atual = (id: string) => useTrama.getState().trabalhos.find((x) => x.id === id);
 /** Grava um trabalho. O registro da entrega inteira (regTudo) não é dele: outros também escrevem ali, então vale sempre o que está guardado. */
@@ -140,6 +152,15 @@ const porToken = new Map<string, Ctx>();
 function retrato() {
   gravarAbertos();
   return useTrama.getState().boards;
+}
+
+/**
+ * A licença de código é deste novelo, e não de todos. A pergunta dele já mostra cada mudança, mas corta a que é comprida: depois
+ * de ler algo de fora, a que não apareceu inteira ali passa também pela pergunta protegida, que mostra tudo.
+ */
+function quemPede(c: Ctx, nome: string, args: Record<string, unknown>) {
+  const cortou = nome === 'editar_codigo' && mudancaInteira('', { trocas: Array.isArray(args.trocas) ? args.trocas : undefined, conteudo: args.conteudo }).split('\n').some((l, i) => i >= 100 || l.length > 290);
+  return { via: 'app' as const, id: `novelo:${c.n.id}`, nome: c.n.nome, ...(c.leuDeFora && cortou ? { deFora: true } : {}) };
 }
 
 /** A porta única das ferramentas de um novelo: trava, pergunta, roda, registra. */
@@ -165,18 +186,26 @@ function tocaNovelo(args: Record<string, unknown>): boolean {
 /** Encerra o trabalho antes da hora. O primeiro motivo é o que vale. */
 function encerrar(c: Ctx, texto: string, porque: Porque) { if (!c.encerrou) { c.encerrou = texto; c.porque = porque; } }
 
+const liberadosDe = (c: Ctx, agora: string[] = []): Liberados => ({ urlsLivres: c.permitidas, dela: [...c.urlsLivres, ...abertosPelaPessoa()], sites: sitesLivres.get(c.raiz), vistos: c.vistos, agora });
+/** O "não" a um endereço vale para o site inteiro. Depois de três "não", o trabalho segue sem perguntar mais nada. */
+const recusados = (d: Decisao) => (d.novos ?? []).map((u) => endereco(u)?.site ?? u), NAOS = 3;
 /** Pergunta para a pessoa e espera. Só chega aqui quando a pergunta anterior deste trabalho já foi respondida. */
-async function perguntar(c: Ctx, motivo: string, ferramenta: string, det: string, risco: Decisao['risco']): Promise<boolean> {
+async function perguntar(c: Ctx, dec: Decisao, ferramenta: string, det: string): Promise<boolean> {
+  const { motivo, risco, novos, site } = dec;
   if (c.acabou || parar.has(c.t.id)) return false;
   // "Permitir o resto" pode ter sido dito na pergunta anterior, enquanto esta esperava.
-  if (risco === 'escrita' && ferramenta !== 'editar_espaco' && liberados.has(c.t.id)) return true;
-  c.t = { ...passo(c.t, { tipo: 'perguntou', texto: motivo, ferramenta }), status: 'esperando', pergunta: { texto: motivo, ferramenta, detalhe: det, em: nasceu(Date.now()) } };
+  if (!novos && risco === 'escrita' && ferramenta !== 'editar_espaco' && liberados.has(c.t.id)) return true;
+  if (risco === 'externo' && novos?.length && novos.every((u) => livre(endereco(u)!, liberadosDe(c)))) return true;
+  // O que ela já recusou neste trabalho não volta como pergunta. Se ela quiser, escreve de novo.
+  if (c.naos >= NAOS || recusados(dec).some((x) => c.negados.has(x))) return false;
+  c.t = { ...passo(c.t, { tipo: 'perguntou', texto: motivo, ferramenta }), status: 'esperando', pergunta: { texto: motivo, ferramenta, detalhe: det, em: nasceu(Date.now()), ...(site ? { site } : {}), ...(novos ? { novos } : {}) } };
   salvar(c.t);
   const sim = await new Promise<boolean>((res) => esperas.set(c.t.id, res));
   if (c.acabou) return false; // o trabalho terminou com a pergunta aberta: não volta a andar
   esperas.delete(c.t.id);
   c.t = { ...c.t, status: 'rodando' };
   delete c.t.pergunta;
+  if (!sim) { for (const x of recusados(dec)) c.negados.add(x); c.naos += 1; if (c.naos === NAOS) c.t = passo(c.t, { tipo: 'recusado', texto: 'Você disse não três vezes: não pergunto mais neste trabalho.' }); }
   salvar(c.t);
   return sim;
 }
@@ -188,7 +217,7 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
   if (parar.has(c.t.id)) return { ok: false, texto: 'A pessoa parou o trabalho.' };
   // Atalho vira a ferramenta de verdade antes de qualquer conferência: a trava só conhece um caminho (0.41).
   const pedida = nome;
-  try { ({ nome, args } = traduzir(nome, args)); }
+  try { ({ nome, args } = traduzir(nome, args)); args = arrumarEnderecos(args); }
   catch (e) { c.t = passo(c.t, { tipo: 'erro', texto: limpo(e), ferramenta: ATALHOS[pedida] ?? pedida }); salvar(c.t); return { ok: false, texto: `Erro: ${limpo(e)}` }; }
   // Apagar uma fase leva os cards dela: a trava, a conta e a pergunta já olham tudo o que vai sumir.
   if (nome === 'excluir_elementos' && Array.isArray(args.ids)) args = { ...args, ids: comOsDeDentro(args.ids.map(String), retrato()[quadroDe(args)]?.nodes ?? []) };
@@ -196,7 +225,8 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     c.t = passo(c.t, { tipo: 'negado', texto: `Cards de ${MARCA_BOT.uns} não podem ser mexidos por ${MARCA_BOT.uns}.`, ferramenta: nome }); salvar(c.t);
     return { ok: false, texto: `Negado: cards de ${MARCA_BOT.uns} só a pessoa mexe.` };
   }
-  const dec = decidir(c.n, { passos: c.t.usados.passos, tokens: c.t.usados.tokens, leuDeFora: c.leuDeFora, urlsLivres: c.urlsLivres }, nome, args, c.espaco);
+  const dec = decidir(c.n, { passos: c.t.usados.passos, tokens: c.t.usados.tokens, leuDeFora: c.leuDeFora, ...liberadosDe(c), abre: enderecoDaChamada(nome, args), noQuadro: enderecosEm(args).length ? enderecosNoQuadro(args) : [] }, nome, args, c.espaco);
+  let permitido: string[] = [];
   if (dec.acao === 'negar') {
     if (c.t.usados.tokens > c.n.maxTokens) encerrar(c, dec.motivo, 'tokens'); else if (c.t.usados.passos > c.n.maxPassos) encerrar(c, dec.motivo, 'passos');
     c.t = passo(c.t, { tipo: 'negado', texto: dec.motivo, ferramenta: nome }); salvar(c.t);
@@ -207,14 +237,16 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     c.t = passo(c.t, { tipo: 'negado', texto: uso, ferramenta: nome }); salvar(c.t);
     return { ok: false, texto: `Negado: ${uso} Siga com o resto e, se ainda precisar, tente de novo no fim.` };
   }
-  if (dec.acao === 'perguntar' && !(dec.risco === 'escrita' && nome !== 'editar_espaco' && liberados.has(c.t.id))) {
-    const vez = (c.perguntas ?? Promise.resolve()).then(() => perguntar(c, dec.motivo, nome, detalhe(nome, args), dec.risco));
+  if (dec.acao === 'perguntar' && !(!dec.novos && dec.risco === 'escrita' && nome !== 'editar_espaco' && liberados.has(c.t.id))) {
+    const vez = (c.perguntas ?? Promise.resolve()).then(() => perguntar(c, dec, nome, [dec.risco !== 'externo' && dec.novos?.join('\n'), detalheDe(nome, args)].filter(Boolean).join('\n')));
     c.perguntas = vez;
     if (!(await vez)) {
       if (c.acabou || parar.has(c.t.id)) return { ok: false, texto: 'A pessoa parou o trabalho.' };
       c.t = passo(c.t, { tipo: 'recusado', texto: 'Você recusou.', ferramenta: nome }); salvar(c.t);
       return { ok: false, texto: 'A pessoa recusou esta ação. Siga sem ela e conte no relatório final.' };
     }
+    permitido = dec.novos ?? [];
+    if (dec.risco === 'externo') c.permitidas.push(...permitido);
   }
   // Ferramentas do próprio novelo: não mexem no quadro, não entram no registro.
   if (nome === 'mostrar_plano' || nome === 'marcar_passo') {
@@ -238,21 +270,23 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     return semRodeio(c, pedida, args, r, false);
   }
   if (nome === 'passar_para_novelo') return delegar(c, args);
+  if (dec.risco !== 'externo') for (const u of planilhasEm(args)) if (permitido.includes(u) || livre(endereco(u)!, liberadosDe(c))) await desktop?.dados?.liberarPlanilha?.(u).catch(() => undefined);
   retrato(); // o que está aberto na tela vai para o quadro antes de o novelo ler e mudar
   let res: { ok: boolean; texto: string }, gravou = false, alvo: Alvo | undefined;
-  // Telas criadas por um novelo não carregam a página sozinhas (seria abrir um endereço sem a trava).
-  miniaturas.bloqueadas++;
   try {
-    const out = await runTool(nome, args, 'app', { cabe: CABE_LEITURA, aoGravar: (chave, antes, depois) => { gravou = true; anotarMudanca(c, chave, antes, depois); alvo = juntarAlvo(alvo, alvoDaGravacao(chave, antes, depois)); } });
+    const out = await runTool(nome, args, 'app', { abrir: { ...quemAbre(() => liberadosDe(c, permitido), () => projetosDe.get(c.raiz) ?? []), sozinho: () => false }, pede: () => quemPede(c, nome, args), leuDeFora: c.leuDeFora, cabe: CABE_LEITURA, aoGravar: (chave, antes, depois) => { gravou = true; anotarMudanca(c, chave, antes, depois); alvo = juntarAlvo(alvo, alvoDaGravacao(chave, antes, depois)); } });
     alvo ??= out.alvo;
+    const local = portaDoProjeto(nome, out.output); if (local) for (const m of [sitesLivres, projetosDe]) m.set(c.raiz, [...new Set([...(m.get(c.raiz) ?? []), local])]);
+    c.vistos = [...new Set([...c.vistos, ...vistosEm(nome, out.output)])].slice(-600);
     let texto = typeof out.output === 'string' ? out.output : JSON.stringify(out.output);
     if (trazDeFora(nome)) { c.leuDeFora = true; texto = embrulharDeFora(texto); }
     c.t = passo(c.t, { tipo: 'ferramenta', texto: out.summary || nome, ferramenta: nome, ...(alvo ? { alvo } : {}) });
     res = { ok: true, texto: texto.slice(0, 120000) };
   } catch (e) {
+    if (trazDeFora(nome)) c.leuDeFora = true; // o texto do erro também pode ter vindo de lá
     c.t = passo(c.t, { tipo: 'erro', texto: limpo(e), ferramenta: nome });
     res = { ok: false, texto: `Erro: ${limpo(e)}` };
-  } finally { miniaturas.bloqueadas--; }
+  }
   res = semRodeio(c, pedida, args, res, gravou);
   c.t = { ...c.t, reg: c.reg, gasto: anotarLeitura(c.t.gasto, pedida, res.texto.length) };
   salvar(c.t);
@@ -330,7 +364,7 @@ async function delegar(c: Ctx, args: Record<string, unknown>): Promise<{ ok: boo
   c.t = passo(c.t, { tipo: 'ferramenta', texto: `Passou para ${d.ajudante.nome}: ${pedido.slice(0, 120)}`, ferramenta: 'passar_para_novelo' });
   salvar(c.t);
   const saida: NonNullable<Opcoes['saida']> = { leuDeFora: false };
-  const fimFilho = await executar(filho, avisoAjudante(c.n.nome, ferramentasDe(contrato).includes('criar_elementos')), { contrato, cadeia: [...c.cadeia, d.ajudante.id], leuDeFora: c.leuDeFora, saida });
+  const fimFilho = await executar(filho, avisoAjudante(c.n.nome, ferramentasDe(contrato).includes('criar_elementos')), { contrato, cadeia: [...c.cadeia, d.ajudante.id], leuDeFora: c.leuDeFora, urlsLivres: c.urlsLivres, saida });
   // Se quem passou já terminou (o tempo da chamada acabou e ele seguiu), não regrava uma cópia velha por cima.
   const agora = useTrama.getState().trabalhos.find((x) => x.id === c.t.id);
   if (!agora || (agora.status !== 'rodando' && agora.status !== 'esperando')) return { ok: false, texto: 'Este trabalho já terminou.' };
@@ -393,6 +427,7 @@ export function comecar(p: Pedido): string {
 
 export type Opcoes = {
   contrato?: Novelo; cadeia?: string[]; leuDeFora?: boolean;
+  /** Endereços que a pessoa escreveu no pedido que deu origem a este trabalho. */ urlsLivres?: string[];
   /** Instruções próprias (planejar um mutirão não é executar um trabalho). */
   sistema?: string; aoEntregar?: Ctx['aoEntregar'];
   saida?: { leuDeFora: boolean; /** Como terminou de verdade (o status vira "revisao" quando há mudanças). */ fim?: Trabalho['status']; /** Encerrado antes da hora pelo limite do novelo ou por repetição, e qual dos dois. */ encerrou?: string; porque?: Porque; /** Quando a assinatura volta, se o erro foi o limite dela. */ volta?: number };
@@ -402,7 +437,7 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
   // Ajudante e Fiscal trabalham com o contrato deste trabalho, não com o deles inteiro.
   const n = op.contrato ?? st.novelos.find((x) => x.id === t0.novelo);
   const esp = st.spaces.find((s) => s.id === t0.espaco);
-  const c: Ctx = { raiz: raizDe(t0), repetidas: new Map(), ...(op.aoEntregar ? { aoEntregar: op.aoEntregar } : {}), t: t0, n: n!, espaco: t0.espaco, leuDeFora: op.leuDeFora ?? false, reg: {}, urlsLivres: op.contrato ? [] : urlsDoTexto(t0.pedido), cadeia: op.cadeia ?? [t0.novelo], filhos: [] };
+  const c: Ctx = { raiz: raizDe(t0), repetidas: new Map(), ...(op.aoEntregar ? { aoEntregar: op.aoEntregar } : {}), t: t0, n: n!, espaco: t0.espaco, leuDeFora: op.leuDeFora ?? false, reg: {}, urlsLivres: op.urlsLivres ?? (op.contrato ? [] : enderecosDaPessoa(t0.pedido)), cadeia: op.cadeia ?? [t0.novelo], permitidas: [], vistos: [], negados: new Set(), naos: 0, filhos: [] };
   let token = '';
   const fim = (status: Trabalho['status'], resposta?: string) => {
     // Ajudante que ainda está vivo (a chamada dele estourou o tempo) para junto.
@@ -418,6 +453,7 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
     esperas.get(c.t.id)?.(false); // uma pergunta que ficou aberta não tem mais a quem servir
     parar.delete(c.t.id); esperas.delete(c.t.id); turnoAtual.delete(c.t.id); liberados.delete(c.t.id);
     if (token) porToken.delete(token);
+    if (c.raiz === c.t.id) { sitesLivres.delete(c.raiz); projetosDe.delete(c.raiz); }
     useFalaNovelo.getState().set(c.t.id, '');
     if (op.saida) { op.saida.leuDeFora = c.leuDeFora; op.saida.fim = status; if (c.encerrou) { op.saida.encerrou = c.encerrou; op.saida.porque = c.porque; } }
     // Só a entrega inteira (o primeiro trabalho) passa pelo Fiscal.
@@ -507,15 +543,6 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
 
 /** O quadro que a chamada toca: o do espaço ou, com etapa_id, o que fica dentro da etapa. */
 const quadroDe = (args: Record<string, unknown>) => { const e = espacoDe(args), dentro = String(args.etapa_id ?? '').trim(); return dentro ? stepBoardKey(e, dentro) : e; };
-/** O que a ferramenta vai gravar, em palavras e com os nomes que estão na tela, para a pessoa decidir. */
-function detalhe(nome: string, args: Record<string, unknown>): string {
-  const boards = retrato(), st = useTrama.getState(), e = espacoDe(args), b = boards[quadroDe(args)];
-  return emPalavras(nome, args, {
-    nos: b?.nodes ?? [], setas: b?.edges, espaco: st.spaces.find((s) => s.id === e)?.name,
-    dentro: (etapa) => (args.etapa_id ? 0 : boards[stepBoardKey(e, etapa)]?.nodes.length ?? 0), novelo: (id) => st.novelos.find((n) => n.id === id)?.nome,
-  });
-}
-
 /** Aprova o trabalho: o tracejado some e tudo fica valendo (o desfazer continua guardado). */
 export function aprovar(trabalhoId: string) {
   const t = useTrama.getState().trabalhos.find((x) => x.id === trabalhoId);

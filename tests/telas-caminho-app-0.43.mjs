@@ -50,7 +50,7 @@ const perto = (a, b) => !!a && a.every((x, i) => Math.abs(x - b[i]) <= 26), temC
 const TODAS = ['/', '/produtos', '/conta', '/entrar', '/sair'];
 /** A IA de fora, pela porta de verdade do app (a mesma do MCP). A janela de licença é do sistema: o teste responde por ela (1 permite, 0 recusa). */
 const porta = () => { for (const f of [path.join(t.ud, 'mcp.json'), ...fs.readdirSync(t.ud).map((x) => path.join(t.ud, x, 'mcp.json'))]) if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); throw new Error('sem mcp.json'); };
-const ia = async (tool, args = {}) => { const { port, token } = porta(); const r = await (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-trama-token': token }, body: JSON.stringify({ tool, args }) })).json(); return r.ok ? (r.result.output ?? r.result) : { erro: r.error }; };
+const ia = async (tool, args = {}) => { const { port, token } = porta(); const r = await (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-trama-token': token }, body: JSON.stringify({ tool, args: { ...args, __conexao: 'c0de'.repeat(8) }, novelo: 'c0de'.repeat(8) }) })).json(); return r.ok ? (r.result.output ?? r.result) : { erro: r.error }; };
 const responde = (x) => t.app.evaluate((_e, v) => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = v; }, x);
 const editor = () => p.locator('.jn', { has: p.locator('.jn-barra b', { hasText: 'Telas' }) }), naTela = (caminho, ms = 20_000) => ate(async () => (await t.dentro('location.pathname').catch(() => '')) === caminho, ms);
 try {

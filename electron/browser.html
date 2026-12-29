@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: http: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <title>Navegador</title>
 <link rel="stylesheet" href="inicio/inicio.css">
 <style>
@@ -50,6 +50,13 @@
   .omni .sec { color: var(--text-3); display: flex; align-items: center; gap: 4px; font-size: 12px; }
   .omni .sec.ok { color: var(--text-2); }
   .omni .sec.warn { color: #C2410C; }
+  button.sec { height: 26px; min-width: 26px; margin-left: -6px; padding: 0 6px; border-radius: 13px; } .omni .sec i { width: 7px; height: 7px; border-radius: 50%; background: #DC2626; }
+  /* o endereço parado: o dono do site em destaque, e ele nunca some atrás de um nome comprido. Quem encolhe é o que vem antes e depois */
+  .omni .campo { position: relative; flex: 1; min-width: 0; display: flex; }
+  .omni .dono { position: absolute; inset: 0; display: none; align-items: center; background: inherit; color: var(--text-3); white-space: pre; pointer-events: none; overflow: hidden; }
+  .omni .dono b { flex: none; max-width: 100%; color: var(--text); font-weight: 600; direction: rtl; overflow: hidden; text-overflow: ellipsis; } .omni .dono b bdi { direction: ltr; unicode-bidi: isolate; }
+  .omni .dono .a { flex: 0 1 auto; min-width: 0; direction: rtl; overflow: hidden; text-overflow: ellipsis; } .omni .dono .a bdi { direction: ltr; unicode-bidi: isolate; } .omni .dono .d { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .omni.parado .dono { display: flex; } .omni.parado input { color: transparent; }
   .omni .star.on { color: var(--accent); }
   .omni .star.on svg { fill: currentColor; }
   .zoom { height: 24px; padding: 0 8px; border-radius: 12px; font-size: 11px; color: var(--text-2); background: var(--hover); display: none; }
@@ -82,6 +89,12 @@
   .recusa svg { color: var(--accent); }
   .recusa b { color: var(--text); font-weight: 600; }
   .recusa span { flex: 1; min-width: 0; line-height: 1.35; }
+  /* o que o site pode usar: abre pelo cadeado, e empurra a página para baixo */
+  .perm { display: none; flex-direction: column; gap: 8px; max-height: min(420px, 60vh); overflow-y: auto; padding: 12px 16px 14px; background: var(--bg); border-top: 1px solid var(--border); }
+  .perm.on { display: flex; } .perm h2 { margin: 0; flex: 1; font-size: 14px; } .perm p { margin: 0; color: var(--text-2); line-height: 1.45; } .perm h3 { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+  .perm .lp { display: flex; flex-wrap: wrap; gap: 6px 18px; } .perm label { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .perm select { height: 32px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; background: var(--surface); color: var(--text); font: inherit; } .perm select:focus-visible, .perm button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .perm .row button { height: 32px; } .tab .uso { display: flex; color: #DC2626; } .tab .uso svg { width: 13px; height: 13px; }
   .find input { width: 280px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 10px; outline: none; user-select: text; }
   .find input:focus { border-color: var(--accent); }
   .find .n { color: var(--text-3); min-width: 64px; font-size: 12px; }
@@ -143,8 +156,8 @@
     <button id="home" title="Página inicial (Alt+Home)" aria-label="Página inicial"><svg viewBox="0 0 24 24"><path d="M4 11.2 12 4l8 7.2V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/></svg></button>
     <form id="form" class="omni">
       <div class="box">
-        <span class="sec" id="sec" title="Informações do site"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
-        <input id="url" spellcheck="false" autocomplete="off" placeholder="Pesquise ou digite um endereço" aria-label="Barra de endereço e de pesquisa">
+        <button type="button" class="sec" id="sec" aria-expanded="false" aria-controls="perm"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+        <span class="campo"><input id="url" spellcheck="false" autocomplete="off" placeholder="Pesquise ou digite um endereço" aria-label="Barra de endereço e de pesquisa"><span class="dono" id="dono" aria-hidden="true"></span></span>
         <span class="zoom" id="zoom" title="Zoom (Ctrl+0 restaura)"></span>
         <button type="button" class="star" id="star" title="Adicionar aos favoritos (Ctrl+D)" aria-label="Favorito"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
       </div>
@@ -162,8 +175,10 @@
     <span><b id="recusat"></b> <span id="recusad"></span></span>
     <button id="recusavolta">Voltar ao site</button>
     <button class="p" id="recusabt">Abrir no navegador do computador</button>
+    <button id="recusafora" hidden>Abrir no navegador do computador</button>
     <button id="recusax" title="Fechar aviso" aria-label="Fechar aviso"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
+  <section class="perm" id="perm" aria-label="Permissões do site"></section>
   <div class="find" id="find">
     <input id="findq" placeholder="Localizar na página" aria-label="Localizar na página">
     <span class="n" id="findn"></span>
@@ -207,6 +222,9 @@
     x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     warn: '<svg viewBox="0 0 24 24"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h0"/></svg>',
+    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    cam: '<svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 11 7-4v10l-7-4"/></svg>',
+    arquivo: '<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
     star: '<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
     reload: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
@@ -215,8 +233,8 @@
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const globo = () => { const x = document.createElement('span'); x.style.display = 'contents'; x.innerHTML = ic.globe; return x; };
   const siteDe = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
-  /** O ícone da aba: o que o site mandou, o guardado da última visita, ou o do trama na página inicial. */
-  const doIcone = (t) => { if (t.inicio) { const i = document.createElement('i'); i.className = 'ponto'; return i; } const s = siteDe(t.url), guardado = () => (s && Inicio.tem(s) ? Inicio.icone(s, 16) : globo()); if (!/^(https?|data):/i.test(t.favicon || '')) return guardado(); const i = document.createElement('img'); i.alt = ''; i.src = t.favicon; i.addEventListener('error', () => i.replaceWith(guardado())); return i; };
+  /** O ícone da aba, já em texto: o deste site, o guardado da última visita, ou o do trama na página inicial. Esta janela não busca nada na internet. */
+  const doIcone = (t) => { if (t.inicio) { const i = document.createElement('i'); i.className = 'ponto'; return i; } const s = siteDe(t.url), guardado = () => (s && Inicio.tem(s) ? Inicio.icone(s, 16) : globo()); if (!/^data:image\//i.test(t.icone || '')) return guardado(); const i = document.createElement('img'); i.alt = ''; i.src = t.icone; i.addEventListener('error', () => i.replaceWith(guardado())); return i; };
   const input = $('url');
   let state = null;
   // o botão do aviso só vale depois de dar tempo de ler, como nas páginas de dentro (src/components/FaixaNavegador.tsx)
@@ -227,6 +245,7 @@
   new ResizeObserver(() => nav.height(Math.ceil($('chrome').getBoundingClientRect().height))).observe($('chrome'));
 
   /* ---------- Abas ---------- */
+  const usando = (u) => `Usando ${u.audio && u.video ? 'o microfone e a câmera' : u.video ? 'a câmera' : 'o microfone'}`;
   function renderTabs(s) {
     const box = $('tabs');
     const max = box.parentElement.clientWidth - 60;
@@ -241,7 +260,7 @@
       el.setAttribute('aria-selected', String(on));
       el.title = t.title + (t.url && t.url !== 'about:blank' ? '\n' + t.url : '') + (t.dorme ? '\nO site carrega quando você abrir a aba.' : '');
       el.draggable = true;
-      el.innerHTML = `<span class="fav">${t.loading ? '<span class="spin"></span>' : ''}</span><span class="ttl">${esc(t.title)}</span><button class="x" aria-label="Fechar aba" title="Fechar aba (Ctrl+W)">${ic.x}</button>`;
+      el.innerHTML = `<span class="fav">${t.loading ? '<span class="spin"></span>' : ''}</span><span class="ttl">${esc(t.title)}</span>${t.uso?.audio || t.uso?.video ? `<span class="uso" role="img" aria-label="${usando(t.uso)}" title="${usando(t.uso)}">${t.uso.video ? ic.cam : ic.mic}</span>` : ''}<button class="x" aria-label="Fechar aba" title="Fechar aba (Ctrl+W)">${ic.x}</button>`;
       el.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('.x')) nav.activate(t.id); });
       el.addEventListener('auxclick', (e) => { if (e.button === 1) nav.close(t.id); });
       el.addEventListener('contextmenu', (e) => { e.preventDefault(); nav.tabMenu(t.id); });
@@ -256,17 +275,23 @@
 
   /* ---------- Barra de endereço ---------- */
   function security(url) {
-    const sec = $('sec');
-    if (!url || url === 'about:blank' || editing) { sec.className = 'sec'; sec.innerHTML = ic.search; sec.title = ''; return; }
-    if (url.startsWith('https:')) { sec.className = 'sec ok'; sec.innerHTML = ic.lock; sec.title = 'A conexão é segura'; return; }
-    sec.className = 'sec warn'; sec.innerHTML = ic.warn + '<span>Não seguro</span>'; sec.title = 'A conexão com este site não é segura';
+    const sec = $('sec'), a = state?.tabs.find((t) => t.id === state.current)?.uso, luz = a?.audio || a?.video ? '<i></i>' : '', p = !editing && state?.partes && !state.cobre ? state.partes : null, dono = $('dono');
+    $('form').classList.toggle('parado', !!p); dono.replaceChildren();
+    if (p) { const bdi = (t) => { const x = document.createElement('bdi'); x.textContent = t; return x; }, um = (tag, c, ...f) => { const x = document.createElement(tag); x.className = c; x.append(...f); return x; }; dono.append(um('span', 'a', bdi(p.antes)), um('b', '', bdi(p.dominio)), um('span', 'd', p.depois)); }
+    const fala = (t) => { sec.title = t; sec.setAttribute('aria-label', t || 'Barra de endereço'); };
+    sec.disabled = !url || url === 'about:blank' || editing || !!state?.cobre;
+    if (!url || url === 'about:blank' || editing) { sec.className = 'sec'; sec.innerHTML = ic.search; fala(''); return; }
+    if (state?.arquivo) { sec.className = 'sec'; sec.innerHTML = ic.arquivo + `<span>${state.internet ? 'Arquivo com internet' : 'Arquivo'}</span>`; fala(state.internet ? 'Arquivo deste computador, com internet' : 'Arquivo deste computador'); return; }
+    if (url.startsWith('https:')) { sec.className = 'sec ok'; sec.innerHTML = ic.lock + luz; fala(luz ? `${usando(a)}. Ver as permissões deste site` : 'A conexão é segura. Ver as permissões deste site'); return; }
+    sec.className = 'sec warn'; sec.innerHTML = ic.warn + '<span>Não seguro</span>' + luz; fala('A conexão com este site não é segura');
   }
   const pretty = (u) => (u === 'about:blank' ? '' : u);
+  let permDe = '', permOn = '';
   nav.onState((s) => {
     state = s;
     renderTabs(s);
     if (!editing) input.value = pretty(s.url);
-    security(s.url);
+    security(s.url); if (permOn && permDe !== `${s.current} ${siteDe(s.url)}`) fechaPerm();
     $('back').disabled = !s.back;
     $('fwd').disabled = !s.forward;
     // na página inicial não há site para explicar, capturar ou mandar para o quadro
@@ -279,15 +304,15 @@
     $('zoom').textContent = s.zoom + '%';
     $('zoom').classList.toggle('on', s.zoom !== 100);
     // as mesmas frases da faixa das páginas de dentro (src/data/faixas.ts)
-    const av = s.aviso, jan = av?.tipo === 'janela', leva = av?.tipo === 'leva', segura = av?.tipo === 'segura';
+    const av = s.aviso, jan = av?.tipo === 'janela', leva = av?.tipo === 'leva', segura = av?.tipo === 'segura', arq = av?.tipo === 'arquivo';
     $('recusa').classList.toggle('on', !!av);
     const qual = av ? `${av.tipo} ${av.host ?? ''}` : ''; if (qual !== faixa.qual) faixa = { qual, desde: performance.now() };
     if (av) {
-      $('recusat').textContent = jan ? 'Este site quis abrir outra janela.' : leva ? 'A janela aberta quis trocar esta página.' : segura ? 'A página diz que há algo por salvar.' : 'O Google não aceitou entrar por aqui.';
-      $('recusad').textContent = jan ? `Ela é de ${av.host}.` : leva ? `Ela levaria você para ${av.host}.` : segura ? (av.repete ? 'Se sair, pode perder o que escreveu.' : 'Se sair, pode perder o que escreveu. Libere a saída e clique de novo.') : av.site ? 'Entre com e-mail ou outra conta, ou use o navegador do computador.' : 'Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.';
-      $('recusavolta').style.display = av.volta ? '' : 'none';
+      $('recusat').textContent = arq ? 'Este arquivo quis usar a internet.' : jan ? 'Este site quis abrir outra janela.' : leva ? 'A janela aberta quis trocar esta página.' : segura ? 'A página diz que há algo por salvar.' : 'O Google não aceitou entrar por aqui.';
+      $('recusad').textContent = arq ? 'O trama não deixou, e partes da página podem faltar.' : jan ? `Ela é de ${av.host}.` : leva ? `Ela levaria você para ${av.host}.` : segura ? (av.repete ? 'Se sair, pode perder o que escreveu.' : 'Se sair, pode perder o que escreveu. Libere a saída e clique de novo.') : av.site ? 'Entre com e-mail ou outra conta, ou use o navegador do computador.' : 'Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.';
+      $('recusavolta').style.display = av.volta ? '' : 'none'; $('recusafora').hidden = !arq;
       $('recusabt').classList.toggle('p', !leva && !segura);
-      $('recusabt').textContent = jan ? 'Abrir a janela' : leva ? 'Ir para lá' : segura ? (av.repete ? 'Sair mesmo assim' : 'Liberar a saída') : 'Abrir no navegador do computador';
+      $('recusabt').textContent = arq ? 'Permitir internet neste arquivo' : jan ? 'Abrir a janela' : leva ? 'Ir para lá' : segura ? (av.repete ? 'Sair mesmo assim' : 'Liberar a saída') : 'Abrir no navegador do computador';
     }
     $('star').classList.toggle('on', !!s.starred);
     $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
@@ -374,12 +399,43 @@
   $('findup').onclick = () => nav.find(fq.value, { next: true, back: true });
   $('finddown').onclick = () => nav.find(fq.value, { next: true });
   $('findx').onclick = closeFind;
-  $('recusabt').onclick = () => acordou() && (/^(janela|leva|segura)$/.test(state?.aviso?.tipo) ? nav.aviso(true) : nav.external());
+  $('recusabt').onclick = () => acordou() && (/^(janela|leva|segura|arquivo)$/.test(state?.aviso?.tipo) ? nav.aviso(true) : nav.external());
+  $('recusafora').onclick = () => acordou() && nav.external();
   $('recusavolta').onclick = () => acordou() && nav.site();
   $('recusax').onclick = () => nav.aviso(false);
   nav.onFound((r) => { $('findn').textContent = fq.value ? (r.total ? `${r.n} de ${r.total}` : 'Nenhum resultado') : ''; });
 
   addEventListener('resize', () => state && renderTabs(state));
+
+  /* ---------- O cadeado: o que este site pode usar, e todas as respostas que a pessoa já deu ---------- */
+  const el = (tag, p = {}, ...f) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) if (typeof v === 'function') e.addEventListener(k, v); else e.setAttribute(k, v); e.append(...f.filter(Boolean)); return e; };
+  const fechaPerm = () => { permOn = ''; $('perm').classList.remove('on'); $('perm').replaceChildren(); $('sec').setAttribute('aria-expanded', 'false'); };
+  const ESCOLHAS = [['', 'Perguntar'], ['sim', 'Permitir'], ['nao', 'Bloquear']];
+  const escolha = (sessao, chave, it) => {
+    const s = el('select', { 'aria-label': it.nome, change: async (e) => { const v = e.target.value; await nav.perm.muda(sessao, chave, it.tipo, v === 'sim' ? true : v === 'nao' ? false : null); toast('Pronto. Se o site não mudar, recarregue a página.'); } }, ...ESCOLHAS.map(([v, t]) => el('option', { value: v }, t)));
+    s.value = it.valor === true ? 'sim' : it.valor === false ? 'nao' : ''; return el('label', {}, it.nome, s);
+  };
+  const topoPerm = (t) => el('div', { class: 'row' }, el('h2', {}, t), el('button', { type: 'button', title: 'Fechar', 'aria-label': 'Fechar permissões', click: () => { fechaPerm(); $('sec').focus(); } }, (() => { const s = el('span', { style: 'display:contents' }); s.innerHTML = ic.x; return s; })()));
+  async function pintaPerm() {
+    if (!permOn) return; const qual = permOn, tudo = qual === 'todas', d = tudo ? await nav.perm.todas() : await nav.perm.ver(); if (permOn !== qual) return;
+    const f = [];
+    if (tudo) {
+      f.push(topoPerm('Permissões dos sites'), el('p', {}, d.length ? 'O que você já respondeu. Mude aqui, ou apague para o site perguntar de novo.' : 'Você ainda não respondeu a nenhum site.'));
+      for (const g of d) f.push(el('h3', {}, `${g.dentro} · ${g.lugar}`), el('div', { class: 'lp' }, ...g.itens.map((it) => escolha(g.sessao, g.chave, it)), el('button', { type: 'button', click: () => nav.perm.esquece(g.sessao, g.chave).then(pintaPerm) }, 'Apagar')));
+    } else if (!d || d.cobre) { fechaPerm(); return; } else if (d.arquivo) f.push(topoPerm('Arquivo deste computador'), el('p', {}, d.internet ? 'Você permitiu a internet neste arquivo, até fechar a aba. Ele pode mandar para fora o que está escrito nele e o que você digitar nele. Não lê outros arquivos seus.' : 'Ele abre sem internet e só usa o que está na pasta dele. Não lê outros arquivos seus.'));
+    else {
+      f.push(topoPerm(d.partes ? d.partes.antes + d.partes.dominio : 'Esta página'), el('p', {}, d.partes?.seguro ? `A conexão é segura. O dono deste endereço é ${d.partes.dominio}.` : 'A conexão com este site não é segura. Não escreva senha nem dado seu.'));
+      if (d.uso.audio || d.uso.video) f.push(el('p', {}, `${usando(d.uso)} agora. Para cortar, escolha “Bloquear”.`));
+      for (const t of d.dele?.sistema ?? []) f.push(el('div', { class: 'row' }, el('p', {}, `O computador está bloqueando ${t === 'audio' ? 'o microfone' : 'a câmera'}.`), el('button', { type: 'button', click: () => nav.perm.sistema(t) }, 'Abrir a configuração')));
+      if (d.dele?.pode) { for (const g of d.dele.grupos) f.push(g.dentro && el('h3', {}, `${g.dentro}, dentro desta página`), el('div', { class: 'lp' }, ...g.itens.map((it) => escolha(d.dele.sessao, g.chave, it)))); f.push(el('div', { class: 'row' }, el('button', { type: 'button', click: async () => { for (const g of d.dele.grupos) await nav.perm.esquece(d.dele.sessao, g.chave); await pintaPerm(); toast('As respostas deste site foram apagadas.'); } }, 'Apagar as respostas deste site'), el('button', { type: 'button', click: () => abrePerm('todas') }, 'Ver todos os sites'))); }
+      else f.push(el('p', {}, 'Sem conexão segura, o site não pode usar microfone, câmera nem localização.'));
+    }
+    const foco = [...$('perm').querySelectorAll('select, button')].indexOf(document.activeElement); $('perm').replaceChildren(...f.filter(Boolean)); if (foco >= 0) [...$('perm').querySelectorAll('select, button')][foco]?.focus();
+  }
+  async function abrePerm(qual) { permOn = qual; permDe = `${state?.current} ${siteDe(state?.url || '')}`; $('perm').classList.add('on'); $('sec').setAttribute('aria-expanded', String(qual === 'site')); await pintaPerm(); $('perm').querySelector('select, button')?.focus(); }
+  $('sec').onclick = () => (permOn ? fechaPerm() : abrePerm('site'));
+  $('perm').addEventListener('keydown', (e) => { if (e.key === 'Escape') { fechaPerm(); $('sec').focus(); } });
+  nav.perm.aoMudar(() => pintaPerm()); nav.perm.aoAbrir(() => abrePerm('todas'));
 
   /* ---------- Copiloto ---------- */
   const COPW = 360;

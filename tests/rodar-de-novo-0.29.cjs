@@ -15,7 +15,7 @@ const fakePty = {
 };
 const orig = Module._load;
 Module._load = function (req, ...rest) {
-  if (req === 'electron') return { ipcMain: { handle: (n, f) => { handlers[n] = f; }, on: (n, f) => { handlers[n] = f; } }, app: { on: () => undefined } };
+  if (req === 'electron') return { ipcMain: { handle: (n, f) => { handlers[n] = f; }, on: (n, f) => { handlers[n] = f; } }, app: { on: () => undefined }, dialog: { showMessageBox: async () => ({ response: 0 }) } }; // a pessoa deixa rodar (0.47.1)
   if (req === '@lydell/node-pty') return fakePty;
   return orig.call(this, req, ...rest);
 };

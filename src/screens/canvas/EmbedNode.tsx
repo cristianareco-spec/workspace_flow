@@ -21,9 +21,11 @@ import { DEVICES, VisualPanel, isLocalUrl, type Device, type FrameEl } from './V
 import { abrirLink } from '../../components/NavDentro';
 import { FaixaNavegador, naRecusa, useNumeroDaPagina } from '../../components/FaixaNavegador';
 import { telaDeConta } from '../../data/faixas';
+import { pessoaAbriu } from '../../data/abertos';
 
 type WebviewEl = HTMLElement & { getURL: () => string; getTitle: () => string; reload: () => void; goBack: () => void; canGoBack: () => boolean; loadURL: (u: string) => Promise<void>; getWebContentsId?: () => number };
-type P = { id: string; data: EmbedData; selected?: boolean; width?: number; height?: number };
+/** `parada`: o card veio de fora (ou a IA o fez), e a página só abre com o clique da pessoa. */
+type P = { id: string; data: EmbedData & { parada?: boolean }; selected?: boolean; width?: number; height?: number };
 
 export function ServiceGlyph({ s, size = 16 }: { s: Service; size?: number }) {
   return (
@@ -190,17 +192,23 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
     if (!visual) window.setTimeout(() => void rf.fitView({ nodes: [{ id }, ...rf.getEdges().filter((e) => e.target === id).map((e) => ({ id: e.source }))], duration: 420, maxZoom: 1, padding: 0.06 }), 60);
     setVisual(!visual);
   };
-  const svc = serviceOf(data.service);
+  const url = data.url ? safeWebUrl(data.url) : null;
+  // A marca, a conta e a sessão saem do endereço que está aberto, e são refeitas a cada navegação. `data.service` vem do card, e mente.
+  const [agora, setAgora] = useState('');
+  const svc = url ? serviceFromUrl(agora || url) : serviceOf(data.service), sessao = partitionOf(url ? serviceFromUrl(url) : undefined);
   const acc = accountOf(svc.account);
   const accounts = useAccounts();
   const needLogin = !!(desktop && acc && accounts[acc.id] === false);
-  const url = data.url ? safeWebUrl(data.url) : null;
   // edição visual: no localhost, ou na prévia publicada de um ramo do próprio projeto (aberta pelo card de Ambientes)
   const previa = !!url && !!data.visual && !!data.root?.startsWith('github:') && !!desktop;
   const local = !!url && (isLocalUrl(url) || previa);
   const hostPrevia = previa ? (() => { try { return new URL(url!).host; } catch { return ''; } })() : '';
   const vis = visual && local && !big;
+  const sessaoAgora = useRef(sessao); sessaoAgora.current = sessao;
   const onNav = useRef((u: string, t: string) => {
+    setAgora(u);
+    // a página foi para um lugar que abre em outra sessão (a entrada da empresa no Slack): o card continua lembrando a do serviço
+    if (partitionOf(serviceFromUrl(u)) !== sessaoAgora.current) return;
     const d = { url: u, title: t };
     // tela do fluxo de uma sessão: o nome fica o da rota (o título da página costuma ser o mesmo em todas)
     update(id, { url: d.url, ...(d.title && !data.tela && !/^(Google (Docs|Sheets|Slides|Drive)|Sign in|Fazer login)/i.test(d.title) ? { title: d.title } : {}) });
@@ -231,13 +239,13 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
     <>
       <Resizer selected={selected && !data.locked} minWidth={280} minHeight={200} />
       <div className={`el emb-el sel-able${born}${editing ? ' live nodrag nowheel nopan' : ''}${vis ? ' ve-on' : ''}`} style={styleOf(data, { ['--svc' as string]: svc.color })}
-        onDoubleClick={() => url && !data.locked && setEditing(id)}>
+        onDoubleClick={() => url && !data.parada && !data.locked && setEditing(id)}>
         <Ports />
         <div className="emb-bar">
           {url ? <ServiceGlyph s={svc} size={15} /> : <Icon name="plug" size={15} />}
           {data.tela && <span className="emb-rota" title={`Tela ${data.tela} do projeto`}>{data.tela}</span>}
           <span className="ell emb-t">{data.title || (url ? svc.name : 'Conectar arquivo')}</span>
-          {url && (
+          {url && !data.parada && (
             <span className="emb-acts nodrag" onDoubleClick={(e) => e.stopPropagation()}>
               {local && (
                 <>
@@ -255,19 +263,23 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
             </span>
           )}
         </div>
-        {needLogin && url && (
+        {needLogin && url && !data.parada && (
           <div className="emb-login nodrag">
             <span>Entre na sua conta {acc!.name.split(' (')[0]} para ver e editar.</span>
             <button className="btn sm p" onClick={() => desktop!.accounts.connect(acc!.id)}>Entrar</button>
           </div>
         )}
         <div className="emb-body">
-          {url ? (
+          {url && data.parada ? (
+            <div className="emb-wait"><Icon name="globe" />Este card abre {new URL(url).host}<small>A página só carrega quando você pedir. Abra se você conhece o endereço.</small>
+              <button className="btn p sm nodrag" onClick={(e) => { e.stopPropagation(); pessoaAbriu(url); update(id, { parada: undefined } as Partial<EmbedData>); }}><Icon name="open" />Abrir a página</button>
+            </div>
+          ) : url ? (
             <>
               {!big && (
                 <div className={`emb-stage${local && device !== 'desktop' ? ' dev' : ''}`}>
                   <div className="emb-port" style={local && DEVICES[device].w ? { width: DEVICES[device].w } : undefined}>
-                    <Frame key={key} url={url} live={editing || vis} onNav={onNav} partition={partitionOf(svc)} hold={hold} onRodar={rodarAgora} />
+                    <Frame key={key} url={url} live={editing || vis} onNav={onNav} partition={sessao} hold={hold} onRodar={rodarAgora} />
                   </div>
                 </div>
               )}
@@ -280,7 +292,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
               {big && <div className="emb-away"><Icon name="expand" /><span>Aberto em tela cheia</span></div>}
             </>
           ) : (
-            <ServicePicker compact onPick={(service, u) => { update(id, { service, url: u, title: undefined }); setEditing(id); }} />
+            <ServicePicker compact onPick={(service, u) => { setAgora(''); update(id, { service, url: u, title: undefined }); setEditing(id); }} />
           )}
         </div>
       </div>
@@ -292,7 +304,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
             <span className="t3 ell" style={{ flex: 1 }}>{url}</span>
             <button className="btn sm" onClick={() => setBig(false)}><Icon name="x" />Voltar ao canvas<span className="kbd">Esc</span></button>
           </div>
-          <div className="emb-full-corpo"><Frame url={url} live big onNav={onNav} partition={partitionOf(svc)} onRodar={rodarAgora} /></div>
+          <div className="emb-full-corpo"><Frame url={url} live big onNav={onNav} partition={sessao} onRodar={rodarAgora} /></div>
         </div>,
         document.body,
       )}

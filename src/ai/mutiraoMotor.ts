@@ -55,6 +55,7 @@ export type PedidoMutirao = {
   /** Plano que a pessoa já aprovou antes (receita aprovada): começa direto. */
   aprovado?: boolean;
   receita?: Mutirao['receita']; ritual?: string; contexto?: string;
+  /** Quem chamou já tinha lido algo de fora: o aviso nasce com o plano. */ leuDeFora?: boolean;
 };
 
 export function criarMotor(p: Portas) {
@@ -272,7 +273,7 @@ export function criarMotor(p: Portas) {
   function comecar(q: PedidoMutirao): string {
     const id = p.novoId();
     const base = criarMutirao({ objetivo: q.objetivo, lider: q.lider, participantes: q.participantes, fiscal: q.fiscal, orcamento: q.orcamento, receita: q.receita, ritual: q.ritual, contexto: q.contexto });
-    const m: Mutirao = q.tarefas?.length ? { ...base, tarefas: q.tarefas, fase: 'aprovar' } : base;
+    const de = { ...base, ...(q.leuDeFora ? { leuDeFora: true as const } : {}) }, m: Mutirao = q.tarefas?.length ? { ...de, tarefas: q.tarefas, fase: 'aprovar' } : de;
     p.gravar({ id, novelo: q.lider, espaco: q.espaco, pedido: base.objetivo, status: 'rodando', inicio: p.agora(), passos: [], usados: { passos: 0, tokens: 0 }, reg: {}, mutirao: m });
     if (m.fase === 'planejando') void planejar(id);
     else if (q.aprovado) aprovarPlano(id);

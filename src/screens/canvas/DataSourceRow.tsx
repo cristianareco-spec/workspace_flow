@@ -38,6 +38,12 @@ export function DataSourceRow({ id, d }: { id: string; d: WidgetData }) {
     void desktop.dados.contas(src.p).then(setContas).catch((e) => setErr(String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')));
   }, [src?.p, st]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Partial<DataSrc> | null, extra: Partial<WidgetData> = {}) => update(id, { ...extra, src: p === null ? undefined : { ...(src ?? { p: 'meta', conta: '', metrica: '' }), ...p } as DataSrc, ...(p === null ? { live: undefined } : {}) });
+  /** Colar o link é liberar a busca. O gráfico só muda depois, para já achar a porta aberta. */
+  const colou = () => {
+    const link = csv.trim(); if (link === (src?.conta ?? '')) return;
+    if (!link || !desktop?.dados) { set({ conta: link }); return; }
+    desktop.dados.liberarPlanilha(link).then((certo) => { setCsv(certo); setErr(''); set({ conta: certo }); }).catch((e) => setErr(String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')));
+  };
   const pick = (p: DataProvider) => {
     if (p === 'quadro') {
       const first = fontes.find((f) => !f.id.startsWith('*')) ?? fontes[0];
@@ -98,7 +104,7 @@ export function DataSourceRow({ id, d }: { id: string; d: WidgetData }) {
       )}
       {src?.p === 'csv' && (
         <input className="sp-input" value={csv} placeholder="https://… planilha publicada como CSV" aria-label="Link da planilha CSV" onChange={(e) => setCsv(e.target.value)}
-          onBlur={() => set({ conta: csv.trim() })} onKeyDown={(e) => { stop(e); if (e.key === 'Enter') set({ conta: csv.trim() }); }} />
+          onBlur={colou} onKeyDown={(e) => { stop(e); if (e.key === 'Enter') colou(); }} />
       )}
       {src && src.p !== 'quadro' && src.p !== 'csv' && (
         <div className="ds-two">

@@ -7,6 +7,9 @@ try {
   }
 } catch { /* página sem armazenamento */ }
 
+/** Ler e fotografar um site sai sem os logins da pessoa. Só a opção à parte os libera, e nunca o pedido, que pode vir da IA. */
+const comOpcao = (req, o) => ({ ...req, comLogin: o?.comLogin === true, origem: String(o?.origem ?? '') });
+
 contextBridge.exposeInMainWorld('trama', {
   desktop: true,
   platform: process.platform,
@@ -89,13 +92,13 @@ contextBridge.exposeInMainWorld('trama', {
       ipcRenderer.on('browser:pagina', h);
       return () => ipcRenderer.removeListener('browser:pagina', h);
     },
-    read: (req) => ipcRenderer.invoke('browser:read', req),
+    read: (req, o) => ipcRenderer.invoke('browser:read', comOpcao(req, o)),
     onLive: (cb) => {
       const h = (_e, tabs) => cb(tabs);
       ipcRenderer.on('browser:live', h);
       return () => ipcRenderer.removeListener('browser:live', h);
     },
-    capture: (req) => ipcRenderer.invoke('browser:capture', req),
+    capture: (req, o) => ipcRenderer.invoke('browser:capture', comOpcao(req, o)),
     onCaptured: (cb) => {
       const h = (_e, shot) => cb(shot);
       ipcRenderer.on('browser:captured', h);
@@ -327,6 +330,7 @@ contextBridge.exposeInMainWorld('trama', {
     setKey: (p, v, conferir) => ipcRenderer.invoke('dados:setKey', p, v, conferir),
     contas: (p) => ipcRenderer.invoke('dados:contas', p),
     serie: (src) => ipcRenderer.invoke('dados:serie', src),
+    liberarPlanilha: (url) => ipcRenderer.invoke('dados:liberarPlanilha', url),
     clickupTabela: (id) => ipcRenderer.invoke('dados:clickupTabela', id),
     crmTabela: (p) => ipcRenderer.invoke('dados:crmTabela', p),
     clickupStatus: (task, status) => ipcRenderer.invoke('dados:clickupStatus', task, status),

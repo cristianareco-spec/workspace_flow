@@ -1574,6 +1574,8 @@ span.ag-chip { flex: none; width: 30px; height: 30px; border-radius: 9px; displa
 .wg-live.live { color: #fff; background: var(--src); border-color: transparent; box-shadow: 0 6px 14px -6px var(--src); }
 .wg-live.live i { background: #fff; animation: wg-pulse 1.6s ease-in-out infinite; }
 .wg-live.carregando i { background: var(--src); animation: wg-pulse .8s ease-in-out infinite; }
+button.wg-live.parada { cursor: pointer; border-color: var(--src); }
+button.wg-live.parada i { background: var(--src); }
 .wg-live.erro { color: #B42318; border-color: #F5C2BD; }
 .wg-live.erro i { background: #E5484D; }
 @keyframes wg-pulse { 50% { opacity: .35; transform: scale(.7); } }

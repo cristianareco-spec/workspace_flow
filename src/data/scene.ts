@@ -232,7 +232,11 @@ export function normScene(d: Partial<SceneData> | Record<string, unknown>): Scen
   const ids = new Set([...items.map((i) => i.id), ...plats.map((p) => p.id)]);
   const links = (Array.isArray(s.links) ? s.links : []).filter((l) => l && ids.has(l.a) && ids.has(l.b) && l.a !== l.b).map((l) => ({ ...l, id: l.id || newLinkId() }));
   return {
-    ...base, ...s, items, plats, links,
+    ...base, ...s, title: base.title, items, plats, links,
+    // sem isto, uma lista em outro formato derruba o quadro inteiro
+    steps: Array.isArray(s.steps) ? s.steps.filter((x) => typeof x === 'string') : undefined,
+    legend: Array.isArray(s.legend) ? s.legend.filter((x) => typeof x?.t === 'string' && (x.s === undefined || typeof x.s === 'string')) : undefined,
+    bgImg: typeof s.bgImg === 'string' ? s.bgImg : undefined,
     style: SCENE_STYLES.some((x) => x.v === s.style) ? s.style! : base.style,
     accent: typeof s.accent === 'string' && /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : base.accent,
     az: Number.isFinite(s.az) ? s.az : base.az, el: Number.isFinite(s.el) ? Math.max(5, Math.min(89, s.el!)) : base.el,

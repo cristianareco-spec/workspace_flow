@@ -9,7 +9,7 @@ let last = 0;
 let burst = 0;
 
 // Chamado pela página quando ela cria um aviso. Limite: 20 avisos por minuto por página.
-contextBridge.exposeInMainWorld('__tramaAviso', (id, title, body, icon, tag) => {
+if (window.top === window) contextBridge.exposeInMainWorld('__tramaAviso', (id, title, body, icon, tag) => {
   const now = Date.now();
   if (now - last > 60000) { burst = 0; last = now; }
   if (++burst > 20) return;
@@ -22,8 +22,8 @@ ipcRenderer.on('trama-aviso-click', (_e, id) => {
   contextBridge.executeInMainWorld({ func: (i) => { try { window.__tramaAvisos?.get(i)?.__abrir(); } catch { /* aviso já fechado */ } }, args: [String(id)] });
 });
 
-// Troca a Notification do site por uma que entrega o aviso ao trama.
-contextBridge.executeInMainWorld({
+// Troca a Notification do site por uma que entrega o aviso ao trama. Só na página: um quadro de outro site dentro dela não avisa em nome dela.
+if (window.top === window) contextBridge.executeInMainWorld({
   func: () => {
     const send = window.__tramaAviso;
     if (typeof send !== 'function') return;

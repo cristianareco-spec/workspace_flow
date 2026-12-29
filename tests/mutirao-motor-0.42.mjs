@@ -287,6 +287,11 @@ const ordem = (w) => w.log.map((x) => (x.o === 'começou' ? '+' : '-') + x.tar).
   w.reabrir(); w.motor.editarPlano(id, { tarefas: [T('a', 'ga'), T('b', 'co')] }); w.motor.responder(id, true); await w.andar();
   ok(w.log.filter((x) => x.o === 'começou').length === 2 && w.log.filter((x) => x.o === 'começou').every((x) => x.leuDeFora), 'todas as tarefas começam com a trava de fora ligada, mesmo depois de fechar e editar');
 }
+{ // 0.47.1: quem chamou o mutirão já tinha lido algo de fora. O plano limpo não apaga isso.
+  const w = mundo({ plano: () => ({ valor: tarefas(T('a', 'ga'), T('b', 'co')) }) }), id = w.pede({ leuDeFora: true }); await w.andar();
+  ok(/leu conteúdo de fora/.test(w.disco.get(id).pergunta.texto), 'chamado por uma conversa que leu de fora, o plano avisa');
+  w.motor.responder(id, true); await w.andar(); const c = w.log.filter((x) => x.o === 'começou'); ok(c.length === 2 && c.every((x) => x.leuDeFora), 'e as tarefas começam com a trava ligada');
+}
 /* ---------- 13. Tentar de novo ---------- */
 {
   // O conserto que não dá certo não derruba o que já estava feito; repetir volta só para o conserto.

@@ -55,7 +55,7 @@ const DIGITADO = 'ana-7731';
 const TODAS = ['/', '/produtos', '/pedido/:id', '/avisos', '/cliente/:nome', '/conta', '/entrar', '/parceiro', '/sair'];
 /** A IA de fora, pela porta de verdade do app (a mesma do MCP). A janela de licença é do sistema: o teste responde por ela (1 permite, 0 recusa). */
 const porta = () => { for (const f of [path.join(t.ud, 'mcp.json'), ...fs.readdirSync(t.ud).map((x) => path.join(t.ud, x, 'mcp.json'))]) if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); throw new Error('sem mcp.json'); };
-const ia = async (tool, args = {}) => { const { port, token } = porta(); const r = await (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-trama-token': token }, body: JSON.stringify({ tool, args }) })).json(); return r.ok ? (r.result.output ?? r.result) : { erro: r.error }; };
+const ia = async (tool, args = {}) => { const { port, token } = porta(); const r = await (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-trama-token': token }, body: JSON.stringify({ tool, args: { ...args, __conexao: 'c0de'.repeat(8) }, novelo: 'c0de'.repeat(8) }) })).json(); return r.ok ? (r.result.output ?? r.result) : { erro: r.error }; };
 const perguntou = () => t.app.evaluate(() => globalThis.__d.msgs.map((m) => `${m.message}\n${m.detail}`)), responde = (x) => t.app.evaluate((_e, v) => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = v; }, x);
 const editor = () => p.locator('.jn', { has: p.locator('.jn-barra b', { hasText: 'Telas' }) }), naTela = (caminho, ms = 20_000) => ate(async () => (await t.dentro('location.pathname').catch(() => '')) === caminho, ms);
 try {
@@ -140,7 +140,7 @@ try {
 
   /* ---------- a trava das sessões: página embutida só entra em sessão da lista ---------- */
   await p.evaluate(() => { const x = document.createElement('webview'); x.id = 'intrusa'; x.setAttribute('partition', 'persist:qualquer-outra'); x.setAttribute('src', 'about:blank'); x.style.cssText = 'position:fixed;left:0;top:0;width:12px;height:12px;opacity:0;pointer-events:none'; document.body.appendChild(x); });
-  eq(await ate(() => t.app.evaluate(({ webContents, session }) => { const x = webContents.getAllWebContents().find((y) => y.getType() === 'webview'); return x ? (x.session === session.fromPartition('persist:trama-navegador') ? 'a do navegador' : x.session === session.fromPartition('persist:qualquer-outra') ? 'a que ela pediu' : 'outra') : ''; }), 10_000), 'a do navegador', 'uma página embutida que pede uma sessão fora da lista fica na do navegador do trama');
+  await espera(1500); eq(await t.app.evaluate(({ webContents, session }) => webContents.getAllWebContents().filter((y) => y.getType() === 'webview' && (y.session === session.fromPartition('persist:trama-navegador') || y.session === session.fromPartition('persist:qualquer-outra'))).length), 0, 'uma página embutida que pede uma sessão fora da lista não abre, nem na do navegador (0.47.1)');
   await p.evaluate(() => document.getElementById('intrusa')?.remove()); await ate(() => t.app.evaluate(({ webContents }) => !webContents.getAllWebContents().some((y) => y.getType() === 'webview')), 10_000);
 
   /* ---------- o código muda: o retrato se renova ---------- */

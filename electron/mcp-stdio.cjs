@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const { randomBytes } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { TOOLS: TODAS, CHAT_SYSTEM } = require('./tools.cjs');
 const { ferramentasDoNovelo } = require('./tools-novelo.cjs');
@@ -27,13 +28,20 @@ const LIBERADAS = NOVELO ? new Set(String(process.env.TRAMA_FERRAMENTAS || '').s
 const DEFS = NOVELO ? ferramentasDoNovelo([...LIBERADAS]) : TODAS;
 const TOOLS = DEFS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema }));
 
+// Conversa do chat com a conta da pessoa (0.47.1): o código dela. Uma IA de fora ganha um código desta ligação, sorteado aqui: a
+// trava do app lembra, por ligação, o que ela já leu e o que a pessoa liberou. `__conexao` diz que o código é de uma ligação.
+const CONVERSA = /^[a-f0-9]{32}$/.test(process.env.TRAMA_CONVERSA || '') ? process.env.TRAMA_CONVERSA : '';
+const LIGACAO = NOVELO || CONVERSA || randomBytes(16).toString('hex');
+/** Só o servidor escreve este campo: o que a IA mandar nele sai. */
+const comLigacao = (args) => { const { __conexao, ...resto } = args && typeof args === 'object' && !Array.isArray(args) ? args : {}; return NOVELO || CONVERSA ? resto : { ...resto, __conexao: LIGACAO }; };
+
 function readInfo() {
   try { return JSON.parse(fs.readFileSync(INFO, 'utf8')); } catch { return null; }
 }
 // Como a IA se apresentou (clientInfo): o app só usa para mostrar o logo dela enquanto trabalha.
 let QUEM = '';
 function post(info, payload0) {
-  const payload = { ...payload0, ...(NOVELO ? { novelo: NOVELO } : {}), ...(QUEM ? { quem: QUEM } : {}) };
+  const payload = { ...payload0, args: comLigacao(payload0.args), novelo: LIGACAO, ...(QUEM ? { quem: QUEM } : {}) };
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload);
     const req = http.request({ host: '127.0.0.1', port: info.port, method: 'POST', path: '/', headers: { 'content-type': 'application/json', 'x-trama-token': info.token, 'content-length': Buffer.byteLength(body) } }, (res) => {

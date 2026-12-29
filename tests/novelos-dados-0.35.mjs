@@ -39,7 +39,7 @@ ok(decidir(d, est, 'criar_espaco', {}, 'e1').acao === 'negar', 'criar espaço fi
 ok(decidir(d, { ...est, passos: 21 }, 'ler_quadro', { espaco_id: 'e1' }, 'e1').acao === 'negar', 'orçamento de passos');
 ok(decidir(d, { ...est, tokens: 400001 }, 'ler_quadro', { espaco_id: 'e1' }, 'e1').acao === 'negar', 'orçamento de tokens');
 const g = normNovelo({ id: 'g', oficio: 'garimpeiro', perm: { web: true } });
-ok(decidir(g, est, 'capturar_pagina', { url: 'https://x' }, 'e1').acao === 'rodar', 'garimpeiro com web lê página');
+ok(decidir(g, { ...est, urlsLivres: ['https://x'] }, 'capturar_pagina', { url: 'https://x' }, 'e1').acao === 'rodar', 'garimpeiro com web lê a página que a pessoa escreveu');
 ok(decidir(g, { ...est, leuDeFora: true }, 'criar_elementos', { espaco_id: 'e1' }, 'e1').acao === 'perguntar', 'depois de ler de fora, escrever pergunta');
 ok(decidir(normNovelo({ id: 'g2', oficio: 'garimpeiro' }), est, 'capturar_pagina', {}, 'e1').acao === 'negar', 'sem web, página negada');
 ok(decidir(normNovelo({ id: 'm', oficio: 'mestre', perm: { codigo: 'perguntar' } }), est, 'editar_codigo', { arquivo: 'a.ts' }, 'e1').acao === 'perguntar', 'código sempre pergunta');
@@ -107,7 +107,7 @@ ok(ap.length === 80 && ap.filter((x) => Object.keys(x.reg).length).length === 12
   for (const f of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) ok(decidir(z, E, f, {}, 'e1').acao === 'negar', 'nome herdado de Object é negado: ' + f);
   ok(normNovelo({ id: 'p', oficio: 'proprio', poderes: ['constructor', 'ler_quadro'] }).poderes.every((p) => p !== 'constructor'), 'poder com nome herdado é descartado');
   ok(decidir(z, E, 'capturar_pagina', { url: 'file:///etc/passwd', espaco_id: 'e1' }, 'e1').acao === 'negar', 'arquivo local não é página');
-  ok(decidir(z, E, 'capturar_pagina', { url: 'https://a.com/x', espaco_id: 'e1' }, 'e1').acao === 'rodar', 'primeira página roda');
+  ok(decidir(z, E, 'capturar_pagina', { url: 'https://a.com/x', espaco_id: 'e1' }, 'e1').acao === 'perguntar', 'nem a primeira página roda se a pessoa não escreveu o endereço (0.47.1)');
   const F = { ...E, leuDeFora: true, urlsLivres: urlsDoTexto('leia https://a.com/x, e resuma.') };
   ok(F.urlsLivres.join() === 'https://a.com/x', 'endereços do pedido: ' + F.urlsLivres.join());
   ok(decidir(z, F, 'capturar_pagina', { url: 'https://a.com/x', espaco_id: 'e1' }, 'e1').acao === 'rodar', 'endereço que a pessoa escreveu continua livre');

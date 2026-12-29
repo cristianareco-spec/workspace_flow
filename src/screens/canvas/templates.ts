@@ -611,6 +611,6 @@ export const TEMPLATES: Template[] = [
 /** Só a demonstração web traz os modelos com dados de exemplo. */
 const COM_DADOS_DE_EXEMPLO = config.demo && !desktop;
 export function buildTemplate(tp: Template): { nodes: TramaNode[]; edges: TramaEdge[] } {
-  const r = buildElements([], elementosDo(tp, COM_DADOS_DE_EXEMPLO), tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 } });
+  const r = buildElements([], elementosDo(tp, COM_DADOS_DE_EXEMPLO), tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 }, doProjeto: () => true }); // o modelo é do trama, e quem o escolheu foi a pessoa: a interface do projeto dela já abre
   return { nodes: r.created, edges: r.edges };
 }

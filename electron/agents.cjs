@@ -8,10 +8,10 @@
 //
 // Segurança:
 // - Nenhum texto da pessoa entra na linha de comando (vai pela entrada padrão): nada de injeção.
-// - Claude Code só pode usar ferramentas MCP liberadas; Codex roda com sandbox somente leitura;
-//   Gemini não tem shell nem escrita de arquivos (excluídos nas configurações).
-// - Cabeçalhos dos servidores MCP extras (chaves) ficam no cofre criptografado do trama e só são
-//   gravados em arquivo de configuração durante a resposta, numa pasta do trama, e apagados depois.
+// - Os três rodam só com as ferramentas do trama e dos serviços conectados (0.47.1): sem comando, sem ler nem gravar arquivo,
+//   sem abrir site. O que a pessoa liberou para o uso dela no terminal não vale aqui.
+// - A chave de um serviço conectado fica na memória do trama: o programa fala com a ponte (electron/mcp-ponte.cjs), e no
+//   arquivo de configuração só vai um código que morre com a resposta.
 const fs = require('./disco.cjs');
 const os = require('node:os');
 const path = require('node:path');
@@ -21,11 +21,29 @@ const { CHAT_SYSTEM } = require('./tools.cjs');
 const { ferramentasDoNovelo, sistemaNovelo } = require('./tools-novelo.cjs');
 const { medidor } = require('./gasto.cjs');
 const { leitor } = require('./leitura.cjs');
+const { abrirPonte, enderecoServico, nomeServe } = require('./mcp-ponte.cjs');
+const { create: portao } = require('./agente.cjs');
 const { acharPrograma, envComPath, definirEscolhidos, lancar: launch } = require('./caminhos.cjs');
 const { comoInstalar, POR_ID } = require('./programas.cjs');
 
 const WIN = process.platform === 'win32';
 const HOME = os.homedir();
+/** Enquanto a pessoa lê uma pergunta, o programa espera. É o mesmo tempo que o canal do trama espera (main.cjs). */
+const ESPERA_PESSOA = 30 * 60000;
+/**
+ * Um nome que não existe tira todas as ferramentas do próprio Claude, e só ficam as do MCP. A documentação usa `--tools ""`, mas um
+ * argumento vazio some no caminho do claude.cmd (Windows). A segunda lista é a reserva, para uma versão que não conheça `--tools`.
+ */
+const SEM_FERRAMENTAS = ['--tools', 'nenhuma', '--disallowedTools', 'Bash,BashOutput,KillShell,PowerShell,Edit,Write,MultiEdit,NotebookEdit,NotebookRead,WebFetch,WebSearch,Task,Agent,Skill,Read,Glob,Grep,LS'];
+/** O Gemini só oferece o que está em `core`; `exclude` é a reserva. */
+const GEMINI_FORA = ['run_shell_command', 'write_file', 'replace', 'web_fetch', 'read_file', 'read_many_files', 'list_directory', 'glob', 'grep_search', 'search_file_content', 'google_web_search', 'save_memory', 'invoke_agent', 'delegate_to_agent', 'codebase_investigator', 'enter_plan_mode', 'activate_skill', 'list_background_processes', 'read_background_output'];
+/** O mesmo no Codex: sem terminal, sem busca, sem os aplicativos e ajudantes da conta. */
+const CODEX_FORA = ['web_search = "disabled"', '', '[features]', ...['shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'multi_agent', 'goals', 'hooks', 'image_generation'].map((x) => `${x} = false`), ''];
+/**
+ * No Claude e no Gemini, "@caminho" no meio do pedido abre aquele arquivo do computador e manda para a IA. O texto do pedido pode ter
+ * vindo de um quadro ou de uma página: o sinal vai escrito de outro jeito, e a IA sabe ler.
+ */
+const semArroba = (t) => (t.includes('@') ? `Neste pedido, "\\u0040" é o sinal de arroba. Ao escrever, use o sinal de sempre.\n\n${t.replaceAll('@', '\\u0040')}` : t);
 
 /** Claude Code logado: credenciais no arquivo (Windows/Linux) ou conta registrada na configuração (Mac guarda no Keychain). */
 function claudeLogado() {
@@ -184,7 +202,25 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
   const gravarLimite = (agente, x) => { if (!x) return; const l = lerLimites(); l[agente] = { ...x, at: Date.now() }; try { fs.writeFileSync(LIMITES, JSON.stringify(l)); } catch { /* */ } };
   const running = new Map();
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
-  const servers = () => (readSecrets().mcpServers || []).filter((s) => s && s.on && /^[\w-]{1,40}$/.test(s.name));
+  // Uma resposta interrompida no meio (queda de luz) deixava a configuração dela para trás, e até a 0.47.0 com as chaves dentro.
+  try { fs.rmSync(DIR, { recursive: true, force: true }); } catch { /* fica para a próxima */ }
+  const CODEX = process.env.CODEX_HOME || path.join(HOME, '.codex');
+  try { for (const f of fs.readdirSync(CODEX)) if (/^trama(-[a-f0-9]{10}|-codex-\w{6})?\.config\.toml$/.test(f)) fs.rmSync(path.join(CODEX, f), { force: true }); } catch { /* sem Codex */ }
+  const servers = () => (readSecrets().mcpServers || []).filter((s) => s && s.on && nomeServe(s.name)).map((s) => {
+    if (s.url && !enderecoServico(s.url)) throw new Error(`O serviço "${s.name}" usa um endereço que não é seguro. Corrija ou desligue em Ajustes.`);
+    return s;
+  });
+  /** A pergunta de um serviço conectado: a mesma camada protegida, e depois de um "não" ela não volta por dois minutos. */
+  const liberados = new Set(); // serviços que a pessoa liberou, por conversa; só na memória
+  const { permitir } = portao({ confirm: (p) => require('./pergunta-segura.cjs').perguntar({ ...p, nao: 'Recusar', licenca: true }, getMain()) });
+  /** Os serviços que a pessoa ligou no Codex dela: aqui não valem. Quem sabe a lista é o próprio Codex. */
+  const doCodex = (file) => new Promise((ok, nao) => {
+    const [cmd, a, extra] = launch(file, ['mcp', 'list', '--json']);
+    execFile(cmd, a, { timeout: 15000, windowsHide: true, maxBuffer: 8e6, env: envComPath(), ...extra }, (err, out) => {
+      try { const t = String(out); ok(JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1)).map((s) => String(s.name))); }
+      catch { nao(new Error(`Não consegui conferir os serviços ligados no seu Codex${err ? ' (ele não respondeu)' : ''}. Atualize o Codex e tente de novo.`)); }
+    }).stdin?.end();
+  });
 
   ipcMain.handle('agents:status', async (e, forcar) => {
     trusted(e);
@@ -242,7 +278,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
     k.mcpServers = (Array.isArray(list) ? list : []).slice(0, 20).map((s) => {
       const name = String(s.name || '').trim().replace(/[^\w-]/g, '-').slice(0, 40);
       const url = s.url ? String(s.url).trim() : undefined;
-      if (url && !/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(url)) throw new Error(`"${name}": use um endereço https://.`);
+      if (url && !enderecoServico(url)) throw new Error(`"${name}": use um endereço https://, sem usuário e senha nele.`);
+      if (name && !nomeServe(name)) throw new Error(`"${name}" já é o nome do próprio app. Escolha outro.`);
       const headers = {};
       for (const [h, v] of Object.entries(s.headers || {})) {
         if (!/^[\w-]{1,60}$/.test(h)) continue;
@@ -276,59 +313,82 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
     const trama0 = mcpConfig();
     // Trabalho de novelo: só o servidor do trama, com o token do trabalho e as ferramentas do contrato.
     const nv = req.novelo && /^[a-f0-9]{32}$/.test(String(req.novelo.token)) ? { token: String(req.novelo.token), ferramentas: (Array.isArray(req.novelo.ferramentas) ? req.novelo.ferramentas : []).map(String).filter((x) => /^[a-z_]{2,40}$/.test(x)).join(',') } : null;
-    const trama = nv ? { ...trama0, env: { ...trama0.env, TRAMA_NOVELO: nv.token, TRAMA_FERRAMENTAS: nv.ferramentas } } : trama0;
+    // Conversa do chat: o código dela, para a trava saber o que esta conversa já leu e o que a pessoa já liberou (src/ai/trava.ts).
+    const conversa = !nv && /^[a-f0-9]{32}$/.test(String(req.conversa ?? '')) ? String(req.conversa) : '';
+    const trama = nv ? { ...trama0, env: { ...trama0.env, TRAMA_NOVELO: nv.token, TRAMA_FERRAMENTAS: nv.ferramentas } } : { ...trama0, env: { ...trama0.env, ...(conversa ? { TRAMA_CONVERSA: conversa } : {}) } };
     const extra = nv ? [] : servers();
     const cleanup = [];
+    let leuDeFora = false;
+    /** O que veio de um serviço conectado é conteúdo de fora. A trava fica sabendo pelo mesmo canal das ferramentas, então antes da próxima. */
+    const aoLer = () => {
+      if (leuDeFora) return; leuDeFora = true;
+      const w = getMain(); if (conversa && w && !w.isDestroyed()) w.webContents.send('mcp:call', `leu-${conversa}`, 'leu_de_fora', {}, conversa, '');
+    };
+    // O que a pessoa liberou de um serviço vale nas próximas respostas da mesma conversa, e só para aquele serviço naquele endereço.
+    const memoria = /^[\w:-]{1,120}$/.test(String(req.chat ?? '')) ? String(req.chat) : `so:${run}`, marca = (s) => `${memoria}\n${s.name}\n${s.url ?? JSON.stringify([s.command, s.args])}`;
+    const livres = { tem: (s) => liberados.has(marca(s)), por: (s) => { liberados.add(marca(s)); if (liberados.size > 400) liberados.delete(liberados.values().next().value); } };
+    const ponte = extra.length ? await abrirPonte({ servicos: extra, permitir: (p) => permitir('', 'pergunta', p), livres, aoLer, abrir: (s) => {
+      const [cmd, a, op] = launch(path.isAbsolute(s.command) ? s.command : acharPrograma(s.command, []) ?? s.command, s.args ?? []);
+      return spawn(cmd, a, { env: envComPath(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...op });
+    } }) : null;
     // Modelo escolhido no novelo (0.38): só nomes seguros, porque vai para a linha de comando.
     const modelo = /^[A-Za-z0-9][A-Za-z0-9._:\-[\]]{1,63}$/.test(String(req.modelo || '')) ? String(req.modelo) : '';
     let args = [];
-    let cwd = run;
+    // O programa trabalha numa pasta vazia; a configuração fica do lado de fora dela.
+    const cwd = path.join(run, 'vazia');
     const env = envComPath();
-    if (req.agent === 'claude') {
-      const cfg = { mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env } } };
-      for (const s of extra) cfg.mcpServers[s.name] = s.url ? { type: 'http', url: s.url, headers: s.headers } : { command: s.command, args: s.args };
-      const f = path.join(run, 'mcp.json');
-      fs.writeFileSync(f, JSON.stringify(cfg), { mode: 0o600 });
-      args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--strict-mcp-config',
-        '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`)].join(','), '--permission-mode', 'default',
-        ...(nv ? ['--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read,Glob,Grep'] : []),
-        ...(modelo ? ['--model', modelo] : [])];
-      if (nv) env.MCP_TOOL_TIMEOUT = String(30 * 60000);
-    } else if (req.agent === 'codex') {
-      // Perfil só do trama ($CODEX_HOME/trama.config.toml), sem mexer na configuração da pessoa.
-      const home = process.env.CODEX_HOME || path.join(HOME, '.codex');
-      const q = (v) => JSON.stringify(String(v));
-      const lines = [`[mcp_servers.trama]`, `command = ${q(trama.command)}`, `args = [${trama.args.map(q).join(', ')}]`,
-        nv ? `env = { ELECTRON_RUN_AS_NODE = "1", TRAMA_NOVELO = ${q(nv.token)}, TRAMA_FERRAMENTAS = ${q(nv.ferramentas)} }` : `env = { ELECTRON_RUN_AS_NODE = "1" }`,
-        ...(nv ? ['tool_timeout_sec = 1800'] : [])];
-      for (const s of extra) {
-        lines.push('', `[mcp_servers.${s.name}]`);
-        if (s.url) { lines.push(`url = ${q(s.url)}`); if (Object.keys(s.headers || {}).length) lines.push(`http_headers = { ${Object.entries(s.headers).map(([k, v]) => `${q(k)} = ${q(v)}`).join(', ')} }`); }
-        else lines.push(`command = ${q(s.command)}`, `args = [${(s.args || []).map(q).join(', ')}]`);
-      }
-      // Cada trabalho de novelo tem o próprio perfil (dois ao mesmo tempo não se atropelam).
-      const perfil = nv ? `trama-${nv.token.slice(0, 10)}` : 'trama';
-      const f = path.join(home, `${perfil}.config.toml`);
-      fs.mkdirSync(home, { recursive: true });
-      fs.writeFileSync(f, lines.join('\n') + '\n', { mode: 0o600 });
-      cleanup.push(f);
-      args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', perfil, ...(modelo ? ['-m', modelo] : []), '-'];
-    } else {
-      const settings = {
-        mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env, trust: true, ...(nv ? { timeout: 30 * 60000 } : {}) } },
-        tools: { exclude: ['run_shell_command', 'write_file', 'replace', 'web_fetch', ...(nv ? ['read_file', 'read_many_files', 'glob', 'search_file_content', 'google_web_search', 'save_memory'] : [])] },
-      };
-      for (const s of extra) settings.mcpServers[s.name] = s.url ? { httpUrl: s.url, headers: s.headers, trust: true } : { command: s.command, args: s.args, trust: true };
-      fs.mkdirSync(path.join(run, '.gemini'), { recursive: true });
-      fs.writeFileSync(path.join(run, '.gemini', 'settings.json'), JSON.stringify(settings), { mode: 0o600 });
-      args = ['-p', ' ', '--output-format', 'stream-json', ...(modelo ? ['-m', modelo] : []), '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
-      cwd = run;
-    }
+    // a conversa com o próprio computador não passa pelo proxy da empresa
+    for (const k of ['NO_PROXY', 'no_proxy']) env[k] = [env[k], '127.0.0.1', 'localhost'].filter(Boolean).join(',');
+    /** Fecha a ponte e apaga tudo desta resposta, também quando ela nem chegou a começar. */
+    const arrumar = () => {
+      running.delete(req.id); ponte?.fechar();
+      for (const f of cleanup) { try { fs.rmSync(f, { force: true }); } catch { /* */ } }
+      try { fs.rmSync(run, { recursive: true, force: true }); } catch { /* */ }
+    };
     const doNovelo = nv ? nv.ferramentas.split(',').filter(Boolean) : [];
     const instrucoes = nv && req.sistema ? `${sistemaNovelo(doNovelo)}\n\n${String(req.sistema).slice(0, 20000)}` : CHAT_SYSTEM;
-    const prompt = `${instrucoes}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
-    const [cmd, argv, opLaunch] = launch(file, args);
-    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
+    let child;
+    try {
+      fs.mkdirSync(cwd);
+      if (req.agent === 'claude') {
+        const cfg = { mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env } } };
+        for (const s of extra) cfg.mcpServers[s.name] = { type: 'http', ...ponte.de(s.name) };
+        const f = path.join(run, 'mcp.json');
+        fs.writeFileSync(f, JSON.stringify(cfg), { mode: 0o600 });
+        args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--strict-mcp-config',
+          '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`)].join(','), '--permission-mode', 'default', ...SEM_FERRAMENTAS,
+          ...(modelo ? ['--model', modelo] : [])];
+        env.MCP_TOOL_TIMEOUT = String(ESPERA_PESSOA);
+      } else if (req.agent === 'codex') {
+        // Perfil só desta resposta ($CODEX_HOME/trama-….config.toml), sem mexer na configuração da pessoa.
+        const q = (v) => JSON.stringify(String(v)), tabela = (o) => `{ ${Object.entries(o).map(([k, v]) => `${q(k)} = ${q(v)}`).join(', ')} }`, prazo = `tool_timeout_sec = ${ESPERA_PESSOA / 1000}\ndefault_tools_approval_mode = "approve"`; // quem pergunta é o trama: sem ninguém no terminal, o Codex cancelaria a ferramenta
+        const lines = [...CODEX_FORA, '[mcp_servers.trama]', `command = ${q(trama.command)}`, `args = [${trama.args.map(q).join(', ')}]`, `env = ${tabela(trama.env)}`, prazo];
+        for (const s of extra) { const p = ponte.de(s.name); lines.push('', `[mcp_servers.${s.name}]`, `url = ${q(p.url)}`, `http_headers = ${tabela(p.headers)}`, prazo); }
+        const nossos = new Set(['trama', ...extra.map((s) => s.name)]);
+        for (const n of await doCodex(file)) { if (nossos.has(n)) throw new Error(`O seu Codex já tem um serviço chamado "${n}". Troque o nome dele em Ajustes do trama ou no Codex.`); lines.push('', `[mcp_servers.${q(n)}]`, 'enabled = false'); }
+        const perfil = `trama-${path.basename(run)}`, f = path.join(CODEX, `${perfil}.config.toml`);
+        fs.mkdirSync(CODEX, { recursive: true });
+        cleanup.push(f); fs.writeFileSync(f, lines.join('\n') + '\n', { mode: 0o600 });
+        args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', perfil, ...(modelo ? ['-m', modelo] : []), '-'];
+      } else {
+        const nomes = ['trama', ...extra.map((s) => s.name)];
+        const settings = {
+          mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env, trust: true, timeout: ESPERA_PESSOA } },
+          tools: { core: nomes.map((n) => `mcp_${n}_*`), exclude: GEMINI_FORA },
+        };
+        for (const s of extra) { const p = ponte.de(s.name); settings.mcpServers[s.name] = { httpUrl: p.url, headers: p.headers, trust: true, timeout: ESPERA_PESSOA }; }
+        fs.mkdirSync(path.join(cwd, '.gemini'), { recursive: true });
+        fs.writeFileSync(path.join(cwd, '.gemini', 'settings.json'), JSON.stringify(settings), { mode: 0o600 });
+        // sem isto o Gemini não lê a configuração da pasta (e nem responde): ela é nossa e só tem este arquivo
+        env.GEMINI_CLI_TRUST_WORKSPACE = 'true';
+        args = ['-p', ' ', '--output-format', 'stream-json', ...(modelo ? ['-m', modelo] : []), '--allowed-mcp-server-names', nomes.join(',')];
+      }
+      const prompt = semArroba(`${instrucoes}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`);
+      const [cmd, argv, opLaunch] = launch(file, args);
+      child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
+      child.stdin.on('error', () => {}); // o programa pode fechar antes de ler tudo: quem conta é a saída dele
+      child.stdin.end(prompt);
+    } catch (err) { arrumar(); throw err; }
     running.set(req.id, Object.assign(child, { agente: req.agent }));
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
     let buf = '', text = '', usage = '', limite = null;
@@ -363,7 +423,6 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
     };
     child.stdout.on('data', (c) => { buf += c; let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
     child.stderr.on('data', (c) => leu.stderr(c));
-    child.stdin.end(prompt);
     try {
       const code = await new Promise((res, rej) => { child.on('error', rej); child.on('close', res); });
       if (buf.trim()) onLine(buf.trim());
@@ -371,15 +430,13 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
       if (erro) {
         if (leu.faltaEntrar()) respostasLogin.clear(); // a próxima leitura pergunta de novo
         // Trabalho de novelo que falhou depois de gastar: o gasto volta junto com o erro (0.41).
-        if (nv && gasto) return { text, usage, erro, gasto, ...(limite ? { limite } : {}) };
+        if (nv && gasto) return { text, usage, erro, gasto, leuDeFora, ...(limite ? { limite } : {}) };
         throw new Error(erro);
       }
       // Medidor (0.41): o que gastou e as letras que vão em toda volta, antes da conversa.
-      return { text, usage, ...(gasto ? { gasto } : {}), ...(nv ? { fixo: instrucoes.length + JSON.stringify(ferramentasDoNovelo(doNovelo)).length } : {}), ...(limite ? { limite } : {}) };
+      return { text, usage, leuDeFora, ...(gasto ? { gasto } : {}), ...(nv ? { fixo: instrucoes.length + JSON.stringify(ferramentasDoNovelo(doNovelo)).length } : {}), ...(limite ? { limite } : {}) };
     } finally {
-      running.delete(req.id);
-      for (const f of cleanup) { try { fs.rmSync(f, { force: true }); } catch { /* */ } }
-      try { fs.rmSync(run, { recursive: true, force: true }); } catch { /* */ }
+      arrumar();
     }
   });
   /** Quantas respostas este agente está escrevendo agora (conversa com a IA ou novelo). */

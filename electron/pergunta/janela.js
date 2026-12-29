@@ -14,20 +14,22 @@ const ICONES = {
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
 };
 const $ = (s) => document.querySelector(s), raiz = document.documentElement, sim = $('.sim'), nao = $('.nao');
-const botoes = () => [nao, sim].filter((b) => b.textContent);
+const botoes = () => [$('.ops input:checked'), nao, sim].filter((b) => b && (b.type === 'radio' || b.textContent));
 let so = false; // aviso: um botão só, e Esc também fecha
 
 window.pergunta.dados().then((d) => {
   raiz.dataset.tema = d.tema; if (d.puro) raiz.dataset.puro = '1'; if (d.perigo) raiz.dataset.perigo = '1'; if (d.licenca) raiz.dataset.licenca = '1';
   $('.marca').innerHTML = `<svg viewBox="0 0 24 24">${ICONES[d.icone] ?? ICONES[d.perigo ? 'alert' : 'lock']}</svg>`;
   $('h1').textContent = d.titulo; $('.det').textContent = d.detalhe; $('.cod').textContent = d.codigo; $('.nota').textContent = d.nota; sim.textContent = d.sim; nao.textContent = d.nao; so = !d.nao;
+  $('.ops').replaceChildren(...(d.opcoes ?? []).map((o, i) => { const l = document.createElement('label'), r = document.createElement('input'); r.type = 'radio'; r.name = 'op'; r.value = String(i); r.checked = !i; l.append(r, o); return l; }));
   raiz.dataset.pronta = '1'; (d.foco === 'sim' ? sim : nao).focus(); window.pergunta.pronta();
 });
-sim.addEventListener('click', () => window.pergunta.responder(true));
+const escolhida = () => { const r = $('.ops input:checked'); return r ? Number(r.value) : undefined; };
+sim.addEventListener('click', () => window.pergunta.responder(true, escolhida()));
 nao.addEventListener('click', () => window.pergunta.responder(false));
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); window.pergunta.responder(so); }
   if (e.key === 'Tab') { e.preventDefault(); const l = botoes(), i = l.indexOf(document.activeElement); l[(i + (e.shiftKey ? l.length - 1 : 1)) % l.length].focus(); }
 });
 // clicar fora não responde (a pergunta pode ter aparecido no meio de outra coisa), e o teclado continua nos botões
-addEventListener('mousedown', (e) => { if (!e.target.closest('button, .cod')) e.preventDefault(); });
+addEventListener('mousedown', (e) => { if (!e.target.closest('button, .cod, .ops')) e.preventDefault(); });

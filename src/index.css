@@ -213,6 +213,8 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .cfg-nav button.on { background: var(--accent-bg); color: var(--accent); }
 .cfg-sec { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
 .cfg-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.nota-aviso { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.nota-aviso svg { flex: none; margin-top: 2px; color: #C2410C; }
 .kv { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px 16px; font-size: 13px; line-height: 18px; align-items: center; }
 .code { font: 400 12px/18px var(--mono); background: var(--surface-2); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; margin: 0; }
 .ok-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }

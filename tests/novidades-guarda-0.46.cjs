@@ -9,6 +9,9 @@ const foto = (w) => [pasta(w.eu), g(w.eu, 'status', '--porcelain', '-uall'), ver
 /** Um agente que faz isto na cópia e para. */
 async function tarefa(w, faz, pedido = 'Trabalho') { const t = await w.m.f.criar({ root: w.eu, pedido, agente: 'claude' }); await w.m.ate(t.id, (x) => x.atividade === 'parado', 'o agente termina'); await dorme(400); await faz(w.m.copia(t.id)); w.m.f.tocou(t.id); return t.id; }
 
+/** Um programa que a pessoa pôs no Git dela (0.47.1): vale em todo projeto. O que vem escrito num projeto não roda (git-seguro). */
+const daPessoa = (w, smudge) => { const f = w.m.gitDela; for (const [k, v] of [['clean', 'cat'], ['smudge', smudge], ['required', 'true']]) g(w.casa, 'config', '--file', f, `filter.grande.${k}`, v); };
+
 rodar({
   /** O arquivo saiu do histórico e continua no computador da pessoa: é dela, e fica. Vale para atualizar, para a troca e para aprovar uma tarefa. */
   async sobra() {
@@ -78,19 +81,19 @@ rodar({
     await Promise.all(Object.entries(casos).flatMap(([nome, jeito]) => [false, true].map(async (troca) => {
       const w = mundo({ arqs: { '.gitattributes': '*.psd filter=grande\n*.bin -text\n', 'a.txt': 'a velho\n', 'b.bin': velho, 'crlf.txt': 'a\r\nb\r\n', 'foto.psd': 'foto velha\n', 'sai/x.txt': 'x\n', 'vira': 'arquivo\n', 'z.txt': 'z velho\n' } }); if (troca) w.vaiSumir();
       fs.rmSync(path.join(w.bia, 'vira')); w.envia({ 'a.txt': 'a NOVO\n', 'b.bin': novo, 'c/novo.txt': 'novo\n', 'c/crlf.txt': 'n\r\n', 'crlf.txt': 'a\r\nB\r\n', 'foto.psd': 'foto NOVA\n', 'sai/x.txt': null, 'vira/y.txt': 'y\n', 'z.txt': 'z NOVO\n' }, 'Tudo', ...(troca ? ['--force'] : []));
-      g(w.eu, 'config', 'filter.grande.clean', 'cat'); g(w.eu, 'config', 'filter.grande.smudge', `x=$(cat); case "$x" in *NOVA*) ${jeito === 'morre' ? 'kill -9 $PPID' : 'echo "sem internet" >&2; exit 1'};; esac; echo "$x"`); g(w.eu, 'config', 'filter.grande.required', 'true');
+      daPessoa(w, `x=$(cat); case "$x" in *NOVA*) ${jeito === 'morre' ? 'kill -9 $PPID' : 'echo "sem internet" >&2; exit 1'};; esac; echo "$x"`);
       if (jeito === 'crlf') { g(w.eu, 'config', 'core.autocrlf', 'true'); g(w.eu, 'read-tree', '--empty'); g(w.eu, 'reset', '-q', '--hard'); }
       poe(w.eu, { 'meu.txt': 'meu\n' }); await w.nov.olhar(w.eu, { forca: true }); const antes = foto(w), nu = w.m.f.nucleo, trava = path.join(w.eu, '.git', 'index.lock'); let tinha = '';
       const git = async (b, a, o) => { const anda = a.includes('merge') || a.includes('reset'); try { return await nu.git(b, a, o); } finally { if (anda) tinha = ler(w.eu, 'a.txt'); if (anda && jeito === 'lock') { fs.writeFileSync(trava, ''); setTimeout(() => fs.rmSync(trava, { force: true }), 700); } if (anda && /metade|vazio/.test(jeito)) fs.writeFileSync(path.join(w.eu, 'b.bin'), jeito === 'vazio' ? '' : novo.slice(0, 5000)); } };
       const nov = criarNovidades({ DATA: path.join(w.casa, 'd2'), nucleo: { ...nu, git }, protocolos: ['file'], folga: 0 }), e = await nov.olhar(w.eu, { forca: true }), r = await deu(nov.trazer(w.eu, e.novo)); await dorme(jeito === 'lock' ? 800 : 0);
       const q = `${nome}, ${troca ? 'troca' : 'reto'}`; igual(tinha.replace('\r', ''), 'a NOVO\n', `${q}: a prova vale, o Git já tinha mudado um arquivo`); ok(/O projeto continua como estava/.test(r) && !/Command failed|aberto em outro/.test(r), `${q}: conta o que houve: ${r}`); igual(foto(w), antes, `${q}: tudo volta`);
-      g(w.eu, 'config', '--remove-section', 'filter.grande'); const e2 = await nov.olhar(w.eu, { forca: true }); igual([e2.mexidos, (await nov.trazer(w.eu, e2.novo)).ok, ler(w.eu, 'foto.psd').replace('\r', '')], [[], true, 'foto NOVA\n'], `${q}: e na segunda vez entra`); nov.fechar(); w.fim();
+      fs.rmSync(w.m.gitDela); const e2 = await nov.olhar(w.eu, { forca: true }); igual([e2.mexidos, (await nov.trazer(w.eu, e2.novo)).ok, ler(w.eu, 'foto.psd').replace('\r', '')], [[], true, 'foto NOVA\n'], `${q}: e na segunda vez entra`); nov.fechar(); w.fim();
     })));
   },
   /** O que não dá para voltar é dito pelo nome. */
   async naovolta() {
     if (WIN) return; const w = mundo({ arqs: { '.gitattributes': '*.psd filter=grande\n', 'a.txt': 'a velho\n', 'foto.psd': 'foto velha\n', 'z.txt': 'z velho\n' } }); w.envia({ 'a.txt': 'a NOVO\n', 'foto.psd': 'foto NOVA\n', 'z.txt': 'z NOVO\n' }, 'Tudo');
-    g(w.eu, 'config', 'filter.grande.clean', 'cat'); g(w.eu, 'config', 'filter.grande.smudge', 'exit 1'); g(w.eu, 'config', 'filter.grande.required', 'true'); const e = await w.nov.olhar(w.eu, { forca: true }), r = await deu(w.nov.trazer(w.eu, e.novo));
+    daPessoa(w, 'exit 1'); const e = await w.nov.olhar(w.eu, { forca: true }), r = await deu(w.nov.trazer(w.eu, e.novo));
     ok(/Confira no projeto: foto\.psd\./.test(r) && !/a\.txt/.test(r), `diz qual: ${r}`); igual([ler(w.eu, 'a.txt'), ler(w.eu, 'z.txt')], ['a velho\n', 'z velho\n'], 'e o resto volta'); w.fim();
   },
 });

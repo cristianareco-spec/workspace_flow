@@ -15,6 +15,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
+const gitSeguro = require('./git-seguro.cjs');
 const J = require('./frota-juntar.cjs');
 
 const NA_TELA = 400, NA_LISTA = 40;
@@ -90,16 +91,19 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
     try { process.kill(-p.pid, 'SIGKILL'); } catch { /* já fechou */ }
   };
   /** O Git no repositório do trama. Devolve sempre: quem chama olha o `cod`. */
-  const meu = (casa, args, { mais, prazo = 60000 } = {}) => new Promise((res) => {
-    if (fechado) return res({ cod: -1, out: '', erro: 'fechado' });
-    const p = spawn('git', [`--git-dir=${casa}`, '-c', `core.hooksPath=${path.join(casa, 'sem-ganchos')}`, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'core.quotepath=false', '-c', 'log.showSignature=false', '-c', 'core.longpaths=true', ...args], { cwd: casa, env: ambiente(mais), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !win });
-    vivos.add(p); const out = [], se = []; let peso = 0, tarde = false;
-    const relogio = setTimeout(() => { tarde = true; matar(p); }, prazo);
-    p.stdout.on('data', (b) => { peso += b.length; if (peso < 32 << 20) out.push(b); }); p.stderr.on('data', (b) => { if (se.length < 400) se.push(b); });
-    const fim = (cod, erro) => { clearTimeout(relogio); vivos.delete(p); res({ cod, out: Buffer.concat(out).toString('utf8'), erro }); };
-    p.on('error', (e) => fim(-1, e.code === 'ENOENT' && fs.existsSync(casa) ? 'SEM_GIT' : String(e.message)));
-    p.on('close', (cod) => fim(cod ?? -1, tarde ? 'SEM_TEMPO' : Buffer.concat(se).toString('utf8')));
-  });
+  const meu = async (casa, args, { mais, prazo = 60000 } = {}) => {
+    const g = await gitSeguro.preparar(casa, [`--git-dir=${casa}`, '-c', 'core.quotepath=false', '-c', 'core.longpaths=true', ...args], ambiente(mais)).catch((e) => ({ erro: String(e.message) }));
+    return g.erro ? { cod: -1, out: '', erro: g.erro } : new Promise((res) => {
+      if (fechado) return res({ cod: -1, out: '', erro: 'fechado' });
+      const p = spawn('git', g.args, { cwd: casa, env: g.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !win });
+      vivos.add(p); const out = [], se = []; let peso = 0, tarde = false;
+      const relogio = setTimeout(() => { tarde = true; matar(p); }, prazo);
+      p.stdout.on('data', (b) => { peso += b.length; if (peso < 32 << 20) out.push(b); }); p.stderr.on('data', (b) => { if (se.length < 400) se.push(b); });
+      const fim = (cod, erro) => { clearTimeout(relogio); vivos.delete(p); res({ cod, out: Buffer.concat(out).toString('utf8'), erro }); };
+      p.on('error', (e) => fim(-1, e.code === 'ENOENT' && fs.existsSync(casa) ? 'SEM_GIT' : String(e.message)));
+      p.on('close', (cod) => fim(cod ?? -1, tarde ? 'SEM_TEMPO' : Buffer.concat(se).toString('utf8')));
+    });
+  };
   const certo = async (casa, args, o) => { const r = await meu(casa, args, o); if (r.cod !== 0) throw new Error(r.erro || `git ${args[0]} saiu com ${r.cod}`); return r.out.trim(); };
   const casaDe = (topo) => path.join(CASA, resumo(topo).slice(0, 20));
   const jogar = (casa) => fsp.rm(casa, { recursive: true, force: true, maxRetries: 3, retryDelay: 120 }).catch(() => {});

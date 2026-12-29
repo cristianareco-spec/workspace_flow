@@ -11,6 +11,7 @@
 // (Client ID e Client Secret) e uma regra "Service Auth". O token fica no cofre (chaves.bin) e é colocado
 // pela própria camada de rede só nos pedidos https para o endereço cadastrado. Se um pedido for
 // redirecionado para outro endereço, o token não vai junto. O segredo nunca volta para a tela.
+const { assina } = require('./escuta.cjs');
 const PARTICAO = 'trama-rede';
 const ACESSO_LOGIN = /(^|\.)cloudflareaccess\.com$/i;
 const HOST = /^(?=.{1,253}$)([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/i;
@@ -56,10 +57,10 @@ function ligar(s) {
     cb({ requestHeaders: h });
   });
   // Sem token (ou token recusado), o Access manda para a página de login: em vez de baixar a página, avisa.
-  s.webRequest.onBeforeRedirect({ urls: ['*://*/*'] }, (d) => {
+  assina(s, 'onBeforeRedirect', (d) => {
     try { if (ACESSO_LOGIN.test(new URL(d.redirectURL).hostname)) barradosPeloAccess.set(new URL(d.url).hostname, Date.now()); } catch { /* */ }
   });
-  s.webRequest.onBeforeRequest({ urls: ['*://*.cloudflareaccess.com/*'] }, (_d, cb) => cb({ cancel: true }));
+  assina(s, 'onBeforeRequest', (d) => ({ cancel: ACESSO_LOGIN.test(new URL(d.url).hostname) }));
 }
 
 function traduzir(e, url) {

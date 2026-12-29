@@ -4,7 +4,7 @@
  * esperas, quadro de agentes, organograma, tabela e árvore de decisão, cadeia de decisão).
  * Nada aqui muda dados: entra a lista de trabalhos e de novelos, sai o que cada vista desenha.
  */
-import { CONFERINDO, daCasa, decidir, espacoDe, lerParecer, ferramentasDe, normNovelo, resumir, RISCO, TODO_TRAMA, type EstadoTrabalho, type Novelo, type Passo, type Risco, type StatusTrabalho, type Trabalho } from './novelos.ts';
+import { CONFERINDO, daCasa, decidir, decidirAbrir, decidirGravar, espacoDe, lerParecer, ferramentasDe, normNovelo, resumir, RISCO, TODO_TRAMA, type EstadoTrabalho, type Novelo, type Passo, type Risco, type StatusTrabalho, type Trabalho } from './novelos.ts';
 
 // ---------- comuns ----------
 
@@ -392,7 +392,7 @@ export const REGRAS_TRAVA: Regra[] = [
   { id: 'espaco', quando: 'Mexe num espaço fora do contrato', entao: 'negar', porque: 'fora do alcance' },
   { id: 'mapaSemEspaco', quando: 'Desenhar sem dizer o espaço', entao: 'negar', porque: 'criar espaço é outro poder' },
   { id: 'enderecoEstranho', quando: 'Ler endereço que não é http ou https', entao: 'negar', porque: 'só páginas da web' },
-  { id: 'enderecoNovo', quando: 'Abrir outro endereço depois de ler conteúdo de fora', entao: 'perguntar', porque: 'a página pode ter mandado' },
+  { id: 'enderecoNovo', quando: 'Abrir um endereço que você não escreveu', entao: 'perguntar', porque: 'um endereço pode levar dados para fora' },
   { id: 'lerFora', quando: 'Ler uma página da web', entao: 'rodar', porque: 'leitura, com o conteúdo embrulhado' },
   { id: 'frota', quando: 'Ver a Frota sem ter o trama todo no contrato', entao: 'perguntar', porque: 'ela mostra as tarefas de todos os seus projetos' },
   { id: 'ler', quando: 'Só ler o quadro ou os arquivos', entao: 'rodar', porque: 'ler é seguro' },
@@ -402,6 +402,7 @@ export const REGRAS_TRAVA: Regra[] = [
   { id: 'criarEspaco', quando: 'Criar um espaço novo', entao: 'perguntar', porque: 'o espaço criado não entra no desfazer' },
   { id: 'apagar', quando: 'Apagar elementos', entao: 'perguntar', porque: 'apagar sempre pede a sua confirmação' },
   { id: 'codigo', quando: 'Editar código ou rodar o projeto', entao: 'perguntar', porque: 'código sempre pergunta' },
+  { id: 'enderecoNoQuadro', quando: 'Pôr no quadro um endereço que você não escreveu', entao: 'perguntar', porque: 'o card abre esse endereço' },
   { id: 'escreverDepoisDeFora', quando: 'Mudar o quadro depois de ler conteúdo de fora', entao: 'perguntar', porque: 'conteúdo de fora pode trazer instrução escondida' },
   { id: 'escrever', quando: 'Criar ou mudar elementos', entao: 'rodar', porque: 'roda com prévia tracejada; você aprova ou desfaz' },
 ];
@@ -417,12 +418,7 @@ export function regraAplicada(n: Novelo, est: EstadoTrabalho, ferramenta: string
   const esp = espacoDe(args);
   if (esp && !n.espacos.includes(TODO_TRAMA) && !new Set([chamadoEm, ...n.espacos].filter(Boolean)).has(esp)) return 'espaco';
   if (ferramenta === 'desenhar_mapa' && !esp) return 'mapaSemEspaco';
-  if (risco === 'externo') {
-    const url = String(args?.url ?? '').trim();
-    if (url && !/^https?:\/\//i.test(url) && /^[a-z][a-z0-9+.-]*:/i.test(url)) return 'enderecoEstranho';
-    if (est.leuDeFora && !(url && (est.urlsLivres ?? []).includes(url))) return 'enderecoNovo';
-    return 'lerFora';
-  }
+  if (risco === 'externo') { const d = decidirAbrir(n.nome, est, args, risco); return d.acao === 'negar' ? 'enderecoEstranho' : d.acao === 'perguntar' ? 'enderecoNovo' : 'lerFora'; }
   if (!n.espacos.includes(TODO_TRAMA) && /_frota$/.test(ferramenta)) return 'frota';
   if (risco === 'leitura') return 'ler';
   if (risco === 'equipe') return est.leuDeFora ? 'passarDepoisDeFora' : 'passar';
@@ -430,6 +426,7 @@ export function regraAplicada(n: Novelo, est: EstadoTrabalho, ferramenta: string
   if (risco === 'fora') return 'criarEspaco';
   if (risco === 'apagar') return 'apagar';
   if (risco === 'codigo') return 'codigo';
+  if (decidirGravar(n.nome, est, args, risco)) return 'enderecoNoQuadro';
   return est.leuDeFora ? 'escreverDepoisDeFora' : 'escrever';
 }
 /** Roda a trava de verdade e diz qual linha acendeu e quantas foram checadas até ela. */

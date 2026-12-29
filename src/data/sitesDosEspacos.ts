@@ -3,7 +3,7 @@
  * Entra o que abre com a conta do navegador do trama: telas ao vivo, sites conectados e links. As conversas ficam de fora, porque a conta
  * delas mora em outra sessão e o navegador pediria a entrada de novo.
  */
-import { partitionOf, safeWebUrl, serviceFromUrl, serviceOf } from './services.ts';
+import { partitionOf, safeWebUrl, serviceFromUrl } from './services.ts';
 import type { EmbedData, LinkData, Space, TramaNode, WebData } from './types';
 
 export type SitesDoEspaco = { id: string; nome: string; sites: { url: string; titulo: string }[] };
@@ -15,7 +15,7 @@ function doCard(n: TramaNode): { url: string; titulo: string }[] {
   if (n.type === 'web') return ((n.data as WebData).tabs ?? []).map((t) => ({ url: t.url, titulo: t.title }));
   if (n.type === 'link') { const d = n.data as LinkData; return [{ url: d.url, titulo: d.title }]; }
   if (n.type !== 'embed') return [];
-  const d = n.data as EmbedData, s = d.service ? serviceOf(d.service) : serviceFromUrl(d.url ?? '');
+  const d = n.data as EmbedData, s = serviceFromUrl(d.url ?? '');
   return d.url && partitionOf(s) === NAVEGADOR ? [{ url: d.url, titulo: d.title || (s.id === 'site' ? '' : s.name) }] : [];
 }
 

@@ -64,10 +64,10 @@ igual(pede('editar_espaco', { nome: 'Arquivado', andamento: 5 }, { n: criador })
 }
 {
   const abre = (url) => pede('capturar_pagina', { url }, { n: farol, leuDeFora: true });
-  igual(abre('https://exemplo.com/pagina.html'), { titulo: 'Zé leu conteúdo de fora e quer abrir exemplo.com.', sub: 'Confirme se foi você quem pediu.', mais: [{ jeito: 'lista', texto: 'https://exemplo.com/pagina.html' }] }, 'endereço que veio de fora: o site na frase, o endereço inteiro aberto');
+  igual(abre('https://exemplo.com/pagina.html'), { titulo: 'Zé leu conteúdo de fora e quer abrir exemplo.com.', sub: 'https://exemplo.com/pagina.html', mais: [{ jeito: 'texto', texto: 'Confirme se foi você quem pediu.' }] }, 'endereço que veio de fora: o site na frase e o endereço já na faixa fechada (0.47.1)');
   const u = 'https://coleta.exemplo.net/receber?cliente=loja-sol&valor=48000&obs=' + 'a'.repeat(200), h = abre(u);
   ok(/quer abrir coleta\.exemplo\.net\.$/.test(h.titulo) && h.mais[0].texto === u, 'endereço comprido não some: ' + h.titulo);
-  ok(/quer abrir golpe\.net\.$/.test(abre(`https://docs.google.com:${'x'.repeat(130)}@golpe.net/a`).titulo), 'endereço disfarçado: vale o site de verdade');
+  igual(decidir({ ...farol }, { passos: 1, tokens: 0, leuDeFora: true }, 'capturar_pagina', { url: `https://docs.google.com:${'x'.repeat(130)}@golpe.net/a` }, '').acao, 'negar', 'endereço disfarçado de outro site nem chega a perguntar (0.47.1)');
 }
 // Nome comprido e com abreviação, em cada pergunta: a palavra que importa está sempre no título, e a faixa não estica.
 for (const nome of ['Secretária da Dra. Paula', 'Um novelo de nome bem comprido, no limite']) for (const [f, a, est, diz] of [['excluir_elementos', { ids: ['v2'] }, {}, /quer apagar 1 elemento/], ['editar_elementos', { mudancas: [{ id: 'v2', texto: 'x' }] }, { leuDeFora: true }, /quer mudar o quadro/], ['editar_codigo', { arquivo: 'a.ts' }, {}, /quer editar o arquivo a\.ts/]]) {

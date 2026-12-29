@@ -19,7 +19,8 @@ function mundo({ clone = [], arqs = {}, ambiente = {}, opcoes = {} } = {}) {
   g(casa, 'init', '-q', '--bare', '-b', 'main', la); g(la, 'config', 'uploadpack.allowFilter', 'true'); g(casa, 'clone', '-q', url(la), bia); g(bia, 'checkout', '-q', '-B', 'main');
   grava(bia, { 'app.txt': 'um\ndois\ntrês\nquatro\ncinco\n', 'outro.txt': 'outro\n', 'package.json': '{}\n', ...arqs }, 'Começo'); g(bia, 'push', '-q', '-u', 'origin', 'main');
   g(casa, 'clone', '-q', ...clone, url(la), eu); g(eu, 'config', 'user.name', 'Ana'); g(eu, 'config', 'user.email', 'ana@exemplo.test'); // o fim de linha fica como o Git deste computador faz
-  const m = motor(ambiente), DATA = path.join(casa, 'dados'), mudou = [], nov = criarNovidades({ DATA, nucleo: m.f.nucleo, protocolos: ['file'], folga: 0, aoMudar: (x) => mudou.push(x), segredo: (f) => /(^|\/)\.env$/.test(f), ...opcoes });
+  const gitDela = path.join(casa, 'da-pessoa.gitconfig'); if (process.env.GIT_CONFIG_GLOBAL) fs.copyFileSync(process.env.GIT_CONFIG_GLOBAL, gitDela);
+  const m = Object.assign(motor({ GIT_CONFIG_GLOBAL: gitDela, ...ambiente }), { gitDela }), DATA = path.join(casa, 'dados'), mudou = [], nov = criarNovidades({ DATA, nucleo: m.f.nucleo, protocolos: ['file'], folga: 0, aoMudar: (x) => mudou.push(x), segredo: (f) => /(^|\/)\.env$/.test(f), ...opcoes });
   const envia = (arqs2, t, ...mais) => { grava(bia, arqs2, t); g(bia, 'push', '-q', ...mais, 'origin', 'HEAD'); return versao(bia); };
   return {
     casa, la, bia, eu, m, DATA, mudou, nov, envia, fim: () => { nov.fechar(); m.f.fechar(); },

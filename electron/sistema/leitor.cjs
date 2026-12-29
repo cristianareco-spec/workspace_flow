@@ -8,6 +8,7 @@
 const fsp = require('../disco.cjs').promises, path = require('node:path');
 const { execFile } = require('node:child_process');
 const { createHash } = require('node:crypto');
+const { preparar } = require('../git-seguro.cjs');
 const { analisarAosPoucos, comparar } = require('../sistema.cjs');
 const { FORA } = require('./modulos.cjs');
 const { eConfig } = require('./comeco.cjs');
@@ -85,9 +86,10 @@ async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, maxBytes = MAX_BYTES
 }
 
 /** Git só para ler, sem rodar nada que a configuração do projeto peça. */
-function git(base, args, { entrada, cru } = {}) {
+async function git(base, args, { entrada, cru } = {}) {
+  const g = await preparar(base, ['-c', 'core.quotepath=false', ...args], { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' }).catch(() => null); if (!g) return null;
   return new Promise((ok) => {
-    const p = execFile('git', ['-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false', ...args], { cwd: base, timeout: 30000, windowsHide: true, maxBuffer: 256 << 20, encoding: 'buffer', env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } }, (e, out) => ok(e ? null : cru ? out : out.toString('utf8')));
+    const p = execFile('git', g.args, { cwd: base, timeout: 30000, windowsHide: true, maxBuffer: 256 << 20, encoding: 'buffer', env: g.env }, (e, out) => ok(e ? null : cru ? out : out.toString('utf8')));
     p.on('error', () => ok(null));
     p.stdin?.on('error', () => undefined);
     p.stdin?.end(entrada ?? '');

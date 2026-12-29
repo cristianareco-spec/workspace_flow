@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/novidades-*', 'tests/apoio/git-https.cjs', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/janela-escondida-*', 'tests/apoio/janela-escondida.cjs', 'tests/debug-*', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/site-ao-vivo.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/novidades-*', 'tests/apoio/git-https.cjs', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/janela-escondida-*', 'tests/apoio/janela-escondida.cjs', 'tests/debug-*', 'tests/*-0.47.1.*', 'tests/apoio/app-047.mjs', 'tests/apoio/navegador-seguro.cjs', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/site-ao-vivo.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -17,12 +17,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Cada teste roda mesmo que o anterior falhe: assim uma rodada conta tudo.
       - run: node tests/por-dentro-vigia-0.43.cjs
       - if: ${{ !cancelled() }}
@@ -63,7 +65,7 @@ jobs:
         timeout-minutes: 12
         run: node tests/navegador-inicio-app-0.46.mjs todos fotos-windows
       - if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fotos-windows
           path: fotos-windows
@@ -75,12 +77,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # As contas da casa: medidas, cômodos, custo e o 3D contra o orçamento. Sem navegador.
       - run: node --experimental-strip-types --no-warnings tests/casa-dados-0.41.mjs
       - if: ${{ !cancelled() }}
@@ -102,7 +106,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: node tests/casa-app-0.41.mjs fotos-casa
       - if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fotos-casa-windows
           path: fotos-casa
@@ -114,12 +118,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Do clique ao trecho do código, sem navegador: caminhos do Windows, CRLF e ida e volta byte por byte.
       - run: node --experimental-strip-types --no-warnings tests/telas-dados-0.42.mjs 60
       # O que a revisão independente achou: quem manda gravar, o que vira código e a conferência depois de salvar.
@@ -170,7 +176,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: node tests/novidades-app-0.46.mjs fotos-telas/novidades
       - if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fotos-telas-windows
           path: fotos-telas
@@ -182,12 +188,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # O que pode sair e o que fica preso, e as conclusões. Sem navegador.
       - run: node tests/debug-regras-0.44.mjs
       # O endereço que mostra e o que age: o motor e a tela dizem o mesmo de cada um.
@@ -235,9 +243,68 @@ jobs:
       - if: ${{ !cancelled() }}
         run: node tests/debug-app-0.44.mjs fotos-debug
       - if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fotos-debug-windows
           path: fotos-debug
           retention-days: 7
           if-no-files-found: ignore
+
+  # As travas de segurança (0.47.1), num Windows de verdade: barra invertida, caminho de rede, letra de unidade e nome reservado só
+  # existem aqui. Páginas, quadros e serviços são inventados e moram nos próprios testes.
+  seguranca:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # As regras, sem abrir o app: endereço, nome de arquivo, quadro recebido, o que a IA pode, pasta do terminal e as portas do programa.
+      - run: node --experimental-strip-types --no-warnings tests/navegador-regras-0.47.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/quadro-recebido-0.47.1.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/trava-ia-0.47.1.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/ponte-ia-0.47.1.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/terminal-pasta-0.47.1.cjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/portas-0.47.1.cjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/esteiras-0.47.1.mjs
+      # A conferência do Git num projeto grande: olhar pasta por pasta custa mais no Windows.
+      - if: ${{ !cancelled() }}
+        run: node tests/git-ritmo-0.47.1.cjs
+      # O repartidor da rede: a trava de um não apaga a do outro.
+      - if: ${{ !cancelled() }}
+        shell: bash
+        run: node_modules/.bin/electron tests/escuta-0.47.1.cjs
+      - if: ${{ !cancelled() }}
+        run: npx vite build
+      # Só para dirigir o app: não entra no projeto nem baixa navegador.
+      - if: ${{ !cancelled() }}
+        run: npm install --no-save --ignore-scripts playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      # O navegador contra páginas feitas para enganar, com microfone e câmera de mentira.
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: node --experimental-strip-types --no-warnings tests/navegador-seguro-0.47.mjs todos
+      # O app de verdade: a janela principal, o que chega de fora e a IA que obedece a quem não devia.
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/porta-principal-0.47.1.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/recebidos-app-0.47.1.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/ia-app-0.47.1.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/ia-perguntas-0.47.1.mjs

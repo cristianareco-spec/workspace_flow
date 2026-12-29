@@ -504,12 +504,12 @@ const TOOLS = [
   },
   {
     name: 'capturar_pagina',
-    description: 'Abre um endereço da web no navegador do trama (com os logins que a pessoa já fez nele), tira uma foto da tela e coloca como imagem no quadro. Bom para telas de sistemas em treinamentos.',
+    description: 'Abre um endereço da web no navegador do trama, tira uma foto da tela e coloca como imagem no quadro. Bom para telas de sistemas em treinamentos. Se a pessoa não escreveu o endereço, o trama pergunta a ela antes de abrir.',
     input_schema: { type: 'object', properties: { ...where, url: { type: 'string' }, titulo: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, largura_janela: { type: 'number', description: 'Largura da janela em pixels (padrão 1280).' } }, required: ['espaco_id', 'url'] },
   },
   {
     name: 'ler_tela',
-    description: 'Abre uma página do sistema (com os logins do navegador do trama), lê os elementos reais da tela (botões, abas, filtros, campos, indicadores, seções), com posição relativa (x, y de 0 a 1) e um trecho do texto. Use antes de explicar_tela. Passe url, ou o id de uma tela ao vivo (e a aba).',
+    description: 'Abre uma página do sistema, lê os elementos reais da tela (botões, abas, filtros, campos, indicadores, seções), com posição relativa (x, y de 0 a 1) e um trecho do texto. Use antes de explicar_tela. Passe url, ou o id de uma tela ao vivo (e a aba). Se a pessoa não escreveu o endereço, o trama pergunta a ela antes de abrir.',
     input_schema: { type: 'object', properties: { ...where, id: { type: 'string', description: 'Id de um elemento do tipo tela.' }, aba: { type: 'number', description: 'Índice da aba (0 = primeira). Padrão: a aba ativa.' }, url: { type: 'string' }, largura_janela: { type: 'number', description: 'Padrão 1366.' }, altura_janela: { type: 'number', description: 'Padrão 768.' } } },
   },
   {

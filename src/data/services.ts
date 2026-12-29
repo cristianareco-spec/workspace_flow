@@ -36,8 +36,8 @@ export type Service = {
   home: string;
   /** Endereço que cria um arquivo novo (quando o serviço tem). */
   create?: string;
-  /** Reconhece links deste serviço. */
-  match: RegExp;
+  /** Este endereço é mesmo deste serviço? Conta o dono do endereço, e nunca um nome escrito no meio dele. */
+  match: (u: URL) => boolean;
   hint: string;
   group: ServiceGroup;
   /** Sessão separada do navegador comum (conversas). */
@@ -98,54 +98,66 @@ const lin = '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10.5V1
 const cup = '<path d="M5 15.5 8 13c1.4 1.8 2.6 2.7 4 2.7s2.6-.9 4-2.7l3 2.5c-2 2.6-4.3 3.9-7 3.9s-5-1.3-7-3.9z"/><path d="m7 9.5 5-4.5 5 4.5"/>';
 const globe = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>';
 
+/** O endereço é de um destes donos: igual, ou terminado em ".dono". `web.whatsapp.com.golpe.com` é de golpe.com. */
+const em = (...donos: string[]) => (u: URL) => donos.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`));
+const docsDoGoogle = (parte: string) => (u: URL) => em('docs.google.com')(u) && new RegExp(`^/(?:a/[^/]+/)?${parte}(?:/|$)`, 'i').test(u.pathname);
+const MICROSOFT = em('live.com', 'office.com', 'microsoft365.com', 'sharepoint.com', 'cloud.microsoft', '1drv.ms');
+/** O programa aparece no nome do servidor (word.office.com), no caminho ou no nome do arquivo. */
+const daMicrosoft = (caminho: RegExp, servidor: string) => (u: URL) => MICROSOFT(u) && (u.hostname.startsWith(`${servidor}.`) || caminho.test(u.pathname + u.search));
+
 export const SERVICES: Service[] = [
-  { id: 'whatsapp', name: 'WhatsApp', account: 'whatsapp', color: '#25D366', svg: wa, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.whatsapp.com/', match: /web\.whatsapp\.com/i, hint: 'Escaneie o QR code uma vez e as conversas ficam abertas ao lado do fluxo.' },
-  { id: 'telegram', name: 'Telegram', account: 'telegram', color: '#229ED9', svg: tg, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.telegram.org/a/', match: /web\.telegram\.org/i, hint: 'Grupos e canais do Telegram dentro do trama.' },
-  { id: 'slack', name: 'Slack', account: 'slack', color: '#E01E5A', svg: slack, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.slack.com/client', match: /slack\.com/i, hint: 'Canais e mensagens do Slack da empresa.' },
-  { id: 'discord', name: 'Discord', account: 'discord', color: '#5865F2', svg: discord, group: 'Comunicação', partition: COM_PARTITION, home: 'https://discord.com/app', match: /discord\.com/i, hint: 'Servidores e canais da comunidade.' },
-  { id: 'gather', name: 'Gather', account: 'gather', color: '#4E57D9', svg: gather, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.gather.town/', match: /gather\.town/i, hint: 'Escritório virtual: veja quem está por perto e entre na sala.' },
-  { id: 'zoom', name: 'Zoom', account: 'zoom', color: '#0B5CFF', svg: zoom, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.zoom.us/wc', match: /zoom\.us/i, hint: 'Reuniões e chat do Zoom pelo navegador.' },
-  { id: 'instagram', name: 'Instagram Direct', account: 'instagram', color: '#E4405F', svg: insta, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.instagram.com/direct/inbox/', match: /instagram\.com/i, hint: 'Mensagens de clientes no Direct.' },
-  { id: 'messenger', name: 'Messenger', account: 'messenger', color: '#0866FF', svg: msgr, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.messenger.com/', match: /messenger\.com/i, hint: 'Conversas do Facebook e da página.' },
-  { id: 'linkedin', name: 'LinkedIn', account: 'linkedin', color: '#0A66C2', svg: lin, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.linkedin.com/messaging/', match: /linkedin\.com/i, hint: 'Mensagens e contatos do LinkedIn.' },
-  { id: 'gchat', name: 'Google Chat', account: 'google', color: '#00AC47', svg: chatb, group: 'Comunicação', home: 'https://chat.google.com/', match: /chat\.google\.com|mail\.google\.com\/chat/i, hint: 'Conversas e espaços do Google Workspace.' },
-  { id: 'gmeet', name: 'Google Meet', account: 'google', color: '#00897B', svg: meet, group: 'Comunicação', home: 'https://meet.google.com/', match: /meet\.google\.com/i, hint: 'Reuniões com câmera e microfone (o trama pergunta antes de liberar).' },
-  { id: 'gmail', name: 'Gmail', account: 'google', color: '#EA4335', svg: mail, group: 'Comunicação', home: 'https://mail.google.com/mail/u/0/', match: /mail\.google\.com/i, hint: 'E-mails ao lado do processo.' },
-  { id: 'outlook', name: 'Outlook', account: 'microsoft', color: '#0F6CBD', svg: mail, group: 'Comunicação', home: 'https://outlook.office.com/mail/', match: /outlook\.(office|live)\.com/i, hint: 'E-mail e agenda do Microsoft 365.' },
-  { id: 'gdocs', name: 'Google Docs', account: 'google', color: '#4285F4', svg: doc, group: 'Google', home: 'https://docs.google.com/document/u/0/', create: 'https://docs.google.com/document/create', match: /docs\.google\.com\/document/i, hint: 'Documentos com edição completa, comentários e histórico.' },
-  { id: 'gsheets', name: 'Google Planilhas', account: 'google', color: '#0F9D58', svg: sheet, group: 'Google', home: 'https://docs.google.com/spreadsheets/u/0/', create: 'https://docs.google.com/spreadsheets/create', match: /docs\.google\.com\/spreadsheets/i, hint: 'Planilhas com fórmulas, filtros e gráficos.' },
-  { id: 'gslides', name: 'Google Apresentações', account: 'google', color: '#F4B400', svg: slides, group: 'Google', home: 'https://docs.google.com/presentation/u/0/', create: 'https://docs.google.com/presentation/create', match: /docs\.google\.com\/presentation/i, hint: 'Slides para treinamentos e reuniões.' },
-  { id: 'gforms', name: 'Google Formulários', account: 'google', color: '#7248B9', svg: form, group: 'Google', home: 'https://docs.google.com/forms/u/0/', create: 'https://docs.google.com/forms/create', match: /docs\.google\.com\/forms/i, hint: 'Pesquisas, inscrições e avaliações de treinamento.' },
-  { id: 'gdrive', name: 'Google Drive', account: 'google', color: '#1FA463', svg: drive, group: 'Google', home: 'https://drive.google.com/drive/my-drive', match: /drive\.google\.com/i, hint: 'Abra o Drive e escolha qualquer arquivo: o card passa a mostrar esse arquivo.' },
-  { id: 'looker', name: 'Looker Studio (BI do Google)', account: 'google', color: '#4285F4', svg: chart, group: 'Google', home: 'https://lookerstudio.google.com/navigation/reporting', create: 'https://lookerstudio.google.com/reporting/create', match: /(lookerstudio|datastudio)\.google\.com/i, hint: 'Painéis e relatórios de BI ao vivo.' },
-  { id: 'gcalendar', name: 'Google Agenda', account: 'google', color: '#4285F4', svg: cal, group: 'Google', home: 'https://calendar.google.com/calendar/r', match: /calendar\.google\.com/i, hint: 'A agenda da equipe ao lado do cronograma.' },
-  { id: 'word', name: 'Word', account: 'microsoft', color: '#185ABD', svg: doc, group: 'Microsoft', home: 'https://www.microsoft365.com/launch/word', create: 'https://www.microsoft365.com/launch/word?auth=2&from=CreateNew', match: /(word|onedrive)\.(live|office)\.com.*(docx|word)|\.docx/i, hint: 'Documentos do Word com edição online.' },
-  { id: 'excel', name: 'Excel', account: 'microsoft', color: '#107C41', svg: sheet, group: 'Microsoft', home: 'https://www.microsoft365.com/launch/excel', create: 'https://www.microsoft365.com/launch/excel?auth=2&from=CreateNew', match: /excel|\.xlsx/i, hint: 'Planilhas do Excel online.' },
-  { id: 'powerpoint', name: 'PowerPoint', account: 'microsoft', color: '#C43E1C', svg: slides, group: 'Microsoft', home: 'https://www.microsoft365.com/launch/powerpoint', create: 'https://www.microsoft365.com/launch/powerpoint?auth=2&from=CreateNew', match: /powerpoint|\.pptx/i, hint: 'Apresentações do PowerPoint online.' },
-  { id: 'onedrive', name: 'OneDrive / SharePoint', account: 'microsoft', color: '#0364B8', svg: cloud, group: 'Microsoft', home: 'https://onedrive.live.com/', match: /onedrive\.live\.com|sharepoint\.com|1drv\.ms/i, hint: 'Arquivos da empresa no OneDrive e no SharePoint.' },
-  { id: 'teams', name: 'Microsoft Teams', account: 'microsoft', color: '#5B5FC7', svg: team, group: 'Microsoft', home: 'https://teams.microsoft.com/', match: /teams\.(microsoft|live)\.com/i, hint: 'Conversas e canais da equipe dentro do quadro.' },
-  { id: 'powerbi', name: 'Power BI', account: 'microsoft', color: '#F2C811', svg: pbi, group: 'Microsoft', home: 'https://app.powerbi.com/home', match: /powerbi\.com/i, hint: 'Relatórios e painéis do Power BI ao vivo.' },
-  { id: 'notion', name: 'Notion', account: 'notion', color: '#111111', svg: notion, group: 'Produtividade', home: 'https://www.notion.so/', match: /notion\.(so|site)/i, hint: 'Páginas, wikis e bancos de dados do Notion.' },
-  { id: 'trello', name: 'Trello', account: 'trello', color: '#0C66E4', svg: board, group: 'Produtividade', home: 'https://trello.com/', match: /trello\.com/i, hint: 'Quadros do Trello para acompanhar tarefas.' },
-  { id: 'jira', name: 'Jira', account: 'atlassian', color: '#0052CC', svg: jira, group: 'Produtividade', home: 'https://home.atlassian.com/', match: /atlassian\.net|jira/i, hint: 'Projetos e chamados do Jira.' },
-  { id: 'figma', name: 'Figma', account: 'figma', color: '#A259FF', svg: figma, group: 'Produtividade', home: 'https://www.figma.com/files/recents-and-sharing', match: /figma\.com/i, hint: 'Telas e protótipos do Figma.' },
-  { id: 'miro', name: 'Miro', account: 'miro', color: '#E8B400', svg: miro, group: 'Produtividade', home: 'https://miro.com/app/dashboard/', match: /miro\.com/i, hint: 'Quadros do Miro lado a lado com o trama.' },
-  { id: 'clickupweb', name: 'ClickUp', color: '#7B68EE', svg: cup, group: 'Produtividade', home: 'https://app.clickup.com/', match: /app\.clickup\.com/i, hint: 'O ClickUp completo dentro do card (para tabela e gráficos, use o card Lista do ClickUp).' },
-  { id: 'asana', name: 'Asana', color: '#F06A6A', svg: board, group: 'Produtividade', home: 'https://app.asana.com/', match: /asana\.com/i, hint: 'Projetos e tarefas do Asana.' },
-  { id: 'monday', name: 'monday.com', color: '#FF3D57', svg: board, group: 'Produtividade', home: 'https://monday.com/', match: /monday\.com/i, hint: 'Quadros do monday.com.' },
-  { id: 'airtable', name: 'Airtable', account: 'airtable', color: '#18BFFF', svg: table, group: 'Produtividade', home: 'https://airtable.com/', match: /airtable\.com/i, hint: 'Bases e tabelas do Airtable.' },
-  { id: 'site', name: 'Qualquer site ou sistema', color: '#64748B', svg: globe, group: 'Outro', home: '', match: /.*/, hint: 'Cole o endereço de qualquer página.' },
+  { id: 'whatsapp', name: 'WhatsApp', account: 'whatsapp', color: '#25D366', svg: wa, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.whatsapp.com/', match: em('web.whatsapp.com'), hint: 'Escaneie o QR code uma vez e as conversas ficam abertas ao lado do fluxo.' },
+  { id: 'telegram', name: 'Telegram', account: 'telegram', color: '#229ED9', svg: tg, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.telegram.org/a/', match: em('web.telegram.org'), hint: 'Grupos e canais do Telegram dentro do trama.' },
+  { id: 'slack', name: 'Slack', account: 'slack', color: '#E01E5A', svg: slack, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.slack.com/client', match: em('slack.com'), hint: 'Canais e mensagens do Slack da empresa.' },
+  { id: 'discord', name: 'Discord', account: 'discord', color: '#5865F2', svg: discord, group: 'Comunicação', partition: COM_PARTITION, home: 'https://discord.com/app', match: em('discord.com'), hint: 'Servidores e canais da comunidade.' },
+  { id: 'gather', name: 'Gather', account: 'gather', color: '#4E57D9', svg: gather, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.gather.town/', match: em('gather.town'), hint: 'Escritório virtual: veja quem está por perto e entre na sala.' },
+  { id: 'zoom', name: 'Zoom', account: 'zoom', color: '#0B5CFF', svg: zoom, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.zoom.us/wc', match: em('zoom.us'), hint: 'Reuniões e chat do Zoom pelo navegador.' },
+  { id: 'instagram', name: 'Instagram Direct', account: 'instagram', color: '#E4405F', svg: insta, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.instagram.com/direct/inbox/', match: em('instagram.com'), hint: 'Mensagens de clientes no Direct.' },
+  { id: 'messenger', name: 'Messenger', account: 'messenger', color: '#0866FF', svg: msgr, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.messenger.com/', match: em('messenger.com'), hint: 'Conversas do Facebook e da página.' },
+  { id: 'linkedin', name: 'LinkedIn', account: 'linkedin', color: '#0A66C2', svg: lin, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.linkedin.com/messaging/', match: em('linkedin.com'), hint: 'Mensagens e contatos do LinkedIn.' },
+  { id: 'gchat', name: 'Google Chat', account: 'google', color: '#00AC47', svg: chatb, group: 'Comunicação', home: 'https://chat.google.com/', match: (u) => em('chat.google.com')(u) || (em('mail.google.com')(u) && /^\/chat(?:\/|$)/i.test(u.pathname)), hint: 'Conversas e espaços do Google Workspace.' },
+  { id: 'gmeet', name: 'Google Meet', account: 'google', color: '#00897B', svg: meet, group: 'Comunicação', home: 'https://meet.google.com/', match: em('meet.google.com'), hint: 'Reuniões com câmera e microfone (o trama pergunta antes de liberar).' },
+  { id: 'gmail', name: 'Gmail', account: 'google', color: '#EA4335', svg: mail, group: 'Comunicação', home: 'https://mail.google.com/mail/u/0/', match: em('mail.google.com'), hint: 'E-mails ao lado do processo.' },
+  { id: 'outlook', name: 'Outlook', account: 'microsoft', color: '#0F6CBD', svg: mail, group: 'Comunicação', home: 'https://outlook.office.com/mail/', match: em('outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft'), hint: 'E-mail e agenda do Microsoft 365.' },
+  { id: 'gdocs', name: 'Google Docs', account: 'google', color: '#4285F4', svg: doc, group: 'Google', home: 'https://docs.google.com/document/u/0/', create: 'https://docs.google.com/document/create', match: docsDoGoogle('document'), hint: 'Documentos com edição completa, comentários e histórico.' },
+  { id: 'gsheets', name: 'Google Planilhas', account: 'google', color: '#0F9D58', svg: sheet, group: 'Google', home: 'https://docs.google.com/spreadsheets/u/0/', create: 'https://docs.google.com/spreadsheets/create', match: docsDoGoogle('spreadsheets'), hint: 'Planilhas com fórmulas, filtros e gráficos.' },
+  { id: 'gslides', name: 'Google Apresentações', account: 'google', color: '#F4B400', svg: slides, group: 'Google', home: 'https://docs.google.com/presentation/u/0/', create: 'https://docs.google.com/presentation/create', match: docsDoGoogle('presentation'), hint: 'Slides para treinamentos e reuniões.' },
+  { id: 'gforms', name: 'Google Formulários', account: 'google', color: '#7248B9', svg: form, group: 'Google', home: 'https://docs.google.com/forms/u/0/', create: 'https://docs.google.com/forms/create', match: docsDoGoogle('forms'), hint: 'Pesquisas, inscrições e avaliações de treinamento.' },
+  { id: 'gdrive', name: 'Google Drive', account: 'google', color: '#1FA463', svg: drive, group: 'Google', home: 'https://drive.google.com/drive/my-drive', match: em('drive.google.com'), hint: 'Abra o Drive e escolha qualquer arquivo: o card passa a mostrar esse arquivo.' },
+  { id: 'looker', name: 'Looker Studio (BI do Google)', account: 'google', color: '#4285F4', svg: chart, group: 'Google', home: 'https://lookerstudio.google.com/navigation/reporting', create: 'https://lookerstudio.google.com/reporting/create', match: em('lookerstudio.google.com', 'datastudio.google.com'), hint: 'Painéis e relatórios de BI ao vivo.' },
+  { id: 'gcalendar', name: 'Google Agenda', account: 'google', color: '#4285F4', svg: cal, group: 'Google', home: 'https://calendar.google.com/calendar/r', match: em('calendar.google.com'), hint: 'A agenda da equipe ao lado do cronograma.' },
+  { id: 'word', name: 'Word', account: 'microsoft', color: '#185ABD', svg: doc, group: 'Microsoft', home: 'https://www.microsoft365.com/launch/word', create: 'https://www.microsoft365.com/launch/word?auth=2&from=CreateNew', match: daMicrosoft(/\/word\b|\.docx|\/:w:\//i, 'word'), hint: 'Documentos do Word com edição online.' },
+  { id: 'excel', name: 'Excel', account: 'microsoft', color: '#107C41', svg: sheet, group: 'Microsoft', home: 'https://www.microsoft365.com/launch/excel', create: 'https://www.microsoft365.com/launch/excel?auth=2&from=CreateNew', match: daMicrosoft(/\/excel\b|\.xlsx|\/:x:\//i, 'excel'), hint: 'Planilhas do Excel online.' },
+  { id: 'powerpoint', name: 'PowerPoint', account: 'microsoft', color: '#C43E1C', svg: slides, group: 'Microsoft', home: 'https://www.microsoft365.com/launch/powerpoint', create: 'https://www.microsoft365.com/launch/powerpoint?auth=2&from=CreateNew', match: daMicrosoft(/\/powerpoint\b|\.pptx|\/:p:\//i, 'powerpoint'), hint: 'Apresentações do PowerPoint online.' },
+  { id: 'onedrive', name: 'OneDrive / SharePoint', account: 'microsoft', color: '#0364B8', svg: cloud, group: 'Microsoft', home: 'https://onedrive.live.com/', match: em('onedrive.live.com', 'onedrive.com', 'sharepoint.com', '1drv.ms'), hint: 'Arquivos da empresa no OneDrive e no SharePoint.' },
+  { id: 'teams', name: 'Microsoft Teams', account: 'microsoft', color: '#5B5FC7', svg: team, group: 'Microsoft', home: 'https://teams.microsoft.com/', match: em('teams.microsoft.com', 'teams.live.com', 'teams.cloud.microsoft'), hint: 'Conversas e canais da equipe dentro do quadro.' },
+  { id: 'powerbi', name: 'Power BI', account: 'microsoft', color: '#F2C811', svg: pbi, group: 'Microsoft', home: 'https://app.powerbi.com/home', match: em('powerbi.com'), hint: 'Relatórios e painéis do Power BI ao vivo.' },
+  { id: 'notion', name: 'Notion', account: 'notion', color: '#111111', svg: notion, group: 'Produtividade', home: 'https://www.notion.so/', match: em('notion.so', 'notion.com', 'notion.site'), hint: 'Páginas, wikis e bancos de dados do Notion.' },
+  { id: 'trello', name: 'Trello', account: 'trello', color: '#0C66E4', svg: board, group: 'Produtividade', home: 'https://trello.com/', match: em('trello.com'), hint: 'Quadros do Trello para acompanhar tarefas.' },
+  { id: 'jira', name: 'Jira', account: 'atlassian', color: '#0052CC', svg: jira, group: 'Produtividade', home: 'https://home.atlassian.com/', match: em('atlassian.net', 'home.atlassian.com'), hint: 'Projetos e chamados do Jira.' },
+  { id: 'figma', name: 'Figma', account: 'figma', color: '#A259FF', svg: figma, group: 'Produtividade', home: 'https://www.figma.com/files/recents-and-sharing', match: em('figma.com'), hint: 'Telas e protótipos do Figma.' },
+  { id: 'miro', name: 'Miro', account: 'miro', color: '#E8B400', svg: miro, group: 'Produtividade', home: 'https://miro.com/app/dashboard/', match: em('miro.com'), hint: 'Quadros do Miro lado a lado com o trama.' },
+  { id: 'clickupweb', name: 'ClickUp', color: '#7B68EE', svg: cup, group: 'Produtividade', home: 'https://app.clickup.com/', match: em('app.clickup.com'), hint: 'O ClickUp completo dentro do card (para tabela e gráficos, use o card Lista do ClickUp).' },
+  { id: 'asana', name: 'Asana', color: '#F06A6A', svg: board, group: 'Produtividade', home: 'https://app.asana.com/', match: em('asana.com'), hint: 'Projetos e tarefas do Asana.' },
+  { id: 'monday', name: 'monday.com', color: '#FF3D57', svg: board, group: 'Produtividade', home: 'https://monday.com/', match: em('monday.com'), hint: 'Quadros do monday.com.' },
+  { id: 'airtable', name: 'Airtable', account: 'airtable', color: '#18BFFF', svg: table, group: 'Produtividade', home: 'https://airtable.com/', match: em('airtable.com'), hint: 'Bases e tabelas do Airtable.' },
+  { id: 'site', name: 'Qualquer site ou sistema', color: '#64748B', svg: globe, group: 'Outro', home: '', match: () => true, hint: 'Cole o endereço de qualquer página.' },
 ];
 
 export const serviceOf = (id?: string) => SERVICES.find((s) => s.id === id) ?? SERVICES[SERVICES.length - 1];
-/** Descobre o serviço pelo link colado. */
-export const serviceFromUrl = (url: string): Service => SERVICES.find((s) => s.id !== 'site' && s.match.test(url)) ?? serviceOf('site');
+/** Descobre o serviço pelo endereço. A marca e a sessão saem daqui, e não do que está escrito no card: um card recebido pode mentir. */
+export function serviceFromUrl(url: string): Service {
+  let u: URL; try { u = new URL(url); } catch { return serviceOf('site'); }
+  return (u.protocol === 'https:' && !u.port && SERVICES.find((s) => s.id !== 'site' && s.match(u))) || serviceOf('site');
+}
 /** Sessão do navegador usada pelo serviço. */
 export const partitionOf = (s?: Service) => s?.partition ?? 'persist:trama-navegador';
 /** Serviços que aparecem no painel Conversas. */
 export const COM_SERVICES = () => SERVICES.filter((s) => s.group === 'Comunicação' || s.id === 'teams');
 export const accountOf = (id?: AccountId) => ACCOUNTS.find((a) => a.id === id);
 
+/** O número inteiro: `10.golpe.com` é um nome da internet, e não a rede de casa. */
+const REDE_LOCAL = /^(?:localhost|\[::1\]|(?:127\.\d{1,3}|10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3})$/;
 /** Só endereços web (https; http apenas para a rede local) entram num card conectado. */
 export function safeWebUrl(raw: string): string | null {
   const s = raw.trim();
@@ -154,7 +166,7 @@ export function safeWebUrl(raw: string): string | null {
   try {
     const u = new URL(withProto);
     if (u.protocol === 'https:') return u.toString();
-    if (u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) return u.toString();
+    if (u.protocol === 'http:' && REDE_LOCAL.test(u.hostname)) return u.toString();
     return null;
   } catch { return null; }
 }

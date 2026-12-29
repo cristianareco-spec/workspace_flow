@@ -13,6 +13,7 @@ import { limiteNovelos } from '../data/leveza';
 import { recusaDaIA } from '../data/travas';
 import { chaveDe, comRascunho, conferirTarefa, contratoDoFiscal, contratoDoPlano, classificarErro, NOME_MUTIRAO, normParecer, pedidoDoFiscalMutirao, planoBruto, planoDe, podeReceber, sistemaDoPlano, type ElementoLido, type Parecer, type Rascunho, type Tarefa } from '../data/mutirao';
 import { itensDoRegistro, lerParecer, type Novelo, type Registro, type Trabalho } from '../data/novelos';
+import { enderecosDaPessoa } from '../data/enderecos';
 import type { Board } from '../data/types';
 import { MAX_RECEITAS, montarReceita, receitaAprovada, receitaDe, todasAsReceitas, type Receita } from '../data/receitas';
 import { coordenador, desfazerTarefa, executar, nomeCurto, ocupadosAgora, pararTrabalho, type Opcoes } from './novelos';
@@ -78,6 +79,11 @@ async function conversar<T>(filho: Trabalho, contexto: string | undefined, op: O
 }
 const filhoDe = (raiz: Trabalho, id: string, quem: string, pedido: string, x: Partial<Trabalho> = {}): Trabalho => ({ id, novelo: quem, espaco: raiz.espaco, pedido, status: 'rodando', inicio: Date.now(), passos: [], usados: { passos: 0, tokens: 0 }, reg: {}, pai: raiz.id, ...x });
 
+/** Mutirões cujo objetivo a própria pessoa escreveu. Fica só na memória: na dúvida (chamado pela IA, ou o trama reabriu), todo endereço pergunta. */
+const daPessoa = new Set<string>();
+let chamando = false;
+const escritosEm = (id: string, objetivo: string) => (daPessoa.has(id) || chamando ? enderecosDaPessoa(objetivo) : []);
+
 export const mutiroes = criarMotor({
   agora: () => Date.now(),
   novoId: () => 'tb-' + uid(),
@@ -96,7 +102,7 @@ export const mutiroes = criarMotor({
     if (!esp) return { tokens: 0, passos: 0, erro: 'O espaço deste trabalho não existe mais.' };
     let tarefas: Tarefa[] | undefined, erros: string[] = [];
     return conversar(filhoDe(raiz, id, lider.id, m.objetivo, { planeja: true }), ['Monte o plano para este objetivo. Não execute nada.', m.contexto].filter(Boolean).join('\n\n'), {
-      contrato: contratoDoPlano(lider, m), cadeia: [lider.id], sistema: sistemaDoPlano(lider, participantes, { id: esp.id, nome: esp.name }, hoje()),
+      contrato: contratoDoPlano(lider, m), cadeia: [lider.id], leuDeFora: !!m.leuDeFora, urlsLivres: escritosEm(raiz.id, m.objetivo), sistema: sistemaDoPlano(lider, participantes, { id: esp.id, nome: esp.name }, hoje()),
       aoEntregar: (args) => {
         const r = planoDe(args, { novelos: st.novelos, participantes: participantes.map((n) => n.id) });
         erros = r.erros;
@@ -110,7 +116,7 @@ export const mutiroes = criarMotor({
     const filho = filhoDe(raiz, p.trabalhoId, tar.novelo, tar.pedido);
     useTrama.getState().salvarTrabalho(filho);
     const saida: NonNullable<Opcoes['saida']> = { leuDeFora: false };
-    const t = await executar(filho, p.contexto, { contrato: p.contrato, cadeia: [tar.novelo], leuDeFora: p.leuDeFora, saida });
+    const t = await executar(filho, p.contexto, { contrato: p.contrato, cadeia: [tar.novelo], leuDeFora: p.leuDeFora, urlsLivres: escritosEm(raiz.id, raiz.mutirao!.objetivo), saida });
     const ids = Object.values(t.reg).flatMap((q) => Object.entries(q.nos).filter(([, m]) => m.depois).map(([id]) => id));
     const fim = saida.encerrou ? 'limite' as const : saida.fim === 'falhou' ? 'falhou' as const : saida.fim === 'parado' ? 'parado' as const : 'concluido' as const;
     return {
@@ -182,7 +188,7 @@ coordenador.parar = (id) => { const t = ler(id); if (!t?.mutirao) return false; 
 
 /** Chama um mutirão. Devolve o id do trabalho, ou o motivo de não dar (plano, espaço, quem participa). */
 export type Chamada = { ok: true; id: string } | { ok: false; motivo: string };
-export function chamarMutirao(q: PedidoMutirao): Chamada {
+export function chamarMutirao(q: PedidoMutirao, daIA = false): Chamada {
   const nao = recusaDaIA('novelos');
   if (nao) return { ok: false, motivo: 'Os novelos fazem parte do plano trama.' };
   if (!q.objetivo.trim()) return { ok: false, motivo: 'Diga o que você quer que fique pronto.' };
@@ -192,19 +198,21 @@ export function chamarMutirao(q: PedidoMutirao): Chamada {
   const participantes = [...new Set(q.participantes)].filter((id) => { const n = novelo(id); return !!n && podeReceber(n); });
   if (!participantes.length) return { ok: false, motivo: 'Convide pelo menos um novelo que faz tarefas.' };
   const f = novelo(q.fiscal ?? '');
-  return { ok: true, id: mutiroes.comecar({ ...q, participantes, fiscal: f?.oficio === 'fiscal' ? f.id : undefined }) };
+  // O motor já começa a planejar dentro da chamada, antes de haver id para anotar.
+  chamando = !daIA;
+  try { const id = mutiroes.comecar({ ...q, participantes, fiscal: f?.oficio === 'fiscal' ? f.id : undefined }); if (!daIA) daPessoa.add(id); return { ok: true, id }; } finally { chamando = false; }
 }
 
 /**
  * Usa uma receita: preenche os campos, escolhe quem faz e abre o mutirão com o plano pronto, sem gastar IA para planejar.
  * O plano ainda passa pela pessoa, a não ser quando `aprovado` (só o ritual manda, e só com receita que ela já aprovou).
  */
-export function usarReceita(id: string, q: { espaco: string; valores?: Record<string, unknown>; ritual?: string; contexto?: string; aprovado?: boolean }): Chamada {
+export function usarReceita(id: string, q: { espaco: string; valores?: Record<string, unknown>; ritual?: string; contexto?: string; aprovado?: boolean; leuDeFora?: boolean }, daIA = false): Chamada {
   const st = useTrama.getState(), r = todasAsReceitas(st.receitas).find((x) => x.id === id);
   if (!r) return { ok: false, motivo: 'Essa receita não existe mais.' };
   const m = montarReceita(r, { valores: q.valores, novelos: st.novelos });
   if (!m.ok) return { ok: false, motivo: m.erros.join(' ') };
-  return chamarMutirao({ ...m.pedido, espaco: q.espaco, receita: { id: r.id, versao: r.versao }, ritual: q.ritual, contexto: q.contexto, aprovado: !!q.aprovado && r.aprovadas > 0 });
+  return chamarMutirao({ ...m.pedido, espaco: q.espaco, receita: { id: r.id, versao: r.versao }, ritual: q.ritual, contexto: q.contexto, aprovado: !!q.aprovado && r.aprovadas > 0, leuDeFora: q.leuDeFora }, daIA);
 }
 
 /** Guarda um mutirão aprovado como receita. `trocas`: o que muda de uma vez para outra e o nome do campo. */
@@ -224,7 +232,7 @@ export function guardarReceita(trabalhoId: string, q: { nome: string; descricao?
 }
 
 /** A IA do chat (ou o Claude Code da pessoa, pelo MCP) chama um mutirão. Ela só pede: quem começa é a pessoa, aprovando o plano. */
-servicos.chamarMutirao = (args) => {
+servicos.chamarMutirao = (args, leuDeFora = false) => {
   const st = useTrama.getState(), esp = espaco(String(args.espaco_id ?? ''));
   if (!esp) throw new Error('Diga o espaço (espaco_id).');
   const aberto = st.trabalhos.find((t) => t.espaco === esp.id && t.mutirao && (t.mutirao.fase === 'planejando' || t.mutirao.fase === 'aprovar'));
@@ -233,12 +241,12 @@ servicos.chamarMutirao = (args) => {
   if (args.receita) {
     const todas = todasAsReceitas(st.receitas), q = chaveDe(args.receita), rec = todas.find((x) => x.id === args.receita || chaveDe(x.nome) === q);
     if (!rec) throw new Error(`Não achei a receita. As que existem: ${todas.map((x) => `${x.nome}${x.campos.length ? ` (preencher: ${x.campos.map((c) => c.nome).join(', ')})` : ''}`).join('; ')}.`);
-    r = usarReceita(rec.id, { espaco: esp.id, valores: args.valores as Record<string, unknown> });
+    r = usarReceita(rec.id, { espaco: esp.id, valores: args.valores as Record<string, unknown>, leuDeFora }, true);
   } else {
     // Quem é da equipe e faz tarefas entra; quem lidera é quem tem a maior equipe, senão o primeiro.
     const faz = st.novelos.filter(podeReceber), lider = [...faz].sort((a, b) => (b.equipe?.length ?? 0) - (a.equipe?.length ?? 0))[0];
     if (!lider) throw new Error('A pessoa ainda não tem novelos que fazem tarefas. Ela cria em Novelos.');
-    r = chamarMutirao({ objetivo: String(args.objetivo ?? ''), espaco: esp.id, lider: lider.id, participantes: faz.map((n) => n.id), fiscal: st.novelos.find((n) => n.oficio === 'fiscal')?.id });
+    r = chamarMutirao({ objetivo: String(args.objetivo ?? ''), espaco: esp.id, lider: lider.id, participantes: faz.map((n) => n.id), fiscal: st.novelos.find((n) => n.oficio === 'fiscal')?.id, leuDeFora }, true);
   }
   if (!r.ok) throw new Error(r.motivo);
   const m = ler(r.id)!.mutirao!, nome = (id: string) => novelo(id)?.nome ?? id;

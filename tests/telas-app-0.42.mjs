@@ -55,7 +55,7 @@ try {
 
   /* ---------- a IA pela porta do app: pede licença, vê, mexe como prévia e nunca grava ---------- */
   { const info = () => { for (const f of [path.join(t.ud, 'mcp.json'), ...fs.readdirSync(t.ud).map((x) => path.join(t.ud, x, 'mcp.json'))]) if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')); throw new Error('sem mcp.json'); };
-    const ia = async (tool, args = {}) => { const { port, token } = info(); const r = await (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-trama-token': token }, body: JSON.stringify({ tool, args }) })).json(); return r.ok ? (r.result.output ?? r.result) : { erro: r.error }; };
+    const ia = async (tool, args = {}) => { const { port, token } = info(); const r = await (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-trama-token': token }, body: JSON.stringify({ tool, args: { ...args, __conexao: 'c0de'.repeat(8) }, novelo: 'c0de'.repeat(8) }) })).json(); return r.ok ? (r.result.output ?? r.result) : { erro: r.error }; };
     // a janela de licença é do sistema: aqui o teste responde por ela (1 permite, 0 recusa) e guarda o que ela perguntou
     const perguntou = () => t.app.evaluate(() => globalThis.__d.msgs.map((m) => `${m.message}\n${m.detail}`)), responde = (n) => t.app.evaluate((_e, x) => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = x; }, n);
     await responde(0); let r = await ia('ver_editor_de_telas', { escolher: { texto: 'Fechar pedido' } }); const m = await perguntou();

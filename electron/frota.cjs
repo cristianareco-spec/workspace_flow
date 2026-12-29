@@ -25,6 +25,7 @@ const R = require('./frota-regras.cjs');
 const J = require('./frota-juntar.cjs');
 const A = require('./frota-arquivo.cjs');
 const { AGENTES, trazOrdens, relDentro, semNossos } = require('./frota-agentes.cjs');
+const gitSeguro = require('./git-seguro.cjs');
 const { criarConversas } = require('./frota-conversa.cjs');
 const { criarSalas } = require('./conserto-sala.cjs');
 const { criarConserto, aoAbrir } = require('./conserto.cjs');
@@ -73,6 +74,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
 
   /* ---------- fatos ---------- */
   const lido = A.ler(ARQ);
+  // projeto num computador da rede: a cópia fica aqui, e a pasta do Git dela aponta para lá
+  for (const t of lido.tarefas) gitSeguro.conhecer(t.root);
   // o app fechou: nenhum agente sobrevive a ele. Quem estava no meio ganha a última fala da vez na conversa
   for (const t of lido.tarefas) tarefas.set(t.id, t.juntada ? { ...t, viva: false } : aoAbrir(R.fechou(t, null, t.ultimoSinal || t.desde)));
   if (lido.estragado) {
@@ -141,10 +144,14 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   };
   const FIXO = ['-c', `core.hooksPath=${VAZIO}`, '-c', 'core.fsmonitor=false', '-c', 'diff.ignoreSubmodules=dirty', '-c', 'core.longpaths=true', '-c', 'core.quotepath=false', '-c', 'sparse.expectFilesOutsideOfPatterns=true'];
   /** `indice`: outro arquivo de índice, para fotografar uma cópia sem mexer no dela. */
-  const git = (base, args, { aceita = [0], entrada, indice } = {}) => new Promise((res, rej) => {
+  const git = async (base, args, o = {}) => {
     fs.mkdirSync(VAZIO, { recursive: true });
+    // nenhum programa que a configuração do projeto mande rodar roda daqui (electron/git-seguro.cjs)
+    return rodaGit(base, args, await gitSeguro.preparar(base, [...FIXO, ...args], { ...envGit(), ...(o.indice ? { GIT_INDEX_FILE: o.indice } : {}) }), o);
+  };
+  const rodaGit = (base, args, g, { aceita = [0], entrada }) => new Promise((res, rej) => {
     const cmd = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-c');
-    const p = execFile('git', [...FIXO, ...args], { cwd: base, maxBuffer: 256 * 1024 * 1024, timeout: ESCREVE.has(cmd) ? 0 : prazo, windowsHide: true, env: { ...envGit(), ...(indice ? { GIT_INDEX_FILE: indice } : {}) } }, (err, out, se) => {
+    const p = execFile('git', g.args, { cwd: base, maxBuffer: 256 * 1024 * 1024, timeout: ESCREVE.has(cmd) ? 0 : prazo, windowsHide: true, env: g.env }, (err, out, se) => {
       const cod = err ? (typeof err.code === 'number' ? err.code : -1) : 0, saida = String(se) + String(out);
       const estranha = /dubious ownership/.test(saida) && `O Git não abre ${base} porque a pasta é de outra conta do computador (acontece com HD externo). Se ela é sua, rode isto no terminal e tente de novo: git config --global --add safe.directory "${base.replace(/\\/g, '/')}"`;
       if (aceita.includes(cod) && !(cod && estranha)) return res({ cod, out: String(out), erro: String(se) });
@@ -155,10 +162,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     if (entrada != null) { p.stdin?.on('error', () => {}); p.stdin?.end(entrada); }
   });
   /** O mesmo Git, com o que ele escreve entregue aos pedaços: um vídeo não cabe na memória. `pedaco` devolve false quando já viu o que queria. */
-  const pedacos = (base, args, pedaco) => new Promise((res, rej) => {
-    const p = spawn('git', [...FIXO, ...args], { cwd: base, env: envGit(), windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); let chega = false;
+  const pedacos = async (base, args, pedaco) => { const g = await gitSeguro.preparar(base, [...FIXO, ...args], envGit()); return new Promise((res, rej) => {
+    const p = spawn('git', g.args, { cwd: base, env: g.env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); let chega = false;
     p.stdout.on('data', (b) => { if (!chega && pedaco(b) === false) { chega = true; p.kill(); } }); p.on('error', rej); p.on('close', (cod) => res(chega || cod === 0));
-  });
+  }); };
   let gitServe = false;
   /** Conferido antes de criar a tarefa: descobrir no fim que o Git não junta seria pior. */
   const conferirGit = async (base) => {
@@ -780,7 +787,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const slug = R.nomeRamo(p.nome, '').slice(6).replace(/-$/, '').slice(0, 24) || 'projeto';
     const copia = path.join(PASTA, slug, id);
     fs.mkdirSync(path.dirname(copia), { recursive: true });
-    await naVez(topo, () => git(topo, ['worktree', 'add', '-b', ramo, copia, baseCommit]));
+    // A cópia nasce vazia, e os arquivos só vêm depois: a configuração do projeto pode valer diferente dentro dela, e quem a confere
+    // (electron/git-seguro.cjs) precisa olhar já de lá. Se não passar, nada da cópia fica.
+    await naVez(topo, () => git(topo, ['worktree', 'add', '--no-checkout', '-b', ramo, copia, baseCommit]));
+    try { await git(copia, ['reset', '--hard', '-q']); } catch (err) { await apagarCopia({ root: topo, copia, ramo }, true); throw err; }
     const dentro = path.join(copia, prefixo);
     if (!fs.existsSync(dentro)) { await apagarCopia({ root: topo, copia, ramo }, true); throw new Error('Esta pasta ainda não entrou no histórico do projeto. Grave uma versão dela antes.'); }
     const pasta = fs.existsSync(path.join(dentro, '.trama')) ? `.trama-${id}` : '.trama';

@@ -56,7 +56,7 @@ const Inicio = (() => {
   const nao = h('div', { class: 'nao' }); let motivo = null, naoK = '';
   const pintaNao = (f) => { const k = JSON.stringify(f); if (k === naoK) return; naoK = k; nao.replaceChildren(
     h('span', { html: '<svg viewBox="0 0 220 92" aria-hidden="true"><path d="M4 40C34 40 44 22 66 30s18 26 30 20M216 40c-30 0-38-18-60-12s-14 24-24 24"/><circle cx="114" cy="80" r="8"/></svg>', style: 'display:contents' }),
-    h('h2', { role: 'alert' }, f.titulo), h('p', {}, f.texto), h('code', { title: f.url }, f.url), h('div', {}, h('button', { type: 'button', class: 'p', click: () => nav.reload() }, 'Tentar de novo'), h('button', { type: 'button', click: () => nav.inicio() }, 'Página inicial'))); };
+    h('h2', { role: 'alert' }, f.titulo), h('p', {}, f.texto), h('code', { title: f.url }, f.url), h('div', {}, h('button', { type: 'button', class: 'p', click: () => nav.reload() }, f.botao || 'Tentar de novo'), h('button', { type: 'button', click: () => nav.inicio() }, 'Página inicial'))); };
   // a internet voltou: a página que esperava por ela abre sozinha
   addEventListener('online', () => { if (motivo?.volta) nav.reload(); });
 

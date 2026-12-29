@@ -193,6 +193,12 @@ async function scan(root, progress = () => {}) {
 const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'onde', 'symbols', 'diff', 'git', 'run', 'rename', 'delete', 'sistema', 'sistema-parar'].map((x) => `proj:${x}`);
 const MUDA = ['proj:write', 'proj:rename', 'proj:delete', 'proj:undo'];
 
+/**
+ * Pasta de outro computador da rede (\\\\servidor\\pasta). Só olhar se ela existe já entrega a senha do Windows (o hash) para o servidor.
+ * Por isso a recusa vem antes de tocar no disco. Vale a que a pessoa escolheu na janela do sistema.
+ */
+const deRede = (p) => /^[\\/]{2}/.test(String(p ?? ''));
+const REDE = 'Essa pasta fica em outro computador da rede. Para usar, escolha a pasta pelo botão de abrir projeto.';
 /** O pedaço mais fundo do caminho que já existe no disco. É por ele que se descobre para onde um atalho leva. */
 function existente(p) { let q = p; for (;;) { try { fs.lstatSync(q); return q; } catch { /* sobe uma pasta */ } const d = path.dirname(q); if (d === q) return q; q = d; } }
 const nomeReal = (p) => { try { return fs.realpathSync.native(p); } catch { return fs.realpathSync(p); } };
@@ -236,7 +242,6 @@ function setup({ getMain, userData, remoto, copias }) {
     return r;
   }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
-  const deAgente = new Set(); // cópias de agentes já abertas pelos cards
   const store = path.join(userData, 'pastas.json');
   let allowed = new Set();
   try { allowed = new Set(JSON.parse(fs.readFileSync(store, 'utf8'))); } catch { /* primeira vez */ }
@@ -247,15 +252,19 @@ function setup({ getMain, userData, remoto, copias }) {
   const perguntas = new Map();
   async function ensure(root) {
     const id = copiaDe(root);
-    if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); const p = path.resolve(f.pasta(id)); deAgente.add(p); return p; }
+    if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); return path.resolve(f.pasta(id)); }
     const base = path.resolve(String(root || ''));
-    if (!root || !path.isAbsolute(String(root)) || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
+    if (!root || !path.isAbsolute(String(root))) throw new Error('Pasta não encontrada.');
+    if (deRede(root) && !allowed.has(base)) throw new Error(REDE);
+    if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
     if (!perguntas.has(base)) perguntas.set(base, perguntar({ titulo: 'Permitir que o trama leia e edite arquivos desta pasta?', codigo: base, sim: 'Permitir', foco: 'sim', licenca: true, icone: 'folder', janela: 'Abrir pasta no trama' }, getMain()).finally(() => perguntas.delete(base)));
     if (!(await perguntas.get(base))) throw new Error('Pasta não liberada.');
     allow(base);
     return base;
   }
+  // Quem já disse "pode" à IA para esta pasta (electron/agente.cjs) não ouve a mesma pergunta de novo. Pasta de rede continua fora.
+  module.exports.conceder = (root) => { try { const base = path.resolve(root); if (!copiaDe(root) && !deRede(root) && fs.statSync(base).isDirectory()) allow(base); } catch { /* a pasta sumiu */ } };
   const send = (...a) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send(...a); };
 
   ipcMain.handle('proj:pick', async (e) => {
@@ -350,12 +359,14 @@ function setup({ getMain, userData, remoto, copias }) {
     return hits;
   });
   /* ---------- Git local: ver o que mudou, gravar um commit e enviar (só com a resposta da pessoa numa pergunta protegida) ---------- */
-  const { execFile } = require('node:child_process');
-  // Dentro da cópia de um agente pode haver outro repositório, com uma configuração que manda rodar programas: o Git
-  // não entra nele para olhar.
-  const semEntrar = (args) => ['-c', 'core.fsmonitor=false', args[0], ...(/^(?:status|diff)$/.test(args[0]) ? ['--ignore-submodules=dirty'] : []), ...args.slice(1)];
-  const git = (base, args, env) => new Promise((res, rej) => execFile('git', deAgente.has(base) ? semEntrar(args) : args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) } },
-    (err, out, se) => (err ? rej(new Error(err.code === 'ENOENT' ? 'O Git não está instalado neste computador.' : String(se || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 300))) : res(String(out)))));
+  const { execFile } = require('node:child_process'), { preparar, enviar } = require('./git-seguro.cjs');
+  // A pasta pode ter vindo de outra pessoa, e a cópia de um agente pode ter outro repositório dentro: nenhum programa que a
+  // configuração deles mande rodar roda aqui (electron/git-seguro.cjs).
+  const git = async (base, args, env) => {
+    const p = await preparar(base, args, { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) });
+    return new Promise((res, rej) => execFile('git', p.args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: p.env },
+      (err, out, se) => (err ? rej(new Error(err.code === 'ENOENT' ? 'O Git não está instalado neste computador.' : String(se || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 300))) : res(String(out)))));
+  };
   async function status(base) {
     const out = await git(base, ['status', '--porcelain=v1', '-b', '--untracked-files=all']);
     const ls = out.split('\n').filter(Boolean);
@@ -376,7 +387,11 @@ function setup({ getMain, userData, remoto, copias }) {
     const seg = st.arquivos.filter((a) => a.segredo);
     if (seg.length) throw new Error(`Parei: ${seg[0].file} parece guardar chaves ou senhas e entraria no commit. Coloque no .gitignore antes.`);
     await git(base, ['add', '-A']);
-    await git(base, ['commit', '-m', msg]);
+    await git(base, ['commit', '-m', msg]).catch(async (err) => {
+      // quem assina com um programa escrito na pasta do projeto (o 1Password grava ali) vê o que fazer, em vez do erro do Git
+      const deCasa = /write commit object|sign/i.test(err.message) && await git(base, ['config', '--local', '--get-regexp', '^gpg\\..*program$']).catch(() => '');
+      throw deCasa ? new Error('Este projeto assina o commit com um programa escrito na pasta dele, e o trama não roda esse programa. Grave pelo terminal, ou ponha o programa de assinatura na sua configuração do Git, que vale para todos os projetos.') : err;
+    });
     return status(base);
   });
   ipcMain.handle('proj:push', async (e, root) => {
@@ -387,7 +402,7 @@ function setup({ getMain, userData, remoto, copias }) {
     let remoto = ''; try { remoto = (await git(base, ['remote', 'get-url', 'origin'])).trim().replace(/\/\/[^@/]+@/, '//'); } catch { throw new Error('Este projeto não tem um repositório remoto (origin).'); }
     const vao = st.aFrente === 1 ? 'Vai 1 commit.' : st.aFrente > 1 ? `Vão ${st.aFrente} commits.` : 'Vão os commits novos.';
     if (!(await perguntar({ titulo: `Enviar o ramo “${st.ramo}” para o repositório remoto?`, detalhe: `${vao} Quem tem acesso ao repositório vai ver o código.`, codigo: remoto, sim: 'Enviar', foco: 'sim', licenca: true, icone: 'upload', janela: 'Enviar para o GitHub' }, getMain()))) throw new Error('Envio cancelado.');
-    await git(base, ['push', '-u', 'origin', st.ramo]);
+    await enviar(base, st.ramo, (args) => git(base, args));
     return status(base);
   });
   /** Chaves do projeto: cria o .env a partir do exemplo e garante que ele fica fora do Git. O trama não lê nem guarda os valores. */
@@ -418,4 +433,4 @@ function setup({ getMain, userData, remoto, copias }) {
   return { allow, soltar, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }
 
-module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG, inside, pastaProibida, segredo };
+module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG, inside, pastaProibida, segredo, deRede, REDE };

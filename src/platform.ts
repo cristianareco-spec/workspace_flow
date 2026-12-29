@@ -11,7 +11,7 @@ export type UpdateStatus = { status: 'checking' | 'downloading' | 'latest' | 're
 /** Conversa num formato comum aos três provedores (o processo principal converte). */
 export type ToolCall = { id: string; name: string; input: Record<string, unknown> };
 export type ChatMsg =
-  | { role: 'user'; text: string; shown?: string; at: number }
+  | { role: 'user'; text: string; shown?: string; /** Endereços que vieram no texto montado pelo app (código, diff, comentário), e não dos dedos da pessoa. */ alheios?: string[]; at: number }
   | { role: 'assistant'; text: string; calls?: ToolCall[]; raw?: unknown; model?: string; note?: string; at: number }
   | { role: 'tool'; results: { id: string; name: string; ok: boolean; output: string; summary?: string }[]; at: number };
 export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { /** Entrada nova (sem o que veio do cache). */ input?: number; output?: number; /** Lido do cache e gravado nele. */ cached?: number; written?: number; /** Letras de instruções e ferramentas, que vão em toda volta. */ fixo?: number } };
@@ -71,9 +71,10 @@ type Bridge = {
     /** Os sites que moram nos quadros, para a página inicial. O navegador pede por `onPedeSites`. */
     sites?: (lista: SitesDoEspaco[]) => void;
     onPedeSites?: (cb: () => void) => () => void;
-    capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
+    /** `o`: sem ela, a página abre sem os logins da pessoa. `origem` é o único site em que ela liberou o login. */
+    capture: (req: { url: string; width?: number }, o?: ComLogin) => Promise<{ file: string; title: string; width: number; height: number; urlFinal?: string; semLogin?: boolean }>;
     onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
-    read: (req: { url: string; width?: number; height?: number; texto?: number }) => Promise<PageRead & { file: string; width: number; height: number }>;
+    read: (req: { url: string; width?: number; height?: number; texto?: number }, o?: ComLogin) => Promise<PageRead & { file: string; width: number; height: number; urlFinal?: string; semLogin?: boolean }>;
     onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number; notes?: { title: string; text: string; target?: string; x?: number; y?: number }[] }[]) => void) => () => void;
   };
   live: {
@@ -126,7 +127,11 @@ type Bridge = {
   };
   /** Portão dos agentes: a pessoa libera, numa pergunta protegida, que uma IA leia, edite ou rode um projeto. */
   agente?: {
-    permitir: (root: string, acao: 'ler' | 'editar' | 'rodar', quem: 'app' | 'mcp') => Promise<boolean>;
+    permitir: {
+      (root: string, acao: 'ler' | 'editar' | 'rodar', quem: 'app' | 'mcp' | PedeLicenca): Promise<boolean>;
+      /** Uma pergunta da conversa, sem pasta. Com `tambem` há uma segunda escolha, e a resposta dela é 'tambem'. */
+      (root: '', acao: 'pergunta', pergunta: PerguntaDaConversa): Promise<boolean | 'tambem'>;
+    };
     lista: () => Promise<{ root: string; acoes: string[] }[]>;
     revogar: (root?: string) => Promise<{ root: string; acoes: string[] }[]>;
   };
@@ -315,6 +320,8 @@ type Bridge = {
     setKey: (provider: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive', value: Record<string, string> | null, conferir?: boolean) => Promise<boolean | string>;
     contas: (provider: DataProvider) => Promise<{ id: string; nome: string }[]>;
     serie: (src: DataSrc) => Promise<DataResult>;
+    /** A pessoa colou ou liberou esta planilha: só depois disso o gráfico busca. Devolve o endereço arrumado. */
+    liberarPlanilha: (url: string) => Promise<string>;
     clickupTabela: (listId: string) => Promise<NotionTable>;
     crmTabela: (provider: 'hubspot' | 'pipedrive') => Promise<NotionTable>;
     clickupStatus: (taskId: string, status: string) => Promise<boolean>;
@@ -372,7 +379,7 @@ type Bridge = {
     escolher: (id: AgentId) => Promise<string | null>;
     install: (id: AgentId) => Promise<void>;
     login: (id: AgentId) => Promise<void>;
-    run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; /** Só em trabalho de novelo: falhou, mas gastou. */ erro?: string; limite?: LimiteIa }>;
+    run: (req: { id: string; agent: AgentId; prompt: string; /** Código da conversa do chat (abrirPrograma, em src/ai/trava.ts): por ele a trava sabe o que ela já leu. */ conversa?: string; /** A conversa de sempre, para lembrar o que a pessoa liberou nela. */ chat?: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** Um serviço conectado devolveu conteúdo de fora neste turno. */ leuDeFora?: boolean; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; /** Só em trabalho de novelo: falhou, mas gastou. */ erro?: string; limite?: LimiteIa }>;
     /** Quanto do plano de cada IA já foi usado (última leitura). */
     limites?: () => Promise<Partial<Record<AgentId, LimiteIa>>>;
     abort: (id: string) => void;
@@ -385,6 +392,9 @@ type Bridge = {
   mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>, novelo: string, /** Como a IA de fora se apresentou. */ quem?: string) => Promise<unknown>) => () => void };
 };
 
+/** Quem pede a licença. `deFora`: a conversa leu algo de fora, então a pergunta volta a cada `mudanca`, que aparece inteira. */
+export type PedeLicenca = { via: 'app' | 'mcp'; id?: string; nome?: string; deFora?: boolean; mudanca?: string; /** Várias mudanças da mesma resposta, inteiras, para uma pergunta só. */ lote?: string[] };
+export type PerguntaDaConversa = { titulo: string; detalhe?: string; codigo?: string; nota?: string; sim?: string; icone?: string; tambem?: string; /** A escolha de `tambem` vem marcada. */ primeiro?: boolean };
 export type AgentId = 'claude' | 'codex' | 'gemini';
 export type SsoProvedor = 'google' | 'microsoft' | 'keycloak';
 export type SsoConfig = {
@@ -392,6 +402,8 @@ export type SsoConfig = {
   papelPadrao: 'admin' | 'editor' | 'leitor'; gruposAdmin: string[]; gruposEditor: string[]; obrigatorio: boolean; porta?: number;
   nomeProvedor?: string; temSegredo?: boolean; quebrado?: boolean;
 };
+/** Abrir com o login da pessoa, e só neste site. */
+export type ComLogin = { comLogin: boolean; origem: string };
 export type RedeAcesso = { host: string; id: string };
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'opencode' | 'copilot' | 'aider' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
@@ -579,7 +591,7 @@ export type PageMapa = { titulo: string; nomeDoc?: string; url: string; largura:
   links: { nome: string; href: string; regiao: string }[]; foto: { file: string; width: number; height: number; inteira: boolean; cortada?: boolean } };
 /** Uma aba do navegador do trama, do jeito que o resto do app vê: sem o endereço inteiro. */
 export type AbaNavegador = { id: number; titulo: string; site: string; icone: string; atual: boolean; som: boolean; abrindo: boolean };
-export type PageRead = { titulo: string; url: string; largura: number; altura: number; itens: PageItem[]; texto?: string };
+export type PageRead = { titulo: string; url: string; largura: number; altura: number; itens: PageItem[]; texto?: string; /** Links do próprio site que estão na página, quando se pede o texto. */ links?: { nome: string; href: string }[] };
 
 export const desktop: Bridge | undefined = (window as unknown as { trama?: Bridge }).trama;
 
