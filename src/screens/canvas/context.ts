@@ -49,11 +49,13 @@ export type CanvasActions = {
   convert: (id: string, type: string, data: Record<string, unknown>, size?: { width: number; height: number }) => void;
   /** Põe elementos e ligações novos no quadro sem mudar a seleção (cards ao vivo, GitHub). */
   insert: (nodes: TramaNode[], edges?: TramaEdge[]) => void;
+  /** Troca um elemento por vários (e as ligações deles) com um só ponto de Desfazer. As ligações do elemento antigo saem junto. */
+  trocar: (id: string, nodes: TramaNode[], edges: TramaEdge[]) => void;
   pipe: (op: PipeOp) => void;
 };
 
 const noop = () => {};
-export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, convert: noop, insert: noop, pipe: noop, spaceId: '', boardKey: '' });
+export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, convert: noop, insert: noop, trocar: noop, pipe: noop, spaceId: '', boardKey: '' });
 export const useCanvasActions = () => useContext(CanvasCtx);
 
 /** Chave do quadro interno de uma etapa. */

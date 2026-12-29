@@ -5,7 +5,7 @@
 const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
-const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
+const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document', 'seta', 'divisa'];
 /* Projeto de casa: um cômodo e uma abertura, usados na casa térrea e em cada pavimento, e a mudança de um cômodo que já existe. */
 const FEITIO_CASA = {
   uso: { type: 'string', enum: ['sala', 'quarto', 'cozinha', 'banheiro', 'servico', 'circulacao', 'escritorio', 'garagem', 'varanda', 'outro'] },
@@ -17,7 +17,16 @@ const LADOS_CASA = ['norte', 'sul', 'leste', 'oeste'];
 const COMODO_CASA = { type: 'object', properties: { nome: { type: 'string' }, x_m: { type: 'number' }, y_m: { type: 'number' }, largura_m: { type: 'number' }, fundo_m: { type: 'number' }, ...FEITIO_CASA, aberto: { type: 'array', items: { type: 'string', enum: LADOS_CASA }, description: 'Lados sem parede para a rua (varanda, garagem). Sul é a frente.' }, junto: { type: 'array', items: { type: 'string' }, description: 'Nomes dos cômodos integrados, sem parede no meio. Lista vazia põe a parede de volta.' } }, required: ['nome', 'x_m', 'y_m', 'largura_m', 'fundo_m'] };
 const ABERTURA_CASA = { type: 'object', properties: { comodo: { type: 'string' }, lado: { type: 'string', enum: LADOS_CASA }, tipo: { type: 'string', enum: ['interna', 'banheiro', 'externa', 'aluminio', 'correr', 'portao', 'vao', 'correr2', 'correr4', 'maximar', 'fixo'] }, largura_m: { type: 'number' }, pavimento: { type: 'string', description: 'Nome do andar, se o mesmo nome de cômodo existe em mais de um.' } }, required: ['comodo', 'lado', 'tipo'] };
 const MUDA_COMODO_CASA = { type: 'object', properties: { nome: { type: 'string', description: 'Nome que o cômodo tem hoje.' }, novo_nome: { type: 'string' }, ...FEITIO_CASA, largura_livre_m: { type: 'number', description: 'Nova largura por dentro, de parede a parede: a que a pessoa vê na tela. Anda a parede do leste.' }, fundo_livre_m: { type: 'number', description: 'Novo fundo por dentro. Anda a parede do sul.' }, pavimento: ABERTURA_CASA.properties.pavimento }, required: ['nome'] };
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura', 'casa', 'canteiro', 'cena', 'fase_pipe', 'card_pipe', 'tela_app', 'agente', 'dado', 'terminal', 'ao_vivo', 'github', 'notion', 'clickup', 'crm', 'passo', 'automacao_n8n', 'editor_codigo', 'arquivos', 'sessoes_nuvem', 'sessoes_agentes', 'frota', 'ambientes_nuvem', 'banco_dados', 'raio_x', 'relatorio_qa', 'interface'];
+/* Jornada (0.48): uma fase, um papel, um passo e uma ligação, usados na criação e na mudança de uma parte só. */
+const CORES_J = ['azul', 'laranja', 'verde', 'petroleo', 'roxo', 'rosa', 'ambar', 'cinza'];
+const FASE_J = { type: 'object', properties: { id: { type: 'string' }, nome: { type: 'string', description: 'Curto, ex.: Receber o pedido.' }, certo: { type: 'string', description: 'Como saber que a fase deu certo, em uma frase.' } }, required: ['nome'] };
+const PAPEL_J = { type: 'object', properties: { id: { type: 'string' }, nome: { type: 'string' }, detalhe: { type: 'string', description: 'Letra miúda, ex.: a equipe ou o sistema.' }, cor: { type: 'string', enum: CORES_J } }, required: ['nome'] };
+const PASSO_J = { type: 'object', properties: { id: { type: 'string', description: 'Código curto e único, ex.: a1. As ligações usam ele.' }, fase: { type: 'string', description: 'Nome ou id da fase.' }, papel: { type: 'string', description: 'Nome ou id do papel.' }, texto: { type: 'string', description: 'O que é feito, até 240 letras.' }, nome: { type: 'string', description: 'Título em negrito do cartão, se precisar.' }, detalhe: { type: 'string', description: 'Letra miúda: tela, documento ou prazo.' }, tipo: { type: 'string', enum: ['passo', 'erro', 'fim'], description: 'erro: recusa ou problema. fim: onde a jornada termina.' } } };
+const TIPO_LIGA_J = { type: 'string', enum: ['principal', 'alternativo', 'erro'], description: 'Padrão: principal. erro leva a uma recusa; alternativo é outro caminho ou uma volta.' };
+const LIGA_J = { type: 'object', properties: { de: { type: 'string', description: 'Id do passo de onde sai.' }, para: { type: 'string' }, tipo: TIPO_LIGA_J, rotulo: { type: 'string', description: 'Até 3 palavras, ex.: aprovado.' } }, required: ['de', 'para'] };
+const POS_J = { type: 'number', description: 'Nova ordem: 1 é a primeira.' };
+
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'jornada', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura', 'casa', 'canteiro', 'cena', 'fase_pipe', 'card_pipe', 'tela_app', 'agente', 'dado', 'terminal', 'ao_vivo', 'github', 'notion', 'clickup', 'crm', 'passo', 'automacao_n8n', 'editor_codigo', 'arquivos', 'sessoes_nuvem', 'sessoes_agentes', 'frota', 'ambientes_nuvem', 'banco_dados', 'raio_x', 'relatorio_qa', 'interface'];
 const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
 const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
 const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
@@ -63,12 +72,12 @@ const props = {
   largura: { type: 'number' },
   altura: { type: 'number' },
   cor: { type: 'string', enum: [...COLORS, 'acento'], description: 'Cor do elemento. acento (cor da marca) vale para hub e widget.' },
-  forma: { type: 'string', enum: SHAPES, description: 'Para tipo forma: rect, round (cartão), pill (início/fim), ellipse, diamond (decisão), hexagon (preparação), parallelogram (entrada/saída), cylinder (banco de dados), document.' },
+  forma: { type: 'string', enum: SHAPES, description: 'Para tipo forma: rect, round (cartão), pill (início/fim), ellipse, diamond (decisão), hexagon (preparação), parallelogram (entrada/saída), cylinder (banco de dados), document, seta (primeira fase), divisa (fases seguintes).' },
   tamanho: { type: 'string', enum: ['s', 'm', 'l', 'xl'], description: 'Tamanho do texto (texto e forma).' },
   traco_a_mao: { type: 'boolean', description: 'Atalho para rugosidade 1 (traço de rascunho, feito à mão).' },
   contorno: { type: 'boolean', description: 'Forma só com contorno, sem fundo (o mesmo que preenchimento nenhum).' },
   traco: { type: 'string', enum: ['tinta', 'acento', ...COLORS], description: 'Cor do traço e do texto (formas, setas, textos, rascunhos). tinta = cor do texto do tema; acento = cor de destaque da marca.' },
-  preenchimento: { type: 'string', enum: ['nenhum', 'solido', 'hachura', 'hachura_cruzada', 'pontos', 'zigue_zague'], description: 'Fundo da forma. Hachuras dão aparência de desenho à mão.' },
+  preenchimento: { type: 'string', enum: ['nenhum', 'solido', 'cheio', 'hachura', 'hachura_cruzada', 'pontos', 'zigue_zague'], description: 'Fundo da forma. cheio = cor forte com letra branca. Hachuras dão aparência de desenho à mão.' },
   espessura: { type: 'string', enum: ['fino', 'medio', 'grosso'], description: 'Espessura do traço.' },
   estilo_traco: { type: 'string', enum: ['continuo', 'tracejado', 'pontilhado'] },
   rugosidade: { type: 'number', enum: [0, 1, 2], description: 'Traço à mão: 0 preciso, 1 rascunho, 2 bem solto.' },
@@ -210,6 +219,30 @@ const props = {
   margem: { type: 'number', description: 'Estrutura: margem/BDI em % (0 a 100).' },
   mao_de_obra: { type: 'boolean', description: 'Estrutura: incluir mão de obra no orçamento.' },
   precos: { type: 'object', additionalProperties: { type: 'number' }, description: 'Estrutura: preço unitário em reais por id de item do orçamento (os ids vêm em ler_quadro › orcamento.itens), para usar o preço do fornecedor.' },
+  /* ---- Jornada (tipo jornada, 0.48) ---- */
+  jornada: {
+    type: 'object',
+    description: 'Jornada (tipo jornada): fases nas colunas, papéis nas raias, passos e ligações. O app arruma tudo sozinho: não mande posição. Jornada nova: fases, papeis, passos e ligacoes, ou só texto. Numa jornada que já existe, mude só a parte com mudar, somar e tirar; o resto fica como está. Mandar passos com a lista inteira redesenha a jornada.',
+    properties: {
+      subtitulo: { type: 'string', description: 'Uma linha de contexto embaixo do título.' },
+      fases: { type: 'array', description: 'As fases na ordem, de 2 a 8 na maioria dos casos.', items: FASE_J },
+      papeis: { type: 'array', description: 'Quem faz: pessoa, área ou sistema. Um por raia, de cima para baixo.', items: PAPEL_J },
+      passos: { type: 'array', description: 'Os cartões. Frase curta que começa com um verbo.', items: { ...PASSO_J, required: ['fase', 'papel', 'texto'] } },
+      ligacoes: { type: 'array', description: 'As setas. Sem esta lista, numa jornada nova, cada passo segue para o próximo.', items: LIGA_J },
+      nome_certo: { type: 'string', description: 'Nome da linha de baixo, onde aparece o certo de cada fase. Padrão: Está certo quando. Vazio esconde a linha.' },
+      legenda: { type: 'boolean', description: 'false esconde a legenda das setas.' }, numerar: { type: 'boolean', description: 'false tira o número da frente das fases.' }, cor: { type: 'string', enum: CORES_J, description: 'Cor das fases.' },
+      texto: { type: 'string', description: 'A jornada inteira no formato simples, no lugar das listas: "# Título", "Papéis:" com "- Nome (detalhe)", "## Fase", "Certo: …", "- a1 [Papel] texto" (com (erro) ou (fim) antes do texto) e "Ligações:" com "a1 -> a2: rótulo", "~>" alternativo e "x>" erro.' },
+      mudar: { type: 'object', description: 'Muda partes que já existem, pelo id ou pelo nome. Mande só os campos que mudam; texto vazio tira o campo. Passo com outra fase ou outro papel anda para lá e as setas se arrumam.', properties: {
+        passos: { type: 'array', items: { ...PASSO_J, required: ['id'] } }, fases: { type: 'array', items: { ...FASE_J, properties: { ...FASE_J.properties, posicao: POS_J }, required: ['id'] } }, papeis: { type: 'array', items: { ...PAPEL_J, properties: { ...PAPEL_J.properties, posicao: POS_J }, required: ['id'] } }, ligacoes: { type: 'array', items: { ...LIGA_J, properties: { id: { type: 'string', description: 'Ou de e para.' }, ...LIGA_J.properties }, required: [] } },
+      } },
+      somar: { type: 'object', description: 'Põe partes novas sem mexer nas outras.', properties: {
+        passos: { type: 'array', items: { ...PASSO_J, properties: { ...PASSO_J.properties, depois_de: { type: 'string', description: 'Id do passo de onde sai a seta para este.' }, tipo_ligacao: TIPO_LIGA_J, entre: { type: 'array', items: { type: 'string' }, description: 'Ids de dois passos já ligados: o novo entra no meio da seta.' } }, required: ['texto'] } },
+        fases: { type: 'array', items: { ...FASE_J, properties: { ...FASE_J.properties, depois_de: { type: 'string' } } } }, papeis: { type: 'array', items: { ...PAPEL_J, properties: { ...PAPEL_J.properties, depois_de: { type: 'string' } } } }, ligacoes: { type: 'array', items: LIGA_J },
+      } },
+      tirar: { type: 'object', description: 'Ids ou nomes do que sai. Os passos de uma fase ou de um papel que sai vão para o vizinho.', properties: { passos: { type: 'array', items: { type: 'string' } }, fases: { type: 'array', items: { type: 'string' } }, papeis: { type: 'array', items: { type: 'string' } }, ligacoes: { type: 'array', items: { type: 'string' }, description: 'Ids das ligações.' } } },
+      arrumar: { type: 'boolean', description: 'true solta os passos que a pessoa fixou à mão e arruma tudo de novo. Só se ela pedir.' },
+    },
+  },
   /* ---- Projeto de casa (tipo casa) ---- */
   casa: {
     type: 'object',
@@ -551,7 +584,8 @@ Como trabalhar:
 - Telas ao vivo (tipo tela): o sistema real embutido no quadro, com mini abas e explicações ao lado de cada botão. Para treinar alguém num sistema web: crie a tela (criar_elementos, tipo tela, com url ou abas), use ler_tela para ver os elementos reais e explicar_tela para escrever as explicações, com alvo igual ao rotulo lido. Explique em ordem de uso, de cima para baixo e da esquerda para a direita, e priorize o que a pessoa vai usar no dia a dia.
 - O trama serve para qualquer diagrama. Use criar_elementos com organizar (cima-baixo, esquerda-direita, radial, linha, grade) em vez de calcular posições:
   • Arquitetura de software e sistemas: formas round com icone (usuario, navegador, celular, api, servidor, banco, cache, fila, evento, funcao, container, nuvem, armazenamento, seguranca, balanceador, pagamento, email, monitoramento, ia, integracao) e detalhe com a tecnologia (ex.: PostgreSQL, RabbitMQ, Stripe). Ligações rotuladas com o protocolo ou a ação (HTTPS, publica pedido, consome). Use cima-baixo: clientes no topo, borda (balanceador, gateway), serviços, dados embaixo. Agrupe camadas ou nuvens com fases (fase com titulo da VPC ou do domínio) quando ajudar.
-  • Processos (BPMN simples): um elemento raias com as áreas e os passos com raia = nome da área; forma pill para início/fim, round para atividades, diamond para decisões (ligações Sim/Não). O app põe cada passo na raia certa e em colunas pela ordem do fluxo.
+  • Processos (BPMN simples, com decisões em losango e sem fases): um elemento raias com as áreas e os passos com raia = nome da área; forma pill para início/fim, round para atividades, diamond para decisões (ligações Sim/Não). O app põe cada passo na raia certa e em colunas pela ordem do fluxo.
+  • Jornada (tipo jornada): use sempre que pedirem jornada, swimlane, raias com fases, processo por papel e por fase, passo a passo de quem faz o quê, ou colarem um texto ou uma imagem de um diagrama assim. É um elemento só, e o app faz o desenho inteiro: não monte com formas, fases e setas soltas, e não mande posição. Exemplo: {tipo: 'jornada', titulo: 'Troca de produto', jornada: {fases: [{nome: 'Pedir', certo: 'O pedido tem foto e motivo.'}, {nome: 'Resolver', certo: 'O cliente recebeu o produto certo.'}], papeis: [{nome: 'Cliente'}, {nome: 'Atendimento', detalhe: 'loja'}], passos: [{id: 'a1', fase: 'Pedir', papel: 'Cliente', texto: 'Conta o que veio errado'}, {id: 'a2', fase: 'Pedir', papel: 'Atendimento', texto: 'Confere a foto e o prazo'}, {id: 'a3', fase: 'Pedir', papel: 'Atendimento', texto: 'Fora do prazo: explica a regra', tipo: 'erro'}, {id: 'b1', fase: 'Resolver', papel: 'Atendimento', texto: 'Envia o produto certo'}, {id: 'b2', fase: 'Resolver', papel: 'Cliente', texto: 'Troca concluída', tipo: 'fim'}], ligacoes: [{de: 'a1', para: 'a2'}, {de: 'a2', para: 'a3', tipo: 'erro', rotulo: 'fora do prazo'}, {de: 'a2', para: 'b1', rotulo: 'no prazo'}, {de: 'b1', para: 'b2'}]}}. Inclua as recusas e as voltas que o pedido citar; o que não souber, pergunte ou deixe de fora. Para mudar uma parte, leia o quadro e mande só ela em editar_elementos: jornada {mudar: {passos: [{id: 'b1', papel: 'Cliente'}]}}, {somar: {passos: [{texto: 'Avisa por mensagem', depois_de: 'b1'}]}} ou {tirar: {passos: ['a3']}}. Não reenvie a jornada inteira para mudar um passo.
   • Banco de dados (entidades): tipo tabela com campos (pk, fk, uk) e ligações da tabela filha para a mãe com rotulo 1:N ou N:N; organizar grade ou cima-baixo.
   • Estados e sequência: formas pill/round ligadas com rótulos do evento; organizar esquerda-direita.
   • Organograma: formas round com detalhe = cargo; cima-baixo. Mapa mental: ideia central com tamanho l e ramos; radial. Linha do tempo: marcos ou formas em ordem; linha.

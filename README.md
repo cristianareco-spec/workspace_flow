@@ -204,7 +204,7 @@ e as propriedades de estilo (`traco`, `preenchimento`, `rugosidade`, `fonte`…)
 
 **Desenhar com IA:** descreva (por exemplo *“arquitetura de um e-commerce com pagamentos e
 filas”* ou *“planta de apartamento 2 quartos 60 m²”*) e a IA monta no quadro. As ferramentas
-`criar_elementos` (tipos `tabela`, `raias`, `comodo`, `abertura`, `icone`, `detalhe`, `raia`,
+`criar_elementos` (tipos `tabela`, `raias`, `jornada`, `comodo`, `abertura`, `icone`, `detalhe`, `raia`,
 `x_m`/`y_m` em metros) e `organizar` fazem a **organização automática**: de cima para baixo,
 da esquerda para a direita, radial (mapa mental), em linha (linha do tempo) ou em grade.
 
@@ -618,6 +618,18 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 ⌘D duplicar · ⌘C/⌘V copiar e colar elementos · ⌘A selecionar tudo · ⌘J conversa com a IA
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
+
+## Jornada: quem faz o quê em cada fase (0.48.0)
+
+Um elemento do quadro com **papéis nas raias, fases nas colunas** e setas que se arrumam sozinhas.
+
+- **Criar:** tecla `/` → Jornada, quatro modelos em Processos (pedido, admissão, manutenção e chamado) ou "Montar com IA" a partir de um texto colado.
+- **Mudar:** arraste um passo para outra raia ou fase e as setas se refazem. O mesmo conteúdo abre como texto simples, para escrever e aplicar.
+- **IA:** o tipo `jornada` em `criar_elementos`; em `editar_elementos`, `mudar`, `somar` e `tirar` mexem numa parte só.
+- **Exportar:** PowerPoint com formas e textos editáveis, e PDF com texto que dá para copiar.
+- **Dados:** um gráfico pode contar os passos por papel, fase ou tipo.
+
+Guia de uso: Ajuda → "Jornada". Testes: `tests/jornada-*-0.48.mjs`. Notas em `docs/ENTREGA-0.48.0.md`.
 
 ## Segurança e microfone (0.47.1, publicada)
 

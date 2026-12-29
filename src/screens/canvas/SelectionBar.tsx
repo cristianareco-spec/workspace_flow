@@ -7,6 +7,7 @@ import { COLOR_LABEL, EDGE_HEADS, EDGE_SHAPES, type ColorName, type EdgeHead, ty
 import { edgeColor } from './edges';
 const COLOR_NAME: Record<string, string> = { ...COLOR_LABEL, acento: 'Cor da marca' };
 import { canGoLive } from './web';
+import { BarraJornada } from './JornadaPainel';
 
 
 function Tip({ label, children }: { label: string; children: React.ReactNode }) {
@@ -31,6 +32,7 @@ export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep,
       initial={{ opacity: 0, y: 4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.14, ease: [0.2, 0, 0, 1] }}
       onMouseDown={(e) => e.stopPropagation()}>
       {one && ['note', 'text', 'shape', 'step', 'decision', 'line'].includes(type!) && btn(one.type === 'line' ? 'Rótulo da seta (Enter)' : 'Editar texto (Enter)', 'type', onEdit)}
+      {one && type === 'jornada' && !(one.data as { locked?: boolean }).locked && <BarraJornada id={one.id} />}
       {type === 'step' && (
         <Tip label="Abrir o workspace da etapa">
           <button className="btn g" onClick={onOpenStep}><Icon name="open" />Abrir</button>
@@ -81,7 +83,7 @@ export function EdgeBar({ edge, onPatch, onLabel, onDelete }: { edge: TramaEdge;
       initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14 }} onMouseDown={(e) => e.stopPropagation()}>
       <Tip label="Rótulo (duplo clique na linha)"><button className="btn g" onClick={onLabel}><Icon name="type" />{d.label ? 'Rótulo' : 'Rótulo'}</button></Tip>
       <span className="divider-v" />
-      {EDGE_SHAPES.map((k) => <span key={k}>{b(SHAPE_G[k][0], SHAPE_G[k][1], () => onPatch({ shape: k, via: k === 'smooth' ? d.via : undefined }), (d.shape ?? 'smooth') === k)}</span>)}
+      {EDGE_SHAPES.map((k) => <span key={k}>{b(SHAPE_G[k][0], SHAPE_G[k][1], () => onPatch({ shape: k, via: k === 'smooth' ? d.via : undefined, pontos: undefined }), (d.shape ?? 'smooth') === k)}</span>)}
       <span className="divider-v" />
       {b('Cor', sw(d.color), () => setPop(pop === 'color' ? '' : 'color'), pop === 'color')}
       {b('Seta no fim', ic('chev-r'), () => onPatch({ arrows: 'end' }), arrows === 'end')}

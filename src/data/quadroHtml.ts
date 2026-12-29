@@ -12,6 +12,7 @@
 import type { Envelope } from './cofreArquivo';
 import { normCard, normPipe, textoDoCard } from './pipes.ts';
 import type { HistoriaPronta } from './puxarFio';
+import { textosDaJornada } from './jornadaIA.ts';
 
 export type ItemQuadro = {
   id: string; tipo: string; rotulo: string; titulo: string; texto: string;
@@ -82,7 +83,7 @@ export function itensDoQuadro(nodes: NoBase[], edges: ArestaBase[], rotuloDe: (t
     const pai = tipo === 'pipecard' && n.parentId ? porId.get(n.parentId) : undefined;
     const corpo = tipo === 'pipecard'
       ? textoPuro(textoDoCard(normCard(d), normPipe((pai?.data ?? {}) as Record<string, unknown>).props ?? [], nomePessoa).split(' · ').filter((x) => x && x !== titulo).join(' · '))
-      : textoPuro(textosDe(d, titulo).join(' · '));
+      : tipo === 'jornada' ? textoPuro(textosDaJornada(d).join(' · '), 6000) : textoPuro(textosDe(d, titulo).join(' · '));
     itens.push({ id: n.id, tipo, rotulo: rotuloDe(tipo, d), titulo: titulo || textoPuro(d.text, 80), texto: corpo, x, y, w, h, ...(GRUPOS.has(tipo) ? { grupo: true } : {}), ...(n.parentId ? { pai: n.parentId } : {}) });
   }
   const tem = new Set(itens.map((i) => i.id));

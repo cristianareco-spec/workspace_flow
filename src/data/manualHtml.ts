@@ -14,6 +14,9 @@
 import type { Envelope } from './cofreArquivo';
 import { limparHistorias, type Historia } from './puxarFio.ts';
 import { normScene } from './scene.ts';
+import { CERTO_PADRAO, normJornada } from './jornada.ts';
+import { desenhar, desenhoSvg, PALETA_CLARA } from './jornadaDesenho.ts';
+import { pontosOk } from './formas.ts';
 
 type Rec = Record<string, unknown>;
 export type No = { id: string; type?: string; position: { x: number; y: number }; parentId?: string; data: Rec; width?: number; height?: number; [k: string]: unknown };
@@ -140,9 +143,19 @@ const LISTAS: Record<string, Record<string, ['object' | 'string' | 'number', boo
   dev: { blocks: ['string'], inputs: ['string'], outputs: ['string'], fields: ['string'], values: ['number'], tabs: ['string'], feed: ['object'], prs: ['object'], files: ['object'], evid: ['object'], duvidas: ['string'], achados: ['object'], execs: ['object'] },
 };
 const lista = (v: unknown, de: string) => (Array.isArray(v) ? v.filter((x) => x !== null && typeof x === de && !Array.isArray(x)) : undefined);
+const letraOk = (v: unknown) => typeof v === 'number' && v >= 6 && v <= 120;
+/** Caminho preso, lugar e letra do rótulo que não forem número saem: a ligação volta à rota automática. */
+function acertarLiga(d: Rec): Rec {
+  if ('pontos' in d && !pontosOk(d.pontos)) delete d.pontos;
+  if ('em' in d && !(typeof d.em === 'number' && d.em >= 0 && d.em <= 1)) delete d.em;
+  if ('letra' in d && !letraOk(d.letra)) delete d.letra;
+  return d;
+}
 /** Um card com lista ou texto no formato errado derruba a tela inteira: aqui ele volta ao formato que a tela espera. */
 function acertarFormato(type: string, d: Rec): Rec | null {
   if (type === 'cena') d = normScene(d) as unknown as Rec;
+  // cada fase, papel, passo e ligação é remontado campo por campo: o que a Jornada não conhece não entra
+  if (type === 'jornada') return normJornada(d) as unknown as Rec;
   // o quadro procura anexos em todo card, e não só na etapa
   for (const [k, [de, precisa]] of Object.entries({ attachments: ['object'], ...LISTAS[type] } as (typeof LISTAS)[string])) {
     const l = lista(d[k], de);
@@ -154,6 +167,7 @@ function acertarFormato(type: string, d: Rec): Rec | null {
     if (p.length < 2) return null;
     d.points = p;
   }
+  if (type === 'shape' && 'letra' in d && !letraOk(d.letra)) delete d.letra;
   if (type === 'draw' && typeof d.d !== 'string') return null;
   return d;
 }
@@ -213,7 +227,7 @@ export function higienizar(q: unknown, tipos?: Set<string>, guardados: Guardados
     if (!id || eids.has(id) || !ids.has(source) || !ids.has(target)) continue;
     const lado = (v: unknown) => (typeof v === 'string' && /^[a-z0-9_-]{1,24}$/i.test(v) ? v : undefined);
     eids.add(id);
-    edges.push({ id, source, target, type: 'flow', sourceHandle: lado(e.sourceHandle), targetHandle: lado(e.targetHandle), data: (limparDados(e.data, { guardados: false }) ?? {}) as Rec });
+    edges.push({ id, source, target, type: 'flow', sourceHandle: lado(e.sourceHandle), targetHandle: lado(e.targetHandle), data: acertarLiga((limparDados(e.data, { guardados: false }) ?? {}) as Rec) });
   }
   const historias = limparHistorias(bruto.historias);
   return { nodes, edges, ...(historias.length ? { historias } : {}) };
@@ -235,7 +249,7 @@ export function validarPacote(v: unknown, tipos?: Set<string>): Pacote {
 }
 
 /* ---------- Conteúdo: do quadro para páginas ---------- */
-const ROTULO: Record<string, string> = { step: 'Etapa', decision: 'Decisão', milestone: 'Marco', note: 'Nota', text: 'Texto', doc: 'Documento', image: 'Imagem', media: 'Vídeo ou áudio', link: 'Link', checklist: 'Checklist', table: 'Tabela', card: 'Card', web: 'Tela ao vivo', widget: 'Indicador', dev: 'Card de desenvolvimento', embed: 'Arquivo conectado', group: 'Grupo', hub: 'Fonte', app: 'Aplicativo', shape: 'Forma' };
+const ROTULO: Record<string, string> = { step: 'Etapa', decision: 'Decisão', milestone: 'Marco', note: 'Nota', text: 'Texto', doc: 'Documento', image: 'Imagem', media: 'Vídeo ou áudio', link: 'Link', checklist: 'Checklist', table: 'Tabela', card: 'Card', web: 'Tela ao vivo', widget: 'Indicador', dev: 'Card de desenvolvimento', embed: 'Arquivo conectado', group: 'Grupo', hub: 'Fonte', app: 'Aplicativo', shape: 'Forma', jornada: 'Jornada' };
 const STATUS: Record<string, string> = { ok: 'Pronta', review: 'Em revisão', pending: 'Pendente' };
 const titulo = (n: No) => { const d = n.data; const t = n.type === 'note' ? s(d.label) : s(d.title ?? d.name ?? d.label); return t.trim(); };
 const ordem = (a: No, b: No) => (Number(a.data.n) || 999) - (Number(b.data.n) || 999) || a.position.y - b.position.y || a.position.x - b.position.x;
@@ -273,6 +287,10 @@ function bloco(n: No, _p: Pacote): string {
     case 'decision': return `<p class="dec"><b>Decisão:</b> ${esc(t)}</p>`;
     case 'milestone': return `<p class="dec"><b>Marco${d.date ? ` (${esc(d.date)})` : ''}:</b> ${esc(t)}</p>${s(d.body).trim() ? mdHtml(d.body) : ''}`;
     case 'shape': return s(d.text).trim() ? `<p class="dec">${esc(d.text)}</p>` : '';
+    case 'jornada': {
+      const j = normJornada(d), quem = new Map(j.papeis.map((x) => [x.id, x.t]));
+      return `<section class="bl"><h4>${esc(j.titulo || 'Jornada')}</h4>${j.sub ? `<p>${esc(j.sub)}</p>` : ''}<div class="jor" tabindex="0" role="img" aria-label="Desenho da jornada">${desenhoSvg(desenhar(j), PALETA_CLARA, "Inter, 'Segoe UI', Arial, sans-serif", true)}</div>${j.fases.map((f) => `<h5>${esc(f.t)}</h5><ol>${j.passos.filter((x) => x.fase === f.id).map((x) => `<li><b>${esc(quem.get(x.papel))}:</b> ${esc([x.nome, x.t, x.sub].filter(Boolean).join(' · '))}</li>`).join('')}</ol>${f.certo ? `<p><b>${esc(j.certo || CERTO_PADRAO)}:</b> ${esc(f.certo)}</p>` : ''}`).join('')}</section>`;
+    }
     case 'phase': case 'lanes': case 'room': case 'opening': case 'draw': case 'line': case 'pin': return '';
     default: return t ? `<p class="outro"><span>${esc(ROTULO[s(n.type)] ?? 'Elemento')}</span> ${esc(t)}</p>` : '';
   }
@@ -387,7 +405,8 @@ button{font:inherit;font-size:14px;font-weight:600;height:40px;padding:0 16px;bo
 .tranca h1{font-size:22px;margin:0}.tranca p{margin:0;color:var(--t2);font-size:14.5px}.tranca input{height:44px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:inherit;font:inherit;padding:0 14px;outline:0}.tranca input:focus{border-color:var(--ac)}
 .tranca button{background:var(--ac);border-color:var(--ac);color:var(--acf);height:44px}.tranca button:hover:not(:disabled){color:var(--acf);filter:brightness(1.08)}.tranca .erro{color:#d1344b;min-height:20px;font-size:14px}
 @media (max-width:860px){#app{grid-template-columns:1fr}.menu{position:static;height:auto;border-right:0;border-bottom:1px solid var(--ln)}main{padding-top:28px}}
-@media print{.menu,.pe,.topo,#zoom{display:none!important}#app{display:block}.js .pg{display:block!important;animation:none}.pg{break-before:page;padding-top:8px}.pg:first-of-type{break-before:auto}body{background:#fff}main{max-width:none;padding:0}.fig img{cursor:default}}
+.jor{overflow-x:auto;border:1px solid var(--ln);border-radius:10px;background:#fff;margin:0 0 14px}.jor svg{display:block}
+@media print{.menu,.pe,.topo,#zoom{display:none!important}#app{display:block}.js .pg{display:block!important;animation:none}.pg{break-before:page;padding-top:8px}.pg:first-of-type{break-before:auto}body{background:#fff}main{max-width:none;padding:0}.fig img{cursor:default}.jor{border:0}.jor svg{width:100%;height:auto}}
 `;
 
 /* O leitor é JavaScript simples, sem bibliotecas e sem rede. `ARQUIVOS` e `TITULO` chegam por argumento. */

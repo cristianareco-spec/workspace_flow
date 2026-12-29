@@ -10,6 +10,7 @@ import { ROOM_SCALE } from '../../data/types';
 import { techIcon } from '../../data/techIcons';
 import { shortUrl, useLiveView } from './web';
 import { useFitText } from './fit';
+import { altDaLetra } from '../../data/formas';
 import { STROKE_PX, Sketch, dashOf, fillVar, hatchVar, headPath, inkVar, linePath, seedOf, shapePath, shapeStyle, textClass, type Part } from './sketch';
 import { KIND, STEP_STATUS } from '../../data/types';
 import { Markdown } from '../../components/Markdown';
@@ -103,7 +104,7 @@ function PhaseOverview({ id, title, label, color }: { id: string; title: string;
         return (
           <span key={k.id} className="pill">
             <Icon name={kind.icon} style={{ color: kind.color }} />
-            <span className="ell">{String((k.data as { title?: string }).title ?? '')}</span>
+            <span className="ell">{String((k.data as { title?: string }).title ?? (k.data as { titulo?: string }).titulo ?? '')}</span>
           </span>
         );
       })}
@@ -274,12 +275,13 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, he
   const st = shapeStyle(data);
   const color = data.color ?? 'branco';
   const { d, extra } = shapePath(data.shape, w, h, data.edges);
-  const stroke = data.ink ? inkVar(data.ink) : st.fill === 'none' && !data.color ? 'var(--text)' : `var(--c-${color}-bd)`;
+  const forte = st.fill === 'forte', stroke = data.ink ? inkVar(data.ink) : forte ? fillVar(color, 'forte') : st.fill === 'none' && !data.color ? 'var(--text)' : `var(--c-${color}-bd)`;
   const parts = useMemo<Part[]>(() => [
-    { d, stroke: selected ? 'var(--accent)' : stroke, fill: st.fill, fillColor: fillVar(color), hatchColor: hatchVar(color) },
+    { d, stroke: selected ? 'var(--accent)' : stroke, fill: st.fill, fillColor: fillVar(color, st.fill), hatchColor: hatchVar(color) },
     ...(extra ? [{ d: extra, stroke: selected ? 'var(--accent)' : stroke }] : []),
   ], [d, extra, stroke, st.fill, color, selected]);
-  const textColor = data.ink ? inkVar(data.ink) : `var(--c-${color}-fg)`;
+  const textColor = forte ? '#fff' : data.ink ? inkVar(data.ink) : `var(--c-${color}-fg)`;
+  const L = data.letra, sub = L ? L * 0.846 : 0, linha = data.cabeca && !data.negrito ? data.text.indexOf('\n') : -1;
   const ti = techIcon(data.icon);
   return (
     <>
@@ -287,14 +289,14 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, he
       <div className={`el shape-el s-${data.shape}${born}`} style={styleOf(data, width == null ? { width: w, height: h } : undefined)} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         <Sketch className="shape-svg" parts={parts} w={w} h={h} seed={seedOf(id)} rough={st.rough} strokeWidth={STROKE_PX[st.strokeWidth]} strokeStyle={st.strokeStyle} style={flipOf(data)} />
-        <div className={`shape-text ts-${data.size ?? 's'}${textClass(data)}${ti ? ' has-ic' : ''}`} style={{ color: textColor, ...(data.shape === 'cylinder' ? { paddingTop: h * 0.18 } : {}) }}>
+        <div className={`shape-text ts-${data.size ?? 's'}${textClass(data)}${ti ? ' has-ic' : ''}${L ? ' exata' : ''}`} style={{ color: textColor, ...(L ? { fontSize: L, lineHeight: `${altDaLetra(L)}px`, fontWeight: data.negrito ? 700 : 400 } : {}), ...(data.shape === 'cylinder' ? { paddingTop: h * 0.18 } : {}) }}>
           {ti && <svg className="shape-ic" viewBox="0 0 24 24" aria-hidden="true" style={!data.text && !data.sub ? { width: Math.max(14, Math.min(w, h) * 0.66), height: Math.max(14, Math.min(w, h) * 0.66) } : undefined} dangerouslySetInnerHTML={{ __html: ti.svg }} />}
           {editing ? (
             <EditArea center value={data.text} placeholder="Texto" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
           ) : (
-            data.text ? <span>{data.text}</span> : selected && !ti ? <span><span className="t3">Duplo clique para escrever</span></span> : null
+            data.text ? <span>{linha > 0 ? <><b>{data.text.slice(0, linha)}</b>{data.text.slice(linha)}</> : data.text}</span> : selected && !ti ? <span><span className="t3">Duplo clique para escrever</span></span> : null
           )}
-          {data.sub && !editing && <small className="shape-sub">{data.sub}</small>}
+          {data.sub && !editing && <small className="shape-sub" style={L ? { fontSize: sub, lineHeight: `${altDaLetra(sub)}px` } : undefined}>{data.sub}</small>}
         </div>
         {data.locked && selected && <Icon name="lock" className="lock-ic abs" />}
       </div>

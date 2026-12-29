@@ -36,6 +36,9 @@ import { naFrota, projetosDaFrota, useFrota, useModoFrota, verFrota } from '../d
 import { JEITOS, buscarJeitos, buscarTopicos, paraIA } from '../data/jeitos';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { normCasa, type Casa } from '../data/casa';
+import { normJornada, type JornadaData } from '../data/jornada';
+import { desenhar } from '../data/jornadaDesenho';
+import { jornadaDeSpec, specDaJornada, temJornada } from '../data/jornadaIA';
 import { avisosDaCasa, ondeDoAviso, orcar } from '../data/casaCusto';
 import { casaDeSpec, specDaCasa } from '../data/casaModelos';
 import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
@@ -56,7 +59,7 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
-  tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
+  tabela: 'table', raias: 'lanes', jornada: 'jornada', comodo: 'room', abertura: 'opening',
   card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', casa: 'casa', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev', interface: 'embed', fase_pipe: 'pipe', card_pipe: 'pipecard', pipe: 'pipe',
 };
 /** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
@@ -101,7 +104,7 @@ function edgeStyleOut(e: TramaEdge): Rec {
 }
 /* Estilos de desenho: nomes da IA ↔ dados do quadro. */
 const HEAD_IN: Record<string, string> = { nenhuma: 'none', seta: 'arrow', triangulo: 'triangle', ponto: 'dot', barra: 'bar', losango: 'diamond' };
-const FILL_IN: Record<string, string> = { nenhum: 'none', solido: 'solid', hachura: 'hachure', hachura_cruzada: 'cross-hatch', pontos: 'dots', zigue_zague: 'zigzag' };
+const FILL_IN: Record<string, string> = { nenhum: 'none', solido: 'solid', cheio: 'forte', hachura: 'hachure', hachura_cruzada: 'cross-hatch', pontos: 'dots', zigue_zague: 'zigzag' };
 const WIDTH_IN: Record<string, number> = { fino: 1, medio: 2, grosso: 4 };
 const DASH_IN: Record<string, string> = { continuo: 'solid', tracejado: 'dashed', pontilhado: 'dotted' };
 const FONT_IN: Record<string, string> = { normal: 'sans', mao: 'hand', codigo: 'mono' };
@@ -135,7 +138,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   step: { w: 280, h: 104 }, decision: { w: 240, h: 84 }, milestone: { w: 200, h: 32 }, note: { w: 280, h: 120 }, text: { w: 240, h: 36 },
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
-  table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
+  table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, jornada: { w: 1200, h: 620 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
   card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 }, build: { w: 340, h: 330 }, casa: { w: 380, h: 360 }, canteiro: { w: 300, h: 380 }, pipe: { w: 300, h: 380 }, cena: { w: 640, h: 460 }, dev: { w: 300, h: 230 },
 };
 const groupH = (n: number) => 42 + Math.max(1, n) * 30 + 8;
@@ -259,6 +262,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (d.sub) out.detalhe = d.sub;
   if (n.type === 'table') { out.campos = ((d.fields as TableField[]) ?? []).map((f) => ({ nome: f.n, ...(f.t ? { tipo: f.t } : {}), ...(f.k ? { chave: f.k } : {}) })); if (d.note) out.nota = d.note; }
   if (n.type === 'lanes') { out.raias = d.lanes; if (d.vertical) out.vertical = true; }
+  if (n.type === 'jornada') { const j = normJornada(d); delete out.detalhe; delete out.cor; Object.assign(out, { titulo: j.titulo, jornada: specDaJornada(j) }); }
   if (n.type === 'room') {
     const sc = Number(d.scale) || ROOM_SCALE;
     out.nome = d.name; out.piso = d.floor ?? 'nenhum'; out.escala = sc;
@@ -475,6 +479,13 @@ function dataFrom(type: string, p: Rec, base: Rec = {}, /** O endereço é o do 
       return { t: String(o.nome ?? o.texto ?? ''), ...(str(o.detalhe) ? { sub: str(o.detalhe) } : {}), ...(c && (COLORS as readonly string[]).includes(c) ? { c } : {}), ...(ic2 && TECH_ICONS[ic2] ? { icon: ic2 } : {}) };
     });
     if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
+  } else if (type === 'jornada') {
+    const q = { ...(p.jornada && typeof p.jornada === 'object' ? p.jornada as Rec : typeof p.jornada === 'string' ? { texto: p.jornada } : {}), ...(p.titulo !== undefined ? { titulo: p.titulo } : {}), ...(p.cor !== undefined && !(p.jornada as Rec | undefined)?.cor ? { cor: p.cor } : {}) }, antes = Array.isArray(d.passos) ? normJornada(d) : undefined, naoDeu: string[] = [];
+    if (!antes && !temJornada(q)) throw new Error('A jornada precisa do campo jornada, com fases, papeis e passos (ou texto, no formato simples). Sem isso ela nasceria vazia.');
+    const nova = jornadaDeSpec(q, antes, naoDeu);
+    for (const k of Object.keys(d)) if (!['opacity', 'locked', 'group', 'font', 'edges'].includes(k)) delete d[k];
+    Object.assign(d, normJornada({ ...nova, ...d }));
+    if (naoDeu.length) d.__naoDeu = { motivos: naoDeu, igual: !!antes && JSON.stringify(nova) === JSON.stringify(antes) };
   } else if (type === 'casa') {
     delete d.color;
     const q = { ...(p.casa && typeof p.casa === 'object' ? p.casa as Rec : {}), ...(p.titulo ?? p.texto ? { titulo: p.titulo ?? p.texto } : {}) }, antes = Array.isArray(d.niveis) ? normCasa(d as Partial<Casa>) : undefined;
@@ -828,7 +839,7 @@ function rehandle(edges: TramaEdge[], nodes: TramaNode[], moved: Set<string>) {
     if (!a || !b || e.data?.attach) return e;
     if (/^r\d+-/.test(e.sourceHandle ?? '') || /^r\d+-/.test(e.targetHandle ?? '')) return e;
     const [sh, th] = handles({ ...absOf(a, nodes), ...sizeOf(a) }, { ...absOf(b, nodes), ...sizeOf(b) });
-    return { ...e, sourceHandle: sh, targetHandle: th };
+    return { ...e, sourceHandle: sh, targetHandle: th, ...(e.data?.pontos ? { data: { ...e.data, pontos: undefined } } : {}) }; // o caminho preso era do lugar antigo
   });
 }
 
@@ -950,6 +961,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     let def = DEFAULT_SIZE[type!];
     if (type === 'table') def = { w: 240, h: tableH((data.fields as unknown[]).length) };
     if (type === 'lanes') def = { w: 1100, h: LANE_TOP + 140 * (data.lanes as unknown[]).length };
+    if (type === 'jornada') { const z = desenhar(data as unknown as JornadaData); def = { w: z.w, h: z.h }; }
     if (type === 'opening') { const o = OPENING_SIZE[String(data.kind)] ?? OPENING_SIZE.porta; const side = data.rot === 90 || data.rot === 270; const vao = m('largura_m') ?? o.w; def = side ? { w: o.h, h: vao } : { w: vao, h: o.h }; }
     if (type === 'group') def = { w: 250, h: groupH(((data.rows as unknown[]) ?? []).length) };
     if (type === 'widget') { const ws = WIDGET_SIZE[String(data.kind)] ?? { width: 220, height: 150 }; def = { w: ws.width, h: String(data.kind) === 'status' ? 60 + 30 * (((data.items as unknown[]) ?? []).length || 3) : ws.height }; }
@@ -988,7 +1000,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
       ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
       ...(type === 'web' ? { width: w } : {}),
-      ...(['hub', 'app', 'widget', 'build', 'casa', 'canteiro', 'cena', 'dev', 'embed', 'pipe'].includes(type!) ? { width: w, height: h } : {}),
+      ...(['jornada', 'hub', 'app', 'widget', 'build', 'casa', 'canteiro', 'cena', 'dev', 'embed', 'pipe'].includes(type!) ? { width: w, height: h } : {}),
       ...(['card', 'group'].includes(type!) && (e.largura || e.altura) ? { width: w } : {}),
       ...(type === 'pin' ? { zIndex: 5 } : {}),
     });
@@ -1381,6 +1393,10 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
           const sz = sizeOf(cur);
           const w = num(m.largura) ?? sz.w, h = num(m.altura) ?? sz.h;
           next = cur.type === 'phase' ? { ...next, style: { ...next.style, width: w, height: h }, data: { ...next.data, w, h } } : { ...next, width: w, height: h };
+        } else if (cur.type === 'jornada' && (m.jornada !== undefined || m.titulo !== undefined)) {
+          // o desenho cresce com o que entrou; quem estava maior ou menor que o natural continua na mesma proporção
+          const a = desenhar(normJornada(cur.data)), z = desenhar(next.data as unknown as JornadaData), k = sizeOf(cur).w / a.w || 1;
+          next = { ...next, width: Math.round(z.w * k), height: Math.round(z.h * k) };
         } else if (cur.type === 'widget' && m.widget && (next.data as Rec).kind !== (cur.data as Rec).kind) {
           // Mudou o tipo do widget: volta ao tamanho padrão do novo tipo.
           const k = String((next.data as Rec).kind), ws = WIDGET_SIZE[k] ?? { width: 220, height: 150 };

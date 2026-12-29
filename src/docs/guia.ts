@@ -18,6 +18,26 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'jornada', title: 'Jornada: quem faz o quê em cada fase', icon: 'route', version: '0.48',
+    what: 'Um desenho do processo com os papéis nas raias e as fases nas colunas. Você cuida do conteúdo, e o trama arruma cartões e setas.',
+    steps: [
+      'No quadro, aperte / e escolha "Jornada", no grupo Fluxo. Em Modelos prontos → Processos há quatro já montadas.',
+      'Clique duas vezes num texto para mudar. Com um passo escolhido, Tab cria o próximo, já ligado.',
+      'Arraste um passo para outra raia ou outra fase. As setas se refazem sozinhas.',
+      'Prefere escrever? Com a jornada escolhida, clique em "Texto", mude as linhas e veja como fica no quadro antes de aplicar.',
+      'Já tem o processo num e-mail ou numa ata? Clique em "Montar com IA" e cole o texto.',
+      'Para apresentar ou enviar, vá ao painel de estilo e use "Exportar só esta jornada". No PowerPoint, as formas e os textos continuam editáveis.',
+    ],
+    keys: [['Tab', 'Passo seguinte'], ['Enter', 'Escrever'], ['Setas', 'Ir para a parte ao lado'], ['Ctrl D', 'Repetir o passo'], ['Delete', 'Tirar a parte'], ['Esc', 'Sair da jornada']],
+    tips: [
+      'Seta cheia é o caminho principal. Tracejada é outro caminho, e vermelha é recusa ou erro.',
+      'Um passo que você arrastou fica onde foi posto. "Tudo no lugar automático" solta todos.',
+      'A linha "Está certo quando" diz como saber que a fase acabou bem. Apague o nome dela no painel de estilo para esconder.',
+      'Na conversa com a IA, peça a mudança pelo nome: "na jornada do pedido, passe a conferência para o Estoque". Ela muda só essa parte.',
+    ],
+    ideas: ['Atendimento de um pedido, com o que fazer quando falta item', 'Admissão de uma pessoa, do sim ao fim da primeira semana', 'Manutenção de um equipamento, do aviso à volta ao trabalho'],
+  },
+  {
     id: 'navegador-permissoes', title: 'Navegador: microfone, câmera e o que cada site pode', icon: 'lock', version: '0.47.1',
     what: 'Fale e apareça em chamadas pelo navegador do trama, e veja num lugar só o que você permitiu a cada site.',
     steps: [

@@ -23,7 +23,7 @@ import { Opcao, Paleta, PessoaAv, useNomePessoa } from './PipeUI';
 type Rec = Record<string, unknown>;
 const ESTADOS: { k: PipeEstado; t: string; icone: 'check' | 'clock' | 'alert' }[] = [{ k: 'ok', t: 'Tudo certo', icone: 'check' }, { k: 'atencao', t: 'Atenção', icone: 'clock' }, { k: 'problema', t: 'Deu problema', icone: 'alert' }];
 const dataLonga = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-const tituloDe = (n?: TramaNode) => { if (!n) return 'Elemento'; const d = n.data as Rec; return String(d.title ?? d.fase ?? d.text ?? d.label ?? d.name ?? 'Elemento').slice(0, 60); };
+const tituloDe = (n?: TramaNode) => { if (!n) return 'Elemento'; const d = n.data as Rec; return String(d.title ?? d.titulo ?? d.fase ?? d.text ?? d.label ?? d.name ?? 'Elemento').slice(0, 60); };
 
 /** Caixa flutuante que fecha ao clicar fora. */
 export function Pop({ onClose, children, className }: { onClose: () => void; children: ReactNode; className?: string }) {

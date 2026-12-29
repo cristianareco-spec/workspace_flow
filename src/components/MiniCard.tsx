@@ -102,6 +102,15 @@ const RETRATO: Record<QuickKind, () => ReactElement> = {
   text: () => <>{txt('Aa', 55, 51, 38, { meio: true, peso: 700 })}<rect className="mc-pisca" x="83" y="22" width="2.4" height="32" rx="1.2" fill={CORAL} /></>,
   'pipe-fase': () => <>{[0, 1, 2].map((i) => <g key={i}><rect x={9 + i * 35} y="8" width="32" height="60" rx="6" fill="var(--surface-2)" stroke={BORDA} /><rect x={13.5 + i * 35} y="13" width="16" height="3.6" rx="1.8" fill={[CORAL, c('amarelo'), c('verde')][i]} /></g>)}{([[0, 21.5], [0, 37], [1, 21.5], [2, 21.5], [2, 37]] as const).map(([i, y], n) => <g key={n} className={n === 1 ? 'mc-passa' : undefined}><rect x={12.5 + i * 35} y={y} width="25" height="12.5" rx="3.2" fill={FUNDO} stroke={BORDA} />{lin(16 + i * 35, y + 3, 15, 0.7, 2.4)}{lin(16 + i * 35, y + 7.4, 10, 0.2, 2.2)}</g>)}</>,
 
+  // a faixa das fases em cima, três raias coloridas e o caminho que passa de uma para a outra
+  jornada: () => {
+    const raias = [['azul', 21], ['laranja', 37], ['verde', 53]] as const, passo = (x: number, y: number, cor: ColorName) => <rect key={`${x}-${y}`} x={x} y={y} width="17" height="9" rx="2.6" fill={FUNDO} stroke={c(cor)} strokeWidth="1.1" />;
+    const caminho = 'M42 28.5h7.5v16H57M74 44.5h7.5v16H89';
+    return <>{folha(8, 7, 104, 62)}{[23, 52, 81].map((x) => <path key={x} d={`M${x} 11.5h24l3.6 3.6-3.6 3.6H${x}l3.2-3.6z`} fill={CORAL} />)}
+      {raias.map(([cor, y]) => <g key={cor}><rect x="12" y={y} width="96" height="15" rx="2.4" fill={c(cor, 'bg')} opacity=".6" /><rect x="12" y={y} width="8" height="15" rx="2.4" fill={c(cor)} /></g>)}
+      <path d={caminho} fill="none" stroke={T3} strokeWidth="1.3" strokeLinejoin="round" />{passo(25, 24, 'azul')}{passo(57, 40, 'laranja')}{passo(89, 56, 'verde')}{luz('M42 28.5h7.5v16H57')}{luz('M74 44.5h7.5v16H89', 2)}</>;
+  },
+
   novelo: () => <g transform="translate(25 2)"><NoveloAvatarSvg a={NOVELO} tam={70} /></g>,
   // o card do mutirão é largo: um fio por ajudante, um ponto por tarefa e a entrega no fim
   mutirao: () => <>{folha(8, 9, 104, 58)}{tit(15, 15.6, 34)}{([['azul', 27], ['verde', 41], ['roxo', 55]] as const).map(([cor, y], i) => { const d = `M28 ${y}h${i === 1 ? 62 : 44}${i === 1 ? '' : `C82 ${y} 80 41 90 41`}`; return <g key={cor}><path d={d} fill="none" stroke={c(cor)} strokeWidth="1.8" strokeLinecap="round" opacity=".75" />{luz(d, i * 2, c(cor))}<g transform={`translate(13 ${y - 7.5})`}><NoveloAvatarSvg a={{ ...NOVELO, pelo: cor }} tam={15} /></g>{[42, 58].map((x, k) => <circle key={x} cx={x + i * 3} cy={y} r="3" fill={k ? FUNDO : c(cor)} stroke={c(cor)} strokeWidth="1.3" />)}</g>; })}{certo(90, 34, 14, CORAL, 6)}</>,

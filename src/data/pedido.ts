@@ -71,7 +71,7 @@ export function comOsDeDentro(ids: string[], nos: No[]): string[] {
 const CAMPO: Record<string, string> = {
   titulo: 'Título', url: 'Endereço', rotulo: 'Etiqueta', conteudo: 'Conteúdo', responsavel: 'Responsável', situacao: 'Situação', comentarios: 'Comentários', minimo: 'Mínimo', maximo: 'Máximo',
   conclusao: 'Conclusão', explicacoes: 'Explicações', visualizacao: 'Visualização', saude: 'Saúde', evidencias: 'Evidências', duvidas: 'Dúvidas', sugestao: 'Sugestão', negocio: 'Negócio', publico: 'Público',
-  orcamento: 'Orçamento', repositorio: 'Repositório', parametros: 'Parâmetros', area: 'Área', saidas: 'Saídas', titulo_aba: 'Título da aba', cards_pipe: 'Cards', limite_dias: 'Limite de dias', extras: 'Outros',
+  orcamento: 'Orçamento', repositorio: 'Repositório', parametros: 'Parâmetros', area: 'Área', saidas: 'Saídas', titulo_aba: 'Título da aba', cards_pipe: 'Cards', limite_dias: 'Limite de dias', extras: 'Outros', papeis: 'Papéis', ligacoes: 'Ligações',
 };
 const TIPO: Record<string, string> = { card_pipe: 'card do pipe', fase_pipe: 'fase do pipe', decisao: 'decisão', comodo: 'cômodo', codigo: 'código', agente_ia: 'agente de IA', tela_app: 'tela de app', automacao: 'automação', automacao_n8n: 'automação do n8n', video: 'vídeo' };
 /** Só mudam a cara ou o lugar do elemento: entram pelo nome, sem o valor. */
@@ -103,6 +103,8 @@ function camposDe(e: Args, contados: string[], nome: (v: unknown) => string): { 
   for (const [k, v] of Object.entries(e)) {
     if (LUGAR.has(k) || contados.includes(k) || v === undefined) continue;
     if (k === 'campos' && objeto(v)) for (const [c, x] of Object.entries(v)) campos.push([limpa(c) || 'Sem nome', valor(x)]);
+    // a jornada se abre: fases, papéis, passos e o que muda, soma ou sai têm cada um a sua linha
+    else if (k === 'jornada' && objeto(v)) for (const [c, x] of Object.entries(v)) campos.push([nomeDoCampo(c), valor(x)]);
     else if (APARENCIA.has(k)) aparencia.push(k.replace(/_/g, ' '));
     else if ((k === 'fase' || k === 'fase_pipe' || k === 'de' || k === 'para') && limpa(v)) campos.push([nomeDoCampo(k), nome(v)]);
     else campos.push([nomeDoCampo(k), k === 'andamento' ? `${valor(v)}%` : valor(v)]);

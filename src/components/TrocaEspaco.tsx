@@ -17,7 +17,7 @@ import type { Board, Space, SpaceKind } from '../data/types';
 import { importText, storeFile } from '../platform';
 
 /** Elementos que este trama sabe desenhar. O que vier fora desta lista não entra na importação. */
-export const TIPOS = new Set(['phase', 'pipe', 'pipecard', 'step', 'decision', 'milestone', 'note', 'text', 'doc', 'image', 'media', 'link', 'checklist', 'shape', 'draw', 'line', 'web', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget', 'build', 'casa', 'embed', 'canteiro', 'cena', 'dev', 'crm']);
+export const TIPOS = new Set(['phase', 'pipe', 'pipecard', 'step', 'decision', 'milestone', 'note', 'text', 'doc', 'image', 'media', 'link', 'checklist', 'shape', 'draw', 'line', 'web', 'table', 'lanes', 'jornada', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget', 'build', 'casa', 'embed', 'canteiro', 'cena', 'dev', 'crm']);
 /** O que volta ao mesmo trama (colar, cópia de segurança). Estes dois só apontam para um novelo ou trabalho daqui: num espaço de outra pessoa ficariam vazios. */
 export const TIPOS_DAQUI = new Set([...TIPOS, 'novelo', 'mutirao']);
 

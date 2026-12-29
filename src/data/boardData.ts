@@ -5,6 +5,7 @@
  */
 import type { DataResult, DataSrc } from '../platform';
 import type { TramaNode } from './types';
+import { normJornada } from './jornada';
 import { diasNaEtapa, etapaDe, normCrm, type CrmData } from './crm';
 
 export type BoardRows = { nome: string; cols: string[]; numeric: string[]; group: string[]; rows: Record<string, string>[]; title: string };
@@ -56,6 +57,10 @@ export function rowsOf(nodes: TramaNode[], conta: string): BoardRows | null {
     });
     return { nome: `CRM · ${c.title}`, title: 'Negócio', cols: ['Negócio', 'Etapa', 'Situação', 'Origem', 'Responsável', 'Motivo da perda', 'Próximo passo', 'Valor', 'Previsão', 'Dias na etapa'], numeric: ['Valor', 'Previsão', 'Dias na etapa'], group: ['Etapa', 'Situação', 'Origem', 'Responsável', 'Motivo da perda', 'Próximo passo'], rows };
   }
+  if (n.type === 'jornada') {
+    const j = normJornada(d), fase = new Map(j.fases.map((x) => [x.id, x.t])), papel = new Map(j.papeis.map((x) => [x.id, x.t])), tipo = { passo: 'Passo', erro: 'Recusa ou erro', fim: 'Fim' };
+    return { nome: `Jornada · ${j.titulo}`, title: 'Passo', cols: ['Passo', 'Fase', 'Papel', 'Tipo'], numeric: [], group: ['Papel', 'Fase', 'Tipo'], rows: j.passos.map((p) => ({ Passo: p.nome || p.t, Fase: fase.get(p.fase) ?? '', Papel: papel.get(p.papel) ?? '', Tipo: tipo[p.tipo ?? 'passo'] })) };
+  }
   if (n.type === 'checklist') {
     const items = (d.items as { t: string; done: boolean }[] | undefined) ?? [];
     return { nome: `Checklist · ${String(d.title ?? '')}`, title: 'Item', cols: ['Item', 'Feito'], numeric: [], group: ['Feito'], rows: items.map((i) => ({ Item: i.t, Feito: i.done ? 'Feito' : 'A fazer' })) };
@@ -68,7 +73,7 @@ export function boardSources(nodes: TramaNode[]) {
   const out: { id: string; nome: string }[] = [];
   if (nodes.some((n) => n.type === 'card')) out.push({ id: ALL_CARDS, nome: `Todos os cards do fluxo (${nodes.filter((n) => n.type === 'card').length})` });
   if (nodes.some((n) => n.type === 'step')) out.push({ id: ALL_STEPS, nome: `Etapas do fluxo (${nodes.filter((n) => n.type === 'step').length})` });
-  for (const n of nodes) { const r = n.type === 'dev' || n.type === 'checklist' || n.type === 'crm' ? rowsOf(nodes, n.id) : null; if (r) out.push({ id: n.id, nome: `${r.nome} (${r.rows.length})` }); }
+  for (const n of nodes) { const r = n.type === 'dev' || n.type === 'checklist' || n.type === 'crm' || n.type === 'jornada' ? rowsOf(nodes, n.id) : null; if (r) out.push({ id: n.id, nome: `${r.nome} (${r.rows.length})` }); }
   return out;
 }
 

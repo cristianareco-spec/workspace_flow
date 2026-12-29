@@ -6,7 +6,7 @@ import { useViewportStore } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import type { IconName } from '../../components/icons';
-import { ARROWHEADS, COLORS, COLOR_LABEL, FLOORS, WALLS, ROOM_SCALE, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode, type WidgetData } from '../../data/types';
+import { ARROWHEADS, CORES_FORMA, COLOR_LABEL, FLOORS, WALLS, ROOM_SCALE, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode, type WidgetData } from '../../data/types';
 import { TECH_ICONS } from '../../data/techIcons';
 import { roomArea } from './nodes';
 import type { DrawDefaults } from '../../data/store';
@@ -14,6 +14,7 @@ import { ShapeGlyph } from './Chrome';
 import { headPath } from './sketch';
 import { RichFields } from './RichFields';
 import { DataSourceRow } from './DataSourceRow';
+import { LinhasJornada } from './JornadaPainel';
 
 /** Que propriedades cada tipo aceita. */
 const HAS = {
@@ -29,7 +30,7 @@ const HAS = {
   font: new Set(['shape', 'text', 'note', 'line']),
   align: new Set(['text', 'note']),
 };
-export const STYLEABLE = new Set(['shape', 'line', 'draw', 'text', 'note', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget']);
+export const STYLEABLE = new Set(['shape', 'line', 'draw', 'text', 'note', 'table', 'lanes', 'jornada', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget']);
 const TOOL_TYPE: Record<string, string> = { r: 'shape', a: 'line', l: 'line', p: 'draw', t: 'text', n: 'note' };
 export const panelTypes = (sel: TramaNode[], tool: string) =>
   sel.length ? [...new Set(sel.filter((n) => STYLEABLE.has(n.type!)).map((n) => n.type!))] : TOOL_TYPE[tool] ? [TOOL_TYPE[tool]] : [];
@@ -200,6 +201,7 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
           <GradeEstilos valor={v.accent as string | undefined} cor={v.color as string | undefined} onEscolher={(e) => set({ accent: e, ...(!v.color && e ? { color: 'azul' } : {}) })} />
         </Row>
       )}
+      {sel.length === 1 && types.includes('jornada') && <LinhasJornada id={sel[0].id} />}
       {types.includes('lanes') && (
         <Row label="Direção das raias">
           <Opt label="Horizontais" on={!v.vertical} onClick={() => set({ vertical: false })}><G><path d="M3 5h14M3 10h14M3 15h14" /></G></Opt>
@@ -217,7 +219,7 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       )}
       {has('bg') && (
         <Row label="Fundo">
-          {COLORS.map((c) => (
+          {CORES_FORMA.map((c) => (
             <Opt key={c} label={COLOR_LABEL[c]} on={(v.color ?? (first?.type === 'note' ? 'amarelo' : 'branco')) === c} onClick={() => set({ color: c, ...(fill === 'none' && first?.type === 'shape' ? { fill: 'solid', outline: undefined } : {}) })}>
               <span className={`sp-sw c-${c}`} style={{ background: 'var(--cbg)', borderColor: 'var(--cbd)' }} />
             </Opt>
@@ -230,6 +232,7 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
           <Opt label="Hachura" on={fill === 'hachure'} onClick={() => set({ fill: 'hachure', outline: undefined })}><G><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M4 12 12 4M7 16 16 7M4 8l4-4M11 16l5-5" /></G></Opt>
           <Opt label="Hachura cruzada" on={fill === 'cross-hatch'} onClick={() => set({ fill: 'cross-hatch', outline: undefined })}><G><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M4 12 12 4M7 16 16 7M8 4l8 8M4 8l8 8" /></G></Opt>
           <Opt label="Sólido" on={fill === 'solid'} onClick={() => set({ fill: 'solid', outline: undefined })}><G><rect x="3" y="3" width="14" height="14" rx="2" fill="currentColor" /></G></Opt>
+          <Opt label="Cor cheia, letra branca" on={fill === 'forte'} onClick={() => set({ fill: 'forte', outline: undefined })}><G><rect x="3" y="3" width="14" height="14" rx="2" fill="currentColor" /><path d="M7 7.5h6M10 7.5V13" stroke="var(--surface)" strokeWidth="1.8" /></G></Opt>
           <Opt label="Pontos" on={fill === 'dots'} onClick={() => set({ fill: 'dots', outline: undefined })}><G><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M7 7h.01M10 7h.01M13 7h.01M7 10h.01M10 10h.01M13 10h.01M7 13h.01M10 13h.01M13 13h.01" strokeWidth="2.2" /></G></Opt>
           <Opt label="Zigue-zague" on={fill === 'zigzag'} onClick={() => set({ fill: 'zigzag', outline: undefined })}><G><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M5 8l2.5-3 2.5 3 2.5-3 2.5 3M5 14l2.5-3 2.5 3 2.5-3 2.5 3" /></G></Opt>
         </Row>
@@ -328,8 +331,8 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
             {act('Duplicar (Ctrl+D)', 'copy', 'duplicate')}
             {many && (grouped ? act('Desagrupar (Ctrl+Shift+G)', 'ungroup', 'ungroup') : act('Agrupar (Ctrl+G)', 'group', 'group'))}
             {locked ? act('Destravar (Ctrl+Shift+L)', 'unlock', 'unlock') : act('Travar (Ctrl+Shift+L)', 'lock', 'lock')}
-            {act('Espelhar na horizontal (Shift+H)', 'flip-h', 'flipx')}
-            {act('Espelhar na vertical (Shift+V)', 'flip-v', 'flipy')}
+            {!types.includes('jornada') && act('Espelhar na horizontal (Shift+H)', 'flip-h', 'flipx')}
+            {!types.includes('jornada') && act('Espelhar na vertical (Shift+V)', 'flip-v', 'flipy')}
             {act('Copiar estilo (Ctrl+Alt+C)', 'palette', 'copystyle')}
             {hasStyleClip && act('Colar estilo (Ctrl+Alt+V)', 'check', 'pastestyle')}
             {act('Adicionar à biblioteca', 'library', 'library')}

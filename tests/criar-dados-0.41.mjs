@@ -6,7 +6,7 @@ const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const chaves = Object.keys(QUICK);
 
 // nomes: curtos, únicos, com explicação para quem nunca usou
-ok(chaves.length === 111, `são 111 opções, vieram ${chaves.length}`);
+ok(chaves.length === 112, `são 112 opções, vieram ${chaves.length}`);
 const nomes = new Map();
 for (const k of chaves) {
   const q = QUICK[k];
@@ -29,7 +29,7 @@ const acha = (t) => buscarCriar(t); const primeiro = (t, k) => ok(acha(t)[0] ===
 // no meio da digitação a lista não pode sumir: a última palavra ainda está pela metade
 for (const [t, k] of [['frota (ag', 'dev-frota'], ['frota a', 'dev-frota'], ['frota ag', 'dev-frota'], ['grafico de l', 'w-linha'], ['grafico de li', 'w-linha'], ['lista de t', 'checklist'], ['banco d', 'dev-banco']]) primeiro(t, k);
 const tem = (t, ...ks) => { const l = acha(t); for (const k of ks) ok(l.includes(k), `"${t}" devia trazer ${k}, veio ${l.slice(0, 8)}`); };
-ok(acha('').length === 111 && acha('   ').length === 111, 'busca vazia mostra tudo');
+ok(acha('').length === 112 && acha('   ').length === 112, 'busca vazia mostra tudo');
 primeiro('zap', 'com-whatsapp'); tem('zap', 'au-whatsapp'); primeiro('nota', 'note'); primeiro('post it', 'note'); primeiro('checkl', 'checklist'); ok(acha('checkl').length === 1, 'checkl traz um só');
 tem('grafico', 'w-barras', 'w-linha', 'w-rosca'); ok(acha('gráfico').join() === acha('GRAFICO').join(), 'acento e maiúscula não mudam a busca');
 tem('cliente', 'crm-vivo', 'w-persona'); primeiro('pizza', 'w-rosca'); tem('excel', 'app-planilha', 'embed', 'au-planilha'); primeiro('frota', 'dev-frota'); primeiro('raio x', 'dev-raiox'); primeiro('raio-x', 'dev-raiox');

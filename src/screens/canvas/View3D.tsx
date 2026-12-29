@@ -17,7 +17,7 @@ import { HOUSE3D_DEFAULT, HouseSide, ROOF_KINDS, ROOF_MATS, STYLES_3D, isOutdoor
 import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 
 /* ---------- Cores fixas (a imagem exportada não conhece as variáveis CSS) ---------- */
-const LN: Record<ColorName, string> = { amarelo: '#C99A06', laranja: '#E07020', rosa: '#D6336C', roxo: '#7C5CE0', azul: '#3D6FE0', verde: '#1F9D57', cinza: '#8A8F98', branco: '#B5B9C0' };
+const LN: Record<ColorName, string> = { amarelo: '#C99A06', laranja: '#E07020', rosa: '#D6336C', roxo: '#7C5CE0', azul: '#3D6FE0', verde: '#1F9D57', cinza: '#8A8F98', branco: '#B5B9C0', petroleo: '#1A8295' };
 const FLOOR: Record<string, string> = { nenhum: '#F4F3F0', piso: '#E9E6E1', madeira: '#C99A6B', porcelanato: '#ECEAE5', marmore: '#F1EEE9', carpete: '#9EA7B8', cimento: '#B9B9B4', grama: '#79BE7B', agua: '#62A9E3' };
 export const WALL_STYLES = ['auto', 'vidro', 'branco', 'concreto', 'madeira', 'tijolo'] as const;
 type WallStyle = (typeof WALL_STYLES)[number];

@@ -47,10 +47,14 @@ import { TAM_MUTIRAO } from '../../components/tear/lugar';
 import { PreviaNovelos } from './PreviaNovelos';
 import { CrmStudio } from './CrmStudio';
 import { novoCrm, type CrmData } from '../../data/crm';
-import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
+import { jornadaNova, WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
+import { JORNADA_PADRAO, normJornada } from '../../data/jornada';
+import { JornadaNode } from './JornadaNode';
+import { PainelJornada } from './JornadaPainel';
+import { escolher, parteEm, sair as sairDaJornada, useJornadaUI } from './jornadaEstado';
 import { aplicarRolagem, deslocMax, deslocParaVer, prender, PASSO, type InfoRolagem } from '../../data/rolagemFase';
 
-const CARTOES = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, casa: CasaNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode, mutirao: MutiraoNode };
+const CARTOES = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, casa: CasaNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode, mutirao: MutiraoNode, jornada: JornadaNode };
 /** Um quadro recebido pode trazer um card num formato que ninguém previu: só ele deixa de aparecer, e o quadro continua. */
 const comDefeito = <div className="el" role="note" style={{ padding: 12, borderRadius: 10, border: '1px dashed var(--border)', background: 'var(--surface-2)', color: 'var(--text-2)', fontSize: 12.5 }}>Este card veio com defeito. Você pode excluir.</div>;
 const nodeTypes = Object.fromEntries(Object.entries(CARTOES as unknown as NodeTypes).map(([tipo, Card]) => [tipo, (p: NodeProps) => <Protecao chave={p.data} senao={comDefeito}><Card {...p} /></Protecao>])) as NodeTypes;
@@ -136,6 +140,8 @@ function stylePatchFor(type: string | undefined, patch: Record<string, unknown>)
     if ((k === 'edges') && type !== 'shape') continue;
     out[k] = v;
   }
+  // Escolheu um tamanho: a letra exata das peças de uma jornada sai de cena.
+  if ('size' in out && type === 'shape') Object.assign(out, { letra: undefined, negrito: undefined, cabeca: undefined });
   // Mudou a cor do traço: o campo antigo de cor do texto/rascunho deixa de valer.
   if ('ink' in out && (type === 'text' || type === 'draw')) out.color = undefined;
   return out;
@@ -216,6 +222,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const setView = useCallback((v: View) => setParams((p) => { const n = new URLSearchParams(p); if (v === 'mapa') n.delete('view'); else n.set('view', v); n.delete('node'); return n; }, { replace: true }), [setParams]);
   const [aiOpen, setAiOpen] = useState(false);
   const chatOpen = useChatUI((s) => s.open);
+  const pecaJornada = useJornadaUI((s) => !!s.peca), jornadaTexto = useJornadaUI((s) => s.texto?.id ?? null);
   const comentariosUI = useComentariosUI();
   const legacy = useChatUI((s) => s.legacy);
   const legacySeen = useRef(legacy);
@@ -380,7 +387,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     while (snap && sig(snap) === now) snap = history.current.pop();
     if (!snap) return;
     future.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
-    setNodes(snap.nodes);
+    // mexendo por dentro de uma jornada, o card continua escolhido: dá para desfazer várias vezes sem clicar de novo
+    setNodes(useJornadaUI.getState().dentro ? manterEscolha(live.current.nodes, snap.nodes) : snap.nodes);
     setEdges(snap.edges);
     setToast(null);
   }, [setNodes, setEdges]);
@@ -388,7 +396,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const snap = future.current.pop();
     if (!snap) return;
     history.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
-    setNodes(snap.nodes);
+    // mexendo por dentro de uma jornada, o card continua escolhido: dá para desfazer várias vezes sem clicar de novo
+    setNodes(useJornadaUI.getState().dentro ? manterEscolha(live.current.nodes, snap.nodes) : snap.nodes);
     setEdges(snap.edges);
   }, [setNodes, setEdges]);
 
@@ -494,6 +503,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'embed') size = { width: 620, height: 440 };
     if (kind === 'canteiro') size = { width: 300, height: 380 };
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
+    if (kind === 'jornada') { const j = jornadaNova(Object.keys(d).length ? normJornada({ ...JORNADA_PADRAO, ...d }) : undefined); d = { ...j.data }; size = { width: j.width, height: j.height }; }
     if (kind === 'crm') { d = { ...novoCrm(), ...d }; size = { width: 380, height: 320 }; }
     if (kind === 'novelo') { d = { novelo: useTrama.getState().novelos[0]?.id, ...d }; size = { width: 360, height: 460 }; }
     if (kind === 'mutirao') size = { width: TAM_MUTIRAO.w, height: TAM_MUTIRAO.h };
@@ -1885,7 +1895,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const daFrota = nodes.filter((n) => n.type === 'dev' && (n.data as { kind?: string }).kind === 'frota'), cardsFrota = daFrota.length ? JSON.stringify(daFrota.map((n) => [n.id, (n.data as { root?: string }).root ?? ''])) : '';
   const create = tool !== 'v' && tool !== 'h' && tool !== 'c' && tool !== 'x' && tool !== 'k';
   const styleTypes = panelTypes(selected, tool);
-  const showStyle = view === 'mapa' && !empty && !zen && present == null && !focus && !aiOpen && !libOpen && styleTypes.length > 0 && !(selStep && selected.length === 1);
+  const showStyle = view === 'mapa' && !pecaJornada && !jornadaTexto && !empty && !zen && present == null && !focus && !aiOpen && !libOpen && styleTypes.length > 0 && !(selStep && selected.length === 1);
   const pan = tool === 'h' || spaceHeld;
   const drafts = nodes.filter((n) => isDraft(n));
   const pendingTurn = turns.some((t) => t.status === 'draft');
@@ -1896,6 +1906,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     checkpoint();
     setNodes((ns) => ns.map((x) => (x.id === id ? { ...x, type: type as TramaNode['type'], data, ...(size ?? {}) } : x)));
   };
+  const trocar = (id: string, novos: TramaNode[], ligas: TramaEdge[]) => {
+    checkpoint();
+    setNodes((ns) => ns.flatMap((x) => (x.id === id ? novos.map((n) => ({ ...n, selected: true })) : [x.selected ? { ...x, selected: false } : x])));
+    setEdges((es) => [...es.filter((e) => e.source !== id && e.target !== id), ...ligas]);
+  };
   const openCtx = (e: { preventDefault: () => void; clientX: number; clientY: number }, n?: TramaNode) => {
     e.preventDefault();
     if (view !== 'mapa' || present != null || focus) return;
@@ -1903,6 +1918,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (n && n.type !== 'phase') {
       // Botão direito num card fora da seleção: seleciona só ele.
       if (!n.selected) setNodes((ns) => ns.map((q) => (q.selected === (q.id === n.id) ? q : { ...q, selected: q.id === n.id })));
+      // numa parte da jornada, o menu começa pelas ações dela; no fundo do card, é do card
+      if (n.type === 'jornada' && !readOnly) { const p = parteEm((e as { target?: EventTarget | null }).target); if (p) escolher(n.id, p); else sairDaJornada(); }
       setCtxMenu({ x: e.clientX, y: e.clientY, id: n.id });
     } else setCtxMenu({ x: e.clientX, y: e.clientY, id: null });
   };
@@ -1934,7 +1951,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       }).catch(() => say('Use Ctrl+V para colar', false));
     }
   };
-  const ctx = { presenting: present != null || contando, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false), pipe: pipeOp };
+  const ctx = { presenting: present != null || contando, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, trocar, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false), pipe: pipeOp };
 
   return (
     <CanvasCtx.Provider value={ctx}>
@@ -2031,7 +2048,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {menu && <FantasmaCriar onde={ondeNasce} de={menu.from} />}
           {cardsFrota && <PulsosDaFrota cards={cardsFrota} />}
           {view === 'mapa' && present == null && !focus && <MarcasComentarios espaco={spaceId} onAbrir={(id) => useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId })} />}
-          {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
+          {view === 'mapa' && present == null && !focus && selected.length > 0 && !pecaJornada && !selected.some((n) => n.dragging || n.id === jornadaTexto) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
                 onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => editar(selected[0])}
@@ -2116,6 +2133,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                 <LibraryPanel key="lib" onInsert={insertLibrary} onAddSelection={addToLibrary} canAdd={selected.some((n) => n.type !== 'phase')} onClose={() => setLibOpen(false)} />
               )}
             </AnimatePresence>
+            {jornadaTexto && !readOnly && !zen && present == null && <PainelJornada />}
             {(tool === 'a' || tool === 'l') && (
               <div className="draw-layer line-layer"
                 onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); const p = { x: e.clientX, y: e.clientY }; setLineDraft({ a: p, b: p }); }}

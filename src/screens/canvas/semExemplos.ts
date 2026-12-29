@@ -5,6 +5,8 @@ const SO_NOMES = new Set(['funil', 'calendario']);
 /**
  * No app instalado o modelo chega com a estrutura e sem dados inventados:
  * fases sem cards, CRM e Notion sem linhas, gráficos sem números. Os textos que explicam cada passo ficam.
+ * A Jornada (0.48) também fica: os passos dela são o próprio modelo, sem número nem pessoa inventada.
+ * Quem quer começar do zero usa a peça "Jornada", em Elementos, que vem com três passos para trocar.
  */
 export function semDadosDeExemplo(els: El[]): El[] {
   return els.map((e0) => {

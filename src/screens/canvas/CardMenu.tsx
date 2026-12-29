@@ -13,11 +13,12 @@ import { COLORS, COLOR_LABEL, KIND, STEP_STATUS, type CardTag, type ColorName, t
 import { useTrama } from '../../data/store';
 import { providerOf } from '../../data/liveData';
 import { DataSourceRow } from './DataSourceRow';
+import { abrirTexto, naPeca, nomeDa, sair, useJornada, useJornadaUI, type AcaoDaPeca } from './jornadaEstado';
 
 const SPRING = { type: 'spring', stiffness: 520, damping: 34, mass: 0.7 } as const;
 
 /** Onde fica o texto principal de cada tipo. */
-export const titleKey = (type?: string) => (type === 'note' || type === 'text' || type === 'shape' ? 'text' : type === 'room' ? 'name' : type === 'pin' ? 'label' : 'title');
+export const titleKey = (type?: string) => (type === 'note' || type === 'text' || type === 'shape' ? 'text' : type === 'room' ? 'name' : type === 'pin' ? 'label' : type === 'jornada' ? 'titulo' : 'title');
 export const nodeTitle = (n: TramaNode) => String((n.data as Record<string, unknown>)[titleKey(n.type)] ?? '').split('\n')[0].slice(0, 80);
 const DEV_LABEL: Record<string, string> = { tela: 'Tela de app', agente: 'Agente IA', dado: 'Dado', terminal: 'Terminal', aovivo: 'Projeto ao vivo', github: 'GitHub', pr: 'Pull request', notion: 'Base do Notion', clickup: 'Lista do ClickUp', crm: 'CRM de vendas', passo: 'Passo de automação', n8n: 'Fluxo do n8n', codigo: 'Editor de código', arquivos: 'Arquivos do projeto', ambientes: 'Ambientes', banco: 'Base de dados', sessoes: 'Sessões na nuvem', agentes: 'Sessões dos agentes', frota: 'Frota' };
 const WIDGET_LABEL: Record<string, string> = { operacao: 'Painel de operação', metrica: 'Métrica', barras: 'Gráfico de barras', linha: 'Gráfico de linha', medidor: 'Medidor', interruptor: 'Interruptor', nivel: 'Nível', status: 'Lista de status', anel: 'Anel de meta', ranking: 'Ranking', pessoa: 'Pessoa', cartaz: 'Cartaz', midia: 'Mídia', cultivos: 'Cultivos', funil: 'Funil', persona: 'Persona', calendario: 'Calendário de conteúdo', rosca: 'Rosca', agenda: 'Tarefas e eventos', habito: 'Hábito', mes: 'Calendário do mês', dia: 'Resumo do dia' };
@@ -44,6 +45,8 @@ function usePlace(x: number, y: number) {
 
 export type CtxAction =
   | 'config' | 'edit' | 'open' | 'fio' | 'ai' | 'comment' | 'duplicate' | 'copy' | 'front' | 'back' | 'lock' | 'unlock' | 'library' | 'delete'
+  | 'peca-escrever' | 'peca-proximo' | 'peca-duplicar' | 'peca-excluir'
+  | 'jornada-texto' | 'jornada-ia' | 'jornada-arrumar' | 'jornada-pecas'
   | 'create' | 'note' | 'paste' | 'templates' | 'all' | 'fit';
 type Item = { a: CtxAction; label: string; icon: IconName; kbd?: string; danger?: boolean } | 'sep';
 
@@ -61,24 +64,38 @@ export function CtxMenu({ x, y, node, count, readOnly, onAct, onColor, onClose }
   }, [onClose]);
   const locked = !!(node?.data as { locked?: boolean } | undefined)?.locked;
   const many = count > 1;
+  const jornada = useJornada(node?.id ?? ''), naJornada: Partial<Record<CtxAction, () => void>> = { 'jornada-texto': () => abrirTexto(node!.id), 'jornada-ia': () => abrirTexto(node!.id, 'ia'), 'jornada-arrumar': jornada.arrumar, 'jornada-pecas': jornada.pecas };
+  // com uma parte da jornada escolhida, as ações dela vêm primeiro e as do card dizem que são da jornada inteira
+  const parte = useJornadaUI((s) => (node?.type === 'jornada' && s.dentro === node.id && !readOnly && !many ? s.peca : null)), dJ = parte ? jornada.agora()?.d : undefined, inteira = parte ? ' a jornada' : '';
+  const daParte: Item[] = [];
+  if (parte && dJ) {
+    const t = parte.tipo, faz = (a: AcaoDaPeca, label: string, icon: IconName, kbd?: string, danger?: boolean) => { daParte.push({ a: `peca-${a}`, label, icon, kbd, danger }); naJornada[`peca-${a}`] = () => naPeca.fazer?.(a); };
+    faz('escrever', t === 'passo' ? 'Escrever no passo' : t === 'liga' ? 'Escrever o rótulo' : 'Escrever', 'type', 'Enter');
+    if (t === 'passo') { faz('proximo', 'Próximo passo, já ligado', 'plus', 'Tab'); faz('duplicar', 'Duplicar o passo', 'copy', 'Ctrl D'); }
+    const o = { passo: 'o passo', liga: 'a ligação', fase: dJ.fases.length > 1 ? 'a fase' : '', papel: dJ.papeis.length > 1 ? 'o papel' : '', certo: 'o que está escrito', certoNome: '', titulo: '' }[t]; if (o) faz('excluir', `${t === 'certo' ? 'Limpar' : 'Excluir'} ${o}`, 'trash', 'Del', true);
+    daParte.push('sep');
+    for (const a of ['duplicate', 'copy', 'delete'] as const) naJornada[a] = () => { sair(); onAct(a); };
+  }
   const items: Item[] = node
     ? readOnly ? [...(!many && node.type !== 'phase' ? [{ a: 'fio', label: 'Puxar o fio daqui', icon: 'laser', kbd: '⇧ F' } as Item] : []), { a: 'copy', label: 'Copiar', icon: 'copy', kbd: 'Ctrl C' }]
       : [
-        ...(!many ? [{ a: 'config', label: 'Configurar card…', icon: 'cog' } as Item, { a: 'edit', label: 'Editar conteúdo', icon: 'type', kbd: 'Enter' } as Item] : []),
+        ...daParte,
+        ...(!many ? [{ a: 'config', label: 'Configurar card…', icon: 'cog' } as Item, ...(parte ? [] : [{ a: 'edit', label: 'Editar conteúdo', icon: 'type', kbd: 'Enter' } as Item])] : []),
         ...(!many && ['step', 'doc', 'image', 'media', 'web'].includes(node.type!) ? [{ a: 'open', label: node.type === 'step' ? 'Abrir o workspace da etapa' : 'Abrir', icon: 'open' } as Item] : []),
+        ...(!many && node.type === 'jornada' && !locked ? [{ a: 'jornada-texto', label: 'Ver como texto', icon: 'list' } as Item, { a: 'jornada-ia', label: 'Montar com IA', icon: 'spark' } as Item, { a: 'jornada-arrumar', label: 'Tudo no lugar automático', icon: 'magnet' } as Item, { a: 'jornada-pecas', label: 'Soltar em peças', icon: 'ungroup' } as Item, 'sep' as Item] : []),
         ...(!many ? [{ a: 'fio', label: 'Puxar o fio daqui', icon: 'laser', kbd: '⇧ F' } as Item] : []),
         { a: 'ai', label: many ? `Pedir à IA sobre os ${count} itens` : 'Pedir à IA sobre este card', icon: 'spark', kbd: 'Ctrl J' },
         ...(!many ? [{ a: 'comment', label: 'Comentar', icon: 'comment' } as Item] : []),
         'sep',
-        { a: 'duplicate', label: many ? `Duplicar ${count} itens` : 'Duplicar', icon: 'copy', kbd: 'Ctrl D' },
-        { a: 'copy', label: 'Copiar', icon: 'stack', kbd: 'Ctrl C' },
+        { a: 'duplicate', label: many ? `Duplicar ${count} itens` : `Duplicar${inteira}`, icon: 'copy', kbd: parte ? undefined : 'Ctrl D' },
+        { a: 'copy', label: `Copiar${inteira}`, icon: 'stack', kbd: parte ? undefined : 'Ctrl C' },
         { a: 'library', label: 'Guardar na biblioteca', icon: 'library' },
         'sep',
         { a: 'front', label: 'Trazer para a frente', icon: 'front', kbd: 'Ctrl ⇧ ]' },
         { a: 'back', label: 'Enviar para trás', icon: 'to-back', kbd: 'Ctrl ⇧ [' },
         { a: locked ? 'unlock' : 'lock', label: locked ? 'Destravar' : 'Travar no lugar', icon: locked ? 'unlock' : 'lock', kbd: 'Ctrl ⇧ L' },
         'sep',
-        { a: 'delete', label: many ? `Excluir ${count} itens` : 'Excluir', icon: 'trash', kbd: 'Del', danger: true },
+        { a: 'delete', label: many ? `Excluir ${count} itens` : `Excluir${inteira}`, icon: 'trash', kbd: parte ? undefined : 'Del', danger: true },
       ]
     : [
       ...(readOnly ? [] : [
@@ -103,16 +120,16 @@ export function CtxMenu({ x, y, node, count, readOnly, onAct, onColor, onClose }
         {node && (
           <div className="ctx-hd">
             <span className="ctx-ic"><Icon name={kindIcon(node)} size={13} /></span>
-            <span className="ell"><b className="ell">{many ? `${count} itens selecionados` : nodeTitle(node) || kindLabel(node)}</b>{!many && <small>{kindLabel(node)}</small>}</span>
+            <span className="ell"><b className="ell">{many ? `${count} itens selecionados` : parte && dJ ? nomeDa(dJ, parte) : nodeTitle(node) || kindLabel(node)}</b>{!many && <small>{kindLabel(node)}</small>}</span>
           </div>
         )}
         {items.map((it, k) => it === 'sep' ? <i key={k} className="ctx-sep" /> : (
-          <motion.button key={it.a} role="menuitem" className={`ctx-it${it.danger ? ' danger' : ''}`} onClick={() => { onAct(it.a); if (it.a !== 'config') onClose(); }}
+          <motion.button key={it.a} role="menuitem" className={`ctx-it${it.danger ? ' danger' : ''}`} onClick={() => { (naJornada[it.a] ?? (() => onAct(it.a)))(); if (it.a !== 'config') onClose(); }}
             initial={reduce ? false : { opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.012 * i++, duration: 0.16 }}>
             <Icon name={it.icon} size={15} /><span className="grow">{it.label}</span>{it.kbd && <kbd>{it.kbd}</kbd>}
           </motion.button>
         ))}
-        {node && !readOnly && (
+        {node && node.type !== 'jornada' && !readOnly && (
           <div className="ctx-colors" role="group" aria-label="Cor">
             {COLORS.map((c) => <button key={c} title={COLOR_LABEL[c]} aria-label={COLOR_LABEL[c]} className={(node.data as { color?: string }).color === c ? 'on' : ''} style={{ background: `var(--c-${c}-ln)` }} onClick={() => onColor(c)} />)}
           </div>
@@ -147,7 +164,7 @@ export function ConfigPop({ node, x, y, onUpdate, onAct, onClose }: {
   const service = dk === 'notion' ? 'Notion' : dk === 'clickup' ? 'ClickUp' : dk === 'crm' ? (d.crmP === 'pipedrive' ? 'Pipedrive' : 'HubSpot') : dk === 'n8n' ? 'n8n' : dk === 'github' || dk === 'pr' ? 'GitHub' : '';
   const serviceOn = dk === 'n8n' ? !!d.wfId : dk === 'github' ? !!d.repo : !!(d.nt as { id?: string } | undefined)?.id;
   const tags = (d.tags as CardTag[] | undefined) ?? [];
-  const hasColor = !['image', 'doc', 'media', 'web', 'link', 'draw', 'line', 'phase', 'dev', 'build', 'casa', 'cena', 'canteiro', 'crm', 'novelo', 'mutirao'].includes(node.type!);
+  const hasColor = !['image', 'doc', 'media', 'web', 'link', 'draw', 'line', 'phase', 'dev', 'build', 'casa', 'cena', 'canteiro', 'crm', 'novelo', 'mutirao', 'jornada'].includes(node.type!);
   const addTag = () => { const t = tag.trim(); if (!t) return; onUpdate({ tags: [...tags, { t, c: TAG_COLORS[tags.length % TAG_COLORS.length] }] }); setTag(''); };
   return (
     <>

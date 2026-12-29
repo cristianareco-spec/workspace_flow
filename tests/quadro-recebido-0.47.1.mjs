@@ -44,6 +44,13 @@ const tenta = (f) => { try { return f(); } catch (e) { return `caiu: ${e.message
   igual([chega('note', { text: { a: 1 } }), chega('line', { points: 'x' }), chega('line', { points: [[0, 0], ['a', 1]] }), chega('draw', { d: 3 })], [{}, undefined, undefined, undefined], 'texto que é objeto sai; linha sem pontos nem entra'); igual(chega('line', { points: [[0, 0], [5, 5]] }).points, [[0, 0], [5, 5]], 'linha boa continua'); igual(tenta(() => chega('note', 'x')), {}, 'dados que não são um objeto'); }
 { const p = validarPacote({ formato: 'trama-espaco', versao: 2, space: { id: 'x', name: 'X' }, board: { nodes: [{ id: 'a', type: 'embed', position: { x: 0, y: 0 }, data: { url: 'https://a.com/' } }], edges: [] }, sub: { s: { nodes: [{ id: 'b', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'terminal', auto: true, retomar: { id: 'x' } } }] } } }, TIPOS); igual([p.board.nodes[0].data.parada, Object.keys(p.sub.s.nodes[0].data)], [true, ['kind']], 'arquivo de espaço passa pela mesma porta, também por dentro das etapas'); }
 
+/* jornada torta (0.48): nem o quadro recebido nem o backup caem */
+if (fs.existsSync(path.join(RAIZ, 'src', 'data', 'jornada.ts'))) {
+  const T = new Set([...TIPOS, 'jornada']), J = { titulo: 'x', passos: [{ id: 'p1', t: 'a' }, { id: 'p2', t: 'b' }], ligas: [{ de: { toString: null }, para: 'p1' }, { de: 'p1', para: 'p2' }] };
+  const d = tenta(() => chega('jornada', J, undefined, T)); igual(d?.ligas?.length, 1, 'jornada com ligação torta: entra sem ela');
+  const { limparBackup: lb } = await M('backup.ts'), r = tenta(() => lb({ state: { me: 'AN', people: { AN: { name: 'Ana', role: 'dono' } }, spaces: [{ id: 'e', name: 'E', owner: 'AN' }], boards: { e: { nodes: [{ id: 'j', type: 'jornada', position: { x: 0, y: 0 }, data: J }], edges: [] } } } }, T)); igual(r?.boards?.e?.nodes?.[0]?.data?.ligas?.length, 1, 'e o backup também');
+}
+
 /* backup */
 if (fs.existsSync(path.join(RAIZ, 'src', 'data', 'backup.ts'))) {
   const { limparBackup } = await M('backup.ts');

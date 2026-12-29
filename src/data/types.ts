@@ -1,4 +1,5 @@
 import type { EstiloCard } from './estilosCard';
+import type { JornadaData } from './jornada';
 import type { DataSrc } from '../platform';
 import type { Historia } from './puxarFio';
 import type { Edge, Node, Viewport } from '@xyflow/react';
@@ -38,7 +39,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'casa' | 'embed' | 'canteiro' | 'cena' | 'dev' | 'crm' | 'pipe' | 'pipecard' | 'novelo' | 'mutirao';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'jornada' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'casa' | 'embed' | 'canteiro' | 'cena' | 'dev' | 'crm' | 'pipe' | 'pipecard' | 'novelo' | 'mutirao';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -58,6 +59,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   web: { label: 'Tela ao vivo', icon: 'monitor', color: 'var(--k-image)' },
   table: { label: 'Tabela / entidade', icon: 'grid', color: 'var(--text-2)' },
   lanes: { label: 'Raias', icon: 'stack', color: 'var(--text-2)' },
+  jornada: { label: 'Jornada', icon: 'route', color: 'var(--accent)' },
   room: { label: 'Cômodo', icon: 'frame', color: 'var(--text-2)' },
   opening: { label: 'Porta / janela', icon: 'route', color: 'var(--text-2)' },
   card: { label: 'Card', icon: 'panel', color: 'var(--k-step)' },
@@ -80,15 +82,17 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
 
 /** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
 export const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'] as const;
-export type ColorName = (typeof COLORS)[number];
-export const COLOR_LABEL: Record<ColorName, string> = { amarelo: 'Amarelo', laranja: 'Laranja', rosa: 'Rosa', roxo: 'Roxo', azul: 'Azul', verde: 'Verde', cinza: 'Cinza', branco: 'Branco' };
+/** As cores das formas: as de sempre e o petróleo (0.48). Fica fora de COLORS, que também sorteia a cor de avatar e etiqueta. */
+export const CORES_FORMA = [...COLORS, 'petroleo'] as const;
+export type ColorName = (typeof CORES_FORMA)[number];
+export const COLOR_LABEL: Record<ColorName, string> = { amarelo: 'Amarelo', laranja: 'Laranja', rosa: 'Rosa', roxo: 'Roxo', azul: 'Azul', verde: 'Verde', cinza: 'Cinza', branco: 'Branco', petroleo: 'Petróleo' };
 
 /** Formas de fluxograma. */
-export const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'] as const;
+export const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document', 'seta', 'divisa'] as const;
 export type ShapeKind = (typeof SHAPES)[number];
 export const SHAPE_LABEL: Record<ShapeKind, string> = {
   rect: 'Retângulo', round: 'Cartão', pill: 'Início / fim', ellipse: 'Elipse', diamond: 'Decisão (losango)',
-  hexagon: 'Preparação', parallelogram: 'Entrada / saída', cylinder: 'Banco de dados', document: 'Documento',
+  hexagon: 'Preparação', parallelogram: 'Entrada / saída', cylinder: 'Banco de dados', document: 'Documento', seta: 'Seta de fase', divisa: 'Fase seguinte',
 };
 export type TextSize = 's' | 'm' | 'l' | 'xl';
 
@@ -97,7 +101,8 @@ export type TextSize = 's' | 'm' | 'l' | 'xl';
  * `color` é o fundo; `ink`, o traço. Tudo opcional: o padrão de cada tipo vale quando falta.
  */
 export type Ink = ColorName | 'tinta' | 'acento';
-export const FILLS = ['none', 'solid', 'hachure', 'cross-hatch', 'dots', 'zigzag'] as const;
+/** `forte`: a cor cheia, com letra branca (0.48). */
+export const FILLS = ['none', 'solid', 'forte', 'hachure', 'cross-hatch', 'dots', 'zigzag'] as const;
 export type FillStyle = (typeof FILLS)[number];
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type Sloppiness = 0 | 1 | 2;
@@ -136,7 +141,8 @@ export type DecisionData = { title: string; draft?: boolean };
 export type MilestoneData = { title: string; date: string; body?: string };
 export type NoteData = { label?: string; text: string; color?: ColorName; size?: TextSize | 'auto'; /** Estilo (0.37), o mesmo do card; sem a faixa lateral. */ accent?: EstiloCard } & ElStyle;
 export type TextData = { text: string; size?: TextSize; color?: ColorName } & ElStyle;
-export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean; icon?: string; sub?: string } & ElStyle;
+export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean; icon?: string; sub?: string;
+  /** Tamanho exato da letra, em pixels, no lugar de `size` (peças de uma jornada, 0.48). */ letra?: number; negrito?: boolean; /** Só a primeira linha em negrito. */ cabeca?: boolean } & ElStyle;
 /** Tabela de banco / entidade / classe: título e campos (nome, tipo, chave). */
 export type TableField = { n: string; t?: string; k?: 'pk' | 'fk' | 'uk' };
 export type TableData = { title: string; fields: TableField[]; color?: ColorName; note?: string } & ElStyle;
@@ -244,7 +250,7 @@ export type EmbedData = { service?: string; url?: string; title?: string; zoom?:
 
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData | CardData | HubData | AppData | GroupData | PinData | WidgetData | EmbedData | CanteiroData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData | CardData | HubData | AppData | GroupData | PinData | WidgetData | EmbedData | CanteiroData | JornadaData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
 /** Estilo das ligações: formato da rota, cor, espessura, traço, pontas e fluxo animado. */
@@ -257,6 +263,8 @@ export type EdgeStyle = {
   head?: EdgeHead; dots?: boolean; animated?: boolean;
   /** Rótulo como pílula cheia (TAP, Alias) ou número em círculo; números sozinhos viram círculo. */
   tag?: 'pill' | 'badge';
+  /** Caminho preso (0.48): primeiro e último ponto contados do encaixe de cada ponta, os do meio contados do encaixe de saída. Ver `caminhoPreso`. */ pontos?: [number, number][];
+  /** Onde o rótulo fica no caminho preso, de 0 a 1. */ em?: number; /** Letra do rótulo no caminho preso, em pixels. */ letra?: number;
 };
 export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string; /** saída do passo de automação (n8n: 0 = sim/principal, 1 = não…) */ port?: number } & EdgeStyle>;
 

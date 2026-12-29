@@ -1,0 +1,55 @@
+# Entrega da 0.48.0: Jornada
+
+Em preparo. Ainda não publicada.
+
+Pedido do dono em 29/12/2026: "pode fazer o elemento Jornada agora, antes do navegador". O navegador novo ficou para depois.
+
+## 1. O que mudou para a pessoa
+
+| Onde | Como ficou |
+|---|---|
+| Quadro | Elemento novo, a Jornada: papéis nas raias, fases nas colunas, passos e setas. O trama arruma o desenho |
+| Mudar | Arrastar um passo para outra raia ou fase refaz as setas. Tab cria o próximo passo |
+| Texto | A jornada inteira abre como texto simples. O quadro mostra como fica antes de aplicar |
+| Montar com IA | Cole um e-mail ou uma ata, confira no quadro e aplique |
+| Soltar em peças | A jornada vira formas, textos e ligações do quadro, com as mesmas cores, letras e caminhos das setas |
+| Botão direito num passo | As ações do passo vêm primeiro. As do card dizem "a jornada" |
+| Copiar e colar | Com um passo escolhido, Ctrl+C, Ctrl+X e Ctrl+V são do passo |
+| Exportar | PowerPoint com formas e textos editáveis, e PDF com texto que dá para copiar |
+| Criar | No menu Criar, grupo Fluxo, e quatro modelos em Processos: pedido, admissão, manutenção e chamado |
+| Conversa com a IA | Pediu jornada, swimlane ou processo por papel e fase, ela usa a Jornada. Para mudar um passo, mexe só nele |
+| Gráficos | Um gráfico pode contar os passos por papel, fase ou tipo |
+| Busca | O texto de qualquer passo é achado na busca do espaço |
+
+A Jornada é livre no plano grátis, como as Raias.
+
+## 2. Bom saber
+
+- As Raias continuam existindo, para faixas simples com cards soltos em cima.
+- Os modelos de Jornada chegam com os passos escritos também no app instalado: eles são o modelo. Não há número nem pessoa inventada.
+- Tirar uma fase ou um papel não apaga os passos: eles vão para o vizinho.
+- Fechar o painel de texto ou de IA não apaga o que foi escrito. Reabrir devolve. Fechar o trama apaga.
+- Mudar de tela no meio da frase grava o que foi escrito, no espaço de onde a pessoa veio. Passo novo sem nada escrito não fica.
+- Peça solta que muda muito de lugar perde o caminho guardado da seta, que volta a ser desenhado pelo quadro.
+- Cada jornada vai até 24 fases, 16 papéis, 200 passos e 400 ligações.
+
+## 3. Segurança
+
+- Jornada recebida em quadro, card ou backup é remontada campo por campo. Campo que ela não conhece não entra, e texto continua texto.
+- Endereço escrito num passo pela IA passa pela mesma pergunta dos outros cards.
+
+## 4. O que foi conferido
+
+- `tests/jornada-ia-0.48.mjs`: 291 verificações das regras, da jornada recebida de fora e das ferramentas da IA rodando no app aberto no navegador de teste.
+- `tests/jornada-dados-0.48.mjs`: o motor, o desenho e o que chega torto de fora, com limite de tempo na leitura do texto.
+- `tests/jornada-pecas-0.48.mjs`: nenhuma ligação solta passa por cima de forma alheia nem anda em cima de outra.
+- `tests/jornada-tela-0.48.mjs`: a jornada mexida com mouse e teclado no app aberto no navegador de teste.
+- `tests/jornada-saidas-0.48.mjs` e `tests/jornada-exportar-0.48.mjs`: PowerPoint, PDF, draw.io e Mermaid.
+- As suítes antigas de menu, modelos, novelos, trava da IA, quadro recebido, página exportada, títulos e textos.
+
+## 5. O que não foi conferido, e os limites
+
+- Nada disto foi usado ainda no app instalado no Windows.
+- Nenhuma IA de verdade montou uma jornada nos testes: foi conferido o que as ferramentas fazem com o pedido, e não o que cada modelo escolhe pedir.
+- O tópico do guia ainda não tem foto.
+- Jornada com muitas ligações (mais de umas 250) demora mais de 50 milésimos para se redesenhar. A prévia se refaz no máximo uma vez por quadro da tela.
