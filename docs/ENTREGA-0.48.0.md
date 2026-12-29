@@ -45,11 +45,12 @@ A Jornada é livre no plano grátis, como as Raias.
 - `tests/jornada-pecas-0.48.mjs`: nenhuma ligação solta passa por cima de forma alheia nem anda em cima de outra.
 - `tests/jornada-tela-0.48.mjs`: a jornada mexida com mouse e teclado no app aberto no navegador de teste.
 - `tests/jornada-saidas-0.48.mjs` e `tests/jornada-exportar-0.48.mjs`: PowerPoint, PDF, draw.io e Mermaid.
+- `tests/jornada-app-0.48.mjs`: no Electron, cria, arrasta um passo, salva PowerPoint, PDF e PNG, fecha e abre de novo.
 - As suítes antigas de menu, modelos, novelos, trava da IA, quadro recebido, página exportada, títulos e textos.
 
 ## 5. O que não foi conferido, e os limites
 
-- Nada disto foi usado ainda no app instalado no Windows.
+- O instalador não foi aberto à mão num Windows. O app aberto de verdade é conferido por `tests/jornada-app-0.48.mjs`, no Linux e na esteira do Windows.
 - Nenhuma IA de verdade montou uma jornada nos testes: foi conferido o que as ferramentas fazem com o pedido, e não o que cada modelo escolhe pedir.
 - O tópico do guia ainda não tem foto.
 - Jornada com muitas ligações (mais de umas 250) demora mais de 50 milésimos para se redesenhar. A prévia se refaz no máximo uma vez por quadro da tela.

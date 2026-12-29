@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/novidades-*', 'tests/apoio/git-https.cjs', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/janela-escondida-*', 'tests/apoio/janela-escondida.cjs', 'tests/debug-*', 'tests/*-0.47.1.*', 'tests/apoio/app-047.mjs', 'tests/apoio/navegador-seguro.cjs', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/site-ao-vivo.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/contas-*', 'tests/pergunta-*', 'tests/navegador-*', 'tests/novidades-*', 'tests/apoio/git-https.cjs', 'tests/apoio/pergunta.mjs', 'tests/apoio/app-frota.mjs', 'tests/casa-*', 'tests/jornada-*', 'tests/telas-*', 'tests/retratos-*', 'tests/janela-escondida-*', 'tests/apoio/janela-escondida.cjs', 'tests/debug-*', 'tests/*-0.47.1.*', 'tests/apoio/app-047.mjs', 'tests/apoio/navegador-seguro.cjs', 'tests/apoio/debug-*', 'tests/apoio/loja-debug.cjs', 'tests/apoio/site-debug.cjs', 'tests/apoio/site-ao-vivo.cjs', 'tests/apoio/api-debug.cjs', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -110,6 +110,47 @@ jobs:
         with:
           name: fotos-casa-windows
           path: fotos-casa
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # A Jornada no app de verdade: cria, arrasta um passo, salva os arquivos, fecha e abre de novo.
+  jornada:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # O motor, as peças soltas e os arquivos de PowerPoint, PDF, draw.io e Mermaid. Sem navegador.
+      - run: node --experimental-strip-types --no-warnings tests/jornada-dados-0.48.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/jornada-pecas-0.48.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/jornada-saidas-0.48.mjs
+      - if: ${{ !cancelled() }}
+        run: npx vite build
+      # Só para dirigir o app: não entra no projeto nem baixa navegador.
+      - if: ${{ !cancelled() }}
+        run: npm install --no-save --ignore-scripts playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      - if: ${{ !cancelled() }}
+        run: mkdir fotos-jornada
+      - if: ${{ !cancelled() }}
+        run: node tests/jornada-app-0.48.mjs fotos-jornada
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos-jornada-windows
+          path: fotos-jornada
           retention-days: 7
           if-no-files-found: ignore
 
