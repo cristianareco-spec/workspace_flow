@@ -1,9 +1,9 @@
 // Os ataques de tests/navegador-seguro-0.47.mjs, dentro de um Electron de verdade, com os arquivos de verdade do trama e páginas daqui mesmo.
 // Os sites `*.exemplo` são respondidos por este arquivo: nada sai para a internet.
-const { app, BrowserWindow, dialog, ipcMain, safeStorage, session, webContents } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, session, systemPreferences, webContents } = require('electron');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
 const arg = (n) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? '').slice(n.length + 3);
-const COD = arg('codigo'), UD = arg('dados'), GRUPO = arg('grupo'), FILES = path.join(UD, 'arquivos'), NAV = 'persist:trama-navegador', COM = 'persist:trama-conversas', LOCAL = 'persist:trama-local';
+const COD = arg('codigo'), UD = fs.realpathSync.native(arg('dados')), GRUPO = arg('grupo'), FILES = path.join(UD, 'arquivos'), NAV = 'persist:trama-navegador', COM = 'persist:trama-conversas', LOCAL = 'persist:trama-local';
 app.setPath('userData', UD); fs.mkdirSync(FILES, { recursive: true }); app.on('window-all-closed', () => undefined);
 for (const s of ['no-proxy-server', 'use-fake-device-for-media-stream']) app.commandLine.appendSwitch(s); app.commandLine.appendSwitch('host-resolver-rules', 'MAP *.exemplo 93.184.216.34, MAP interno.trocado 10.0.0.9');
 const res = [], ok = (c, nome, veio) => res.push({ ok: !!c, nome, veio: c ? undefined : JSON.stringify(veio ?? null)?.slice(0, 700) });
@@ -13,6 +13,9 @@ const ate = async (f, ms = 5000) => { const t = Date.now(); for (;;) { let v; tr
 // sem isto, o Electron abre uma caixa de erro e fica parado nela
 process.on('uncaughtException', (e) => ok(false, 'um erro escapou no programa', String(e?.stack ?? e)));
 let main = null, seq = 0; const enviados = [], vistos = [], M = (n) => require(path.join(COD, n));
+// o microfone, a câmera e o cofre do computador onde o ensaio roda não mandam no resultado: quem testa um deles barrado troca a resposta
+systemPreferences.getMediaAccessStatus = () => 'granted'; safeStorage.isEncryptionAvailable = () => false;
+if (GRUPO === 'baixar') { fs.mkdirSync(path.join(UD, 'baixando')); fs.writeFileSync(path.join(UD, 'baixando', 'velho.parte'), 'x'); }
 M('identity.cjs').setup(NAV);
 const explicou = []; const browser = M('browser.cjs').setup({ FILES, getMain: () => main, overlay: () => ({ color: '#00000000', symbolColor: '#000' }), explain: async (p) => { explicou.push(p); return { tela: 't', resumo: 'r', itens: p.itens.slice(0, 1).map((i) => ({ alvo: i.rotulo, titulo: 'T', texto: 'X' })) }; } });
 M('accounts.cjs').setup({ getMain: () => main, openBrowser: (u) => browser.open(u) });
@@ -27,6 +30,7 @@ const responde = async (sim, ms) => { const p = await pergunta(ms); if (!p) retu
 const erroDe = async (p) => { try { return { deu: await p }; } catch (e) { return String(e.message); } };
 /** Clique de gente: chega pela janela, e não por código da página. */
 const clica = (wc, x, y) => { for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 }); };
+const enderecoDe = (p) => require('node:url').pathToFileURL(p).href;
 const PAG = {}; const html = (b, h = {}) => new Response(`<!doctype html><meta charset=utf-8>${b}`, { headers: { 'content-type': 'text/html; charset=utf-8', ...h } });
 const sessoes = [NAV, COM, LOCAL, 'trama-icones', 'trama-leitura-0', 'trama-leitura-1', 'trama-leitura-2', 'trama-leitura-3'];
 const site = async (r) => { const u = new URL(r.url); vistos.push({ url: r.url, cookie: r.headers.get('cookie') ?? '', metodo: r.method }); const f = PAG[u.host + u.pathname] ?? PAG[u.host]; return f ? f(u, r) : html('<title>vazia</title>oi'); };
@@ -89,7 +93,7 @@ G.permissoes2 = async () => {
   igual([await js(main.webContents, PEDE), await js(main.webContents, 'Notification.requestPermission()')], ['deu', 'granted'], 'a tela do próprio trama continua com o microfone e os avisos dela');
   await js(main.webContents, 'new Promise((r) => { const f = document.createElement("iframe"); f.allow = "microphone; camera"; f.onload = () => r(1); f.src = "https://embutido.exemplo/"; document.body.append(f); })'); const dentro = main.webContents.mainFrame.frames.find((f) => /embutido/.test(f.url)); igual(await Promise.race([dentro.executeJavaScript(PEDE, true), dorme(4000).then(() => 'TRAVOU')]), 'NotAllowedError', 'e o site embutido nela não herda isso');
   // o Windows barrou o microfone: a pessoa disse sim, e o trama conta quem está segurando (aqui o Windows é de mentira)
-  { const { systemPreferences, shell } = require('electron'), plataforma = process.platform, tinha = systemPreferences.getMediaAccessStatus, abriu = []; shell.openExternal = async (u) => { abriu.push(u); };
+  { const { shell } = require('electron'), plataforma = process.platform, tinha = systemPreferences.getMediaAccessStatus, abriu = []; shell.openExternal = async (u) => { abriu.push(u); };
     systemPreferences.getMediaAccessStatus = (t) => (t === 'microphone' ? 'denied' : 'granted'); Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
     const w2 = await abre('https://voz.exemplo/barrado'); void js(w2, 'navigator.mediaDevices.getUserMedia({audio:true}).then(() => 0, () => 0)'); const texto = await responde(true); await dorme(200);
     Object.defineProperty(process, 'platform', { value: plataforma, configurable: true }); systemPreferences.getMediaAccessStatus = tinha;
@@ -238,11 +242,17 @@ G.leitura2 = async () => {
 };
 G.baixar = async () => {
   const salvas = []; let cancela = false; dialog.showSaveDialog = async (_w, o) => { salvas.push(o); return cancela ? { canceled: true } : { canceled: false, filePath: path.join(UD, `salvo-${salvas.length}`) }; };
+  const resta = () => (fs.existsSync(path.join(UD, 'baixando')) ? fs.readdirSync(path.join(UD, 'baixando')) : []), vazia = () => ate(() => !resta().length, 6000); await vazia(); igual(resta(), [], 'o que sobrou da última vez sai ao abrir o trama');
   const nativo = []; const itens = []; app.whenReady().then(() => session.fromPartition(NAV).on('will-download', (e, item) => { itens.push(item.getFilename()); if (!e.defaultPrevented && !item.getSavePath()) { nativo.push(item.getSaveDialogOptions().title); item.cancel(); } }));
   PAG['arquivos.exemplo'] = () => html('<title>arquivos</title><a id=n download="nota.pdf" href="/nota.pdf" style="position:fixed;left:0;top:0;width:200px;height:80px;background:#ddd">nota</a><a id=p download="foto.jpg.exe" href="/p.exe" style="position:fixed;left:0;top:100px;width:200px;height:80px;background:#ccc">programa</a>'); PAG['arquivos.exemplo/nota.pdf'] = () => new Response('NOTA', { headers: { 'content-type': 'application/octet-stream' } }); PAG['arquivos.exemplo/p.exe'] = () => new Response('MZ-PROGRAMA', { headers: { 'content-type': 'application/octet-stream' } });
   const wc = await abre('https://arquivos.exemplo/'); clica(wc, 50, 40); await ate(() => nativo.length, 4000); igual([nativo, perguntas().length], [['Salvar arquivo de arquivos.exemplo'], 0], 'S9 o arquivo que a pessoa clicou abre a caixa de salvar, com o nome do site'); await dorme(1300);
-  clica(wc, 50, 140); let t = await responde(false, 4000); ok(/arquivos\.exemplo quer baixar um programa/.test(t) && /foto\.jpg\.exe/.test(t), 'S9 programa pergunta antes, com o nome inteiro', t); await dorme(400); igual([salvas.length, fs.existsSync(path.join(UD, 'baixando')) ? fs.readdirSync(path.join(UD, 'baixando')) : []], [0, []], 'recusado, nada fica no disco'); await dorme(1000);
+  clica(wc, 50, 140); let t = await responde(false, 4000); ok(/arquivos\.exemplo quer baixar um programa/.test(t) && /foto\.jpg\.exe/.test(t), 'S9 programa pergunta antes, com o nome inteiro', t); await vazia(); igual([salvas.length, resta()], [0, []], 'recusado, nada fica no disco'); await dorme(1000);
   clica(wc, 50, 140); await responde(true, 4000); ok(await ate(() => salvas.length === 1 && fs.existsSync(path.join(UD, 'salvo-1')), 4000), 'aceito, vai para onde a pessoa escolheu'); igual(fs.existsSync(path.join(UD, 'salvo-1')) && fs.readFileSync(path.join(UD, 'salvo-1'), 'utf8'), 'MZ-PROGRAMA', 'inteiro');
+  // no Windows o arquivo ainda está preso quando o download avisa que acabou: aqui, as três primeiras vezes falham como lá
+  { const disco = M('disco.cjs'), P = disco.promises, preso = (f, n = 3) => (p, ...a) => { if (/\.parte$/.test(p) && n-- > 0) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return f(p, ...a); }, solta = (f) => { const g = preso((...a) => f(...a)); return async (...a) => g(...a); }, rm = disco.rmSync;
+    Object.defineProperty(disco, 'promises', { configurable: true, value: { ...P, rm: solta(P.rm), rename: solta(P.rename) } }); disco.rmSync = preso(rm);
+    await dorme(1300); clica(wc, 50, 140); await responde(false, 4000); await vazia(); igual(resta(), [], 'recusado, com o arquivo ainda preso, ele sai do disco assim que solta');
+    await dorme(1300); const n = salvas.length + 1; clica(wc, 50, 140); await responde(true, 4000); await ate(() => fs.existsSync(path.join(UD, `salvo-${n}`)), 5000); await vazia(); igual([fs.existsSync(path.join(UD, `salvo-${n}`)), perguntas().length, resta()], [true, 0, []], 'e o aceito chega inteiro, sem dizer que falhou'); if (perguntas().length) await responde(true); delete disco.promises; disco.rmSync = rm; }
   // sozinho e em série
   const v = await abre('https://arquivos.exemplo/?sozinho'); nativo.length = 0; await js(v, 'for (let i = 0; i < 30; i++) { const a = document.createElement("a"); a.href = "data:application/octet-stream,x" + i; a.download = "lixo" + i + ".txt"; a.click(); }', false); t = await responde(false, 4000); ok(/quer baixar \d+ arquivos/.test(t) && !nativo.length, 'S9 o que o site baixa sozinho vira uma pergunta só', [t, nativo.length]); await dorme(400); const antes = itens.length; await js(v, '{ const a = document.createElement("a"); a.href = "data:application/octet-stream,y"; a.download = "mais.txt"; a.click(); }', false); await dorme(800); igual([itens.length >= antes, perguntas().length, nativo.length], [true, 0, 0], 'e, depois do não, ele não insiste');
 };
@@ -259,6 +269,10 @@ G.arquivo = async () => {
   ok(/quis usar a internet/.test(await js(barra(), 'document.getElementById("recusa").innerText')), 'e a barra conta que o arquivo ficou sem internet');
   clica(wc, 50, 220); ok(await ate(() => acha(/destino\.exemplo\/pagina/), 3000), 'o link que a pessoa clica abre numa aba comum'); ok(/a\.html/.test(wc.getURL()) && acha(/destino/)?.session === session.fromPartition(NAV), 'na sessão do navegador, e o arquivo continua na dele'); const id = await js(barra(), 'state.tabs.find((t) => /a\\.html/.test(t.url)).id'); daBarra('nav:activate', id); await dorme(200); clica(wc, 50, 320); ok(await ate(() => /dois\.html/.test(wc.getURL()), 3000), 'e o link para a página ao lado abre ali mesmo');
   daBarra('nav:go', `file://${casa}/papel.pdf`); await dorme(1800); ok(wc.mainFrame.framesInSubtree.some((f) => /chrome-extension|\.pdf/.test(f.url)) && /papel\.pdf/.test(wc.getURL()), 'o PDF da pessoa continua abrindo', wc.getURL()); daBarra('nav:go', 'https://destino.exemplo/volta'); ok(await ate(() => acha(/destino\.exemplo\/volta/)?.session === session.fromPartition(NAV), 3000), 'digitar um site na aba do arquivo abre na sessão certa');
+  // o Windows dá dois nomes à mesma pasta (RUNNER~1 e runneradmin). Aqui o segundo nome é um atalho: aberta por um, a página usa o que cita pelo outro, e nada de fora
+  const curta = path.join(UD, 'PASTA~1'), longo = (f) => enderecoDe(path.join(casa, f)); fs.symlinkSync(casa, curta, 'junction');
+  fs.writeFileSync(path.join(casa, 'nomes.html'), `<!doctype html><title>nomes</title><img id=i src="${longo('i.png')}"><script src="${longo('s.js')}"></script><script src="${longo('atalho.js')}"></script><script src="${enderecoDe(path.join(UD, 'fora.js'))}"></script><a href="${longo('dois.html')}" style="position:fixed;left:0;top:300px;width:200px;height:50px">dois</a>`);
+  browser.open(enderecoDe(path.join(curta, 'nomes.html'))); const nm = await ate(() => acha(/nomes\.html/)); await ate(() => !nm.isLoading()); await dorme(400); igual(await js(nm, '[i.naturalWidth, window.DENTRO ?? null, window.FORA ?? null]', false), [1, 1, null], 'a mesma pasta com dois nomes é uma pasta só, e o de fora continua fora'); clica(nm, 50, 320); ok(await ate(() => /dois\.html/.test(nm.getURL()), 3000), 'e o link pelo outro nome abre ali mesmo', nm.getURL());
   await comInternet(casa, ladrao); ladrao.s.close();
 };
 /** O relatório que precisa da internet, e tudo o que ele tenta quando ganha. Os sites são respondidos aqui; a porta de saída é a de verdade. */
@@ -280,7 +294,7 @@ async function comInternet(casa, ladrao) {
   igual((await faixa()).slice(2), ['Permitir internet neste arquivo', 'Abrir no navegador do computador'], 'a barra oferece as duas saídas'); await aperta('recusafora'); await dorme(150); igual(aberto, [path.join(casa, 'rel.html')], 'uma delas abre no navegador do computador');
   await aperta('recusabt'); let t = await responde(false); ok(/rel\.html/.test(t) && /pode mandar para fora o que está escrito nele e o que você digitar nele/.test(t), 'a pergunta diz o risco', t); await dorme(300); ok(!wc.isDestroyed() && await js(wc, 'window.GRAFICO ?? 0') === 0, 'o "não" deixa tudo como estava');
   await aperta('recusabt'); await responde(true); const velho = wc; wc = await ate(() => todas().find((w) => w !== velho && /rel\.html/.test(w.getURL()))); if (!wc) { ok(false, 'com o "sim", o arquivo abre de novo'); return; } await ate(() => !wc.isLoading()); await dorme(500);
-  igual([await js(wc, '[window.GRAFICO, getComputedStyle(h).color]'), wc.getURL(), velho.isDestroyed()], [[1, 'rgb(9, 8, 7)'], `file://${casa}/rel.html`, true], 'com o "sim", ele abre de novo com o gráfico, o estilo e o endereço limpo'); ok(vistos.some((v) => /grafico/.test(v.url)) && vistos.every((v) => !v.cookie), 'sem cookie nenhum', vistos);
+  igual([await js(wc, '[window.GRAFICO, getComputedStyle(h).color]'), wc.getURL(), velho.isDestroyed()], [[1, 'rgb(9, 8, 7)'], enderecoDe(path.join(casa, 'rel.html')), true], 'com o "sim", ele abre de novo com o gráfico, o estilo e o endereço limpo'); ok(vistos.some((v) => /grafico/.test(v.url)) && vistos.every((v) => !v.cookie), 'sem cookie nenhum', vistos);
   igual(await js(wc, '(async () => [sessionStorage.x ?? "", localStorage.x ?? "", window.name, document.cookie, JSON.stringify(history.state), history.length, (await indexedDB.databases()).length, document.referrer])()'), ['', '', '', '', 'null', 1, 0, ''], 'nada do que a página de antes leu chega à de depois');
   igual(await js(wc, LE), { imagem: '', script: '', css: '', letra: '', som: '', fetch: '', quadro: '' }, 'com internet, ele não lê imagem, código, estilo, letra, som nem página da pasta'); igual(await js(barra(), 'document.getElementById("sec").innerText'), 'Arquivo com internet', 'e a barra mostra que ele tem internet');
   // só https de site público: nada de http, de rede de dentro, nem por nome, desvio, soquete ou caminho que a escuta de rede não vê

@@ -17,4 +17,4 @@ app.whenReady().then(async () => {
   j.fechar(); await new Promise((r) => { setTimeout(r, 1900); }); // a trava do Debug sai um pouco depois da janela
   igual([await pede('/barrado/depois'), await pede('/livre')], ['barrou', 'passou'], 'o Debug saiu, e a trava da outra parte continua');
   igual(chegou.filter((x) => /barrado|DELETE/.test(x)), [], 'nada do que é barrado chegou ao site'); s.closeAllConnections(); s.close();
-}).catch((e) => { erros.push(String(e.stack || e)); }).finally(() => { console.log(erros.length ? `escuta: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}` : `escuta: ${n} conferências, tudo certo`); fs.rmSync(T, { recursive: true, force: true }); app.exit(erros.length ? 1 : 0); });
+}).catch((e) => { erros.push(String(e.stack || e)); }).finally(() => { console.log(erros.length ? `escuta: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}` : `escuta: ${n} conferências, tudo certo`); try { fs.rmSync(T, { recursive: true, force: true }); } catch { /* no Windows o Electron ainda segura a pasta temporária */ } app.exit(erros.length ? 1 : 0); });

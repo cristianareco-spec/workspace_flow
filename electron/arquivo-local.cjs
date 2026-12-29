@@ -29,6 +29,9 @@ const deVerdade = (p) => { try { return fs.realpathSync.native(p); } catch { ret
 const igual = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
 const naPasta = (arq, dir) => { const r = path.relative(igual(dir), igual(arq)); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
 
+/** No Windows o mesmo arquivo atende por dois nomes, o longo e o curto (RUNNER~1), e sem ligar para maiúscula. A comparação é sempre pelo lugar de verdade. */
+const lugares = (p) => [p, deVerdade(p)].filter(Boolean).map(igual);
+
 /** Com internet, só https de site público (electron/porta-saida.cjs). */
 const soHttps = (u) => (u.protocol === 'https:' ? 'publico' : '');
 let seq = 0;
@@ -38,27 +41,28 @@ let seq = 0;
  * Devolve `{ partition, abre(url), segue(url, tocou) }`: o que a pessoa abriu, e para onde um link dele pode ir.
  */
 function cria({ getMain, barrou, internet = false }) {
-  const partition = `trama-arquivo-${++seq}`, ses = session.fromPartition(partition), aprovados = new Set(); let dir = '', dirReal = '';
+  const partition = `trama-arquivo-${++seq}`, ses = session.fromPartition(partition), aprovados = new Set(); let dirReal = '';
+  const aprovado = (p) => !!p && lugares(p).some((x) => aprovados.has(x));
   permissoes.ligarBasica(ses); baixados.ligar(ses, { getMain }); ses.setSpellCheckerLanguages([]); // o corretor baixaria um dicionário a cada arquivo aberto
   // O que não passa pela escuta (WebRTC, a busca do nome de um site) bate num servidor de saída que não existe.
   const pronta = prende(ses, internet ? soHttps : null);
   const deixa = async (d) => {
-    if (d.resourceType === 'mainFrame') return ehArquivo(d.url) && aprovados.has(caminho(d.url)); // `blob:` e `data:` também não: quem abre página nova é a pessoa
+    if (d.resourceType === 'mainFrame') return ehArquivo(d.url) && aprovado(caminho(d.url)); // `blob:` e `data:` também não: quem abre página nova é a pessoa
     if (/^(data|blob):/i.test(d.url)) return true;
     if (/^(chrome-extension|devtools|chrome):/i.test(d.url)) return true; // o leitor de PDF e as ferramentas do próprio Chromium
     if (internet) return /^https:/i.test(d.url) && web(d.url) && await levaParaDentro(saida(), d.url) === false;
     if (!ehArquivo(d.url)) { if (/^(https?|wss?):/i.test(d.url)) barrou?.(); return false; }
-    const p = caminho(d.url); if (!p || !PODE[d.resourceType]?.test(p) || !naPasta(p, dir)) return false;
+    const p = caminho(d.url); if (!p || !PODE[d.resourceType]?.test(p) ) return false;
     const real = deVerdade(p); return !!real && naPasta(real, dirReal) && PODE[d.resourceType].test(real);
   };
   assina(ses, 'onBeforeRequest', async (d) => ({ cancel: !await deixa(d) }));
-  const abre = (url) => { const p = caminho(url); if (!p || (internet && aprovados.size && !aprovados.has(p))) return false; aprovados.add(p); if (!dir) { dir = path.dirname(p); dirReal = deVerdade(dir) || dir; } return true; };
+  const abre = (url) => { const p = caminho(url); if (!p || (internet && aprovados.size && !aprovado(p))) return false; for (const x of lugares(p)) aprovados.add(x); if (!dirReal) { const dir = path.dirname(p); dirReal = deVerdade(dir) || dir; } return true; };
   return {
     partition, abre, internet, pronta,
     /** O arquivo quer ir para outro lugar. 'aqui': outra página da mesma pasta. 'aba': um site, ou a página da pasta quando este arquivo tem internet: ela não ganha a dele. '': não vai. */
     segue: (url, tocou) => {
       if (!tocou) return '';
-      if (ehArquivo(url)) { const p = caminho(url), real = p && naPasta(p, dir) && /\.(?:html?|xhtml|pdf|txt)$/i.test(p) ? deVerdade(p) : ''; if (!real || !naPasta(real, dirReal)) return ''; return internet ? 'aba' : abre(url) ? 'aqui' : ''; }
+      if (ehArquivo(url)) { const p = caminho(url), real = p && /\.(?:html?|xhtml|pdf|txt)$/i.test(p) ? deVerdade(p) : ''; if (!real || !naPasta(real, dirReal)) return ''; return internet ? 'aba' : abre(url) ? 'aqui' : ''; }
       try { const u = new URL(url); return web(u.href) && !u.username && !u.password && (u.pathname + u.search + u.hash).length <= LINK ? 'aba' : ''; } catch { return ''; }
     },
   };

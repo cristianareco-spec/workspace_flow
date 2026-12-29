@@ -5,8 +5,8 @@ const RAIZ = process.env.TRAMA_RAIZ || path.join(path.dirname(fileURLToPath(impo
 let n = 0; const erros = [], ok = (c, m) => { n++; if (!c) erros.push(m); };
 for (const f of fs.readdirSync(P)) {
   const t = fs.readFileSync(path.join(P, f), 'utf8'), y = yaml.load(t);
-  for (const l of t.split('\n').filter((x) => /\buses:/.test(x) && !/^\s*#/.test(x))) ok(/uses: [\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(l), `${f}: ação solta: ${l.trim()}`);
-  for (const l of t.split('\n').filter((x) => /npm (?:ci|install|i)\b/.test(x) && !/^\s*#/.test(x))) ok(/--ignore-scripts/.test(l), `${f}: biblioteca pode rodar script: ${l.trim()}`);
+  for (const l of t.split(/\r?\n/).filter((x) => /\buses:/.test(x) && !/^\s*#/.test(x))) ok(/uses: [\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(l), `${f}: ação solta: ${l.trim()}`);
+  for (const l of t.split(/\r?\n/).filter((x) => /npm (?:ci|install|i)\b/.test(x) && !/^\s*#/.test(x))) ok(/--ignore-scripts/.test(l), `${f}: biblioteca pode rodar script: ${l.trim()}`);
   ok(y.permissions && y.permissions.contents === 'read', `${f}: por padrão, só lê o repositório`);
   for (const [j, d] of Object.entries(y.jobs)) {
     const escreve = Object.values(d.permissions ?? {}).includes('write'); ok(!escreve || (f === 'windows.yml' && j === 'publicar'), `${f}/${j}: escreve no repositório`);
