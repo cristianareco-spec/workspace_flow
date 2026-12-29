@@ -263,6 +263,10 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
         }
         const a = await J.avancar({ git, pedacos, root: c.topo, versao: novo, mensagem: `Juntar as novidades de ${c.remoto.lugar}`, autor: await autor(c.topo), reto: true, troca, verbo: 'atualizar' });
         return a.conflito ? a : { ...a, de: c.aqui };
+      }).catch(async (erro) => {
+        // recusou a troca de histórico: a marca da versão antiga volta, senão a próxima tentativa acharia que há versões só daqui
+        if (e.jeito === 'refeito' && c.segue && c.antes) await git(c.topo, ['update-ref', '-m', 'trama: novidades', c.segue, c.antes, novo], { aceita: [0, 1, 128] }).catch(() => {});
+        throw erro;
       });
       if (r.conflito) { guardar(base, { ...e, jeito: e.minhas ? 'conflito' : e.jeito, conflito: r.conflito.slice(0, 50) }); return { ok: false, conflito: r.conflito.slice(0, 50) }; }
       await jogar(c.casa); // o que tinha chegado agora é do projeto

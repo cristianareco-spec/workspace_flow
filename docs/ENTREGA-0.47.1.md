@@ -30,6 +30,8 @@ Pedido do dono em 29/12/2026: "Use as skills de segurança, ok? O navegador prec
 
 - Importar um espaço perdia o card de Vendas. O defeito já existia.
 - Card com dados malformados não derruba mais o quadro inteiro.
+- Download recusado não deixa pedaço de arquivo no disco, mesmo quando o Windows ainda o segura.
+- Novidades de um projeto com o histórico refeito na internet: depois de uma recusa, dá para resolver e tentar de novo. Antes, o trama passava a recusar sempre.
 
 ## 4. O que foi conferido
 
