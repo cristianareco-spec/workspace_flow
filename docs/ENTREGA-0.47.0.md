@@ -1,5 +1,7 @@
 # Entrega da 0.47.0: APK Star
 
+Versão 0.47.0, **publicada em 29/12/2026** a pedido do dono, para o trama se atualizar sozinho.
+
 Pedido do dono em 28/12/2026: um APK Star próprio, dentro do plano tramapify. dev, com o núcleo em Rust e sem depender de programa de outra empresa.
 
 ## 1. O que entrou
@@ -16,6 +18,8 @@ Pedido do dono em 28/12/2026: um APK Star próprio, dentro do plano tramapify. d
 
 - Editor de telas: trocar o mesmo texto duas vezes antes de salvar perdia a segunda troca. O defeito já existia.
 - Editor de telas: digitar de novo o texto original não voltava ao original. O defeito já existia.
+
+- Revisão independente: 13 achados, todos consertados. O mais sério: a ficha dizia que um app não pedia acesso delicado quando ele pedia para controlar o aparelho.
 
 ## 3. O que foi conferido
 

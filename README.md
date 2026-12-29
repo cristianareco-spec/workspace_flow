@@ -619,7 +619,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## APK Star: veja o que tem num APK antes de instalar (0.47.0)
+## APK Star: veja o que tem num APK antes de instalar (0.47.0, publicada)
 
 A pessoa solta um APK e o trama conta quem é o app, em quais celulares roda e o que ele pede. Faz parte do plano tramapify. dev.
 
