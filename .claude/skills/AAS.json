@@ -13,7 +13,15 @@
     "mobile-security-coder": "pouco conteúdo",
     "swift-concurrency-expert": "licença de origem sem cópia do aviso",
     "swift": "pouco conteúdo",
-    "semantic-versioning": "licença de origem sem cópia do aviso"
+    "semantic-versioning": "licença de origem sem cópia do aviso",
+    "threat-modeling-expert": "pouco conteúdo; gatilho largo demais",
+    "ai-agent-security": "voltada a servidor; comandos com sudo; repete a prompt-injection-defense",
+    "zeroize-audit": "depende de ferramentas que não vêm junto",
+    "constant-time-analysis": "depende de um programa que não vem junto",
+    "differential-review": "os arquivos com o método não vêm junto; repete a security-audit-static",
+    "supply-chain-risk-auditor": "boa, mas a licença CC-BY-SA obriga a repassar a mesma licença; lida em 29/12/2026 e usada fora do repositório",
+    "sharp-edges": "boa, mas a licença CC-BY-SA obriga a repassar a mesma licença; lida em 29/12/2026 e usada fora do repositório",
+    "variant-analysis": "boa, mas a licença CC-BY-SA obriga a repassar a mesma licença; lida em 29/12/2026 e usada fora do repositório"
   },
   "skills": [
     {
@@ -301,6 +309,33 @@
       "origem": "MIT; adapted from rmyndharis/antigravity-skills @a5dc5cf",
       "por_que": "ADR practice with five templates (MADR, lightweight, Y-statement, deprecation, RFC), lifecycle, index/README, adr-tools, review checklist. Good for recording decisions like Rust core vs Electron, Makepad vs native Kotlin/Swift UI, and JSON-bridge vs FFI. (Alternative: documentation-and-adrs from addyosmani, which is broader docs plus ADRs.)",
       "digital": "7df844110aef8bb66a41e5896e0cf73adfe0f8c428a7e6cd81aa55fa344d0c68"
+    },
+    {
+      "id": "prompt-injection-defense",
+      "grupo": "seguranca",
+      "caminho": "skills/prompt-injection-defense",
+      "pasta": "prompt-injection-defense",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/BagelHole/DevOps-Security-Agent-Skills",
+      "por_que": "Defesa contra página que tenta mandar na IA: conteúdo de fora é dado, a licença é conferida no código e nada sai pelo endereço.",
+      "extras": {
+        "LICENSE": "MIT License\n\nCopyright (c) 2026 Toby Miller\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+        "UPSTREAM.txt": "Licença copiada de BagelHole/DevOps-Security-Agent-Skills, commit 0365f57a079b1332f95cf26e31dd2d5332a8399f.\n"
+      },
+      "digital": "f578f70f725538d01eb560ef06484fbcda62d516b2171d4d3d07b404ab5c74cc"
+    },
+    {
+      "id": "privacy-by-design",
+      "grupo": "seguranca",
+      "caminho": "skills/privacy-by-design",
+      "pasta": "privacy-by-design",
+      "licenca": "MIT",
+      "origem": "MIT; AAS original, guia de Abdeltoto, PR #283; acréscimos do AAS em CC-BY-4.0",
+      "por_que": "Guardar só o necessário, privado de fábrica, apagar de verdade. Para aba anônima, perfis e grupo trancado.",
+      "tirar": [
+        "README.md"
+      ],
+      "digital": "948a1f2d503d88a8e7ba32ac197233bbc24ebd4b1f6d6fba7cb6f42a16fbafbc"
     }
   ]
 }

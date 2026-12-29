@@ -272,7 +272,10 @@ Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
    - [ ] O que os navegadores de IA têm, com Rust onde fizer diferença.
    - [ ] A IA lê a página como lista de elementos e acerta de primeira, com as ideias do Freefall (código aberto, MIT).
    - [ ] Trabalhar no Chrome da própria pessoa, com a permissão dela a cada conexão. É o caminho para o Google aceitar a entrada.
-   - [ ] Detector e baixador de vídeos, imagens e arquivos, bloqueador de anúncios e favoritos em pasta com senha. Vídeo protegido e YouTube ficam de fora.
+   - [ ] Detector de arquivos: um número no navegador diz quantos vídeos, imagens e arquivos a página tem.
+   - [ ] Baixador rápido em Rust: partes ao mesmo tempo, pausar e continuar, fila, vídeo em pedaços e torrent. Vídeo protegido e YouTube ficam de fora.
+   - [ ] Bloqueador de anúncios e favoritos em pasta com senha.
+   - [ ] Auditoria de segurança em cada etapa do navegador, antes de publicar.
 5. [ ] Google Workspace dentro do trama: Drive, Docs, Planilhas, Apresentações, Gmail e Agenda.
 6. [ ] Trama Bots: programa próprio, com identidade própria, começando pela ilha de avisos no Windows.
 
