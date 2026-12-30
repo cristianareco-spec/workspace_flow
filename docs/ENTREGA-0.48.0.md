@@ -47,6 +47,8 @@ A Jornada é livre no plano grátis, como as Raias.
 - `tests/jornada-saidas-0.48.mjs` e `tests/jornada-exportar-0.48.mjs`: PowerPoint, PDF, draw.io e Mermaid.
 - `tests/jornada-app-0.48.mjs`: no Electron, cria, arrasta um passo, salva PowerPoint, PDF e PNG, fecha e abre de novo.
 - As suítes antigas de menu, modelos, novelos, trava da IA, quadro recebido, página exportada, títulos e textos.
+- Bateria completa no Linux e as rodadas do Windows, com o app aberto de verdade nas duas.
+- Achado de passagem, antigo e fora da Jornada: no Windows, `tests/terminal-porta-0.43.mjs` falhou em 1 de 14 rodadas ("rodar de novo" no instante em que o servidor cai). O mesmo código passou na rodada anterior. Fica para um conserto próprio.
 
 ## 5. O que não foi conferido, e os limites
 
