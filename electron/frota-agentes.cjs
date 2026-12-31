@@ -13,6 +13,7 @@ const fs = require('./disco.cjs');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const R = require('./frota-regras.cjs');
+const C = require('./conexoes-agentes.cjs');
 
 /* ---------- caminhos ---------- */
 /** Caminho de verdade, mesmo de um arquivo que ainda não existe. null = atalho quebrado: não dá para saber onde cai. */
@@ -247,8 +248,12 @@ function soLe(comando, x) {
 
 /* ---------- quem decide ---------- */
 const TERMINAL = /^(?:Bash|PowerShell)$/, EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit)$/;
-/** 'livre' = segue sem perguntar · 'quadro' = espera a pessoa. `x.pasta` é a pasta em que o agente trabalha. */
+/**
+ * 'livre' = segue sem perguntar · 'quadro' = espera a pessoa. `x.pasta` é a pasta em que o agente trabalha. Uma conexão da IA que a
+ * pessoa ligou (`x.nossas`) passa por aqui: quem pergunta, no nível que ela escolheu, é o trama (electron/conexoes.cjs), uma vez só.
+ */
 function quemDecide(ferramenta, input, x, cwd = '') {
+  if (C.ehNossa(ferramenta, x.nossas)) return 'livre';
   const base = path.resolve(x.pasta, semUri(cwd || '.')), le = (p) => relDentro(p, x.pasta, base) !== null || lePasta(p, x);
   if (TERMINAL.test(ferramenta)) return relDentro(cwd || '.', x.pasta) !== null && soLe(input?.command, { ...x, cwd: base }) ? 'livre' : 'quadro';
   if (EDITA.test(ferramenta)) return R.arquivosDe(input).every((f) => { const r = relDentro(f, x.pasta, base); return r !== null && !guardado(r); }) ? 'livre' : 'quadro';
@@ -290,6 +295,8 @@ function gravar(f, texto) {
   fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 }); fs.writeFileSync(f, texto, { mode: 0o600 });
   return true;
 }
+/** O arquivo com o passe desta tarefa. Sem conexões, ele some: o passe da outra vez não serve mais para nada. */
+const ligar = (f, o) => { if (o) gravar(f, json(o)); else fs.rmSync(f, { force: true }); }, HORA = 3_600_000;
 const TERM = (win) => (win ? 'PowerShell' : 'Bash');
 const NEGOU = 'A pessoa não permitiu. Siga por outro caminho ou explique por que precisa disso.';
 /** Do fim para o começo, cada linha JSON da conversa gravada pelo programa. */
@@ -326,8 +333,12 @@ const claude = {
     }
     return r;
   },
-  preparar({ arquivo, url, passe }) { gravar(arquivo, json(R.configClaude(url, passe))); return {}; },
-  argumentos: (x) => [...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--effort', x.esforco] : []), ...R.argumentos({ agente: 'claude', sessaoId: x.sessaoId, config: x.arquivo, prompt: x.prompt, retomar: x.retomar })],
+  preparar(x) {
+    const cfg = R.configClaude(x.url, x.passe), l = x.ligadas ?? []; if (l.length) cfg.permissions.allow = C.liberaClaude(l);
+    gravar(x.arquivo, json(cfg)); ligar(path.join(x.fora, 'conexoes.json'), l.length && { mcpServers: C.paraClaude(l, x.passeIA) }); return l.length ? { MCP_TOOL_TIMEOUT: String(HORA) } : {};
+  },
+  // os servidores que a pessoa já tem no Claude Code dela continuam valendo junto
+  argumentos: (x) => [...(x.ligadas?.length ? [`--mcp-config=${path.join(x.fora, 'conexoes.json')}`] : []), ...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--effort', x.esforco] : []), ...R.argumentos({ agente: 'claude', sessaoId: x.sessaoId, config: x.arquivo, prompt: x.prompt, retomar: x.retomar })],
 };
 const codex = {
   ...nosso, nome: 'Codex', bin: 'codex', esforcos: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
@@ -335,7 +346,7 @@ const codex = {
   argumentos(x) {
     const a = R.argumentos({ agente: 'codex', sessaoId: x.sessaoId, prompt: x.prompt, retomar: x.retomar, win: x.win });
     // no "codex resume" as opções vêm depois do subcomando
-    a.splice(a[0] === 'resume' ? 1 : 0, 0, ...(x.modelo ? ['-m', x.modelo] : []), ...(x.esforco ? ['-c', `model_reasoning_effort=${x.esforco}`] : []));
+    a.splice(a[0] === 'resume' ? 1 : 0, 0, ...(x.modelo ? ['-m', x.modelo] : []), ...(x.esforco ? ['-c', `model_reasoning_effort=${x.esforco}`] : []), ...C.paraCodex(x.ligadas ?? []));
     return a;
   },
 };
@@ -378,6 +389,8 @@ function ferramentaCursor(nome, i = {}, win) {
     default: return [String(nome ?? '').startsWith('MCP:') ? `mcp__${nome.slice(4)}` : nome, i];
   }
 }
+/** O que vem do nosso complemento chega com o nome dele na frente. Um servidor do projeto com o mesmo apelido não passa por nosso. */
+const doPlugin = (nome, nossas) => { const n = String(nome ?? ''), m = /^plugin-trama-frota-(.+)$/.exec(n); return m ? m[1] : nossas?.has(n) ? `projeto:${n}` : n; };
 const cursor = {
   nome: 'Cursor', bin: 'cursor-agent', idNosso: true, esforcos: [],
   /** Com a conexão dele fora do ar por 30 s, ele refaz a vez e manda de novo o pedido que já esperava. */
@@ -386,7 +399,8 @@ const cursor = {
    * Na configuração desta tarefa o Cursor libera tudo e os ganchos viram a única porta: cada comando fica parado até o
    * trama responder. A configuração da pessoa não é lida nem muda (CURSOR_CONFIG_DIR).
    */
-  preparar({ fora, win }) {
+  preparar({ fora, win, ligadas = [], passeIA }) {
+    ligar(path.join(fora, 'plugin/mcp.json'), ligadas.length && C.paraCursor(ligadas, passeIA));
     const curto = [{ command: chamaCursor(win), timeout: 15 }], segura = [{ command: chamaCursor(win), timeout: R.ESPERA_PERMISSAO, failClosed: true }];
     gravar(path.join(fora, 'plugin/.cursor-plugin/plugin.json'), json({ name: 'trama-frota', displayName: 'Frota do trama', version: '1.0.0', description: 'Avisa a Frota do trama o que este agente está fazendo.', hooks: './hooks/hooks.json' }));
     gravar(path.join(fora, 'plugin/hooks/hooks.json'), json({ version: 1, hooks: { beforeShellExecution: segura, beforeMCPExecution: segura, preToolUse: segura, sessionStart: curto, sessionEnd: curto, postToolUse: curto, postToolUseFailure: curto } }));
@@ -433,7 +447,7 @@ const cursor = {
         return d.tool_name === 'Shell' || String(d.tool_name).startsWith('MCP:') ? { avisos: antes, quem: '' } : pede(nome, dados, antes);
       }
       case 'beforeShellExecution': return pede(TERM(x.win), { command: d.command });
-      case 'beforeMCPExecution': return pede(`mcp__${d.mcp_server_name ?? ''}__${d.tool_name ?? ''}`, lerJson(d.tool_input) ?? {});
+      case 'beforeMCPExecution': return pede(`mcp__${doPlugin(d.mcp_server_name, x.nossas)}__${d.tool_name ?? ''}`, lerJson(d.tool_input) ?? {});
       case 'postToolUse': { const cod = lerJson(d.tool_output)?.exitCode; return { avisos: [cod ? { hook_event_name: 'PostToolUseFailure', ...f, error: String(lerJson(d.tool_output)?.output ?? '').slice(-1200) } : { hook_event_name: 'PostToolUse', ...f }], quem: '' }; }
       case 'postToolUseFailure': return d.failure_type === 'permission_denied' ? { avisos: [], quem: '' } : { avisos: [{ hook_event_name: 'PostToolUseFailure', ...f, is_interrupt: d.is_interrupt === true, error: String(d.error_message ?? '').split('\n\nTo view or modify configured hooks')[0] }], quem: '' };
       default: return null;
@@ -482,6 +496,8 @@ function pluginAgy(win) {
     'hooks.json': json({ 'trama-frota': { SessionStart: h(10), PreInvocation: h(10), PreToolUse: [{ matcher: '*', hooks: h(R.ESPERA_PERMISSAO, win ? `${sinal} || echo ${pergunta}` : `${sinal} || printf '%s' '${pergunta}'`) }], PostToolUse: [{ matcher: '*', hooks: h(10) }], Stop: h(10) } }),
   };
 }
+/** A documentação dele não diz se o nome do complemento vem na frente do servidor: vale dos dois jeitos. */
+const semComplemento = (nome) => String(nome ?? '').replace(/^trama-frota[:/_-]+(?=trama-)/, '');
 /** Nome e dados da ferramenta do Antigravity na língua do motor. */
 function ferramentaAgy(nome, a = {}, win) {
   switch (nome) {
@@ -494,7 +510,7 @@ function ferramentaAgy(nome, a = {}, win) {
     case 'search_web': return ['WebSearch', { query: a.query ?? a.Query }];
     case 'invoke_subagent': case 'define_subagent': case 'swarm': return ['Agent', a];
     case 'ask_question': return ['AskUserQuestion', a];
-    case 'call_mcp_tool': return [`mcp__${a.ServerName}__${a.ToolName}`, a.Arguments ?? {}];
+    case 'call_mcp_tool': return [`mcp__${semComplemento(a.ServerName)}__${a.ToolName}`, a.Arguments ?? {}];
     case 'read_resource': return [`mcp__${a.ServerName}__read_resource`, { uri: a.Uri }];
     default: return [String(nome ?? '').replace(/^mcp_([^_]+)_/, 'mcp__$1__'), a];
   }
@@ -511,6 +527,7 @@ const isolado = (nome, a) => (nome === 'invoke_subagent' ? [a, ...(Array.isArray
 function quemDecideAgy(nome, a, x, artefatos) {
   if (nome === 'ask_question') return 'terminal';
   if (isolado(nome, a)) return 'isolado';
+  if (nome === 'call_mcp_tool' && C.ehNossa(`mcp__${semComplemento(a.ServerName)}__${a.ToolName}`, x.nossas)) return 'livre';
   if (LIVRES_AGY.has(nome) || (nome === 'manage_task' && a.Action !== 'send_input') || (nome === 'swarm' && a.action !== 'add')) return '';
   if (nome === 'run_command') return quemDecide('Bash', { command: a.CommandLine }, x, a.Cwd);
   if (nome === 'generate_image') return [].concat(a.ImagePaths ?? []).every((f) => relDentro(f, x.pasta) !== null) ? '' : 'quadro';
@@ -527,7 +544,8 @@ function quemDecideAgy(nome, a, x, artefatos) {
 const antigravity = {
   nome: 'Antigravity', bin: 'agy', esforcos: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
   preparar(x) {
-    const ligacao = this.garantir(x), casas = [x.pasta, real(x.pasta), ligacao, real(ligacao)];
+    const ligacao = this.garantir(x), casas = [x.pasta, real(x.pasta), ligacao, real(ligacao)], l = x.ligadas ?? [];
+    ligar(path.join(ligacao, '.agents/plugins/trama-frota/mcp_config.json'), l.length && C.paraAntigravity(l, x.passeIA));
     // sem este arquivo, a pasta pediria confiança e quem liberou tudo no Antigravity dele não veria pergunta nenhuma
     gravar(path.join(x.fora, 'agy.json'), json({ ...(x.confia ? { trustedWorkspaces: [...new Set(casas)] } : {}), agentMode: 'accept-edits', toolPermission: 'request-review', allowNonWorkspaceAccess: false, sharedServer: 'off', agentViewOnStart: false, showFeedbackSurvey: false, showTips: false }));
     return { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', AGY_CLI_OSC7501: 'on' };
@@ -621,14 +639,15 @@ const copilot = {
     }
   },
   /** Uma pasta só para todas as tarefas: o que muda (o passe) vai no ambiente e não fica em arquivo. */
-  preparar({ comum, url }) {
+  preparar({ comum, url, fora, ligadas = [], passeIA }) {
+    ligar(path.join(fora, 'conexoes.json'), ligadas.length && C.paraCopilot(ligadas, passeIA));
     const g = (timeoutSec) => [{ type: 'http', url, headers: { 'x-trama-frota': '${TRAMA_FROTA_PASSE}' }, allowedEnvVars: ['TRAMA_FROTA_PASSE'], timeoutSec }];
     gravar(path.join(comum, 'plugin.json'), json({ name: 'trama-frota', version: '1.0.0', description: 'Avisa a Frota do trama o que este agente está fazendo.' }));
     gravar(path.join(comum, 'hooks.json'), json({ version: 1, hooks: { SessionStart: g(10), UserPromptSubmit: g(10), PreToolUse: g(10), PostToolUse: g(10), PostToolUseFailure: g(10), PermissionRequest: g(R.ESPERA_PERMISSAO), Notification: g(10), Stop: g(10), SessionEnd: g(10) } }));
     return { COPILOT_HOOK_ALLOW_LOCALHOST: '1' };
   },
   // abrir e retomar são iguais: se a conversa com esse número existe, ele continua nela
-  argumentos: (x) => ['--plugin-dir', x.comum, '--session-id', x.sessaoId, '--mode', 'interactive', ...[...NEGA_COPILOT, ...(x.win ? NEGA_COPILOT_WIN : [])].map((c) => `--deny-tool=shell(${c})`),
+  argumentos: (x) => ['--plugin-dir', x.comum, '--session-id', x.sessaoId, '--mode', 'interactive', ...(x.ligadas?.length ? [`--additional-mcp-config=@${path.join(x.fora, 'conexoes.json')}`, ...x.ligadas.map((c) => `--allow-tool=${c.apelido}`)] : []), ...[...NEGA_COPILOT, ...(x.win ? NEGA_COPILOT_WIN : [])].map((c) => `--deny-tool=shell(${c})`),
     ...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--reasoning-effort', x.esforco] : []), ...(x.prompt ? ['-i', x.prompt] : [])],
   conversa: ({ casa, env, sessaoId }) => path.join(env?.COPILOT_HOME || path.join(casa, '.copilot'), 'session-state', sessaoId, 'events.jsonl'),
   ler(d, x) {

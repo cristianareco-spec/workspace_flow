@@ -23,6 +23,7 @@ const { medidor } = require('./gasto.cjs');
 const { leitor } = require('./leitura.cjs');
 const { acharPrograma, envComPath, definirEscolhidos, lancar: launch } = require('./caminhos.cjs');
 const { comoInstalar, POR_ID } = require('./programas.cjs');
+const C = require('./conexoes-agentes.cjs');
 
 const WIN = process.platform === 'win32';
 const HOME = os.homedir();
@@ -177,7 +178,7 @@ function lerCodexSessoes() {
   return null;
 }
 
-function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando = () => false }) {
+function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando = () => false, conexoes }) {
   const DIR = path.join(DATA, 'agentes');
   const LIMITES = path.join(DATA, 'limites-ia.json');
   const lerLimites = () => { try { return JSON.parse(fs.readFileSync(LIMITES, 'utf8')); } catch { return {}; } };
@@ -278,93 +279,98 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
     const nv = req.novelo && /^[a-f0-9]{32}$/.test(String(req.novelo.token)) ? { token: String(req.novelo.token), ferramentas: (Array.isArray(req.novelo.ferramentas) ? req.novelo.ferramentas : []).map(String).filter((x) => /^[a-z_]{2,40}$/.test(x)).join(',') } : null;
     const trama = nv ? { ...trama0, env: { ...trama0.env, TRAMA_NOVELO: nv.token, TRAMA_FERRAMENTAS: nv.ferramentas } } : trama0;
     const extra = nv ? [] : servers();
+    // As conexões da IA (0.47): o agente recebe um passe só desta resposta. O "sim" da pessoa vale até o fim da conversa.
+    const dono = `chat-${path.basename(run)}`, passe = nv ? null : await conexoes?.abrirPasse({ dono, quem: a.name, para: 'chat', memoria: /^[\w:.-]{1,120}$/.test(String(req.conversa ?? '')) ? `chat ${req.conversa}` : undefined }).catch(() => null), ligadas = C.comNomes(passe, extra.map((s) => s.name));
     const cleanup = [];
-    // Modelo escolhido no novelo (0.38): só nomes seguros, porque vai para a linha de comando.
-    const modelo = /^[A-Za-z0-9][A-Za-z0-9._:\-[\]]{1,63}$/.test(String(req.modelo || '')) ? String(req.modelo) : '';
-    let args = [];
-    let cwd = run;
-    const env = envComPath();
-    if (req.agent === 'claude') {
-      const cfg = { mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env } } };
-      for (const s of extra) cfg.mcpServers[s.name] = s.url ? { type: 'http', url: s.url, headers: s.headers } : { command: s.command, args: s.args };
-      const f = path.join(run, 'mcp.json');
-      fs.writeFileSync(f, JSON.stringify(cfg), { mode: 0o600 });
-      args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--strict-mcp-config',
-        '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`)].join(','), '--permission-mode', 'default',
-        ...(nv ? ['--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read,Glob,Grep'] : []),
-        ...(modelo ? ['--model', modelo] : [])];
-      if (nv) env.MCP_TOOL_TIMEOUT = String(30 * 60000);
-    } else if (req.agent === 'codex') {
-      // Perfil só do trama ($CODEX_HOME/trama.config.toml), sem mexer na configuração da pessoa.
-      const home = process.env.CODEX_HOME || path.join(HOME, '.codex');
-      const q = (v) => JSON.stringify(String(v));
-      const lines = [`[mcp_servers.trama]`, `command = ${q(trama.command)}`, `args = [${trama.args.map(q).join(', ')}]`,
-        nv ? `env = { ELECTRON_RUN_AS_NODE = "1", TRAMA_NOVELO = ${q(nv.token)}, TRAMA_FERRAMENTAS = ${q(nv.ferramentas)} }` : `env = { ELECTRON_RUN_AS_NODE = "1" }`,
-        ...(nv ? ['tool_timeout_sec = 1800'] : [])];
-      for (const s of extra) {
-        lines.push('', `[mcp_servers.${s.name}]`);
-        if (s.url) { lines.push(`url = ${q(s.url)}`); if (Object.keys(s.headers || {}).length) lines.push(`http_headers = { ${Object.entries(s.headers).map(([k, v]) => `${q(k)} = ${q(v)}`).join(', ')} }`); }
-        else lines.push(`command = ${q(s.command)}`, `args = [${(s.args || []).map(q).join(', ')}]`);
-      }
-      // Cada trabalho de novelo tem o próprio perfil (dois ao mesmo tempo não se atropelam).
-      const perfil = nv ? `trama-${nv.token.slice(0, 10)}` : 'trama';
-      const f = path.join(home, `${perfil}.config.toml`);
-      fs.mkdirSync(home, { recursive: true });
-      fs.writeFileSync(f, lines.join('\n') + '\n', { mode: 0o600 });
-      cleanup.push(f);
-      args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', perfil, ...(modelo ? ['-m', modelo] : []), '-'];
-    } else {
-      const settings = {
-        mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env, trust: true, ...(nv ? { timeout: 30 * 60000 } : {}) } },
-        tools: { exclude: ['run_shell_command', 'write_file', 'replace', 'web_fetch', ...(nv ? ['read_file', 'read_many_files', 'glob', 'search_file_content', 'google_web_search', 'save_memory'] : [])] },
-      };
-      for (const s of extra) settings.mcpServers[s.name] = s.url ? { httpUrl: s.url, headers: s.headers, trust: true } : { command: s.command, args: s.args, trust: true };
-      fs.mkdirSync(path.join(run, '.gemini'), { recursive: true });
-      fs.writeFileSync(path.join(run, '.gemini', 'settings.json'), JSON.stringify(settings), { mode: 0o600 });
-      args = ['-p', ' ', '--output-format', 'stream-json', ...(modelo ? ['-m', modelo] : []), '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
-      cwd = run;
-    }
-    const doNovelo = nv ? nv.ferramentas.split(',').filter(Boolean) : [];
-    const instrucoes = nv && req.sistema ? `${sistemaNovelo(doNovelo)}\n\n${String(req.sistema).slice(0, 20000)}` : CHAT_SYSTEM;
-    const prompt = `${instrucoes}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
-    const [cmd, argv, opLaunch] = launch(file, args);
-    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
-    running.set(req.id, Object.assign(child, { agente: req.agent }));
-    const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
-    let buf = '', text = '', usage = '', limite = null;
-    const leu = leitor(req.agent, a.name), conta = medidor(req.agent);
-    const onLine = (line) => {
-      let o;
-      try { o = JSON.parse(line); } catch { return; }
-      const lim = req.agent === 'claude' ? limiteClaude(o) : req.agent === 'codex' ? limiteCodex(o) : null;
-      if (lim) { limite = lim; gravarLimite(req.agent, lim); }
-      leu.linha(o);
-      // O gasto anda junto com o trabalho: quem coordena para o novelo assim que o orçamento acaba (0.42).
-      if (conta.linha(o) && nv) { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('agents:gasto', req.id, conta.total(), conta.segue()); }
-      // Claude Code
-      if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
-      if (o.type === 'result' && req.agent === 'claude') {
-        // resultado com erro (sessão vencida, limite, etc.) não é resposta: vira aviso, sem custo
-        if (!o.is_error) {
-          if (!text && o.result) { text = String(o.result); send(text); }
-          if (o.total_cost_usd != null) usage = `custo estimado US$ ${Number(o.total_cost_usd).toFixed(4)} (descontado do seu plano)`;
-        }
-      }
-      // Codex
-      const item = o.item || o.msg;
-      if ((o.type === 'item.completed' && item?.type === 'agent_message') || o.msg?.type === 'agent_message') {
-        const t = String(item.text ?? item.message ?? '');
-        if (t) { text += (text ? '\n\n' : '') + t; send((text.length > t.length ? '\n\n' : '') + t); }
-      }
-      if (o.type === 'turn.completed' && o.usage) usage = `${o.usage.input_tokens ?? '?'} tokens de entrada · ${o.usage.output_tokens ?? '?'} de saída`;
-      // Gemini
-      if (o.type === 'message' && o.role === 'assistant' && o.content) { text += o.content; send(o.content); }
-      if (o.type === 'result' && req.agent === 'gemini' && o.stats) usage = `${o.stats.total_tokens ?? o.stats.totalTokens ?? '?'} tokens`;
-    };
-    child.stdout.on('data', (c) => { buf += c; let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
-    child.stderr.on('data', (c) => leu.stderr(c));
-    child.stdin.end(prompt);
     try {
+      // Modelo escolhido no novelo (0.38): só nomes seguros, porque vai para a linha de comando.
+      const modelo = /^[A-Za-z0-9][A-Za-z0-9._:\-[\]]{1,63}$/.test(String(req.modelo || '')) ? String(req.modelo) : '';
+      let args = [];
+      let cwd = run;
+      const env = { ...C.semProxy(envComPath()), ...C.ambiente(passe) };
+      if (req.agent === 'claude') {
+        const cfg = { mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env } } };
+        for (const s of extra) cfg.mcpServers[s.name] = s.url ? { type: 'http', url: s.url, headers: s.headers } : { command: s.command, args: s.args };
+        Object.assign(cfg.mcpServers, C.paraClaude(ligadas, passe));
+        const f = path.join(run, 'mcp.json');
+        fs.writeFileSync(f, JSON.stringify(cfg), { mode: 0o600 });
+        args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--strict-mcp-config',
+          '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`), ...C.liberaClaude(ligadas)].join(','), '--permission-mode', 'default',
+          ...(nv ? ['--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read,Glob,Grep'] : []),
+          ...(modelo ? ['--model', modelo] : [])];
+        if (nv || passe) env.MCP_TOOL_TIMEOUT = String(30 * 60000); // a pessoa pode demorar para responder
+      } else if (req.agent === 'codex') {
+        // Perfil só do trama ($CODEX_HOME/trama.config.toml), sem mexer na configuração da pessoa.
+        const home = process.env.CODEX_HOME || path.join(HOME, '.codex');
+        const q = (v) => JSON.stringify(String(v));
+        const lines = [`[mcp_servers.trama]`, `command = ${q(trama.command)}`, `args = [${trama.args.map(q).join(', ')}]`,
+          nv ? `env = { ELECTRON_RUN_AS_NODE = "1", TRAMA_NOVELO = ${q(nv.token)}, TRAMA_FERRAMENTAS = ${q(nv.ferramentas)} }` : `env = { ELECTRON_RUN_AS_NODE = "1" }`,
+          ...(nv ? ['tool_timeout_sec = 1800'] : [])];
+        for (const s of extra) {
+          lines.push('', `[mcp_servers.${s.name}]`);
+          if (s.url) { lines.push(`url = ${q(s.url)}`); if (Object.keys(s.headers || {}).length) lines.push(`http_headers = { ${Object.entries(s.headers).map(([k, v]) => `${q(k)} = ${q(v)}`).join(', ')} }`); }
+          else lines.push(`command = ${q(s.command)}`, `args = [${(s.args || []).map(q).join(', ')}]`);
+        }
+        lines.push(...C.perfilCodex(ligadas)); // o passe não entra aqui: vai no ambiente
+        // Cada trabalho de novelo tem o próprio perfil (dois ao mesmo tempo não se atropelam). A conversa com conexões também.
+        const perfil = nv ? `trama-${nv.token.slice(0, 10)}` : passe ? `trama-${path.basename(run).toLowerCase()}` : 'trama';
+        const f = path.join(home, `${perfil}.config.toml`);
+        fs.mkdirSync(home, { recursive: true });
+        fs.writeFileSync(f, lines.join('\n') + '\n', { mode: 0o600 });
+        cleanup.push(f);
+        args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', perfil, ...(modelo ? ['-m', modelo] : []), '-'];
+      } else {
+        const settings = {
+          mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env, trust: true, ...(nv ? { timeout: 30 * 60000 } : {}) } },
+          tools: { exclude: ['run_shell_command', 'write_file', 'replace', 'web_fetch', ...(nv ? ['read_file', 'read_many_files', 'glob', 'search_file_content', 'google_web_search', 'save_memory'] : [])] },
+        };
+        for (const s of extra) settings.mcpServers[s.name] = s.url ? { httpUrl: s.url, headers: s.headers, trust: true } : { command: s.command, args: s.args, trust: true };
+        Object.assign(settings.mcpServers, C.paraGemini(ligadas, passe));
+        fs.mkdirSync(path.join(run, '.gemini'), { recursive: true });
+        fs.writeFileSync(path.join(run, '.gemini', 'settings.json'), JSON.stringify(settings), { mode: 0o600 });
+        args = ['-p', ' ', '--output-format', 'stream-json', ...(modelo ? ['-m', modelo] : []), '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name), ...ligadas.map((x) => x.apelido)];
+        cwd = run;
+      }
+      const doNovelo = nv ? nv.ferramentas.split(',').filter(Boolean) : [];
+      const instrucoes = nv && req.sistema ? `${sistemaNovelo(doNovelo)}\n\n${String(req.sistema).slice(0, 20000)}` : CHAT_SYSTEM;
+      const prompt = `${instrucoes}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".${ligadas.length ? ` ${C.frase(ligadas)}` : ''}\n\nPedido:\n${String(req.prompt || '')}`;
+      const [cmd, argv, opLaunch] = launch(file, args);
+      const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
+      running.set(req.id, Object.assign(child, { agente: req.agent }));
+      const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
+      let buf = '', text = '', usage = '', limite = null;
+      const leu = leitor(req.agent, a.name), conta = medidor(req.agent);
+      const onLine = (line) => {
+        let o;
+        try { o = JSON.parse(line); } catch { return; }
+        const lim = req.agent === 'claude' ? limiteClaude(o) : req.agent === 'codex' ? limiteCodex(o) : null;
+        if (lim) { limite = lim; gravarLimite(req.agent, lim); }
+        leu.linha(o);
+        // O gasto anda junto com o trabalho: quem coordena para o novelo assim que o orçamento acaba (0.42).
+        if (conta.linha(o) && nv) { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('agents:gasto', req.id, conta.total(), conta.segue()); }
+        // Claude Code
+        if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
+        if (o.type === 'result' && req.agent === 'claude') {
+          // resultado com erro (sessão vencida, limite, etc.) não é resposta: vira aviso, sem custo
+          if (!o.is_error) {
+            if (!text && o.result) { text = String(o.result); send(text); }
+            if (o.total_cost_usd != null) usage = `custo estimado US$ ${Number(o.total_cost_usd).toFixed(4)} (descontado do seu plano)`;
+          }
+        }
+        // Codex
+        const item = o.item || o.msg;
+        if ((o.type === 'item.completed' && item?.type === 'agent_message') || o.msg?.type === 'agent_message') {
+          const t = String(item.text ?? item.message ?? '');
+          if (t) { text += (text ? '\n\n' : '') + t; send((text.length > t.length ? '\n\n' : '') + t); }
+        }
+        if (o.type === 'turn.completed' && o.usage) usage = `${o.usage.input_tokens ?? '?'} tokens de entrada · ${o.usage.output_tokens ?? '?'} de saída`;
+        // Gemini
+        if (o.type === 'message' && o.role === 'assistant' && o.content) { text += o.content; send(o.content); }
+        if (o.type === 'result' && req.agent === 'gemini' && o.stats) usage = `${o.stats.total_tokens ?? o.stats.totalTokens ?? '?'} tokens`;
+      };
+      child.stdout.on('data', (c) => { buf += c; let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
+      child.stderr.on('data', (c) => leu.stderr(c));
+      child.stdin.end(prompt);
       const code = await new Promise((res, rej) => { child.on('error', rej); child.on('close', res); });
       if (buf.trim()) onLine(buf.trim());
       const gasto = conta.total(), erro = leu.erro({ novelo: !!nv, codigo: code, texto: text });
@@ -377,7 +383,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
       // Medidor (0.41): o que gastou e as letras que vão em toda volta, antes da conversa.
       return { text, usage, ...(gasto ? { gasto } : {}), ...(nv ? { fixo: instrucoes.length + JSON.stringify(ferramentasDoNovelo(doNovelo)).length } : {}), ...(limite ? { limite } : {}) };
     } finally {
-      running.delete(req.id);
+      running.delete(req.id); if (passe) conexoes.fecharPasse(dono);
       for (const f of cleanup) { try { fs.rmSync(f, { force: true }); } catch { /* */ } }
       try { fs.rmSync(run, { recursive: true, force: true }); } catch { /* */ }
     }

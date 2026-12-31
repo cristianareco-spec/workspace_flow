@@ -370,7 +370,7 @@ type Bridge = {
     escolher: (id: AgentId) => Promise<string | null>;
     install: (id: AgentId) => Promise<void>;
     login: (id: AgentId) => Promise<void>;
-    run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; /** Só em trabalho de novelo: falhou, mas gastou. */ erro?: string; limite?: LimiteIa }>;
+    run: (req: { id: string; agent: AgentId; prompt: string; /** Número da conversa: o "sim" dado a uma conexão da IA vale até o fim dela (0.47). */ conversa?: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; /** Só em trabalho de novelo: falhou, mas gastou. */ erro?: string; limite?: LimiteIa }>;
     /** Quanto do plano de cada IA já foi usado (última leitura). */
     limites?: () => Promise<Partial<Record<AgentId, LimiteIa>>>;
     abort: (id: string) => void;

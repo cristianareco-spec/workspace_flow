@@ -416,7 +416,9 @@ const debugar = require('./debug.cjs').setup({ getMain: () => mainWin, DATA });
 const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
 const perguntar = require('./pergunta.cjs').setup({ getMain: () => mainWin });
-frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, soltar: pastas.soltar, trocando, perguntar });
+// Conexões da IA: Vercel, Supabase, Notion e as outras, ligadas uma vez, para o chat e a Frota (0.47).
+const conexoes = require('./conexoes.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
+frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, soltar: pastas.soltar, trocando, perguntar, conexoes });
 // Primeira abertura: prepara os agentes deste computador, traz o primeiro projeto e mantém os agentes em dia (0.41).
 let conversas = null;
 preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, DATA, terminal, frota, conversas: { usando: (id) => conversas?.usando(id) ?? 0 } });
@@ -432,7 +434,7 @@ require('./n8n.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys
 require('./rede.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
   require('./sso.cjs').setup({ app, shell, getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./dados.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
-conversas = require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig(), trocando });
+conversas = require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig(), trocando, conexoes });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });

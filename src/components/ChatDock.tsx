@@ -44,6 +44,8 @@ export const useChatUI = create<{ open: boolean; draft: string; go: boolean; leg
   parou: () => set((s) => ({ lugar: s.lugar + 1 })),
 }));
 
+/** De qual conversa é cada pedido, para a pergunta de uma conexão não se repetir nela. Fechou o app, começa outra. */
+const conversas = new Map<string, string>();
 const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 function contextLine() {
@@ -174,7 +176,9 @@ export function ChatDock() {
         turnId.current = Math.random().toString(36).slice(2);
         setStream('');
         const recent = convo.slice(-12).map((m) => (m.role === 'user' ? `Pessoa: ${m.text}` : m.role === 'assistant' && m.text ? `Assistente: ${m.text}` : '')).filter(Boolean).join('\n\n');
-        const r = await desktop.agents.run({ id: turnId.current, agent: via, prompt: recent });
+        // o "sim" que a pessoa dá a uma conexão (Vercel, Supabase) vale até o fim desta conversa
+        if (!st.chats[sc]?.length || !conversas.has(sc)) conversas.set(sc, crypto.randomUUID());
+        const r = await desktop.agents.run({ id: turnId.current, agent: via, prompt: recent, conversa: conversas.get(sc) });
         convo = [...convo, { role: 'assistant', text: r.text, model: AGENT_NAMES[via], note: r.usage ? `Uso: ${r.usage}` : undefined, at: Date.now() }];
         commit();
         return;

@@ -249,4 +249,22 @@ function criarConexoes({ catalogo, DATA, lerCofre, gravarCofre, pega = fetch, ab
   function fechar() { for (const id of ligando.keys()) cancelar(id); for (const a of abertas) a.corte.abort(); porta.fecharTudo(); fecharProgramas(() => true); donos.clear(); }
   return { catalogo, estado, ligar, cancelar, propria, nivel, usa, tirar, testar, usos: (id) => (usos.get(id) ?? []).map((x) => ({ ...x })), ferramentasDe, abrirPasse, fecharPasse, fechar };
 }
-module.exports = { criarConexoes, NOME_NIVEL };
+/**
+ * No app: o cofre, a rede do sistema, o navegador da pessoa e a pergunta protegida, que só ela responde. A tela recebe o estado e
+ * nenhuma chave, nenhum acesso e nenhum endereço com segredo.
+ */
+function setup({ getMain, DATA, readSecrets, writeSecrets }) {
+  const { ipcMain, shell, app } = require('electron'), { fetchRede } = require('./rede.cjs'), { acharPrograma, envComPath } = require('./caminhos.cjs'), segura = require('./pergunta-segura.cjs');
+  const janela = () => { const w = getMain(); return w && !w.isDestroyed() ? w : null; };
+  const c = criarConexoes({
+    catalogo: require('./conexoes-catalogo.json'), DATA, lerCofre: readSecrets, gravarCofre: writeSecrets, pega: fetchRede, abrirNavegador: (u) => shell.openExternal(u), achar: (b) => acharPrograma(b), env: envComPath, versao: app.getVersion(),
+    perguntar: async (p) => { const w = janela(); return w ? segura.perguntar(p, w) : false; }, aoMudar: (x) => janela()?.webContents.send('conexoes:mudou', x),
+  });
+  const so = (nome, f) => ipcMain.handle(`conexoes:${nome}`, async (e, ...a) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); return f(...a); });
+  // cancelar não é erro, e a tela precisa saber a diferença: por isso o resultado volta como dado
+  const conta = async (f) => { try { return { ok: true, ...(await f()) }; } catch (x) { return { ok: false, erro: x.message, ...(x.cancelado && { cancelado: true }), ...(x.fechado && { fechado: true }) }; } };
+  so('estado', () => c.estado()); so('ligar', (id, o) => conta(() => c.ligar(String(id), o ?? {}))); so('cancelar', (id) => c.cancelar(String(id))); so('propria', (o) => conta(async () => ({ id: await c.propria(o ?? {}) })));
+  so('nivel', (id, n) => conta(() => c.nivel(String(id), n))); so('usa', (id, onde, sim) => c.usa(String(id), onde, sim)); so('tirar', (id) => c.tirar(String(id))); so('testar', (id) => conta(() => c.testar(String(id)))); so('usos', (id) => c.usos(String(id))); so('ferramentas', (id) => c.ferramentasDe(String(id)));
+  app.on('will-quit', () => c.fechar()); return c;
+}
+module.exports = { criarConexoes, setup, NOME_NIVEL };
