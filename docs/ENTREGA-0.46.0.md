@@ -21,22 +21,8 @@ Testes: `tests/novidades-guarda-0.46.cjs` e `tests/novidades-motor-0.46.cjs`.
 
 Motor: 194 de 194 partes. Guarda: 8 de 9. A parte `sobra` falha por um defeito já conhecido: a segunda tentativa depois de uma recusa, da lista abaixo.
 
-## 3. O que ainda falta consertar
+## 3. O que ainda faltava consertar
 
-Duas revisões independentes acharam 50 pontos, 12 sérios. Estes ficaram para a próxima versão:
-
-**Novidades do repositório**
-- Use só com projetos em que você confia. Olhar as novidades ainda lê configurações que vieram junto com o projeto.
-- Use o login normal do Git, sem chave escrita no endereço do repositório.
-- Quando alguém refaz o histórico no servidor, o botão de trocar não mostra tudo o que sai. Guarde uma cópia antes. Se a primeira tentativa for recusada, a segunda pode não reconhecer a troca.
-- Quando um agente junta os dois lados, confira o resultado: o aviso não aparece se ele ficar só com o lado da internet.
-- Uma olhada pode ficar presa com a internet ruim. Fechar e abrir o trama resolve.
-- No Windows, não atualize o projeto e aprove uma tarefa ao mesmo tempo.
-
-**Navegador**
-- Uma página sem título pode mostrar o endereço inteiro no nome da aba.
-- Trocou de pessoa no trama? A página inicial ainda mostra os sites dos espaços da anterior. Feche e abra o navegador.
-- Abrir e fechar o navegador sem usar perde a oferta de reabrir as abas da última vez.
-- O que se digita na barra enquanto um site carrega pode cair dentro do site.
+Duas revisões independentes acharam 50 pontos, 12 sérios. Os que ficaram fora desta versão estão consertados: dois na 0.47.1 e os outros na 0.48.0 (`docs/ENTREGA-0.48.0.md`, parte 2). O que continua como limite está escrito lá.
 
 Fora do que foi conferido: macOS, e a parte das novidades com contas reais.

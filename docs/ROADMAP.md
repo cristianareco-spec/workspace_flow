@@ -264,9 +264,9 @@ Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
    Na 0.48.0, passou na frente do navegador a pedido do dono (29/12/2026): o elemento Jornada (`docs/ENTREGA-0.48.0.md`).
    - [x] Papéis nas raias, fases nas colunas, passos e setas que se arrumam; texto simples de ida e volta; modelos prontos.
    - [x] A IA cria, lê e muda uma parte só da jornada.
-   - [ ] Conferir no app do Windows e tirar a foto do tópico do guia.
+   - [x] Conferir no app do Windows e tirar a foto do tópico do guia.
    Na próxima:
-   - [ ] Os consertos da revisão que ficaram fora da 0.46.0 (`docs/ENTREGA-0.46.0.md`, parte 3).
+   - [x] Os consertos da revisão que ficaram fora da 0.46.0, na 0.48.0 (`docs/ENTREGA-0.48.0.md`, parte 2).
    - [ ] Conexões MCP para as ferramentas que o trama conecta, e para as de desenvolvimento, como Vercel e Supabase. Só leitura no começo, e a pessoa libera o resto.
 3. Sessão ao vivo: acompanhar no workspace um agente que está trabalhando fora do trama, com arquivos, código, terminal e fios em movimento.
    - [ ] Neste computador, ao vivo. Na nuvem, pelo que o GitHub mostra: não há API pública para ler os passos de uma sessão do Claude Code na nuvem.

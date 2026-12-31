@@ -36,6 +36,7 @@ export const GUIA: Topic[] = [
       'Na conversa com a IA, peça a mudança pelo nome: "na jornada do pedido, passe a conferência para o Estoque". Ela muda só essa parte.',
     ],
     ideas: ['Atendimento de um pedido, com o que fazer quando falta item', 'Admissão de uma pessoa, do sim ao fim da primeira semana', 'Manutenção de um equipamento, do aviso à volta ao trabalho'],
+    img: '/guia/jornada.png', imgAlt: 'Uma jornada de pedido no quadro: Cliente, Atendimento, Estoque e Entrega nas raias, as fases Pedir, Separar e Entregar no alto, e um passo escolhido com a barra de ações dele.',
   },
   {
     id: 'navegador-permissoes', title: 'Navegador: microfone, câmera e o que cada site pode', icon: 'lock', version: '0.47.1',
