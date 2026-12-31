@@ -43,6 +43,8 @@ A Jornada é livre no plano grátis, como as Raias.
 - Uma olhada presa não trava os botões: o clique passa na frente.
 - Projeto no meio de um cherry-pick, de um revert ou com arquivo em conflito não é gravado nem atualizado.
 - A janelinha fechou antes do fim? O resultado chega como aviso, também quando não deu certo.
+- No Windows, atualizar um projeto com um atalho de pasta não leva mais o atalho embora.
+- O Git mais novo recusa um repositório fechado com outra frase. O trama agora entende e pede para entrar na conta.
 
 ## 3. Bom saber
 

@@ -58,7 +58,12 @@ async function mapa(git, root, de, para) {
     const f = p[i + 1], fora = deFora(root, f, vistas), s = fora ? null : olhar(root, f);
     l.push({ f, tipo, velho, novo, fora, sub: saiu === '160000' || entra === '160000', liga: saiu === '120000', havia: !!s && !s.isDirectory(), antes: marca(s) });
   }
+  l.atalhos = [...vistas].filter(([, e]) => e).map(([d]) => { try { return { d, alvo: fs.readlinkSync(path.join(root, d)) }; } catch { return null; } }).filter(Boolean);
   return l;
+}
+/** No Windows, o Git que tira um arquivo de dentro de um atalho de pasta leva o atalho junto. O que está do outro lado fica, e o atalho volta. */
+function reporAtalhos(root, atalhos) {
+  for (const { d, alvo } of atalhos) { const aqui = path.join(root, d); if (!olhar(root, d)) try { fs.mkdirSync(path.dirname(aqui), { recursive: true }); const la = path.resolve(path.dirname(aqui), alvo); try { fs.symlinkSync(la, aqui, 'junction'); } catch { fs.symlinkSync(la, aqui, 'dir'); } /* pasta de rede só aceita o segundo */ } catch { /* o disco não deixou */ } }
 }
 
 /** O número que o Git daria a cada arquivo, como ele está no disco. '' para o que não deu para ler. */
@@ -183,7 +188,7 @@ async function andar({ git, pedacos, root, cabeca, commit, verbo }) {
         throw new Error(`${por} ${ficou.length ? (ficou[0] ? `Confira no projeto: ${nomes(ficou)}.` : 'Confira os arquivos do projeto antes de continuar.') : `O projeto continua como estava. ${faca} e tente de novo.`}`);
       }
     }
-  } finally { fs.rmSync(indice, { force: true }); }
+  } finally { fs.rmSync(indice, { force: true }); reporAtalhos(root, l.atalhos); }
   // o que devia sair e um programa segurou, dito pelo próprio Git. O que ficou por outro motivo é da pessoa, e o trama não mexe
   const presos = [];
   for (const f of new Set([...disse.matchAll(/^warning: unable to unlink '(.+)': /gm)].map((m) => m[1]))) {

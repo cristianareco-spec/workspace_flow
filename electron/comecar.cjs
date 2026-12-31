@@ -61,7 +61,7 @@ function lerProgresso(linha) {
 const ORDEM = ['ligando', 'contando', 'baixando', 'montando', 'arquivos'];
 /** Por que não clonou, na língua de quem lê. `fechado`: entrar na conta resolve. */
 function porQue(saida, curto) {
-  if (/could not read (Username|Password)|terminal prompts disabled|Authentication failed|repository .*not found|returned error: (401|403|404)|access denied|Permission to .* denied/i.test(saida)) return { fechado: true, erro: 'Este repositório é fechado, ou o endereço está errado.' };
+  if (/could not read (Username|Password)|unable to get password|terminal prompts disabled|Authentication failed|repository .*not found|returned error: (401|403|404)|access denied|Permission to .* denied/i.test(saida)) return { fechado: true, erro: 'Este repositório é fechado, ou o endereço está errado.' };
   if (/Permission denied \(|Host key verification failed|Could not read from remote repository/i.test(saida)) return { erro: 'A chave SSH deste computador não abriu o repositório. Cole o endereço que começa com https.' };
   if (/No space left/i.test(saida)) return { erro: 'O disco encheu. Libere espaço e tente de novo. A pasta pela metade já foi apagada.' };
   if (/Could not resolve host|Failed to connect|Connection (timed out|refused|reset)|network is unreachable|early EOF|RPC failed|transfer closed|Operation too slow|unexpected disconnect|unable to access/i.test(saida)) return { erro: 'A ligação com o servidor caiu. Confira a internet e tente de novo. Nada ficou pela metade.' };
