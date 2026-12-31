@@ -1,6 +1,6 @@
 # Entrega da 0.48.0: Jornada, e o navegador e as novidades consertados
 
-Em preparo. Ainda não publicada.
+Publicada dentro da 0.49.0, em 31/12/2026 (https://github.com/cristianareco-spec/workspace_flow/releases/tag/v0.49.0). Não houve uma versão 0.48.0 separada.
 
 Pedido do dono em 29/12/2026: "pode fazer o elemento Jornada agora, antes do navegador". O navegador novo ficou para depois.
 

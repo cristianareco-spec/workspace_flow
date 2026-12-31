@@ -1,6 +1,10 @@
 # Entrega da 0.49.0: Conexões da IA
 
-Em preparo. Ainda não publicada.
+Publicada em 31/12/2026: https://github.com/cristianareco-spec/workspace_flow/releases/tag/v0.49.0
+
+Instalador: https://github.com/cristianareco-spec/workspace_flow/releases/download/v0.49.0/Trama-Setup-0.49.0.exe
+
+Ela traz também a 0.48.0 inteira (`docs/ENTREGA-0.48.0.md`): a Jornada e os consertos do navegador e das novidades.
 
 Pedido do dono em 26/12/2026: conexões MCP para todas as ferramentas que o trama já conecta, e para as de quem programa (Vercel, Supabase e outras).
 
