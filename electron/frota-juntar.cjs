@@ -58,10 +58,19 @@ async function mapa(git, root, de, para) {
     const f = p[i + 1], fora = deFora(root, f, vistas), s = fora ? null : olhar(root, f);
     l.push({ f, tipo, velho, novo, fora, sub: saiu === '160000' || entra === '160000', liga: saiu === '120000', havia: !!s && !s.isDirectory(), antes: marca(s) });
   }
-  l.atalhos = [...vistas].filter(([, e]) => e).map(([d]) => { try { return { d, alvo: fs.readlinkSync(path.join(root, d)) }; } catch { return null; } }).filter(Boolean);
+  const doGit = new Set(l.map((x) => x.f)); // atalho que é do próprio repositório, e que vira pasta nesta versão, o Git sabe trocar
+  l.atalhos = [...vistas].filter(([d, e]) => e && !doGit.has(d)).map(([d]) => { try { return { d, alvo: fs.readlinkSync(path.join(root, d)) }; } catch { return null; } }).filter(Boolean);
   return l;
 }
-/** No Windows, o Git que tira um arquivo de dentro de um atalho de pasta leva o atalho junto. O que está do outro lado fica, e o atalho volta. */
+/**
+ * No Windows, o Git atravessa um atalho de pasta e apaga o arquivo do outro lado, fora do projeto. Por isso o atalho sai da frente antes
+ * dele e volta depois. Sai só o atalho: o que está do outro lado ninguém toca. Se a versão nova muda ou traz algo ali, nada começa.
+ */
+function tirarAtalhos(root, l, verbo) {
+  const preso = l.find((x) => x.tipo !== 'D' && l.atalhos.some((a) => x.f.startsWith(`${a.d}/`)));
+  if (preso) { const { d } = l.atalhos.find((a) => preso.f.startsWith(`${a.d}/`)); throw new Error(`Neste projeto, ${d} é um atalho para outra pasta, e a versão nova mexe em ${preso.f}. O projeto continua como estava. Tire o atalho ou traga a pasta de volta, e tente ${verbo} de novo.`); }
+  try { for (const { d } of l.atalhos) fs.unlinkSync(path.join(root, d)); } catch (e) { reporAtalhos(root, l.atalhos); throw new Error(`Não consegui proteger um atalho de pasta antes de ${verbo}. O projeto continua como estava. (${e.code ?? e.message})`); }
+}
 function reporAtalhos(root, atalhos) {
   for (const { d, alvo } of atalhos) { const aqui = path.join(root, d); if (!olhar(root, d)) try { fs.mkdirSync(path.dirname(aqui), { recursive: true }); const la = path.resolve(path.dirname(aqui), alvo); try { fs.symlinkSync(la, aqui, 'junction'); } catch { fs.symlinkSync(la, aqui, 'dir'); } /* pasta de rede só aceita o segundo */ } catch { /* o disco não deixou */ } }
 }
@@ -175,6 +184,7 @@ async function andar({ git, pedacos, root, cabeca, commit, verbo }) {
   let disse = '';
   try {
     try { const s = fs.statSync(dono); fs.copyFileSync(dono, indice); fs.utimesSync(indice, s.atime, s.mtime); } catch (e) { throw new Error(e.code === 'ENOSPC' ? 'Faltou espaço no disco. O projeto continua como estava. Libere espaço e tente de novo.' : `Não deu para guardar uma cópia antes de ${verbo}. O projeto continua como estava. (${e.code ?? e.message})`); }
+    tirarAtalhos(root, l, verbo);
     for (let vez = 0; ; vez++) {
       const comeco = Date.now();
       try { disse = (await git(root, ['merge', '--ff-only', '--no-stat', '--no-overwrite-ignore', '--no-autostash', '--no-verify-signatures', commit])).erro; break; } catch (err) {

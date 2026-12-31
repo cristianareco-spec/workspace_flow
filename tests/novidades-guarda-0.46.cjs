@@ -32,6 +32,14 @@ rodar({
       else { if (caso === 'troca') w.vaiSumir(); w.envia({ 'videos/a.mp4': null }, 'Tira o vídeo', ...(caso === 'troca' ? ['--force'] : [])); const e = await w.nov.olhar(w.eu, { forca: true }); muda(); r = await deu(w.nov.trazer(w.eu, e.novo)); }
       igual([ler(hd, 'videos/a.mp4'), ler(hd, 'videos/b.mp4'), fs.lstatSync(path.join(w.eu, 'videos')).isSymbolicLink()], ['vídeo a\n', 'vídeo b\n', true], `${caso}: nada é apagado fora do projeto (${r || 'atualizou'})`); w.fim();
     }
+    if (!WIN) { // o atalho é do repositório, e nesta versão vira uma pasta de verdade: entra normal
+      const w = mundo(); fs.mkdirSync(path.join(w.bia, 'real')); fs.writeFileSync(path.join(w.bia, 'real/x.txt'), 'x\n'); fs.symlinkSync('real', path.join(w.bia, 'liga')); g(w.bia, 'add', '-A'); g(w.bia, 'commit', '-q', '-m', 'Atalho'); g(w.bia, 'push', '-q'); await w.nov.trazer(w.eu, (await w.nov.olhar(w.eu, { forca: true })).novo);
+      fs.unlinkSync(path.join(w.bia, 'liga')); fs.mkdirSync(path.join(w.bia, 'liga')); fs.writeFileSync(path.join(w.bia, 'liga/y.txt'), 'y\n'); g(w.bia, 'add', '-A'); g(w.bia, 'commit', '-q', '-m', 'Vira pasta'); g(w.bia, 'push', '-q'); const e = await w.nov.olhar(w.eu, { forca: true }), r = await deu(w.nov.trazer(w.eu, e.novo)); igual([r, ler(w.eu, 'liga/y.txt'), ler(w.eu, 'real/x.txt')], ['', 'y\n', 'x\n'], 'atalho do repositório vira pasta'); w.fim();
+    }
+    { // a novidade muda um arquivo que está atrás do atalho: nada começa, e a pessoa sabe por quê
+      const w = mundo({ arqs: { 'videos/a.mp4': 'vídeo a\n' } }), hd = path.join(w.casa, 'HD'); w.envia({ 'videos/a.mp4': 'vídeo novo\n' }, 'Troca o vídeo'); const e = await w.nov.olhar(w.eu, { forca: true }); fs.mkdirSync(hd); fs.renameSync(path.join(w.eu, 'videos'), path.join(hd, 'videos')); fs.symlinkSync(path.join(hd, 'videos'), path.join(w.eu, 'videos'), 'junction');
+      const r = await deu(w.nov.trazer(w.eu, e.novo)); ok(/videos é um atalho para outra pasta/.test(r), `muda: explica: ${r}`); igual([ler(hd, 'videos/a.mp4'), fs.lstatSync(path.join(w.eu, 'videos')).isSymbolicLink(), versao(w.eu)], ['vídeo a\n', true, e.aqui], 'muda: tudo como estava'); w.fim();
+    }
   },
   /** Um repositório feito para enganar diz que tinha "../fora.txt" e tirou. O caminho que vem de lá não apaga nada fora da pasta. */
   async fora() {
