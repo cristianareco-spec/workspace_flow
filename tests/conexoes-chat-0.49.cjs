@@ -40,5 +40,5 @@ for (const q of ['claude', 'codex', 'gemini']) fs.writeFileSync(path.join(bin, q
   await c.nivel('banco', 'ler'); { const t = chamou().length, { a } = await roda({ agent: 'claude', chat: 'l' }); ok(perguntas.length === 0 && chamou().slice(t).join() === 'list_projects' && /Só ler/.test(a.res.join()), 'só ler: a mudança é negada sem perguntar, com o motivo'); }
   c.usa('banco', 'chat', false); { const { a } = await roda({ agent: 'claude', chat: 'd' }); ok(!a.url, 'desligada para o chat: some do agente'); } c.usa('banco', 'chat', true);
   { const nv = { token: 'cd'.repeat(16), ferramentas: ['ler_quadro'] }, { a } = await roda({ agent: 'claude', novelo: nv, sistema: 'x' }); ok(!a.url, 'trabalho de novelo não recebe conexões'); }
-  c.fechar(); await s.fechar(); fs.rmSync(T, { recursive: true, force: true }); console.log(erros.length ? `conexoes-chat: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}` : `conexoes-chat: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);
+  c.fechar(); await s.fechar(); fs.rmSync(T, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); console.log(erros.length ? `conexoes-chat: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}` : `conexoes-chat: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);
 })().catch((e) => { console.log(e); process.exit(1); });

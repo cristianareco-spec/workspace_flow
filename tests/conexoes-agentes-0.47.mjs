@@ -30,4 +30,4 @@ for (const [f, e] of [['mcp__trama-vercel__list_projects', true], ['mcp__trama-m
 igual(A.frase([]), '', 'sem conexão, nenhuma frase'); igual(A.frase(l), 'A pessoa ligou estas ferramentas no trama, com a conta dela: Vercel (servidor MCP "trama-vercel"), Meu  servidor (servidor MCP "trama-minha-ab12"). Use quando o pedido precisar.', 'a frase do pedido, sem aspas do nome');
 igual(A.semProxy({ HTTP_PROXY: 'http://p', no_proxy: 'a.b' }), { HTTP_PROXY: 'http://p', no_proxy: 'a.b,127.0.0.1,localhost' }, 'a conversa com a porta não sai pelo proxy da empresa'); igual(A.semProxy({ X: '1' }), { X: '1' }, 'sem proxy, nada muda');
 
-fs.rmSync(T, { recursive: true, force: true }); console.log(erros.length ? `conexoes-agentes: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}` : `conexoes-agentes: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);
+fs.rmSync(T, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); console.log(erros.length ? `conexoes-agentes: ${erros.length} de ${n} falharam\n- ${erros.join('\n- ')}` : `conexoes-agentes: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);

@@ -18,7 +18,7 @@ for (const modo of [[], ['novo'], ['fala']]) {
   const e = await estado(p); igual([e.chave, vivo(e.pid)], ['segredo', true], `${nome}: recebe o ambiente`); await p.fechar(); ok(await ate(() => !vivo(e.pid)), `${nome}: fechar fecha`); ok(/fechad/.test(await recusa(p.chamar('get_status'))), `${nome}: e depois de fechado não abre de novo`);
 }
 // a pasta é a que o trama manda, e o programa só abre no primeiro pedido
-{ const pasta = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'trama-prog-'))), p = novo([], { cwd: pasta }); igual(p.ligado(), false, 'antes do primeiro pedido nada abre'); igual((await estado(p)).pasta, pasta, 'abre na pasta certa'); igual(p.ligado(), true, 'agora está aberto'); await p.fechar(); fs.rmdirSync(pasta); }
+{ const pasta = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'trama-prog-'))), p = novo([], { cwd: pasta }); igual(p.ligado(), false, 'antes do primeiro pedido nada abre'); igual((await estado(p)).pasta, pasta, 'abre na pasta certa'); igual(p.ligado(), true, 'agora está aberto'); await p.fechar(); fs.rmSync(pasta, { recursive: true, maxRetries: 10, retryDelay: 200 }); }
 // quem ele abriu fecha junto
 { let neto = 0; const p = novo(['neto'], { aoErro: (t) => { const m = /neto (\d+)/.exec(t); if (m) neto = Number(m[1]); } }); const e = await estado(p); ok(await ate(() => neto > 0) && vivo(neto), 'ele abriu outro programa'); await p.fechar(); ok(await ate(() => !vivo(e.pid) && !vivo(neto)), 'fechar leva os dois'); }
 // o que dá errado, com a frase certa
