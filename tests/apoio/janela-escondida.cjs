@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
   await caso('navegador', async () => {
     const main = new BrowserWindow({ show: false, width: 500, height: 400 }); require(path.join(eu, 'browser.cjs')).setup({ FILES: path.dirname(SAIDA), getMain: () => main });
     const chama = (canal, x) => ipcMain._invokeHandlers.get(canal)({ sender: main.webContents, senderFrame: main.webContents.mainFrame }, x), arquivo = (x) => ve(fs.readFileSync(path.join(path.dirname(SAIDA), decodeURIComponent(x.file.split('/').pop()))));
-    const a = await chama('browser:capture', { url: `${base}/` }), b = await chama('browser:read', { url: `${base}/` }); main.destroy(); return { captura: arquivo(a), leitura: arquivo(b) };
+    const a = await chama('browser:capture', { url: `${base}/`, origem: base }), b = await chama('browser:read', { url: `${base}/`, origem: base }); main.destroy(); return { captura: arquivo(a), leitura: arquivo(b) };
   });
   s.close(); s.closeAllConnections?.(); fs.writeFileSync(SAIDA, JSON.stringify(o)); app.exit(0);
 }).catch((e) => { fs.writeFileSync(SAIDA, JSON.stringify({ quebrou: String(e?.stack ?? e) })); app.exit(1); });

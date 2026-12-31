@@ -12,7 +12,9 @@ import { stepBoardKey } from '../screens/canvas/context';
 const pdfText = (url: string, pages?: string) => import('../screens/canvas/pdf').then((m) => m.pdfText(url, pages));
 import { handles, layoutMap, normalizeMap } from './map';
 import { live } from './live';
-import { newNote, newTab, useLiveView } from '../screens/canvas/web';
+import { arrumarEnderecos, endereco, enderecosEm, mesmoSite, normUrl } from '../data/enderecos';
+import { emPalavras } from '../data/pedido';
+import { newNote, newTab, sameScreen, shortUrl, useLiveView } from '../screens/canvas/web';
 import { ROOM_SCALE, type Hotspot, type LanesData, type TableField, type WebData, type WebTab } from '../data/types';
 import { TECH_ICONS } from '../data/techIcons';
 import { APP_KINDS, FLOORS, PIN_CATS, WIDGET_KINDS } from '../data/types';
@@ -34,6 +36,9 @@ import { naFrota, projetosDaFrota, useFrota, useModoFrota, verFrota } from '../d
 import { JEITOS, buscarJeitos, buscarTopicos, paraIA } from '../data/jeitos';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { normCasa, type Casa } from '../data/casa';
+import { normJornada, type JornadaData } from '../data/jornada';
+import { desenhar } from '../data/jornadaDesenho';
+import { jornadaDeSpec, specDaJornada, temJornada } from '../data/jornadaIA';
 import { avisosDaCasa, ondeDoAviso, orcar } from '../data/casaCusto';
 import { casaDeSpec, specDaCasa } from '../data/casaModelos';
 import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
@@ -54,7 +59,7 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
-  tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
+  tabela: 'table', raias: 'lanes', jornada: 'jornada', comodo: 'room', abertura: 'opening',
   card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', casa: 'casa', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev', interface: 'embed', fase_pipe: 'pipe', card_pipe: 'pipecard', pipe: 'pipe',
 };
 /** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
@@ -99,7 +104,7 @@ function edgeStyleOut(e: TramaEdge): Rec {
 }
 /* Estilos de desenho: nomes da IA ↔ dados do quadro. */
 const HEAD_IN: Record<string, string> = { nenhuma: 'none', seta: 'arrow', triangulo: 'triangle', ponto: 'dot', barra: 'bar', losango: 'diamond' };
-const FILL_IN: Record<string, string> = { nenhum: 'none', solido: 'solid', hachura: 'hachure', hachura_cruzada: 'cross-hatch', pontos: 'dots', zigue_zague: 'zigzag' };
+const FILL_IN: Record<string, string> = { nenhum: 'none', solido: 'solid', cheio: 'forte', hachura: 'hachure', hachura_cruzada: 'cross-hatch', pontos: 'dots', zigue_zague: 'zigzag' };
 const WIDTH_IN: Record<string, number> = { fino: 1, medio: 2, grosso: 4 };
 const DASH_IN: Record<string, string> = { continuo: 'solid', tracejado: 'dashed', pontilhado: 'dotted' };
 const FONT_IN: Record<string, string> = { normal: 'sans', mao: 'hand', codigo: 'mono' };
@@ -133,7 +138,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   step: { w: 280, h: 104 }, decision: { w: 240, h: 84 }, milestone: { w: 200, h: 32 }, note: { w: 280, h: 120 }, text: { w: 240, h: 36 },
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
-  table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
+  table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, jornada: { w: 1200, h: 620 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
   card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 }, build: { w: 340, h: 330 }, casa: { w: 380, h: 360 }, canteiro: { w: 300, h: 380 }, pipe: { w: 300, h: 380 }, cena: { w: 640, h: 460 }, dev: { w: 300, h: 230 },
 };
 const groupH = (n: number) => 42 + Math.max(1, n) * 30 + 8;
@@ -197,7 +202,7 @@ const sizeOf = (n: TramaNode) => {
 };
 
 /** Ferramentas que moram em outro arquivo e se registram aqui ao carregar (este não pode importar quem o importa). */
-export const servicos: { chamarMutirao?: (args: Rec) => { output: unknown; summary: string } } = {};
+export const servicos: { chamarMutirao?: (args: Rec, /** A conversa que chamou leu algo de fora: o plano nasce avisado. */ leuDeFora?: boolean) => { output: unknown; summary: string } } = {};
 
 /** Um elemento do jeito que a IA lê; o card de pipe vem também com os campos pelo nome (para a conferência sem IA). */
 export function descreverElemento(n: TramaNode, all: TramaNode[]): Rec {
@@ -257,6 +262,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (d.sub) out.detalhe = d.sub;
   if (n.type === 'table') { out.campos = ((d.fields as TableField[]) ?? []).map((f) => ({ nome: f.n, ...(f.t ? { tipo: f.t } : {}), ...(f.k ? { chave: f.k } : {}) })); if (d.note) out.nota = d.note; }
   if (n.type === 'lanes') { out.raias = d.lanes; if (d.vertical) out.vertical = true; }
+  if (n.type === 'jornada') { const j = normJornada(d); delete out.detalhe; delete out.cor; Object.assign(out, { titulo: j.titulo, jornada: specDaJornada(j) }); }
   if (n.type === 'room') {
     const sc = Number(d.scale) || ROOM_SCALE;
     out.nome = d.name; out.piso = d.floor ?? 'nenhum'; out.escala = sc;
@@ -374,7 +380,7 @@ function person(v: unknown) {
   return hit ? hit[0] : st.addPerson(s);
 }
 
-function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
+function dataFrom(type: string, p: Rec, base: Rec = {}, /** O endereço é o do projeto que a pessoa mandou rodar nesta conversa? */ doProjeto: (url: string) => boolean = () => false): Rec {
   if (type === 'cena') return { ...base, ...sceneFromSpec(p, base as Partial<SceneData>) };
   if (type === 'dev') { const k = DEV_TIPO[String(p.tipo)] ?? ((base as Partial<DevData>).kind ?? 'tela'); return { ...base, ...devFromSpec(k, p, base as Partial<DevData>) }; }
   const d: Rec = { ...base };
@@ -473,6 +479,13 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
       return { t: String(o.nome ?? o.texto ?? ''), ...(str(o.detalhe) ? { sub: str(o.detalhe) } : {}), ...(c && (COLORS as readonly string[]).includes(c) ? { c } : {}), ...(ic2 && TECH_ICONS[ic2] ? { icon: ic2 } : {}) };
     });
     if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
+  } else if (type === 'jornada') {
+    const q = { ...(p.jornada && typeof p.jornada === 'object' ? p.jornada as Rec : typeof p.jornada === 'string' ? { texto: p.jornada } : {}), ...(p.titulo !== undefined ? { titulo: p.titulo } : {}), ...(p.cor !== undefined && !(p.jornada as Rec | undefined)?.cor ? { cor: p.cor } : {}) }, antes = Array.isArray(d.passos) ? normJornada(d) : undefined, naoDeu: string[] = [];
+    if (!antes && !temJornada(q)) throw new Error('A jornada precisa do campo jornada, com fases, papeis e passos (ou texto, no formato simples). Sem isso ela nasceria vazia.');
+    const nova = jornadaDeSpec(q, antes, naoDeu);
+    for (const k of Object.keys(d)) if (!['opacity', 'locked', 'group', 'font', 'edges'].includes(k)) delete d[k];
+    Object.assign(d, normJornada({ ...nova, ...d }));
+    if (naoDeu.length) d.__naoDeu = { motivos: naoDeu, igual: !!antes && JSON.stringify(nova) === JSON.stringify(antes) };
   } else if (type === 'casa') {
     delete d.color;
     const q = { ...(p.casa && typeof p.casa === 'object' ? p.casa as Rec : {}), ...(p.titulo ?? p.texto ? { titulo: p.titulo ?? p.texto } : {}) }, antes = Array.isArray(d.niveis) ? normCasa(d as Partial<Casa>) : undefined;
@@ -598,7 +611,9 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     // 0.22: card da interface do projeto (o app rodando). Só aceita endereço http(s).
     const u = str(p.url) ?? '';
     d.service = 'site'; set('title', str(p.titulo) ?? 'Interface ao vivo');
-    if (/^https?:\/\//i.test(u)) d.url = u;
+    // O card entra parado, e só abre quando a pessoa clica (0.47.1). Neste computador também: ali podem estar o roteador, um banco,
+    // o painel de outro programa. Só passa a porta do projeto que ela mandou rodar nesta conversa.
+    if (/^https?:\/\//i.test(u)) { d.url = u; d.parada = !doProjeto(u) || undefined; }
     const rt = str(p.pasta); if (rt) d.root = rt;
   } else if (['doc', 'image', 'media'].includes(type)) set('title', str(p.titulo));
   return d;
@@ -617,11 +632,6 @@ function fieldsIn(list: unknown[]): TableField[] {
   });
 }
 
-function normUrl(u: string) {
-  const t = u.trim();
-  if (!t || /^(https?|about):/i.test(t)) return t;
-  return /^(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:|\/|$)/.test(t) ? `http://${t}` : `https://${t}`;
-}
 /** Explicações da IA → pontos da tela ao vivo. */
 function notesIn(list: unknown): Hotspot[] {
   if (!Array.isArray(list)) return [];
@@ -636,23 +646,57 @@ function notesIn(list: unknown): Hotspot[] {
   });
 }
 const notesOut = (ns: Hotspot[]) => ns.map((n) => ({ titulo: n.title, texto: n.text, ...(n.target ? { alvo: n.target } : {}), ...(n.side ? { lado: n.side === 'left' ? 'esquerda' : 'direita' } : {}) }));
-/** Miniaturas das abas sem foto, em segundo plano (com os logins do navegador do trama). */
-/** Enquanto um novelo roda uma ferramenta, as miniaturas ficam bloqueadas (ver src/ai/novelos.ts). */
-export const miniaturas = { bloqueadas: 0 };
-function thumbsLater(key: string, id: string) {
-  if (!desktop || miniaturas.bloqueadas > 0) return;
+/**
+ * Quem abre um endereço para a IA (0.47.1). `antes` devolve o endereço liberado, com os logins da pessoa ou sem, e recusa o que
+ * ela não liberou; `depois` confere onde a página parou; `sozinho` diz se dá para abrir sem ninguém pedir (a miniatura).
+ */
+export type Abrir = { antes: (url: string) => { url: string; comLogin: boolean; origem: string }; depois: (pedida: string, chegou?: string) => void; sozinho: (url: string) => boolean; /** O endereço do projeto que a pessoa mandou rodar aqui. */ doProjeto: (url: string) => boolean; /** Libera a outra porta do mesmo endereço (www, https), depois que o próprio site mandou para lá. */ mesmo: (url: string) => boolean };
+/** Sem ninguém respondendo por ela, a chamada abre sem os logins da pessoa. */
+const ABRIR_SEM_TRAVA: Abrir = { antes: (url) => { const e = endereco(url); if (!e) throw new Error('Só endereços http ou https podem ser abertos.'); return { url: e.href, comLogin: false, origem: new URL(e.href).origin }; }, depois: (p, c) => { if (c && !mesmoSite(p, c)) throw new Error('A página levou para outro site.'); }, sozinho: () => false, doProjeto: () => false, mesmo: () => true };
+type NoNavegador = { url?: string; urlFinal?: string };
+/** A opção final (com ou sem os logins, e de onde veio o pedido) vai como está para o motor (electron/browser.cjs). */
+const navegador = () => desktop!.browser as unknown as {
+  read: (req: object, op: object) => Promise<Awaited<ReturnType<NonNullable<typeof desktop>['browser']['read']>> & NoNavegador>;
+  capture: (req: object, op: object) => Promise<Awaited<ReturnType<NonNullable<typeof desktop>['browser']['capture']>> & NoNavegador>;
+};
+
+/**
+ * O motor só aceita terminar no mesmo endereço de origem. "site.com.br" que vira "www.site.com.br", ou http que vira https, é o
+ * mesmo site: volta a pedir por onde ele mandou, e o resto continua recusado. Quando ele troca só o nome, o protocolo fica: há
+ * sistema de empresa que só responde em http.
+ */
+async function abrindo<T extends NoNavegador>(abrir: Abrir, url: string, faz: (url: string, op: object) => Promise<T>): Promise<{ r: T; certo: string }> {
+  const uma = async (u: string) => { const { url: certo, ...op } = abrir.antes(u), r = await faz(certo, op); abrir.depois(certo, r.urlFinal ?? r.url); return { r, certo }; };
+  let agora = url;
+  for (let volta = 0; ; volta += 1) {
+    try { return await uma(agora); }
+    catch (e) {
+      const host = /Outro site: a página levou para ([a-z0-9.:-]+), /i.exec(String((e as Error)?.message ?? e))?.[1]; if (!host) throw e;
+      const u = new URL(abrir.antes(agora).url), antes = u.href;
+      if (u.host === host) u.protocol = 'https:'; else u.host = host;
+      if (!mesmoSite(u.href, antes)) throw new Error(`A página levou para outro site: ${host}. Pode ser a tela de entrada. Nada foi lido. Peça para a pessoa abrir ${endereco(antes)?.site} no trama, entrar na conta e pedir de novo.`);
+      // a volta usa o mesmo caminho, então só troca de porta: não leva nada que a pessoa não tenha visto
+      if (volta > 2 || u.href === antes || !abrir.mesmo(u.href)) throw e;
+      agora = u.href;
+    }
+  }
+}
+
+/** Miniatura das abas sem foto, em segundo plano. Só a do endereço que a própria pessoa escreveu ou liberou: um card feito pela IA não abre sozinho. */
+function thumbsLater(key: string, id: string, abrir: Abrir, so?: number) {
+  if (!desktop) return;
   void (async () => {
     const node = useTrama.getState().boards[key]?.nodes.find((n) => n.id === id);
     const tabs = (node?.data as WebData | undefined)?.tabs ?? [];
-    for (const tab of tabs) {
-      if (tab.thumb || !/^https?:/i.test(tab.url)) continue;
+    for (const [i, tab] of tabs.entries()) {
+      if (tab.thumb || (so != null && i !== so) || !abrir.sozinho(tab.url)) continue;
       try {
-        const shot = await desktop!.browser.capture({ url: tab.url, width: 1366 });
+        const { r: shot } = await abrindo(abrir, tab.url, (url, op) => navegador().capture({ url, width: 1366 }, op));
         const b = useTrama.getState().boards[key];
         const cur = b?.nodes.find((n) => n.id === id);
         if (!b || !cur) return;
         const d = cur.data as WebData;
-        save(key, { nodes: b.nodes.map((n) => (n.id === id ? { ...n, data: { ...d, tabs: d.tabs.map((t) => (t.id === tab.id ? { ...t, thumb: shot.file } : t)) } } : n)), edges: b.edges });
+        save(key, { nodes: b.nodes.map((n) => (n.id === id ? { ...n, data: { ...d, tabs: d.tabs.map((t) => (t.id === tab.id && t.url === tab.url ? { ...t, thumb: shot.file } : t)) } } : n)), edges: b.edges });
       } catch { /* sem miniatura: a tela abre ao vivo mesmo assim */ }
     }
   })();
@@ -795,7 +839,7 @@ function rehandle(edges: TramaEdge[], nodes: TramaNode[], moved: Set<string>) {
     if (!a || !b || e.data?.attach) return e;
     if (/^r\d+-/.test(e.sourceHandle ?? '') || /^r\d+-/.test(e.targetHandle ?? '')) return e;
     const [sh, th] = handles({ ...absOf(a, nodes), ...sizeOf(a) }, { ...absOf(b, nodes), ...sizeOf(b) });
-    return { ...e, sourceHandle: sh, targetHandle: th };
+    return { ...e, sourceHandle: sh, targetHandle: th, ...(e.data?.pontos ? { data: { ...e.data, pontos: undefined } } : {}) }; // o caminho preso era do lugar antigo
   });
 }
 
@@ -873,7 +917,7 @@ function tirarNaoDeu(id: string, d: Rec): NaoFeito[] { const x = d.__naoDeu as O
 const saidaNaoDeu = (xs: NaoFeito[]) => (xs.length ? { nao_deu: xs.map(({ id, motivos }) => ({ id, motivos })) } : {});
 const contaNaoDeu = (xs: NaoFeito[]) => { const q = xs.reduce((s, x) => s + x.motivos.length, 0); return q ? `; ${q} ${q === 1 ? 'pedido não deu' : 'pedidos não deram'} certo` : ''; };
 
-export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, opt: { mode?: LayoutMode; relative?: boolean; gap?: { x: number; y: number }; origin?: { x: number; y: number }; pipesPorNome?: boolean } = {}) {
+export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, opt: { mode?: LayoutMode; relative?: boolean; gap?: { x: number; y: number }; origin?: { x: number; y: number }; pipesPorNome?: boolean; doProjeto?: (url: string) => boolean } = {}) {
   const cardsSoltos: { id: string; fase: string; card: ReturnType<typeof normCard> }[] = [];
   const regrasRodadas: { titulo: string; onde: string; feitos: string[]; avisos: RegraAviso[] }[] = [], naoFeitos: NaoFeito[] = [];
   const ids = new Map<string, string>();
@@ -911,12 +955,13 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     if (e.fase && type !== 'phase' && !parent) throw new Error(`Fase "${String(e.fase)}" não encontrada.`);
     const siblings = all.filter((n) => n.type === 'step' && n.parentId === parent?.id);
     const n = String(siblings.reduce((m, s) => Math.max(m, Number((s.data as StepData).n) || 0), 0) + 1).padStart(2, '0');
-    const data = dataFrom(type!, e, defaults(type!, n)); naoFeitos.push(...tirarNaoDeu(id, data));
+    const data = dataFrom(type!, e, defaults(type!, n), opt.doProjeto); naoFeitos.push(...tirarNaoDeu(id, data));
     const sc = Number(data.scale) || ROOM_SCALE;
     const m = (k: string) => (num(e[k]) != null ? num(e[k])! * sc : undefined);
     let def = DEFAULT_SIZE[type!];
     if (type === 'table') def = { w: 240, h: tableH((data.fields as unknown[]).length) };
     if (type === 'lanes') def = { w: 1100, h: LANE_TOP + 140 * (data.lanes as unknown[]).length };
+    if (type === 'jornada') { const z = desenhar(data as unknown as JornadaData); def = { w: z.w, h: z.h }; }
     if (type === 'opening') { const o = OPENING_SIZE[String(data.kind)] ?? OPENING_SIZE.porta; const side = data.rot === 90 || data.rot === 270; const vao = m('largura_m') ?? o.w; def = side ? { w: o.h, h: vao } : { w: vao, h: o.h }; }
     if (type === 'group') def = { w: 250, h: groupH(((data.rows as unknown[]) ?? []).length) };
     if (type === 'widget') { const ws = WIDGET_SIZE[String(data.kind)] ?? { width: 220, height: 150 }; def = { w: ws.width, h: String(data.kind) === 'status' ? 60 + 30 * (((data.items as unknown[]) ?? []).length || 3) : ws.height }; }
@@ -955,7 +1000,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
       ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
       ...(type === 'web' ? { width: w } : {}),
-      ...(['hub', 'app', 'widget', 'build', 'casa', 'canteiro', 'cena', 'dev', 'embed', 'pipe'].includes(type!) ? { width: w, height: h } : {}),
+      ...(['jornada', 'hub', 'app', 'widget', 'build', 'casa', 'canteiro', 'cena', 'dev', 'embed', 'pipe'].includes(type!) ? { width: w, height: h } : {}),
       ...(['card', 'group'].includes(type!) && (e.largura || e.altura) ? { width: w } : {}),
       ...(type === 'pin' ? { zIndex: 5 } : {}),
     });
@@ -1138,9 +1183,46 @@ const podeMudar = () => canEdit(roleOf(useTrama.getState().me));
 /** As histórias do quadro para a IA. `curto`: leu só um pedaço do quadro, então vai só o nome de cada uma. */
 const historiasDe = (l: Historia[] | undefined, curto: boolean) => (l?.length ? { historias: l.map((h) => ({ id: h.id, nome: h.nome, passos: curto ? h.passos.length : h.passos.map((p) => ({ elemento_id: p.alvo, titulo: p.titulo || undefined, texto: p.texto })) })) } : {});
 
-export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar; /** A IA que pediu, para o logo dela aparecer trabalhando (data/debug/quem.ts). */ quem?: string } = {}): Promise<ToolResult> {
+/** A aba de uma tela ao vivo de que a chamada fala (ler_tela). */
+const abaPedida = (d: WebData, args: Rec) => Math.min(Math.max(0, num(args.aba) ?? d.active ?? 0), d.tabs.length - 1);
+/** O que o `fetch` faria com este endereço, lido como ele lê: "//site", tabulação e barra trocada também saem daqui. Vazio = é do próprio trama. */
+const daInternet = (v: unknown) => { try { const u = new URL(String(v ?? ''), location.href); return /^https?:$/.test(u.protocol) && u.origin !== location.origin ? u.href : ''; } catch { return ''; } };
+/** O endereço que a chamada vai abrir de verdade, já com https://. Pelo código do card, é o que está gravado nele, e não o nome. */
+export function enderecoDaChamada(name: string, args: Rec): string {
+  // Um documento pode apontar para um endereço da internet: buscar o texto dele também é abrir o endereço.
+  if (name === 'ler_material') { try { const n = target(args).board.nodes.find((x) => x.id === String(args.elemento_id)), d = n?.data as Rec | undefined; return n?.type === 'doc' && !d?.body ? daInternet(d?.url) : ''; } catch { return ''; } }
+  if (!['capturar_pagina', 'ler_tela', 'explicar_tela'].includes(name)) return '';
+  const dita = normUrl(str(args.url) ?? '');
+  if (name === 'capturar_pagina' || (name === 'ler_tela' && (dita || !args.id))) return dita;
+  let d: WebData | undefined;
+  try { d = target(args).board.nodes.find((n) => n.id === String(args.id) && n.type === 'web')?.data as WebData | undefined; } catch { return ''; }
+  if (!d) return '';
+  if (name === 'ler_tela') return normUrl(d.tabs[abaPedida(d, args)]?.url ?? '');
+  const ix = num(args.aba) ?? d.active ?? 0, nova = ix < 0 || ix >= (d.tabs?.length ?? 0);
+  return nova ? dita : dita && num(args.aba) != null ? dita : normUrl(d.tabs[ix]?.url ?? '');
+}
+/** Os endereços que já estão no quadro desta chamada: repetir um deles não é novidade. */
+export function enderecosNoQuadro(args: Rec): string[] { try { return target(args).board.nodes.flatMap((n) => enderecosEm(n.data)); } catch { return []; } }
+/** O que a ferramenta vai fazer, em palavras e com os nomes que estão na tela, para a pessoa decidir. */
+export function detalheDe(name: string, args: Rec): string {
+  const st = useTrama.getState(), e = String(args.espaco_id ?? '').trim(), etapa = String(args.etapa_id ?? '').trim(), b = st.boards[etapa ? stepBoardKey(e, etapa) : e], abre = enderecoDaChamada(name, args);
+  return [abre && !str(args.url) ? abre : '', emPalavras(name, args, {
+    nos: b?.nodes ?? [], setas: b?.edges, espaco: st.spaces.find((s) => s.id === e)?.name,
+    dentro: (id) => (etapa ? 0 : st.boards[stepBoardKey(e, id)]?.nodes.length ?? 0), novelo: (id) => st.novelos.find((n) => n.id === id)?.nome,
+  })].filter(Boolean).join('\n');
+}
+
+/** As edições que a IA mandou juntas vão para uma pergunta só, com todas à vista (trava.ts). Uma por projeto. */
+export async function anunciarEdicoes(l: Rec[], quem: codigo.Quem) {
+  const por = new Map<string, Parameters<typeof codigo.liberarJuntas>[1]>();
+  for (const a of l) try { const r = projeto(target(a).board.nodes, a).root; por.set(r, [...(por.get(r) ?? []), { arquivo: String(a.arquivo ?? ''), trocas: Array.isArray(a.trocas) ? (a.trocas as Troca[]) : undefined, conteudo: a.conteudo == null ? undefined : String(a.conteudo) }]); } catch { /* a própria ferramenta dá o erro */ }
+  for (const [r, e] of por) await codigo.liberarJuntas(r, e, quem);
+}
+
+export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar; /** A IA que pediu, para o logo dela aparecer trabalhando (data/debug/quem.ts). */ quem?: string; /** Quem libera endereço: a conversa ou o trabalho do novelo. */ abrir?: Abrir; /** Quem pede licença de código, visto na hora de pedir. */ pede?: () => codigo.Quem; /** Quem chama já leu algo de fora. */ leuDeFora?: boolean } = {}): Promise<ToolResult> {
   if (!SO_LE.has(name) && !podeMudar()) throw new Error('A pessoa entrou como Leitor: aqui ela só pode ler. Nada foi mudado. Quem edita o espaço pode fazer esta mudança.');
-  const st = useTrama.getState();
+  args = arrumarEnderecos(args); // quem chama já arrumou; aqui nada entra no quadro de outro jeito
+  const st = useTrama.getState(), abrir = op.abrir ?? ABRIR_SEM_TRAVA, pede = (): codigo.Quem => op.pede?.() ?? { via };
   switch (name) {
     case 'listar_espacos': {
       const spaces = st.spaces.map((s) => ({ id: s.id, nome: s.name, tipo: s.kind, fase: s.phase ?? null, saude: s.health ?? null, andamento: s.pct ?? null, itens: st.boards[s.id]?.nodes.length ?? 0 }));
@@ -1160,7 +1242,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     }
     case 'chamar_mutirao': {
       if (!servicos.chamarMutirao) throw new Error('Os novelos ainda estão carregando. Tente de novo em instantes.');
-      return servicos.chamarMutirao(args);
+      return servicos.chamarMutirao(args, !!op.leuDeFora);
     }
     case 'criar_espaco': {
       const id = criarEspaco(String(args.nome || 'Novo espaço'), args.tipo === 'Trilha' ? 'Trilha' : 'Implantação');
@@ -1195,9 +1277,9 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const t = target(args);
       const list = Array.isArray(args.elementos) ? (args.elementos as Rec[]) : [];
       if (!list.length) throw new Error('Mande pelo menos um elemento.');
-      const r = buildElements(t.board.nodes, list, args.ligacoes, { mode: str(args.organizar) as LayoutMode | undefined, relative: !!args.relativo, pipesPorNome: true });
+      const r = buildElements(t.board.nodes, list, args.ligacoes, { mode: str(args.organizar) as LayoutMode | undefined, relative: !!args.relativo, pipesPorNome: true, doProjeto: abrir.doProjeto });
       save(t.key, { nodes: [...t.board.nodes.map((n) => (r.crescer.has(n.id) ? { ...n, height: r.crescer.get(n.id) } : n)), ...r.created], edges: [...t.board.edges, ...r.edges] }, op.aoGravar);
-      r.created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id));
+      r.created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id, abrir));
       logAction(via, `Criou ${r.created.length} elementos`, t.space);
       darAvisos(r.regrasRodadas.flatMap((x) => x.avisos.map((a) => ({ a, titulo: x.titulo, onde: x.onde }))));
       const refOf = new Map([...r.ids].map(([ref, id]) => [id, ref]));
@@ -1275,7 +1357,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
           }
           continue;
         }
-        let next: TramaNode = { ...cur, data: dataFrom(cur.type!, m, cur.data as Rec) };
+        let next: TramaNode = { ...cur, data: dataFrom(cur.type!, m, cur.data as Rec, abrir.doProjeto) };
         delete (next.data as Rec).__cards; // cards de uma fase existente se criam como card_pipe (fase_pipe = id da fase)
         naoFeitos.push(...tirarNaoDeu(id, next.data as Rec));
         if ((next.data as Rec).__renomear) {
@@ -1311,6 +1393,10 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
           const sz = sizeOf(cur);
           const w = num(m.largura) ?? sz.w, h = num(m.altura) ?? sz.h;
           next = cur.type === 'phase' ? { ...next, style: { ...next.style, width: w, height: h }, data: { ...next.data, w, h } } : { ...next, width: w, height: h };
+        } else if (cur.type === 'jornada' && (m.jornada !== undefined || m.titulo !== undefined)) {
+          // o desenho cresce com o que entrou; quem estava maior ou menor que o natural continua na mesma proporção
+          const a = desenhar(normJornada(cur.data)), z = desenhar(next.data as unknown as JornadaData), k = sizeOf(cur).w / a.w || 1;
+          next = { ...next, width: Math.round(z.w * k), height: Math.round(z.h * k) };
         } else if (cur.type === 'widget' && m.widget && (next.data as Rec).kind !== (cur.data as Rec).kind) {
           // Mudou o tipo do widget: volta ao tamanho padrão do novo tipo.
           const k = String((next.data as Rec).kind), ws = WIDGET_SIZE[k] ?? { width: 220, height: 150 };
@@ -1368,15 +1454,15 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     case 'listar_arquivos': case 'ler_codigo': case 'buscar_codigo': case 'editar_codigo': case 'rodar_projeto': {
       let t = target(args);
       const p = projeto(t.board.nodes, args), alvo = alvoDaLeitura(t.key, p.node ? [p.node.id] : []); // o card do projeto é o lugar do código no quadro
-      if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', via); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${conta(itens.length, 'item', 'itens')} do projeto`, alvo }; }
-      if (name === 'ler_codigo') { const r = await codigo.ler(p.root, String(args.arquivo ?? ''), num(args.de_linha), num(args.ate_linha), via); return { output: r, summary: `Leu ${r.arquivo}`, alvo }; }
-      if (name === 'buscar_codigo') { const r = await codigo.buscar(p.root, String(args.termo ?? ''), via); return { output: { resultados: r }, summary: `Buscou "${String(args.termo)}" (${r.length})`, alvo }; }
+      if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', pede()); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${conta(itens.length, 'item', 'itens')} do projeto`, alvo }; }
+      if (name === 'ler_codigo') { const r = await codigo.ler(p.root, String(args.arquivo ?? ''), num(args.de_linha), num(args.ate_linha), pede()); return { output: r, summary: `Leu ${r.arquivo}`, alvo }; }
+      if (name === 'buscar_codigo') { const r = await codigo.buscar(p.root, String(args.termo ?? ''), pede()); return { output: { resultados: r }, summary: `Buscou "${String(args.termo)}" (${r.length})`, alvo }; }
       if (name === 'editar_codigo') {
-        const r = await codigo.editar(p.root, String(args.arquivo ?? ''), { trocas: Array.isArray(args.trocas) ? (args.trocas as Troca[]) : undefined, conteudo: args.conteudo == null ? undefined : String(args.conteudo) }, via);
+        const r = await codigo.editar(p.root, String(args.arquivo ?? ''), { trocas: Array.isArray(args.trocas) ? (args.trocas as Troca[]) : undefined, conteudo: args.conteudo == null ? undefined : String(args.conteudo) }, pede());
         logAction(via, `${r.criado ? 'Criou' : 'Editou'} ${r.arquivo}`, t.space);
         return { output: r, summary: `${r.criado ? 'Criou' : 'Editou'} ${r.arquivo}`, alvo: { ...alvo, fez: 'mudou' } };
       }
-      await codigo.liberar(p.root, 'rodar', via);
+      await codigo.liberarRodar(p.root, pede());
       if (p.root.startsWith('github:')) throw new Error('Este código está no GitHub: não roda neste computador. Veja a prévia no card de Ambientes.');
       const cmd = await desktop!.proj.run(p.root);
       if (!cmd) throw new Error('Não reconheci como rodar este projeto. Peça para a pessoa abrir um terminal e dizer o comando.');
@@ -1408,7 +1494,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const qual = str(args.editor), e = qual ? abertos.find((x) => x.id === qual) : abertos[0];
       if (!e) throw new Error(`Não achei esse editor. Abertos: ${abertos.map((x) => x.id).join(', ')}.`);
       // a tela é do projeto da pessoa: ver ou mexer nela pede a mesma licença de ler o código dele. Na web o editor só abre o exemplo
-      if (desktop?.agente) { const raiz = e.root.startsWith('frota:') ? useFrota.getState().lista.find((t) => t.id === e.root.slice(6))?.root ?? '' : e.root; if (!raiz) throw new Error('Não achei o projeto deste editor.'); await codigo.liberar(raiz, 'ler', via); }
+      if (desktop?.agente) { const raiz = e.root.startsWith('frota:') ? useFrota.getState().lista.find((t) => t.id === e.root.slice(6))?.root ?? '' : e.root; if (!raiz) throw new Error('Não achei o projeto deste editor.'); await codigo.liberar(raiz, 'ler', pede()); }
       const quem = { editor: rotulo(e), ...(abertos.length > 1 ? { editores: abertos.map(rotulo) } : {}) }, tagDe = (o: Rec) => (o.escolhido && typeof o.escolhido === 'object' ? `<${String((o.escolhido as Rec).tag)}>` : '');
       if (!mudar) { const o = await e.s.paraIA({ lista: args.listar === true, escolher: escolhaDaIA(args.escolher) }); return { output: { ...quem, ...o }, summary: tagDe(o) ? `Olhou ${tagDe(o)} no editor de telas` : 'Olhou o editor de telas' }; }
       const o = await e.s.mudarIA(pedidoDaIA(args)), feitas = Array.isArray(o.mudou) ? o.mudou.length : 0, ajustadas = Array.isArray(o.ajustado) ? o.ajustado.length : 0;
@@ -1423,7 +1509,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       if (sao.length > 1) throw new Error(qual ? `Há mais de um projeto com esse nome na Frota. Peça para a pessoa abrir o que ela quer.` : `Há mais de um projeto na Frota: ${nomes}. Diga qual em projeto.`);
       const [raiz, nome] = sao[0];
       // as telas saem do código do projeto: ver a lista, ou abrir uma, pede a mesma licença de ler o código dele. Na web só há o exemplo
-      if (desktop?.agente) await codigo.liberar(raiz, 'ler', via);
+      if (desktop?.agente) await codigo.liberar(raiz, 'ler', pede());
       const { verTelasIA, abrirTelaIA } = await import('../components/telas/telasIA');
       if (name === 'ver_telas_do_projeto') { const o = await verTelasIA(raiz), n = Number(o.quantas) || 0; return { output: { projeto: nome, ...o }, summary: n === 1 ? `Viu 1 tela de ${nome}` : `Viu ${n} telas de ${nome}` }; }
       const pedida = str(args.tela); if (!pedida) throw new Error('Diga a tela: o endereço ("/clientes") ou o nome que veio em ver_telas_do_projeto.');
@@ -1440,7 +1526,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const t = daFrota(args), so = str(args.arquivo);
       if (t.exemplo || !desktop?.frota) throw new Error('Esta tarefa é um exemplo da versão web. Os agentes e os arquivos de verdade ficam no app para computador.');
       // a cópia tem o repositório inteiro, mesmo quando o projeto é uma pasta dele: a permissão vale para ele todo
-      await codigo.liberar(t.root, 'ler', via);
+      await codigo.liberar(t.root, 'ler', pede());
       const ia = useFrotaIA.getState(), de = so ? Math.max(1, Math.floor(Number(args.a_partir_da_linha)) || 1) : 1;
       ia.ler(t.id, true);
       try {
@@ -1474,7 +1560,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       let ja = achar();
       let root = (ja?.data as DevData | undefined)?.root;
       if (!root) { try { root = projeto(t.board.nodes, { elemento_id: alvoId && !ja ? alvoId : undefined }).root; } catch { root = undefined; } }
-      if (root && desktop?.agente) await codigo.liberar(root, 'ler', via);
+      if (root && desktop?.agente) await codigo.liberar(root, 'ler', pede());
       const evid = await codigo.conferirNoProjeto(root, evidencias(args.evidencias));
       t = target(args); ja = achar(); // o quadro pode ter mudado enquanto conferia os arquivos
       const patch: Partial<DevData> = { pergunta, ...(root ? { root } : {}), conclusao: (str(args.conclusao) ?? '').slice(0, 2000), evid, duvidas: (Array.isArray(args.duvidas) ? args.duvidas : []).slice(0, 12).map((x) => String(x).slice(0, 240)).filter(Boolean), ...(str(args.alvo) ? { alvo: str(args.alvo) } : {}) };
@@ -1502,8 +1588,11 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       if (!n) throw new Error('Elemento não encontrado.');
       const d = n.data as Rec;
       let text = '';
-      if (n.type === 'doc' && d.url && /\.pdf($|\?)|application\/pdf/i.test(String(d.url) + String(d.title))) text = await pdfText(String(d.url), str(args.paginas));
-      else if (n.type === 'doc' && d.url && !d.body) text = await fetch(String(d.url)).then((r) => r.text()).catch(() => '');
+      const vai = enderecoDaChamada(name, args); if (vai) abrir.antes(vai);
+      // com texto no próprio card, o endereço de fora nem é aberto
+      const de = vai || (daInternet(d.url) ? '' : String(d.url ?? ''));
+      if (n.type === 'doc' && de && /\.pdf($|\?)|application\/pdf/i.test(String(d.url) + String(d.title))) text = await pdfText(de, str(args.paginas));
+      else if (n.type === 'doc' && de && !d.body) text = await fetch(de, { credentials: 'omit' }).then((r) => r.text()).catch(() => '');
       else text = String(d.body ?? d.text ?? d.title ?? '');
       if (!text.trim()) throw new Error('Este material não tem texto legível (pode ser imagem ou PDF escaneado).');
       return { output: text.slice(0, 60000) + (text.length > 60000 ? '\n\n[texto cortado; peça outras páginas]' : ''), summary: `Leu ${String(d.title ?? 'o material')}`, alvo: alvoDaLeitura(t.key, [n.id]) };
@@ -1511,40 +1600,42 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     case 'capturar_pagina': {
       if (!desktop) throw new Error('A captura de páginas só funciona no app de desktop.');
       target(args); // espaço errado erra antes de abrir a página
-      const shot = await desktop.browser.capture({ url: String(args.url), width: num(args.largura_janela) ?? 1280 });
+      const { r: shot, certo } = await abrindo(abrir, normUrl(String(args.url ?? '')), (u, com) => navegador().capture({ url: u, width: num(args.largura_janela) ?? 1280 }, com));
       const t = target(args); // lê de novo: a pessoa (ou outro novelo) pode ter mexido enquanto a página abria
       const w = 480, h = Math.round((shot.height / shot.width) * w) + 44;
       const pos = num(args.x) != null && num(args.y) != null ? { x: num(args.x)!, y: num(args.y)! } : freeSpot(t.board.nodes, undefined, w, h, []);
-      const node: TramaNode = { id: uid(), type: 'image', position: pos, width: w, height: h, data: { title: String(args.titulo || shot.title || args.url), url: shot.file, source: String(args.url) } };
+      const node: TramaNode = { id: uid(), type: 'image', position: pos, width: w, height: h, data: { title: String(args.titulo || shot.title || certo), url: shot.file, source: certo } };
       save(t.key, { nodes: [...t.board.nodes, node], edges: t.board.edges }, op.aoGravar);
       logAction(via, 'Capturou uma página', t.space);
-      return { output: { id: node.id, titulo: (node.data as Rec).title }, summary: `Capturou ${String((node.data as Rec).title)}` };
+      return { output: { id: node.id, titulo: (node.data as Rec).title }, summary: `Capturou ${shortUrl(certo)}` };
     }
     case 'ler_tela': {
       if (!desktop) throw new Error('Ler telas de sistemas só funciona no app de desktop do trama.');
-      let url = str(args.url);
       let t: ReturnType<typeof target> | null = null;
       let node: TramaNode | undefined, tabIx = 0;
       if (args.id) {
         t = target(args);
         node = t.board.nodes.find((n) => n.id === String(args.id) && n.type === 'web');
         if (!node) throw new Error('Tela ao vivo não encontrada (o id precisa ser de um elemento tipo tela).');
-        const d = node.data as WebData;
-        tabIx = Math.min(Math.max(0, num(args.aba) ?? d.active ?? 0), d.tabs.length - 1);
-        url = url ?? d.tabs[tabIx]?.url;
+        tabIx = abaPedida(node.data as WebData, args);
       }
+      const url = enderecoDaChamada(name, args);
       if (!url) throw new Error('Informe a url, ou o id de uma tela que tenha endereço.');
-      const r = await desktop.browser.read({ url: normUrl(url), width: num(args.largura_janela) ?? 1366, height: num(args.altura_janela) ?? 768, texto: 3000 });
+      // Só pede a foto quando ela vai para algum lugar: o que ninguém usa não fica guardado no disco.
+      const semFoto = !(node && podeMudar() && !(node.data as WebData).tabs[tabIx]?.thumb && sameScreen((node.data as WebData).tabs[tabIx]?.url ?? '', url));
+      const { r, certo } = await abrindo(abrir, url, (u, com) => navegador().read({ url: u, width: num(args.largura_janela) ?? 1366, height: num(args.altura_janela) ?? 768, texto: 3000, ...(semFoto ? { foto: false } : {}) }, com));
       const W = r.largura || 1, H = r.altura || 1;
       // Guarda a foto como miniatura da aba, se ela ainda não tem.
       if (args.id) { t = target(args); node = t.board.nodes.find((n) => n.id === String(args.id) && n.type === 'web'); } // o quadro pode ter mudado enquanto lia
       if (t && node) {
         const d = node.data as WebData;
         const tab = d.tabs[tabIx];
-        if (tab && !tab.thumb && podeMudar()) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges }, op.aoGravar);
+        if (tab && !tab.thumb && r.file && !semFoto && sameScreen(tab.url, url)) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges }, op.aoGravar);
       }
       const itens = r.itens.map((it) => ({ rotulo: it.rotulo, tipo: it.tipo, regiao: it.regiao, x: +((it.x + it.w / 2) / W).toFixed(3), y: +((it.y + it.h / 2) / H).toFixed(3), ...(it.valor ? { valor: it.valor } : {}), ...(it.desativado ? { desativado: true } : {}) }));
-      return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${elementos(itens.length)} de ${r.titulo || url}`, ...(t && node ? { alvo: alvoDaLeitura(t.key, [node.id]) } : {}) };
+      // só os do próprio site: são os que a IA pode seguir sem pedir de novo
+      const links = (r.links ?? []).filter((l) => mesmoSite(l.href, certo)).slice(0, 60).map((l) => ({ nome: l.nome, url: endereco(l.href)!.href }));
+      return { output: { titulo: r.titulo, url: r.url, itens, ...(links.length ? { links } : {}), texto: r.texto ?? '' }, summary: `Leu ${elementos(itens.length)} de ${shortUrl(r.url || certo)}`, ...(t && node ? { alvo: alvoDaLeitura(t.key, [node.id]) } : {}) };
     }
     case 'explicar_tela': {
       const t = target(args);
@@ -1553,6 +1644,8 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const d = node.data as WebData;
       let tabs: WebTab[] = [...(d.tabs ?? [])];
       let ix = num(args.aba) ?? d.active ?? 0;
+      const vaiAbrir = enderecoDaChamada(name, args);
+      if (vaiAbrir) abrir.antes(vaiAbrir);
       if (ix < 0 || ix >= tabs.length || !tabs.length) {
         tabs.push(newTab(normUrl(str(args.url) ?? ''), str(args.titulo_aba) ?? ''));
         ix = tabs.length - 1;
@@ -1570,7 +1663,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       tab.notes = notes;
       tabs = tabs.map((x, i) => (i === ix ? tab : x));
       save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node.id ? { ...n, data: { ...d, tabs, active: ix } } : n)), edges: t.board.edges }, op.aoGravar);
-      thumbsLater(t.key, node.id);
+      thumbsLater(t.key, node.id, abrir, ix);
       logAction(via, `Explicou a tela ${tab.title}`, t.space);
       if (via === 'app' ? args.abrir !== false : args.abrir === true) {
         live.navigate?.(`/espacos/${t.space.id}${t.step ? `/etapa/${t.step.id}` : ''}`);

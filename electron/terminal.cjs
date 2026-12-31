@@ -9,6 +9,7 @@
 // - Nada começa sozinho: o terminal só abre quando a pessoa clica em Iniciar no card. A IA do
 //   chat pode desenhar um card de terminal, mas não consegue iniciá-lo nem digitar nele.
 // - O comando inicial vem de uma lista fixa (atalhos); o resto é a pessoa digitando.
+// - O que roda programas do projeto pergunta uma vez por pasta, numa janela que a tela não alcança (0.47.1).
 // - O histórico de cada terminal fica só neste computador, na pasta de dados do trama
 //   (terminais/*.log), e o card tem o botão Apagar histórico.
 const fs = require('./disco.cjs');
@@ -16,6 +17,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { acharPrograma, encerrarTerminais, envComPath, fecharTerminal } = require('./caminhos.cjs');
 const { teclado } = require('./digitado.cjs');
+const { deRede, REDE } = require('./projeto.cjs');
 const { ipcMain, app } = require('electron');
 
 const WIN = process.platform === 'win32';
@@ -53,6 +55,8 @@ const PRESETS = {
   rodar: { name: 'Rodar o projeto', cmd: null, bin: null },
 };
 
+/** Atalhos que rodam o que está escrito no projeto (os scripts dele, as bibliotecas dele). Os agentes fazem a pergunta deles. */
+const PROGRAMA_DELE = new Set(['rodar', 'npm', 'n8n']);
 /** Só chaves próprias da tabela (nada de constructor, __proto__, toString…): o quadro pode vir de fora. */
 const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 /** Agentes cuja sessão dá para retomar (0.29). */
@@ -112,7 +116,7 @@ function linhaComAviso(aviso, cmd, ps) {
   return `printf '\\033[33m%s\\033[0m\\n' '${aviso.replace(/'/g, "'\\''")}'; ${cmd}`;
 }
 
-function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false }) {
+function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false, liberada = () => false }) {
   const LOGS = path.join(DATA, 'terminais');
   const sessions = new Map(); // id -> { p, buf, preset, cwd, alive, logQ, started }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
@@ -131,11 +135,30 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     return Object.entries(PRESETS).map(([id, p]) => ({ id, name: p.name, installed: !p.bin || !!which(p.bin) }));
   });
 
-  ipcMain.handle('term:start', (e, id, opts = {}) => {
+  /** Pastas em que a pessoa já deixou rodar os comandos do projeto. É outra licença, além da de ler e editar arquivos. */
+  const RODA = path.join(DATA, 'pastas-rodar.json'); let podem = new Set();
+  try { podem = new Set(JSON.parse(fs.readFileSync(RODA, 'utf8')).filter((x) => typeof x === 'string')); } catch { /* primeira vez */ }
+  async function deixaRodar(cwd, comando) {
+    const pasta = fs.realpathSync(cwd); if (podem.has(pasta)) return;
+    if (umaVez.get(pasta) > Date.now()) { umaVez.delete(pasta); return; }
+    const sim = await require('./pergunta-segura.cjs').perguntar({ titulo: 'Rodar os programas deste projeto?', detalhe: 'Eles são de quem fez o projeto e podem mexer no seu computador. Aceite só se você confia nele. A pergunta aparece uma vez para cada pasta.', codigo: `${pasta}\n${comando}`, sim: 'Rodar', nao: 'Não rodar', foco: 'nao', licenca: true, icone: 'terminal', janela: 'Rodar projeto' }, getMain());
+    if (!sim) throw new Error('Não rodei nada. Para rodar, clique em Iniciar e aceite.');
+    guardar(pasta);
+  }
+  const guardar = (pasta) => { podem.add(pasta); try { fs.writeFileSync(RODA, JSON.stringify([...podem].slice(-200))); } catch { /* pergunta de novo da próxima vez */ } };
+  // A pessoa aceitou rodar na pergunta da IA (electron/agente.cjs), que diz o mesmo e mostra o comando. `so`: ela valeu só para esta vez.
+  const umaVez = new Map();
+  module.exports.conceder = (root, so) => { try { const pasta = fs.realpathSync(root); if (so) umaVez.set(pasta, Date.now() + 60000); else guardar(pasta); } catch { /* a pasta sumiu */ } };
+
+  const abrindo = new Map(); // o card que clica duas vezes, ou que pergunta de novo enquanto a pessoa lê, espera o mesmo começo
+  ipcMain.handle('term:start', (e, id, opts) => {
     trusted(e);
-    const key = safeId(id);
-    const old = sessions.get(key);
+    const key = safeId(id), old = sessions.get(key);
     if (old && old.alive) return { buffer: old.buf, running: true, preset: old.preset, cwd: old.cwd };
+    if (!abrindo.has(key)) abrindo.set(key, comecar(key, old, opts && typeof opts === 'object' ? opts : {}).finally(() => abrindo.delete(key)));
+    return abrindo.get(key);
+  });
+  async function comecar(key, old, opts) {
     if ([...sessions.values()].filter((s) => s.alive).length >= MAX_SESSIONS) throw new Error('Muitos terminais abertos. Feche algum antes.');
     // retomar sessão: o programa é o do agente da sessão
     const preset = opts.retomar && own(RETOMA_AGENTE, opts.retomar.agente) ? opts.retomar.agente : own(PRESETS, opts.preset) ? opts.preset : 'shell';
@@ -144,6 +167,9 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     let cwd = String(opts.cwd || '');
     const daFrota = /^frota:([\w-]{4,40})$/.exec(cwd)?.[1];
     if (daFrota) cwd = copia(daFrota); // terminal da pessoa na cópia de um agente
+    // antes de tocar no disco: só perguntar se a pasta existe já fala com o outro computador
+    else if (deRede(cwd) && !liberada(cwd)) throw new Error(REDE);
+    else if (cwd && !path.isAbsolute(cwd)) throw new Error('Pasta não encontrada.');
     try { if (!cwd || !fs.statSync(cwd).isDirectory()) cwd = os.homedir(); } catch { cwd = os.homedir(); }
     const sh = shell();
     // Rodar o projeto: confere antes se o programa existe neste computador (0.27).
@@ -162,6 +188,13 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
         aviso = `[trama] O ${d0.falta} não está instalado neste computador. Rodando com npm: ${d0.alternativa.comando}`;
       }
     }
+    // "Instalar as bibliotecas", depois de atualizar o projeto (0.46): o comando sai da lista fixa do rodar.cjs
+    const instala = preset === 'shell' && opts.usar === 'bibliotecas' && !daFrota ? rodar.instalador(cwd) : '';
+    // na cópia de um agente não pergunta: a pessoa já deixou ele trabalhar neste projeto
+    if (!daFrota && cwd !== os.homedir() && (instala || PROGRAMA_DELE.has(preset))) {
+      await deixaRodar(cwd, instala || (preset === 'rodar' ? rodar.detect(cwd, { usar })?.comando : PRESETS[preset].cmd) || '');
+      if (saindo) throw new Error('O trama está fechando.');
+    }
     const p = loadPty().spawn(sh.file, sh.args, {
       name: 'xterm-256color', cols: Math.max(20, Math.min(400, Number(opts.cols) || 100)), rows: Math.max(5, Math.min(200, Number(opts.rows) || 28)),
       cwd, env: { ...envComPath(), TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' },
@@ -172,8 +205,6 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     let typed = false;
     const ps = /pwsh|powershell/i.test(sh.file);
     // O aviso vai junto da linha digitada: escrito antes, some quando o PowerShell limpa a tela ao abrir (0.29.1).
-    // "Instalar as bibliotecas", depois de atualizar o projeto (0.46): o comando sai da lista fixa do rodar.cjs
-    const instala = preset === 'shell' && opts.usar === 'bibliotecas' && !daFrota ? rodar.instalador(cwd) : '';
     const cmdLine = preset === 'rodar' ? linhaComAviso(aviso, rodar.linha(rodar.detect(cwd, { usar }), ps), ps) : instala ? rodar.linha({ comando: instala }, ps) : linhaIa;
     s.cmdLine = cmdLine; s.porta = porta;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
@@ -213,7 +244,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
       }, 3000);
     }
     return { buffer: s.buf, running: true, preset, cwd, aviso };
-  });
+  }
 
   /**
    * "Rodar agora" com o terminal Rodar já aberto (0.29): depois de Ctrl+C o shell fica vivo no prompt e o

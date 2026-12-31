@@ -84,20 +84,20 @@ rodar({
   },
   // projeto grande ou disco lento: juntar não é cortado no meio
   async demora() {
-    const m = motor({}, undefined, { prazo: 1500 }), root = projetoNovo(); grava(root, { '.gitattributes': '*.lento filter=lento\n' }); g(root, 'config', 'filter.lento.smudge', 'sleep 3; cat');
+    const dela = path.join(T, 'lento.gitconfig'), m = motor({ GIT_CONFIG_GLOBAL: dela }, undefined, { prazo: 1500 }), root = projetoNovo(); grava(root, { '.gitattributes': '*.lento filter=lento\n' }); g(root, 'config', '--file', dela, 'filter.lento.smudge', 'sleep 3; cat'); // no Git da pessoa: o filtro escrito no projeto não roda (0.47.1)
     const t = await tarefa(m, root, (c) => poe(c, { 'a.txt': 'x\n', 'b.lento': 'y\n', 'c.txt': 'z\n' }));
     const r = await m.f.juntar(t.id).catch((e) => ({ erro: e.message }));
     ok(r.ok && ler(root, 'c.txt') === 'z\n' && situacao(root) === '', 'juntar demorado chega ao fim ' + JSON.stringify(r)); m.f.fechar();
   },
   // configurações do Git da pessoa que mudam o jeito de juntar
   async configurado() {
-    const m = motor(), root = projetoNovo(); g(root, 'config', 'merge.autoStash', 'true'); g(root, 'config', 'merge.verifySignatures', 'true'); g(root, 'config', 'merge.ff', 'only');
+    const dela = path.join(T, 'assina.gitconfig'), m = motor({ GIT_CONFIG_GLOBAL: dela }), root = projetoNovo(); g(root, 'config', 'merge.autoStash', 'true'); g(root, 'config', 'merge.verifySignatures', 'true'); g(root, 'config', 'merge.ff', 'only');
     const t = await tarefa(m, root, (c) => poe(c, { 'preco.txt': 'agente\n' })); poe(root, { 'preco.txt': 'PESSOA\n' });
     await falha(m.f.juntar(t.id), /não gravadas em preco\.txt/, 'mudança não gravada com autoStash ligado'); ok(ler(root, 'preco.txt') === 'PESSOA\n' && g(root, 'stash', 'list') === '', 'nada guardado nem misturado: ' + ler(root, 'preco.txt'));
     g(root, 'checkout', '--', 'preco.txt'); ok((await m.f.juntar(t.id)).ok && g(root, 'log', '-1', '--format=%s|%P').trim().split('|').map((x, i) => (i ? x.split(' ').length : x)).join() === 'Juntar: Trabalho,2', 'junta com o ponto de encontro no histórico');
     // quem assina os commits continua assinando
     const falso = path.join(T, 'assina.sh'); fs.writeFileSync(falso, '#!/bin/sh\ncat >/dev/null\necho "[GNUPG:] SIG_CREATED D" >&2\nprintf -- "-----BEGIN PGP SIGNATURE-----\\n\\nabc\\n-----END PGP SIGNATURE-----\\n"\n', { mode: 0o755 });
-    g(root, 'config', 'commit.gpgSign', 'true'); g(root, 'config', 'gpg.program', falso);
+    g(root, 'config', 'commit.gpgSign', 'true'); g(root, 'config', '--file', dela, 'gpg.program', falso);
     const s = await tarefa(m, root, (c) => poe(c, { 'preco.txt': 'assinado\n' })); ok((await m.f.juntar(s.id)).ok && g(root, 'cat-file', '-p', 'HEAD').includes('gpgsig'), 'junção assinada'); m.f.fechar();
   },
   // Git sem o que a frota precisa: avisa antes de o agente trabalhar

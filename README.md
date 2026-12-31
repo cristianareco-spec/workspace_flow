@@ -204,7 +204,7 @@ e as propriedades de estilo (`traco`, `preenchimento`, `rugosidade`, `fonte`…)
 
 **Desenhar com IA:** descreva (por exemplo *“arquitetura de um e-commerce com pagamentos e
 filas”* ou *“planta de apartamento 2 quartos 60 m²”*) e a IA monta no quadro. As ferramentas
-`criar_elementos` (tipos `tabela`, `raias`, `comodo`, `abertura`, `icone`, `detalhe`, `raia`,
+`criar_elementos` (tipos `tabela`, `raias`, `jornada`, `comodo`, `abertura`, `icone`, `detalhe`, `raia`,
 `x_m`/`y_m` em metros) e `organizar` fazem a **organização automática**: de cima para baixo,
 da esquerda para a direita, radial (mapa mental), em linha (linha do tempo) ou em grade.
 
@@ -619,6 +619,71 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Jornada: quem faz o quê em cada fase (0.48.0)
+
+Um elemento do quadro com **papéis nas raias, fases nas colunas** e setas que se arrumam sozinhas.
+
+- **Criar:** tecla `/` → Jornada, quatro modelos em Processos (pedido, admissão, manutenção e chamado) ou "Montar com IA" a partir de um texto colado.
+- **Mudar:** arraste um passo para outra raia ou fase e as setas se refazem. O mesmo conteúdo abre como texto simples, para escrever e aplicar.
+- **IA:** o tipo `jornada` em `criar_elementos`; em `editar_elementos`, `mudar`, `somar` e `tirar` mexem numa parte só.
+- **Exportar:** PowerPoint com formas e textos editáveis, e PDF com texto que dá para copiar.
+- **Dados:** um gráfico pode contar os passos por papel, fase ou tipo.
+
+Guia de uso: Ajuda → "Jornada". Testes: `tests/jornada-*-0.48.mjs`. Notas em `docs/ENTREGA-0.48.0.md`.
+
+## Conexões da IA (0.49.0)
+
+Integrações → **Conexões da IA**: a pessoa liga Vercel, Supabase, GitHub, Notion, Sentry e outras uma vez, e os agentes usam no chat e na Frota.
+
+- **Entrar:** pela página oficial, no navegador da pessoa (OAuth com PKCE), por uma chave ou sem conta. Tudo fica no cofre (`chaves.bin`).
+- **O agente não vê a chave.** Ele recebe um passe que só abre uma porta neste computador e morre com a conversa ou a tarefa.
+- **Três níveis:** só ler, perguntar antes de mudar e mudar sem perguntar. O que apaga, paga ou não tem volta pergunta sempre.
+- **Quem usa:** Claude Code, Codex e Gemini no chat; Claude Code, Codex, Cursor, Antigravity e Copilot na Frota.
+
+Guia de uso: Ajuda → "Conexões da IA". Testes: `tests/conexoes-*`. Notas em `docs/ENTREGA-0.49.0.md`.
+
+## Segurança e microfone (0.47.1, publicada)
+
+- **Sites:** microfone, câmera e localização só com a sua resposta. O cadeado ao lado do endereço mostra e muda o que cada site pode.
+- **O que vem de fora:** quadro, card, backup e projeto recebidos não rodam programa sozinhos. Arquivo `.html` do computador abre isolado e sem internet, até você permitir.
+- **IA:** pergunta antes de abrir endereço que você não escreveu e antes de mandar dados a um serviço conectado.
+
+Notas, mudanças de costume e limites em `docs/ENTREGA-0.47.1.md`.
+
+## APK Star: veja o que tem num APK antes de instalar (0.47.0, publicada)
+
+A pessoa solta um APK e o trama conta quem é o app, em quais celulares roda e o que ele pede. Faz parte do plano tramapify. dev.
+
+- **Onde abre:** menu, embaixo de tramapify. dev → **APK Star**.
+- **Sem nada de fora:** quem lê é um programa nosso, em Rust (`star/`), que vai dentro do instalador. Não precisa de Android.
+- **Editar ao vivo (para quem desenvolve):** a tela aberta num Chrome deste computador aparece no Editor de telas, e a mudança vai para o código do projeto.
+- **Limites:** usar um APK precisa de um Android. Instalar, abrir e editar num celular só foi testado com um aparelho simulado, e segue em construção. O trama não diz se um app é seguro nem confere de quem é a assinatura.
+
+Guia de uso: Ajuda → "APK Star". Testes: `tests/star-*.mjs` e `cargo test` em `star/`. Notas em `docs/ENTREGA-0.47.0.md`, plano em `docs/PLANO-APK-STAR.md`.
+
+## Navegador à mão e novidades do repositório (0.46.0, publicada)
+
+- **Botão Navegador** na tela dos espaços, ao lado da busca. As abas abertas também aparecem de dentro do espaço.
+- **Página inicial do navegador**, com os seus favoritos, as abas da última vez e os sites dos seus espaços.
+- **Novidades do repositório**: o trama avisa quando o projeto clonado tem novidade no GitHub, mostra o que chegou e atualiza com um clique, sem clonar de novo. Se os dois lados mexeram no mesmo lugar, um agente junta numa cópia e você aprova.
+
+Guia de uso: Ajuda → "Novidades do repositório: atualize sem clonar de novo" e "Navegador: página inicial e abas à vista". O que ainda falta consertar está em `docs/ENTREGA-0.46.0.md`.
+
+## Conserto automático: quebrou, o próprio agente arruma (0.45.0, publicada)
+
+O agente termina, e o trama testa o trabalho dele numa cópia à parte. Se algo quebrou por causa desse trabalho, a falha volta para o agente, ele conserta e o trama confere de novo. São no máximo três voltas. A pessoa revisa o que já foi conferido.
+
+- **Onde liga:** a chave **Conserto automático** fica em "Nova tarefa" e no detalhe de qualquer tarefa. Vale por projeto e começa desligada. Ao ligar, o trama mostra os comandos que achou e o que cada um faz, e só a pessoa responde. Com ela desligada, "Conferir agora" confere uma vez.
+- **O que roda:** o que o projeto já tem. npm, pnpm, yarn e bun; pytest e ruff; Rust, Go, Maven, Gradle, .NET, PHPUnit, Flutter e Makefile. Primeiro tipos e regras de escrita, depois testes e montagem.
+- **O que não roda sozinho:** comando que parece publicar, instalar, enviar ou mexer em banco, e o que fica aberto esperando. Ele aparece na lista, desligado, com o motivo. Se o arquivo que diz o que um comando faz mudar, o trama para e pergunta de novo.
+- **Onde roda:** numa pasta do trama, com o trabalho do agente e uma cópia das bibliotecas. Nunca na pasta da pessoa nem na cópia do agente. O `.env` não vai para lá.
+- **De quem é a falha:** o trama testa também a versão sem o trabalho. O que já falhava antes não vai para o agente. Se ele mexeu no próprio teste para passar, o cartão avisa. Quando não dá para saber de quem é a falha, o trama diz isso, em vez de adivinhar.
+- **Quando para:** três voltas, a mesma falha de novo, nenhuma mudança, uma pergunta do agente ou um recado da pessoa. Aí o trama chama quem decide. Quem junta ao projeto continua sendo a pessoa.
+- **No Debug:** depois de juntar um conserto que veio de lá, o trama abre de novo só as telas daquele problema e diz se ele sumiu. Continua? "Mandar de novo" leva a prova de agora e o que já foi tentado. Isso vale para sistema deste computador. No de teste e no de produção, ele espera o clique da pessoa.
+- **Limites:** projeto sem teste, sem tipos e sem montagem não tem o que conferir. Teste que precisa de chave falha, porque o `.env` não vai, e aí o trama diz que não deu para saber. A cópia das bibliotecas ocupa o mesmo espaço delas. A falha do GitHub ainda não volta sozinha: é a próxima parte.
+
+Guia de uso: Ajuda → "Conserto automático" e "Debug: o trama confere o conserto sozinho". Testes: `tests/conserto-*-0.45.*`. Limites e provas em `docs/ENTREGA-0.45.0.md`.
+
 ## Licenças no visual do trama, contas cifradas e guia em dia (0.44.1, publicada)
 
 - **Licenças no visual do trama:** liberar uma pasta, a IA, um site ou um comando perguntava na caixa do Windows. Agora é uma camada do trama por cima da janela, com o texto inteiro. Só a pessoa responde: a camada é outra página, em outro processo, e nem o quadro, nem um site, nem a IA leem ou clicam nela. Os botões acordam depois de meio segundo, Esc é "não", e a pergunta feita por causa de uma IA começa no "não".
@@ -642,7 +707,7 @@ A pessoa entra num sistema dela, e o trama abre cada tela, uma por uma. Cada tel
 - **A passada:** uma janela que ninguém vê abre a tela, espera ela montar, olha e fotografa. Os links dizem quais são as próximas. Telas do mesmo tipo (`/clientes/3`, `/clientes/7`) contam como uma. Até 60 telas por vez, ou 20, 120, 200.
 - **O que ela procura:** tela que não abre, em branco ou que não termina de carregar; erro no programa; pedido à API que falhou, demorou ou foi barrado; link para uma tela que não existe; imagem quebrada; arquivo que não veio; texto cortado, por cima de outro ou saindo da caixa; "NaN" e parecidos no lugar de um valor; tela lenta; senha sem proteção; chave secreta à mostra.
 - **O mapa:** as abas ficam ligadas pelos caminhos entre as telas. O fio que leva a uma tela quebrada fica vermelho. O painel diz por onde começar e junta o mesmo problema visto em várias telas num só. "O que esta passada não viu" conta o que ficou de fora.
-- **Consertar e conferir:** "Mandar consertar" escreve o pedido para a Frota, com a prova, o lugar no código e o que não fazer. Quando o conserto entra no projeto, "Conferir de novo" abre as mesmas telas e diz o que foi resolvido, o que é novo e o que continua.
+- **Consertar e conferir:** "Mandar consertar" escreve o pedido para a Frota, com a prova, o lugar no código e o que não fazer. Quando o conserto entra no projeto, o trama abre as mesmas telas e diz o que foi resolvido, o que é novo e o que continua. Em sistema deste computador ele faz isso sozinho (0.45.0); nos outros, é no "Conferir de novo".
 - **A API do sistema:** "Ligar a API" lê a descrição dela (OpenAPI, Swagger ou Postman), achada no próprio sistema, num endereço ou num arquivo. O trama confere cada chamada que busca dados e mostra a saúde dela, mesmo quando nenhuma tela a usa. Chamada que grava, apaga, exporta ou sai aparece na lista e não é feita. A API traz os dados, e não o desenho: as telas continuam vindo do sistema.
 - **A IA:** "Resumo da IA" explica o que atacar primeiro. A conversa com a IA (e um agente de fora, pelo MCP) tem três ferramentas: `ver_debug` lê a saúde do sistema, de uma tela (com cada peça e o ponto onde ela fica) ou de uma chamada; `consertar_debug` propõe o conserto; `conferir_debug` abre de novo e diz o que mudou. Treze telas cabem em menos de 2 mil letras. A IA só vê um sistema depois do "sim" da pessoa, numa janela do computador. Ela não cadastra sistema, não entra na conta, não liga API e não olha o de verdade.
 - **Segurança:** o trama só olha. Não aperta botão, não preenche campo, e segura o pedido que parece gravar, apagar ou sair. O que foi visto fica cifrado neste computador (AES-256, com a chave no cofre do sistema) ou só na memória, como a pessoa escolher. Sem um cofre no computador, nada vai para o disco. Um projeto deste computador usa a entrada do Editor de telas: o cookie dela é cifrado desde a 0.44.1, e o que o projeto guarda fora dele, não; em "Só até fechar" ele ganha uma só na memória. A conversa com a IA guarda a resposta dela, e não o que o Debug mostrou. A foto não vai para a IA, e senha, chave, e-mail, telefone e documento saem do texto antes. O corpo do que a API responde é conferido e jogado fora.

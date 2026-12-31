@@ -49,7 +49,7 @@ export default function Espacos() {
     (type === 'Todos' || s.kind === type) &&
     (!phase || s.phase === phase) &&
     (!health || s.health === health) &&
-    (!q || matches(s.name, q) || (boards[s.id]?.nodes ?? []).some((n) => matches(String((n.data as { title?: string; text?: string }).title ?? (n.data as { text?: string }).text ?? ''), q)))), [spaces, boards, type, phase, health, q, arq]);
+    (!q || matches(s.name, q) || (boards[s.id]?.nodes ?? []).some((n) => matches(String((n.data as { title?: string; text?: string }).title ?? (n.data as { titulo?: string }).titulo ?? (n.data as { text?: string }).text ?? ''), q)))), [spaces, boards, type, phase, health, q, arq]);
 
   return (
     <Shell onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); } }}>

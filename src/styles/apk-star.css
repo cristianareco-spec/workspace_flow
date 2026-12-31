@@ -1,0 +1,66 @@
+/* APK Star: a ficha de um APK, o que dá para fazer com ele num aparelho e o lugar de soltar o arquivo. Prefixo: as-. */
+[data-theme='light'] .as-pg { --text-3: #6B6B74; }
+.as-pg { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; font: 400 13.5px/20px var(--font); color: var(--text); }
+.as-pg p { margin: 0; } .as-pg ul { margin: 0; padding: 0; list-style: none; } .as-pg code { font: 400 12.5px/18px var(--mono); }
+.as-pg > .fr-exemplo { flex: none; margin: 0 32px; } .as-pg > .mt-carregando { margin: auto; }
+.as-aviso { flex: none; display: flex; align-items: flex-start; gap: 9px; margin: 0 32px !important; padding: 11px 14px; border-radius: var(--r-ctl); background: var(--crit-bg); color: var(--crit); } .as-aviso .ic { flex: none; margin-top: 2px; }
+.as-erro { color: var(--crit); }
+.as-so-leitor { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- a página: a ficha e o lado ---------- */
+.as-corpo { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 820px) 300px; justify-content: center; align-items: start; gap: 18px; padding: 2px 22px 32px 32px; scrollbar-gutter: stable; } /* a barra de rolagem ocupa os 10 px que faltam à direita */
+.as-ficha { display: grid; gap: 14px; min-width: 0; }
+.as-lado { position: sticky; top: 0; display: grid; gap: 14px; min-width: 0; }
+.as-app, .as-bloco, .as-dados, .as-lado-b, .as-tecnico { min-width: 0; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1); }
+.as-bloco, .as-lado-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 18px; } .as-lado-b { gap: 10px; } .as-lado-b p:not(.as-erro) { color: var(--text-2); }
+
+/* quem é o app */
+.as-app { display: flex; align-items: center; gap: 16px; padding: 18px; } .as-app > .tit { --m: 64px; flex: 1; gap: 16px; } .as-app .tit-m { background: none; } .as-app .tit h2 { font-size: 22px; line-height: 28px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .as-app .tit small { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 3px; font-size: 13px; line-height: 19px; color: var(--text-2); overflow-wrap: anywhere; } .as-app .tit small > * { min-width: 0; } .as-app .tit code { color: var(--text-2); }
+.as-arq { flex: 0 1 auto; max-width: 38%; min-width: 0; display: flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); font-size: 12.5px; line-height: 18px; } .as-arq span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .as-arq .ic { flex: none; }
+.as-ic { position: relative; flex: none; display: grid; place-items: center; width: var(--ic, 64px); height: var(--ic, 64px); border-radius: 24%; overflow: hidden; } .as-ic img { width: 100%; height: 100%; object-fit: contain; }
+.as-app .tit-m .as-ic { --ic: 64px; } .as-ic.camadas { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+/* o Android mostra só o miolo de cada camada: dois terços dela */
+.as-ic.camadas img { position: absolute; inset: -25%; width: 150%; height: 150%; object-fit: cover; }
+.as-ic.letra { background: var(--surface-2); color: var(--text-2); font: 700 calc(var(--ic, 64px) * .42)/1 var(--display); }
+
+/* antes de confiar, e o que ele pede: o mesmo desenho de linha */
+.as-fatos, .as-acessos { display: grid; gap: 12px; } .as-acessos { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 20px; }
+.as-fatos li, .as-acessos li { min-width: 0; display: flex; align-items: flex-start; gap: 10px; } .as-fatos li > span, .as-acessos li > span { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); }
+.as-fatos li > div, .as-acessos li > div { min-width: 0; } .as-fatos b, .as-acessos b { display: block; font-weight: 600; } .as-fatos p, .as-acessos p { color: var(--text-2); font-size: 13px; line-height: 19px; }
+.as-fatos .t-ok > span { background: var(--ok-bg); color: var(--ok); } .as-fatos .t-atencao > span, .as-grupo.delicado li > span { background: var(--warn-bg); color: var(--warn); } .as-fatos .t-erro > span { background: var(--crit-bg); color: var(--crit); }
+.as-grupo { display: grid; gap: 10px; min-width: 0; } .as-grupo + .as-grupo { padding-top: 14px; border-top: 1px solid var(--border); } .as-grupo > p, .as-nada { color: var(--text-2); font-size: 13px; }
+.as-crus { display: flex; flex-wrap: wrap; gap: 6px; } .as-crus li { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); overflow-wrap: anywhere; } .as-pg .as-crus code { font-size: 12px; }
+
+/* os números do app */
+.as-dados { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; } .as-dados > div { min-width: 0; padding: 13px 18px; box-shadow: 1px 1px 0 var(--border); } .as-dados dd { margin: 4px 0 0; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.as-tecnico { padding: 0 18px; } .as-tecnico > summary { padding: 13px 0; font-weight: 550; color: var(--text-2); cursor: pointer; } .as-tecnico > summary:hover { color: var(--text); } .as-tecnico > :last-child:not(summary) { margin-bottom: 18px; }
+.as-tecnico > dl { margin: 0 0 14px; display: grid; gap: 8px; } .as-tecnico > dl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: baseline; } .as-tecnico dd { margin: 0; overflow-wrap: anywhere; } .as-tecnico > .rot { margin-bottom: 8px; }
+
+/* ---------- o lado ---------- */
+.as-aparelhos, .as-telas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .as-aparelhos > li { display: grid; gap: 7px; } .as-aparelhos > li + li { padding-top: 12px; border-top: 1px solid var(--border); } .as-aparelhos b { display: flex; align-items: center; gap: 7px; font-weight: 600; overflow-wrap: anywhere; } .as-aparelhos b .ic { flex: none; color: var(--text-3); }
+.as-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.as-telas > li { display: flex; align-items: center; gap: 10px; } .as-telas > li > div { flex: 1; min-width: 0; } .as-telas b { display: block; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .as-telas small { color: var(--text-3); font-size: 12px; } .as-telas .btn { flex: none; }
+.as-lidos { display: grid; gap: 2px; margin: 0 -8px !important; } .as-lidos button { --ic: 30px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .as-lidos button:hover { background: var(--hover); } .as-lidos button.on { background: var(--surface-2); }
+.as-lidos button > span:last-child { min-width: 0; display: grid; } .as-lidos b { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .as-lidos small { color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- a primeira vez e o soltar ---------- */
+.as-comeco { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(300px, 420px) minmax(280px, 460px); align-content: center; justify-content: center; align-items: center; gap: 28px 48px; padding: 8px 32px 32px; }
+.as-comeco > section { display: grid; gap: 16px; } .as-comeco > section > .tit h2 { font-size: 24px; line-height: 1.2; } .as-comeco > section > p:not(.as-seguro) { font-size: 15px; line-height: 1.55; color: var(--text-2); } .as-comeco > section > .btn { justify-self: start; margin-left: -8px; }
+.as-seguro { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); } .as-seguro .ic { flex: none; margin-top: 2px; color: var(--ok); }
+.as-zona { min-height: 270px; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; box-sizing: border-box; border: 1.5px dashed var(--border-strong); border-radius: 20px; background: var(--surface); color: var(--text-2); text-align: center; } .as-zona > .ic { color: var(--text-3); } .as-zona > b { font-size: 16px; font-weight: 600; color: var(--text); } .as-zona > span:not(.mt-carregando) { font-size: 13px; line-height: 16px; }
+.as-comeco-lado { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; gap: 14px; }
+.as-solte { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: color-mix(in srgb, var(--canvas) 78%, transparent); pointer-events: none; } .as-solte > div { display: grid; justify-items: center; gap: 8px; padding: 34px 56px; border: 2px dashed var(--accent); border-radius: 20px; background: var(--surface); box-shadow: var(--e3); color: var(--accent); } .as-solte b { color: var(--text); font: 600 16px/22px var(--font); }
+.as-lendo { position: fixed; z-index: 390; left: calc(50% + var(--side-w, 0px) / 2); bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); box-shadow: var(--e3); }
+
+/* para quem desenvolve: a porta de um Chrome. Fica fechado, embaixo do que importa */
+.as-dev { min-width: 0; font-size: 13px; line-height: 19px; color: var(--text-2); } .as-dev > summary { width: max-content; max-width: 100%; color: var(--text-2); cursor: pointer; } .as-dev > summary:hover { color: var(--text); } .as-dev > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.as-dev code { display: block; padding: 7px 9px; border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 12px; overflow-wrap: anywhere; user-select: all; } .as-cmd { display: flex; align-items: start; gap: 6px; } .as-cmd code { flex: 1; min-width: 0; } .as-dev form { display: flex; align-items: end; gap: 8px; } .as-dev label { flex: 1; min-width: 0; display: grid; gap: 4px; } .as-dev .btn { flex: none; }
+.as-comeco > .as-dev { grid-column: 1 / -1; justify-self: center; width: min(460px, 100%); } .as-comeco > .as-dev > summary { margin-inline: auto; }
+
+/* em que pasta está o código da tela que vai abrir */
+.nv-jan.as-pasta { width: min(480px, 100%); } .as-pasta-c { min-height: 0; display: grid; gap: 12px; padding: 18px 20px; overflow: auto; font: 400 13.5px/20px var(--font); color: var(--text); } .as-pasta-c p { margin: 0; } .as-pasta-c p:not(.as-erro) { color: var(--text-2); }
+.as-pasta-c ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; } .as-pasta-c li button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .as-pasta-c li button:hover { background: var(--hover); } .as-pasta-c li .ic { flex: none; color: var(--text-3); }
+.as-pasta-c li span { min-width: 0; display: grid; } .as-pasta-c li b { font-weight: 550; } .as-pasta-c li small { color: var(--text-3); font-size: 12px; line-height: 16px; } .as-pasta-c li :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } [data-theme='light'] .as-pasta { --text-3: #6B6B74; }
+
+/* a menor janela do app: o lado estreita antes da ficha */
+@media (max-width: 1180px) { .as-corpo { grid-template-columns: minmax(0, 1fr) 256px; gap: 14px; padding-inline: 24px 14px; } .as-pg > .fr-exemplo, .as-aviso { margin-inline: 24px !important; } .as-dados { grid-template-columns: repeat(2, minmax(0, 1fr)); } .as-comeco { gap: 24px 28px; grid-template-columns: minmax(260px, 360px) minmax(240px, 380px); } }

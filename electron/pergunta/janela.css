@@ -31,10 +31,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 h1 { margin: 0; padding-top: 5px; font: 700 17px/24px var(--fonte); overflow-wrap: anywhere; }
 .det { margin: 8px 0 0 46px; color: var(--texto-2); white-space: pre-line; overflow-wrap: anywhere; }
 .cod { margin: 12px 0 0 46px; max-height: 32vh; overflow: auto; padding: 9px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel-2); color: var(--texto); font: 400 12.5px/19px var(--letra); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
+.ops { display: grid; gap: 6px; margin: 12px 0 0 46px; max-height: 32vh; overflow: auto; }
+.ops label { display: flex; gap: 9px; padding: 9px 12px; border: 1px solid var(--borda); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
+.ops label:has(:checked) { border-color: var(--acento); } .ops input { flex: none; margin: 2px 0 0; accent-color: var(--acento); }
 .nota { margin: 10px 0 0 46px; color: var(--texto-3); font-size: 12.5px; line-height: 18px; white-space: pre-line; overflow-wrap: anywhere; }
 .so { display: flex; align-items: center; gap: 7px; margin: 14px 0 0 46px; font-size: 12px; line-height: 16px; color: var(--texto-3); }
 .so svg { flex: none; width: 15px; height: 15px; }
-:is(.det, .cod, .nota):empty, :root:not([data-licenca]) .so { display: none; }
+:is(.det, .cod, .nota, .ops):empty, :root:not([data-licenca]) .so { display: none; }
 .pe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 button { height: 36px; padding: 0 16px; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel); color: var(--texto); font: 600 13px/18px var(--fonte); cursor: pointer; }
 button:hover { background: var(--painel-2); }

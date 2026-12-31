@@ -1,0 +1,6 @@
+Skill de terceiros (MIT), copiada do Agentic Awesome Skills (https://github.com/sickn33/agentic-awesome-skills),
+versão v23.7.0 (commit 3a7ab962799c), caminho skills/privacy-by-design.
+Origem e autoria: MIT; AAS original, guia de Abdeltoto, PR #283; acréscimos do AAS em CC-BY-4.0.
+Lida e auditada antes de entrar (segurança e licença). Não entra no instalador do trama.
+Arquivos tirados de propósito: README.md.
+Para atualizar: node scripts/skills-aas.mjs conferir, ler a diferença e só então instalar.

@@ -92,7 +92,8 @@ function reader(opts) {
     if (tag === 'input' || tag === 'textarea') {
       const t = (el.type || '').toLowerCase();
       const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
-      if (t === 'password' || ac.startsWith('cc-') || /senha|password|token|cpf|cartao|card/i.test(`${el.name} ${el.id}`)) return el.value ? '•••' : '';
+      const quem = `${el.name} ${el.id} ${el.getAttribute('aria-label') || ''} ${el.placeholder || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (t === 'password' || /^cc-|one-time-code|password/.test(ac) || /senha|password|token|secret|cpf|cnpj|cartao|card|cvv|cvc|(^|[^a-z])(otp|pin|2fa|mfa)([^a-z]|$)|codigo.{0,6}(acesso|verific|seguran)|(verification|security|access).?code/i.test(quem)) return el.value ? '•••' : '';
       if (t === 'checkbox' || t === 'radio') return el.checked ? 'marcado' : 'desmarcado';
       if (['button', 'submit', 'reset', 'hidden'].includes(t)) return undefined;
       return limpo(el.value).slice(0, 80);
@@ -130,6 +131,37 @@ function reader(opts) {
     if (t === 'form') return 'formulario';
     if (t === 'footer') return 'rodape';
     return 'conteudo';
+  }
+
+  /**
+   * O texto que a pessoa vê. Uma página pode esconder uma ordem para a IA em letra invisível: o que não se vê não é lido, e `ocultos` conta
+   * quantos pedaços ficaram de fora.
+   */
+  function textoVisivel(max) {
+    const vistos = new Map(), cor = (c) => { const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(c || ''); return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null; };
+    const fundoDe = (el) => { for (let n = el; n; n = n.parentElement) { const st = getComputedStyle(n), c = cor(st.backgroundColor); if (st.backgroundImage !== 'none') return null; if (c && c[3] > 0.5) return c; } return [255, 255, 255, 1]; };
+    const seVe = (el) => {
+      if (vistos.has(el)) return vistos.get(el);
+      let sim = !(el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) && !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TITLE)$/.test(el.tagName);
+      if (sim) {
+        const st = getComputedStyle(el), letra = cor(st.color), fundo = letra && fundoDe(el);
+        if (parseFloat(st.fontSize) < 5 || (letra && letra[3] < 0.12) || (letra && fundo && Math.abs(letra[0] - fundo[0]) + Math.abs(letra[1] - fundo[1]) + Math.abs(letra[2] - fundo[2]) < 24)) sim = false;
+        let claro = 1; for (let n = el, i = 0; sim && n && i < 40; n = n.parentElement, i += 1) {
+          const e = n === el ? st : getComputedStyle(n), c = n.getBoundingClientRect(); claro *= Number(e.opacity);
+          if (claro < 0.1 || /inset\((?:[5-9]\d|100)%/.test(e.clipPath) || /rect\((?:0|1)px,? (?:0|1)px,? (?:0|1)px,? (?:0|1)px\)/.test(e.clip) || (e.overflow !== 'visible' && e.display !== 'inline' && e.display !== 'contents' && (c.width < 2 || c.height < 2))) sim = false;
+        }
+      }
+      vistos.set(el, sim); return sim;
+    };
+    const anda = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), faixa = document.createRange(); let texto = '', ocultos = 0, bloco = null;
+    for (let n = anda.nextNode(), i = 0; n && i < 20000; n = anda.nextNode(), i += 1) {
+      const t = limpo(n.nodeValue), el = n.parentElement; if (!t || !el || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(el.tagName)) continue;
+      let ve = seVe(el);
+      if (ve) { faixa.selectNodeContents(n); const c = faixa.getBoundingClientRect(); ve = c.width > 0.5 && c.height > 0.5 && c.right + scrollX > 0 && c.bottom + scrollY > 0 && c.left + scrollX < Math.max(document.documentElement.scrollWidth, innerWidth); }
+      if (!ve) { ocultos += 1; continue; }
+      if (texto.length < max) { const pai = el.closest('p,li,td,th,div,section,article,h1,h2,h3,h4,h5,h6,button,a,label') || el; texto += (texto && (pai !== bloco || /^\s/.test(n.nodeValue) || /\s$/.test(texto) ) ? ' ' : '') + n.nodeValue.replace(/\s+/g, ' ').replace(/^ /, ''); bloco = pai; }
+    }
+    return { texto: limpo(texto).slice(0, max), ocultos };
   }
 
   function ler() {
@@ -175,7 +207,17 @@ function reader(opts) {
       largura: innerWidth,
       altura: innerHeight,
       itens,
-      ...(o.texto ? { texto: limpo(document.body ? document.body.innerText : '').slice(0, o.texto) } : {}),
+      ...(o.texto ? (document.body ? textoVisivel(o.texto) : { texto: '', ocultos: 0 }) : {}),
+      // Para onde a IA pode seguir dentro deste mesmo site (0.47.1). Um endereço comprido demais fica de fora, inteiro.
+      ...(o.texto && !o.mapa ? { links: (() => {
+        const ja = new Set(), site = (h) => h.replace(/^www\./, ''), l = [];
+        for (const el of [...document.querySelectorAll('a[href]')].slice(0, 2000)) {
+          if (l.length >= 80) break;
+          const href = String(el.href || '').replace(/#.*$/, ''); if (!/^https?:/i.test(href) || href.length > 300 || ja.has(href) || site(el.host || '') !== site(location.host) || !visivel(el)) continue;
+          ja.add(href); l.push({ nome: limpo(nomeAcessivel(el)).slice(0, 80), href });
+        }
+        return l;
+      })() } : {}),
       ...(o.mapa ? (() => {
         const de = document.documentElement, b = document.body || de;
         const links = []; const ja = new Set();
@@ -215,7 +257,7 @@ function reader(opts) {
     return o.elemento ? (ehCab ? cartaoDe(el) : el) : caixa(ehCab ? cartaoDe(el) : el);
   }
 
-  /* ---------- Camada do Copiloto na própria página (roda num mundo isolado) ---------- */
+  /* ---------- Camada do Copiloto na própria página (roda num mundo isolado; o clique, no mundo das pontes, onde `tramaClique` existe) ---------- */
   if (o.camada) {
     const W = window;
     const C = W.__tramaCamada || (W.__tramaCamada = { itens: [], els: [], sel: -1, clique: false, raf: 0, host: null });
@@ -284,7 +326,7 @@ function reader(opts) {
         C.ouvindo = true;
         // Só observa: o clique segue normal para a página.
         document.addEventListener('click', (ev) => {
-          if (!W.__tramaCamada.clique) return;
+          if (!W.__tramaCamada.clique || !ev.isTrusted || !W.tramaClique) return; // clique que a própria página inventa não conta
           const t = ev.target instanceof Element ? ev.target : null;
           if (!t) return;
           const el = t.closest(CONTROLES) || t.closest('h1,h2,h3,h4,label,th,li,td') || t;
@@ -293,7 +335,7 @@ function reader(opts) {
           const r = el.getBoundingClientRect();
           const tag = el.tagName;
           const tipo = /^(A)$/.test(tag) ? 'link' : /^(INPUT|TEXTAREA|SELECT)$/.test(tag) ? 'campo' : el.getAttribute('role') === 'tab' ? 'aba' : 'botao';
-          console.log('__trama_clique__' + JSON.stringify({ rotulo: nome, tipo, regiao: regiao(el), x: r.left, y: r.top, w: r.width, h: r.height, largura: innerWidth, altura: innerHeight, url: location.href, titulo: document.title }));
+          W.tramaClique({ rotulo: nome, tipo, x: r.left, y: r.top, w: r.width, h: r.height, largura: innerWidth, altura: innerHeight });
         }, true);
       }
       return true;

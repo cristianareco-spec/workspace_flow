@@ -13,6 +13,10 @@
  */
 import type { Envelope } from './cofreArquivo';
 import { limparHistorias, type Historia } from './puxarFio.ts';
+import { normScene } from './scene.ts';
+import { CERTO_PADRAO, normJornada } from './jornada.ts';
+import { desenhar, desenhoSvg, PALETA_CLARA } from './jornadaDesenho.ts';
+import { pontosOk } from './formas.ts';
 
 type Rec = Record<string, unknown>;
 export type No = { id: string; type?: string; position: { x: number; y: number }; parentId?: string; data: Rec; width?: number; height?: number; [k: string]: unknown };
@@ -78,38 +82,111 @@ const TIPO_OK = /^[a-z][a-z0-9-]{0,30}$/;
 const urlOk = (u: unknown) => { const t = s(u); return /^https?:\/\//i.test(t) || /^data:image\/(png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(t) || t.startsWith(ARQ); };
 /** Campos que guardam imagem: viajam embutidos no arquivo. */
 export const CAMPOS_IMG = ['url', 'thumb', 'photo', 'foto', 'bg', 'image', 'imagem', 'logo', 'preview'];
-const CAMPOS_URL = [...CAMPOS_IMG, 'clip'];
+const CAMPOS_URL = [...CAMPOS_IMG, 'clip', 'img', 'bgImg'];
 /** Endereço que só vale neste computador (no app) ou nesta aba (no navegador). */
 const daqui = (u: string) => /^(trama:\/\/arquivos\/|blob:)/i.test(u);
+const guardado = (u: string) => /^trama:\/\/arquivos\/[^/\\]+$/.test(u);
+/** Campos que só viram texto na tela. Aqui a pessoa pode escrever o que quiser, até um caminho de rede. */
+const SO_TEXTO = new Set(['text', 'texto', 'body', 'label', 'title', 'sub', 'name', 'nome', 'note', 'notas', 'nota', 'content', 'prompt', 'pergunta', 'conclusao', 'out', 't', 's', 'v', 'n', 'desc', 'obs', 'code', 'recado']);
+/** Texto solto que um card usaria como endereço, cor ou arquivo: abre o disco, chama outro computador da rede ou roda um programa. */
+const PERIGO = /^(?:file|trama|blob|filesystem|javascript|vbscript|view-source|search|ms-[\w.-]+|search-ms):\S|^[\\/]{2}[^\\/\s]+[\\/]|url\s*\(/i;
+// eslint-disable-next-line no-control-regex
+const perigoso = (t: string) => t.length < 100_000 && PERIGO.test(t.replace(/[\u0000-\u001f\u007f]/g, '').trim());
+/** Aparelho da rede da pessoa (roteador, câmera): a imagem de um card carrega sem clique, e chamaria ele. */
+function daRede(u: string): boolean {
+  if (!/^https?:/i.test(u)) return false;
+  let h = ''; try { h = new URL(u).hostname.replace(/\.$/, ''); } catch { return true; }
+  return h.startsWith('[') || /^\d+(?:\.\d+){3}$/.test(h) || !h.includes('.') || /\.(?:local|lan|home|internal|localhost)$/.test(h);
+}
+/** O que fica dos endereços deste computador: nada, só as imagens (vão ser embutidas) ou tudo o que está guardado no trama. */
+type Guardados = false | true | 'tudo';
+type Regra = { guardados: Guardados; /** O card abre este endereço só com um clique. */ clique?: boolean; /** Os ajustes de um passo de automação: dados de outro programa, que aqui só aparecem escritos. */ cru?: boolean };
+/** Campos que a tela escreve ou usa como nome: um objeto no lugar derruba o quadro inteiro. */
+const ESCRITO = new Set(['title', 'label', 'text', 'body', 'name', 'sub', 'content', 'note', 'nota', 'owner', 'url', 'icon', 'color', 'kind', 'service', 'file', 'preset', 'status', 'desc']);
 
-function limparDados(v: unknown, fundo = 0, embutir = false): unknown {
+function limparDados(v: unknown, regra: Regra, fundo = 0, chave = ''): unknown {
   if (fundo > 12) return undefined;
-  if (Array.isArray(v)) return v.slice(0, 5000).map((x) => limparDados(x, fundo + 1, embutir)).filter((x) => x !== undefined);
+  if (Array.isArray(v)) return !regra.cru && CAMPOS_URL.includes(chave) ? undefined : v.slice(0, 5000).map((x) => limparDados(x, regra, fundo + 1, chave)).filter((x) => x !== undefined);
   if (v && typeof v === 'object') {
     const o: Rec = {};
     for (const [k, x] of Object.entries(v as Rec)) {
       if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-      if (CAMPOS_URL.includes(k) && typeof x === 'string') { if (urlOk(x) || (embutir && CAMPOS_IMG.includes(k) && daqui(x))) o[k] = x; continue; }
-      const y = limparDados(x, fundo + 1, embutir);
+      if (k === 'params') { o[k] = limparDados(x, { ...regra, cru: true }, fundo + 1, k); continue; }
+      if (!regra.cru && ESCRITO.has(k) && x !== null && typeof x === 'object') continue;
+      if (!regra.cru && CAMPOS_URL.includes(k) && typeof x === 'string') { if (enderecoFica(k, x, regra)) o[k] = x; continue; }
+      const y = limparDados(x, regra, fundo + 1, k);
       if (y !== undefined) o[k] = y;
     }
     return o;
   }
-  // Imagem embutida cortada no meio não serve: ou vem inteira, ou não vem.
-  if (typeof v === 'string') return v.length <= 400_000 ? v : /^data:/i.test(v) ? undefined : v.slice(0, 400_000);
+  if (typeof v === 'string') {
+    if (!regra.cru && !SO_TEXTO.has(chave) && perigoso(v) && !(regra.guardados === 'tudo' && guardado(v))) return undefined;
+    // Imagem embutida cortada no meio não serve: ou vem inteira, ou não vem.
+    return v.length <= 400_000 ? v : /^data:/i.test(v) ? undefined : v.slice(0, 400_000);
+  }
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
   if (typeof v === 'boolean' || v === null) return v;
   return undefined;
+}
+function enderecoFica(k: string, u: string, regra: Regra): boolean {
+  if (k === 'bg' && /^(?:[a-z]{1,20}|#[0-9a-f]{3,8})$/i.test(u)) return true; // na cena 3D é o nome do fundo
+  if (urlOk(u)) return (k === 'url' && !!regra.clique) || !daRede(u);
+  return regra.guardados === 'tudo' ? guardado(u) : regra.guardados && CAMPOS_IMG.includes(k) && daqui(u);
+}
+
+/** Cards que só abrem o endereço quando a pessoa clica. */
+const ABRE_COM_CLIQUE = new Set(['link', 'web', 'embed', 'doc']);
+/** Listas que a tela percorre sem perguntar: de quê (objeto, texto ou número) e se o card não vive sem ela. */
+const LISTAS: Record<string, Record<string, ['object' | 'string' | 'number', boolean?]>> = {
+  step: { attachments: ['object', true] }, checklist: { items: ['object', true] }, table: { fields: ['object', true] }, lanes: { lanes: ['string', true] }, group: { rows: ['object', true] },
+  web: { tabs: ['object', true], treinos: ['object'], telas: ['object'] }, card: { tags: ['object'], tasks: ['object'], people: ['string'] }, widget: { values: ['number'], labels: ['string'], items: ['object'] },
+  dev: { blocks: ['string'], inputs: ['string'], outputs: ['string'], fields: ['string'], values: ['number'], tabs: ['string'], feed: ['object'], prs: ['object'], files: ['object'], evid: ['object'], duvidas: ['string'], achados: ['object'], execs: ['object'] },
+};
+const lista = (v: unknown, de: string) => (Array.isArray(v) ? v.filter((x) => x !== null && typeof x === de && !Array.isArray(x)) : undefined);
+const letraOk = (v: unknown) => typeof v === 'number' && v >= 6 && v <= 120;
+/** Caminho preso, lugar e letra do rótulo que não forem número saem: a ligação volta à rota automática. */
+function acertarLiga(d: Rec): Rec {
+  if ('pontos' in d && !pontosOk(d.pontos)) delete d.pontos;
+  if ('em' in d && !(typeof d.em === 'number' && d.em >= 0 && d.em <= 1)) delete d.em;
+  if ('letra' in d && !letraOk(d.letra)) delete d.letra;
+  return d;
+}
+/** Um card com lista ou texto no formato errado derruba a tela inteira: aqui ele volta ao formato que a tela espera. */
+function acertarFormato(type: string, d: Rec): Rec | null {
+  if (type === 'cena') d = normScene(d) as unknown as Rec;
+  // cada fase, papel, passo e ligação é remontado campo por campo: o que a Jornada não conhece não entra
+  if (type === 'jornada') return normJornada(d) as unknown as Rec;
+  // o quadro procura anexos em todo card, e não só na etapa
+  for (const [k, [de, precisa]] of Object.entries({ attachments: ['object'], ...LISTAS[type] } as (typeof LISTAS)[string])) {
+    const l = lista(d[k], de);
+    if (l) d[k] = l; else if (precisa) d[k] = []; else delete d[k];
+  }
+  if (type === 'web') d.tabs = (d.tabs as Rec[]).map((t, i) => ({ ...t, id: s(t.id) || `aba-${i}`, title: s(t.title), url: s(t.url), notes: (lista(t.notes, 'object') as Rec[] | undefined ?? []).map((n, k) => ({ ...n, id: s(n.id) || `n-${k}`, title: s(n.title), text: s(n.text) })) }));
+  if (type === 'line') {
+    const p = (Array.isArray(d.points) ? d.points : []).filter((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite));
+    if (p.length < 2) return null;
+    d.points = p;
+  }
+  if (type === 'shape' && 'letra' in d && !letraOk(d.letra)) delete d.letra;
+  if (type === 'draw' && typeof d.d !== 'string') return null;
+  return d;
+}
+/** O pedido de rodar vale uma vez, para o card em que a pessoa clicou. Cópia dele (colada, duplicada, da biblioteca) nasce parada. */
+export function semRodar<T extends { data: Record<string, unknown> }>(n: T): T {
+  if (!('auto' in n.data)) return n;
+  const { auto, ...data } = n.data; void auto;
+  return { ...n, data };
 }
 
 /**
  * Deixa um quadro pronto para sair do computador ou para entrar nele.
  * Tira o que é desta máquina (pasta do projeto, comando que roda sozinho, sessão de terminal) e o que
  * não é dado (funções, endereços que não sejam http(s) ou imagem embutida). `tipos`, quando vem,
- * descarta elementos que este trama não conhece. `embutir`: quem chama vai trocar logo as imagens guardadas
- * aqui por cópias dentro do arquivo, então os endereços delas ficam.
+ * descarta elementos que este trama não conhece: é um quadro chegando, e as páginas dos cards esperam o clique da pessoa.
+ * `guardados`: `true` para quem vai trocar logo as imagens guardadas aqui por cópias dentro do arquivo, então os endereços
+ * delas ficam; `'tudo'` para o que volta ao mesmo computador (colar, cópia de segurança), em que o arquivo já está aqui.
  */
-export function higienizar(q: unknown, tipos?: Set<string>, embutir = false): Quadro {
+export function higienizar(q: unknown, tipos?: Set<string>, guardados: Guardados = false): Quadro {
   const bruto = (q ?? {}) as { nodes?: unknown; edges?: unknown; historias?: unknown };
   const nodes: No[] = [];
   const ids = new Set<string>();
@@ -120,11 +197,15 @@ export function higienizar(q: unknown, tipos?: Set<string>, embutir = false): Qu
     if (!id || id.length > 80 || ids.has(id) || !TIPO_OK.test(type) || (tipos && !tipos.has(type))) continue;
     const x = Number(p?.x), y = Number(p?.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    const data = (limparDados(n.data, 0, embutir) ?? {}) as Rec;
+    const limpo = limparDados(n.data, { guardados, clique: ABRE_COM_CLIQUE.has(type) });
+    const data = acertarFormato(type, limpo && typeof limpo === 'object' && !Array.isArray(limpo) ? (limpo as Rec) : {});
+    if (!data) continue;
+    delete data.auto;
     if (type === 'dev' || type === 'embed') {
-      for (const k of ['root', 'auto', 'usar', 'sessao', 'session', 'pid', 'watching', 'cwd', 'env']) delete data[k];
+      for (const k of ['root', 'usar', 'retomar', 'sessao', 'session', 'pid', 'watching', 'cwd', 'env']) delete data[k];
       if (type === 'dev' && data.kind === 'terminal' && data.preset === 'rodar') data.preset = 'shell';
       if (type === 'embed' && data.url && !/^https?:\/\//i.test(s(data.url))) delete data.url;
+      if (type === 'embed' && tipos && data.url) data.parada = true;
     }
     const no: No = { id, type, position: { x, y }, data };
     const num = (k: string) => { const v = Number(n[k]); if (Number.isFinite(v) && v > 0 && v < 20000) no[k] = v; };
@@ -146,7 +227,7 @@ export function higienizar(q: unknown, tipos?: Set<string>, embutir = false): Qu
     if (!id || eids.has(id) || !ids.has(source) || !ids.has(target)) continue;
     const lado = (v: unknown) => (typeof v === 'string' && /^[a-z0-9_-]{1,24}$/i.test(v) ? v : undefined);
     eids.add(id);
-    edges.push({ id, source, target, type: 'flow', sourceHandle: lado(e.sourceHandle), targetHandle: lado(e.targetHandle), data: (limparDados(e.data) ?? {}) as Rec });
+    edges.push({ id, source, target, type: 'flow', sourceHandle: lado(e.sourceHandle), targetHandle: lado(e.targetHandle), data: acertarLiga((limparDados(e.data, { guardados: false }) ?? {}) as Rec) });
   }
   const historias = limparHistorias(bruto.historias);
   return { nodes, edges, ...(historias.length ? { historias } : {}) };
@@ -156,7 +237,7 @@ export function higienizar(q: unknown, tipos?: Set<string>, embutir = false): Qu
 export function validarPacote(v: unknown, tipos?: Set<string>): Pacote {
   const p = v as Partial<Pacote> | null;
   if (!p || p.formato !== 'trama-espaco' || !p.space || typeof p.space !== 'object' || !p.board) throw new Error('Este arquivo não é um espaço exportado do trama.');
-  const sp = limparDados(p.space) as Rec;
+  const sp = limparDados(p.space, { guardados: false }) as Rec;
   const nome = s(sp.name).trim().slice(0, 120) || 'Espaço importado';
   const sub: Record<string, Quadro> = {};
   for (const [k, q] of Object.entries((p.sub ?? {}) as Rec).slice(0, 2000)) if (/^[\w-]{1,80}$/.test(k)) sub[k] = higienizar(q, tipos);
@@ -168,7 +249,7 @@ export function validarPacote(v: unknown, tipos?: Set<string>): Pacote {
 }
 
 /* ---------- Conteúdo: do quadro para páginas ---------- */
-const ROTULO: Record<string, string> = { step: 'Etapa', decision: 'Decisão', milestone: 'Marco', note: 'Nota', text: 'Texto', doc: 'Documento', image: 'Imagem', media: 'Vídeo ou áudio', link: 'Link', checklist: 'Checklist', table: 'Tabela', card: 'Card', web: 'Tela ao vivo', widget: 'Indicador', dev: 'Card de desenvolvimento', embed: 'Arquivo conectado', group: 'Grupo', hub: 'Fonte', app: 'Aplicativo', shape: 'Forma' };
+const ROTULO: Record<string, string> = { step: 'Etapa', decision: 'Decisão', milestone: 'Marco', note: 'Nota', text: 'Texto', doc: 'Documento', image: 'Imagem', media: 'Vídeo ou áudio', link: 'Link', checklist: 'Checklist', table: 'Tabela', card: 'Card', web: 'Tela ao vivo', widget: 'Indicador', dev: 'Card de desenvolvimento', embed: 'Arquivo conectado', group: 'Grupo', hub: 'Fonte', app: 'Aplicativo', shape: 'Forma', jornada: 'Jornada' };
 const STATUS: Record<string, string> = { ok: 'Pronta', review: 'Em revisão', pending: 'Pendente' };
 const titulo = (n: No) => { const d = n.data; const t = n.type === 'note' ? s(d.label) : s(d.title ?? d.name ?? d.label); return t.trim(); };
 const ordem = (a: No, b: No) => (Number(a.data.n) || 999) - (Number(b.data.n) || 999) || a.position.y - b.position.y || a.position.x - b.position.x;
@@ -206,6 +287,10 @@ function bloco(n: No, _p: Pacote): string {
     case 'decision': return `<p class="dec"><b>Decisão:</b> ${esc(t)}</p>`;
     case 'milestone': return `<p class="dec"><b>Marco${d.date ? ` (${esc(d.date)})` : ''}:</b> ${esc(t)}</p>${s(d.body).trim() ? mdHtml(d.body) : ''}`;
     case 'shape': return s(d.text).trim() ? `<p class="dec">${esc(d.text)}</p>` : '';
+    case 'jornada': {
+      const j = normJornada(d), quem = new Map(j.papeis.map((x) => [x.id, x.t]));
+      return `<section class="bl"><h4>${esc(j.titulo || 'Jornada')}</h4>${j.sub ? `<p>${esc(j.sub)}</p>` : ''}<div class="jor" tabindex="0" role="img" aria-label="Desenho da jornada">${desenhoSvg(desenhar(j), PALETA_CLARA, "Inter, 'Segoe UI', Arial, sans-serif", true)}</div>${j.fases.map((f) => `<h5>${esc(f.t)}</h5><ol>${j.passos.filter((x) => x.fase === f.id).map((x) => `<li><b>${esc(quem.get(x.papel))}:</b> ${esc([x.nome, x.t, x.sub].filter(Boolean).join(' · '))}</li>`).join('')}</ol>${f.certo ? `<p><b>${esc(j.certo || CERTO_PADRAO)}:</b> ${esc(f.certo)}</p>` : ''}`).join('')}</section>`;
+    }
     case 'phase': case 'lanes': case 'room': case 'opening': case 'draw': case 'line': case 'pin': return '';
     default: return t ? `<p class="outro"><span>${esc(ROTULO[s(n.type)] ?? 'Elemento')}</span> ${esc(t)}</p>` : '';
   }
@@ -320,7 +405,8 @@ button{font:inherit;font-size:14px;font-weight:600;height:40px;padding:0 16px;bo
 .tranca h1{font-size:22px;margin:0}.tranca p{margin:0;color:var(--t2);font-size:14.5px}.tranca input{height:44px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:inherit;font:inherit;padding:0 14px;outline:0}.tranca input:focus{border-color:var(--ac)}
 .tranca button{background:var(--ac);border-color:var(--ac);color:var(--acf);height:44px}.tranca button:hover:not(:disabled){color:var(--acf);filter:brightness(1.08)}.tranca .erro{color:#d1344b;min-height:20px;font-size:14px}
 @media (max-width:860px){#app{grid-template-columns:1fr}.menu{position:static;height:auto;border-right:0;border-bottom:1px solid var(--ln)}main{padding-top:28px}}
-@media print{.menu,.pe,.topo,#zoom{display:none!important}#app{display:block}.js .pg{display:block!important;animation:none}.pg{break-before:page;padding-top:8px}.pg:first-of-type{break-before:auto}body{background:#fff}main{max-width:none;padding:0}.fig img{cursor:default}}
+.jor{overflow-x:auto;border:1px solid var(--ln);border-radius:10px;background:#fff;margin:0 0 14px}.jor svg{display:block}
+@media print{.menu,.pe,.topo,#zoom{display:none!important}#app{display:block}.js .pg{display:block!important;animation:none}.pg{break-before:page;padding-top:8px}.pg:first-of-type{break-before:auto}body{background:#fff}main{max-width:none;padding:0}.fig img{cursor:default}.jor{border:0}.jor svg{width:100%;height:auto}}
 `;
 
 /* O leitor é JavaScript simples, sem bibliotecas e sem rede. `ARQUIVOS` e `TITULO` chegam por argumento. */

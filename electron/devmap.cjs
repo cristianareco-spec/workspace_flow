@@ -8,6 +8,10 @@ const path = require('node:path');
 
 const SKIP = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.turbo', '.vercel', 'coverage', '.expo', 'android', 'ios', '.svelte-kit', '.nuxt', 'vendor', '__pycache__', '.venv', 'venv', 'release', 'target']);
 const CODE = /\.(tsx|ts|jsx|js|mjs|vue|svelte)$/;
+/** O sistema abre estes num editor. */
+const ABRE = /\.(tsx|ts|jsx|vue|svelte|astro|css|scss|less|json|mdx?|txt|prisma|sql|ya?ml|toml|graphql|gql|dart|kt|swift|go|rs|java|cs)$/i;
+/** O Windows roda um .js solto: ele aparece na pasta, e a pessoa abre com o editor dela. */
+const NA_PASTA = /\.(js|mjs|cjs|html?)$/i;
 const MAX_FILES = 6000, MAX_SIZE = 400 * 1024;
 
 function walk(root) {
@@ -188,25 +192,30 @@ function scan(root, pre) {
   };
 }
 
-function setup({ getMain }) {
+/** `ensure`: a licença da pasta, a mesma do resto do app (electron/projeto.cjs). Nenhuma porta daqui abre uma pasta sem ela. */
+function setup({ getMain, ensure, allow }) {
   const { ipcMain, dialog, shell } = require('electron');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   ipcMain.handle('dev:pick', async (e) => {
     trusted(e);
     const r = await dialog.showOpenDialog(getMain(), { title: 'Escolha a pasta do projeto', properties: ['openDirectory'] });
-    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    if (r.canceled || !r.filePaths[0]) return null;
+    allow(r.filePaths[0]); // escolher na janela do sistema já é a licença
+    return r.filePaths[0];
   });
-  ipcMain.handle('dev:scan', (e, root) => { trusted(e); return scan(String(root || '')); });
+  ipcMain.handle('dev:scan', async (e, root) => { trusted(e); return scan(await ensure(root)); });
   ipcMain.handle('dev:open', async (e, root, file) => {
     trusted(e);
-    const base = path.resolve(String(root || ''));
-    const full = path.resolve(base, String(file || ''));
-    if (!full.startsWith(base + path.sep) || !fs.existsSync(full)) throw new Error('Arquivo fora do projeto.');
+    const { inside } = require('./projeto.cjs'), full = fs.realpathSync(inside(await ensure(root), file));
+    if (!fs.statSync(full).isFile()) throw new Error('Isso não é um arquivo.');
+    // abrir é com o sistema, e um .exe, um .bat ou um .js ele pode rodar. O nome que vale é o de verdade, e não o do atalho
+    if (NA_PASTA.test(full)) { shell.showItemInFolder(full); return true; }
+    if (!ABRE.test(full)) throw new Error('O trama só abre arquivos de texto do projeto.');
     const err = await shell.openPath(full);
     if (err) throw new Error(err);
     return true;
   });
-  ipcMain.handle('dev:reveal', (e, root) => { trusted(e); if (root && fs.existsSync(root)) shell.openPath(path.resolve(String(root))); return true; });
+  ipcMain.handle('dev:reveal', async (e, root) => { trusted(e); await shell.openPath(await ensure(root)); return true; });
 
   // Ao vivo: acompanha a pasta enquanto a pessoa (ou a IA no terminal) desenvolve. A cada mudança,
   // lê o projeto de novo e avisa o quadro, que desenha as telas, APIs e tabelas novas. Só leitura.
@@ -223,9 +232,7 @@ function setup({ getMain }) {
   };
   ipcMain.handle('dev:watch', async (e, root) => {
     trusted(e);
-    const base = path.resolve(String(root || ''));
-    if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
-    const it = watchers.get(base);
+    const base = await ensure(root), it = watchers.get(base);
     if (it) { it.count++; return { scan: scan(base), git: await git(base) }; }
     let w;
     try {
@@ -255,7 +262,7 @@ function setup({ getMain }) {
     if (it && --it.count <= 0) { clearTimeout(it.timer); try { it.w.close(); } catch { /* */ } watchers.delete(base); }
     return true;
   });
-  ipcMain.handle('dev:git', (e, root) => { trusted(e); return git(path.resolve(String(root || ''))); });
+  ipcMain.handle('dev:git', async (e, root) => { trusted(e); return git(await ensure(root)); });
 }
 
 /**
@@ -276,8 +283,8 @@ function tipoMudanca(cur, rel, st) {
 
 /** Ramo atual, arquivos alterados e últimos commits (git só leitura). */
 function git(root) {
-  const { execFile } = require('node:child_process');
-  const run = (args) => new Promise((res) => execFile('git', args, { cwd: root, timeout: 5000, windowsHide: true, maxBuffer: 2 << 20 }, (err, out) => res(err ? null : String(out))));
+  const { execFile } = require('node:child_process'), { preparar } = require('./git-seguro.cjs');
+  const run = (args) => preparar(root, args).then((p) => new Promise((res) => execFile('git', p.args, { cwd: root, timeout: 5000, windowsHide: true, maxBuffer: 2 << 20, env: p.env }, (err, out) => res(err ? null : String(out)))), () => null);
   return Promise.all([
     run(['rev-parse', '--abbrev-ref', 'HEAD']),
     run(['status', '--porcelain']),

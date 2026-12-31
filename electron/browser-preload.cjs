@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('nav', {
   zoom: (d) => ipcRenderer.send('nav:zoom', d),
   star: () => ipcRenderer.send('nav:star'),
   inicio: () => ipcRenderer.send('nav:inicio'),
+  focaSite: () => ipcRenderer.send('nav:foca-site'),
+  online: () => ipcRenderer.send('nav:online'),
   fundo: (url) => ipcRenderer.send('nav:fundo', url),
   favorita: (url, title) => ipcRenderer.invoke('nav:favorita', url, title),
   favMenu: (url, x, y) => ipcRenderer.send('nav:fav-menu', url, x, y),
@@ -52,8 +54,16 @@ contextBridge.exposeInMainWorld('nav', {
   onFound: (cb) => ipcRenderer.on('nav:found', (_e, r) => cb(r)),
   onFocusUrl: (cb) => ipcRenderer.on('nav:focus-url', () => cb()),
   onFocusInicio: (cb) => ipcRenderer.on('nav:focus-inicio', () => cb()),
-  onIcones: (cb) => ipcRenderer.on('nav:icones', (_e, m) => cb(m)),
+  onIcones: (cb) => ipcRenderer.on('nav:icones', (_e, m, todos) => cb(m, todos === true)),
+  onChegou: (cb) => ipcRenderer.on('nav:chegou', (_e, oque) => cb(oque)),
+  onDiz: (cb) => ipcRenderer.on('nav:diz', (_e, texto) => cb(texto)),
   onTirou: (cb) => ipcRenderer.on('nav:tirou', (_e, texto) => cb(texto)),
+  // o cadeado e as permissões dos sites
+  perm: {
+    ver: () => ipcRenderer.invoke('nav:perm'), todas: () => ipcRenderer.invoke('nav:perm-todas'), muda: (sessao, chave, tipo, valor) => ipcRenderer.invoke('nav:perm-muda', sessao, chave, tipo, valor),
+    esquece: (sessao, chave) => ipcRenderer.invoke('nav:perm-esquece', sessao, chave), sistema: (tipo) => ipcRenderer.send('nav:perm-sistema', tipo),
+    aoMudar: (cb) => ipcRenderer.on('nav:perm-mudou', () => cb()), aoAbrir: (cb) => ipcRenderer.on('nav:perm-abre', () => cb()),
+  },
   onTema: (cb) => ipcRenderer.on('nav:tema', (_e, t) => cb(t)),
   onFind: (cb) => ipcRenderer.on('nav:find', () => cb()),
 });

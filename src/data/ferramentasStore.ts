@@ -5,7 +5,7 @@ import { desktop } from '../platform';
 import type { FerramentaId } from './ferramentas';
 
 /** A tela Conecte suas ferramentas (src/screens/Integrar.tsx). */
-export const useIntegrar = create<{ open: boolean; show: () => void; hide: () => void }>((set) => ({ open: false, show: () => set({ open: true }), hide: () => set({ open: false }) }));
+export const useIntegrar = create<{ open: boolean; aba: 'ferramentas' | 'ia'; show: (aba?: 'ferramentas' | 'ia') => void; hide: () => void }>((set) => ({ open: false, aba: 'ferramentas', show: (aba) => set({ open: true, aba: aba === 'ia' ? 'ia' : 'ferramentas' }), hide: () => set({ open: false }) }));
 
 export type Ligadas = Partial<Record<FerramentaId, boolean>>;
 /** No navegador as conexões não existem: a parede mostra um exemplo, sempre identificado. */

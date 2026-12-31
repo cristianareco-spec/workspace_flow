@@ -31,7 +31,7 @@ import { codigoDosRetratos, contaDe, esquecerRetratos, pararRetratos, retratosVa
 import { enderecoTelaExemplo } from './sessoes';
 import { aoProvar, liberou, origemDe, responde, useRodar } from './useRodar';
 
-const editorAberto = (root: string) => useAbertos.getState().janelas.some((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && j.c.d.root === root);
+const editorAberto = (root: string) => useAbertos.getState().janelas.some((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && !j.c.d.remoto && j.c.d.root === root);
 /** A janela do trama está à vista? Com ela escondida, a câmera espera. */
 function useVisivel(): boolean {
   const [v, setV] = useState(() => !document.hidden);

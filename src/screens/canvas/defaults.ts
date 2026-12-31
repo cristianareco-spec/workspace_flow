@@ -1,4 +1,10 @@
 /** Dados iniciais dos cards novos (usados pelo canvas, pelos menus e pela IA). */
+import { JORNADA_PADRAO, type JornadaData } from '../../data/jornada.ts';
+import { desenhar } from '../../data/jornadaDesenho.ts';
+
+/** Jornada nova, com os dados e o tamanho do próprio desenho (0.48). */
+export function jornadaNova(d: JornadaData = JORNADA_PADRAO): { data: JornadaData; width: number; height: number } { const z = desenhar(d); return { data: structuredClone(d), width: z.w, height: z.h }; }
+
 export const APP_TITLE: Record<string, string> = {
   email: 'Caixa de entrada', planilha: 'Planilha.xlsx', documento: 'Documento.docx', chat: 'Chat da equipe', kanban: 'Quadro',
   navegador: 'Navegador', codigo: 'codigo.ts', terminal: 'Terminal', painel: 'Painel',

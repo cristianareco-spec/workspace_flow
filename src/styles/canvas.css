@@ -118,6 +118,8 @@
   position: absolute; transform: translate(-50%, -50%); padding: 2px 6px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--border); pointer-events: none; transition: opacity var(--t-click);
 }
+/* Rótulo de caminho preso: uma linha só, sobre a própria linha, sem tampar a seta */
+.edge-label.reto { padding: 1px 6px; border-color: transparent; border-radius: 4px; color: var(--text); font-family: var(--font); font-size: 11px; line-height: 15px; white-space: nowrap; }
 .react-flow__connectionline path { stroke: var(--accent-line); stroke-width: 1.5; }
 
 /* Painéis flutuantes do canvas */
@@ -170,6 +172,7 @@
 .c-azul { --cbg: var(--c-azul-bg); --cbd: var(--c-azul-bd); --cfg: var(--c-azul-fg); --cln: var(--c-azul-ln); }
 .c-verde { --cbg: var(--c-verde-bg); --cbd: var(--c-verde-bd); --cfg: var(--c-verde-fg); --cln: var(--c-verde-ln); }
 .c-cinza { --cbg: var(--c-cinza-bg); --cbd: var(--c-cinza-bd); --cfg: var(--c-cinza-fg); --cln: var(--c-cinza-ln); }
+.c-petroleo { --cbg: var(--c-petroleo-bg); --cbd: var(--c-petroleo-bd); --cfg: var(--c-petroleo-fg); --cln: var(--c-petroleo-ln); }
 .c-branco { --cbg: var(--c-branco-bg); --cbd: var(--c-branco-bd); --cfg: var(--c-branco-fg); --cln: var(--c-branco-ln); }
 
 /* Nota: cor de fundo + texto sempre legível no tema */
@@ -199,6 +202,14 @@
 .shape-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 14px; overflow: hidden; }
 .s-diamond .shape-text { padding: 18% 22%; }
 .s-hexagon .shape-text, .s-parallelogram .shape-text { padding: 8px 20%; }
+.s-seta .shape-text { padding: 2px 20px 2px 14px; }
+.s-divisa .shape-text { padding: 2px 20px 2px 24px; }
+/* Peça de uma jornada (0.48): a letra e as quebras são as do desenho, e o texto cabe na mesma caixa. */
+.shape-text.exata { padding: 4px 8.5px; }
+.s-pill .shape-text.exata { padding: 4px 19.5px; }
+.s-seta .shape-text.exata, .s-divisa .shape-text.exata { padding: 2px 23.5px; }
+.shape-text.exata span, .shape-text.exata small { text-wrap: balance; }
+.shape-text.exata b { font-weight: 700; }
 .shape-text span { white-space: pre-wrap; overflow-wrap: anywhere; }
 .shape-text textarea { width: 100%; border: 0; outline: 0; resize: none; background: transparent; padding: 0; font: inherit; color: inherit; }
 .shape-text.ts-s { font-size: 14px; line-height: 19px; font-weight: 500; }
@@ -1574,6 +1585,8 @@ span.ag-chip { flex: none; width: 30px; height: 30px; border-radius: 9px; displa
 .wg-live.live { color: #fff; background: var(--src); border-color: transparent; box-shadow: 0 6px 14px -6px var(--src); }
 .wg-live.live i { background: #fff; animation: wg-pulse 1.6s ease-in-out infinite; }
 .wg-live.carregando i { background: var(--src); animation: wg-pulse .8s ease-in-out infinite; }
+button.wg-live.parada { cursor: pointer; border-color: var(--src); }
+button.wg-live.parada i { background: var(--src); }
 .wg-live.erro { color: #B42318; border-color: #F5C2BD; }
 .wg-live.erro i { background: #E5484D; }
 @keyframes wg-pulse { 50% { opacity: .35; transform: scale(.7); } }

@@ -8,6 +8,8 @@ const { criarFrota } = require('../../electron/frota.cjs'), { encerrarTerminais,
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); }; const WIN = process.platform === 'win32';
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-'));
+// O Git do Windows troca o fim de linha (autocrlf). COMO_WINDOWS=1 liga a mesma regra aqui, para achar o defeito antes de chegar lá.
+const TROCA = WIN || !!process.env.COMO_WINDOWS; if (TROCA && !WIN) { process.env.GIT_CONFIG_GLOBAL = path.join(T, 'como-windows.gitconfig'); fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[core]\n\tautocrlf = true\n'); }
 const g = (dir, ...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@exemplo.com', '-c', 'commit.gpgsign=false', '-c', 'safe.directory=*', ...a], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 const FALSO = path.join(__dirname, 'agente-falso.cjs'), abertos = new Set();
@@ -59,5 +61,5 @@ async function rodar(PARTES) {
 /** "Só a pessoa lê": no Windows quem cuida disso é a pasta dela, e estes números não dizem nada. */
 const soDela = (f, modo = 0) => WIN || (modo ? (fs.statSync(f).mode & 0o777) === modo : (fs.statSync(f).mode & 0o077) === 0);
 /** O texto de um arquivo, com o fim de linha do Linux: no Windows o Git grava \r\n sozinho, e isso não muda o conteúdo. */
-const texto = (...p) => { const s = fs.readFileSync(path.join(...p), 'utf8'); return WIN ? s.replace(/\r\n/g, '\n') : s; };
+const texto = (...p) => { const s = fs.readFileSync(path.join(...p), 'utf8'); return TROCA ? s.replace(/\r\n/g, '\n') : s; };
 module.exports = { WIN, soDela, texto, fs, path, T, g, ok, erros, dorme, falha, parado, projetoNovo, motor, rodar };

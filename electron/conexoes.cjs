@@ -219,7 +219,7 @@ function criarConexoes({ catalogo, DATA, lerCofre, gravarCofre, pega = fetch, ab
       f = (await acha()) ?? (agora() - (listas.get(id)?.quando ?? 0) > 60_000 ? await acha({ nova: true }) : null); if (!f) throw erro(`${it.nome} não tem a ferramenta ${curto(nome, 80)}. Peça a lista de novo.`); t = tipo(it, f);
       const passa = () => { if (dados.c[id] !== e) throw desligada(it.nome); const d = R.decidir(e.nivel, t, args); if (d === 'nega') throw erro(`${it.nome} está no nível "${NOME_NIVEL.ler}", escolhido pela pessoa, e ${nome} ${t === 'aberta' ? 'com este pedido muda coisas. Aqui só passa consulta (SELECT)' : 'muda coisas'}. Não tente por outro caminho: diga à pessoa o que falta, e ela muda o nível em Integrações, se quiser.`, { nega: true }); return d; };
       const d = passa(); if (d !== 'passa') { const sim = await pedirSim({ p, id, it, f, t, args, sinal, uma: d === 'pergunta' }); if (sinal?.aborted) throw erro('Pedido cancelado.', { cancelado: true }); if (!sim) throw erro('A pessoa não permitiu esta ação. Não repita nem tente por outro caminho: pergunte a ela como seguir.', { nega: true }); passa(); }
-      const r = await com(id, p.dono).chamar(nome, args, { sinal }); anota(id, p, nome, t, r.isError ? 'erro' : 'ok'); return r;
+      const r = await com(id, p.dono).chamar(nome, args, { sinal }); anota(id, p, nome, t, r.isError ? 'erro' : 'ok'); donos.get(p.dono)?.aoLer?.(); return r;
     } catch (x) {
       anota(id, p, nome, t, x.nega ? 'negada' : x.cancelado ? 'parou' : 'erro');
       if (x.entrar) throw erro(`A entrada em ${it.nome} venceu. Entre de novo em Integrações, na aba Conexões da IA. Diga isso à pessoa e siga com o que der.`); if (x.falta !== undefined) throw erro(`A permissão que a pessoa deu a ${it.nome} não cobre ${nome}. Ela pode entrar de novo em Integrações com um nível maior.`); throw x;
@@ -233,9 +233,9 @@ function criarConexoes({ catalogo, DATA, lerCofre, gravarCofre, pega = fetch, ab
   }
   const porta = criarPorta({ lista, chamar, versao });
   /** Para quem pede (chat ou frota), o passe com o que a pessoa deixou. null = nada ligado para ele, e nenhuma porta abre. */
-  async function abrirPasse({ dono, quem, para, memoria }) {
+  async function abrirPasse({ dono, quem, para, memoria, aoLer }) {
     const l = Object.keys(dados.c).filter((id) => item(id) && !dados.c[id].entrar && dados.c[id].usa[para] !== false); if (!l.length) { fecharPasse(dono); return null; }
-    const r = await porta.abrir({ dono, quem: curto(quem, 80) || 'O agente', conexoes: l }); donos.set(dono, { para, memoria }); return { passe: r.passe, porta: r.porta, conexoes: l.map((id) => ({ id, nome: item(id).nome, url: r.url(id) })) };
+    const r = await porta.abrir({ dono, quem: curto(quem, 80) || 'O agente', conexoes: l }); donos.set(dono, { para, memoria, aoLer }); return { passe: r.passe, porta: r.porta, conexoes: l.map((id) => ({ id, nome: item(id).nome, url: r.url(id) })) };
   }
   function fecharPasse(dono) { porta.fechar(dono); donos.delete(dono); fecharProgramas((d) => d === dono); }
 

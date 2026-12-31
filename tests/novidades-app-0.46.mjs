@@ -22,8 +22,10 @@ const AQUI = path.dirname(path.dirname(fileURLToPath(import.meta.url))), fotos =
 const erros = []; let n = 0; const ok = (v, o, x) => { n++; if (!v) erros.push(o); console.log(v ? '  ok  ' : 'FALHOU', o, v || x === undefined ? '' : JSON.stringify(x)); }, eq = (a, b, o) => ok(JSON.stringify(a) === JSON.stringify(b), o, { veio: a, era: b });
 
 /* ---------- o projeto da Maria, no servidor, e o clone da pessoa ---------- */
-const g = (base, quem, ...a) => execFileSync('git', ['-c', `user.name=${quem}`, '-c', `user.email=${quem.toLowerCase()}@exemplo.com`, '-c', 'core.autocrlf=false', ...a], { cwd: base, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-const poe = (base, arqs) => { for (const [f, t] of Object.entries(arqs)) { fs.mkdirSync(path.dirname(path.join(base, f)), { recursive: true }); fs.writeFileSync(path.join(base, f), t); } }, ler = (f) => { try { return fs.readFileSync(path.join(P, f), 'utf8'); } catch (e) { return e.code; } };
+// COMO_WINDOWS=1 liga aqui a regra do Git do Windows, que troca o fim de linha (autocrlf)
+if (process.env.COMO_WINDOWS) { process.env.GIT_CONFIG_GLOBAL = path.join(T, 'como-windows.gitconfig'); fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[core]\n\tautocrlf = true\n'); }
+const g = (base, quem, ...a) => execFileSync('git', ['-c', `user.name=${quem}`, '-c', `user.email=${quem.toLowerCase()}@exemplo.com`, ...a], { cwd: base, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const poe = (base, arqs) => { for (const [f, t] of Object.entries(arqs)) { fs.mkdirSync(path.dirname(path.join(base, f)), { recursive: true }); fs.writeFileSync(path.join(base, f), t); } }, ler = (f) => { try { return fs.readFileSync(path.join(P, f), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return e.code; } };
 const envia = (arqs, dito) => { poe(MARIA, arqs); g(MARIA, 'Maria', 'add', '-A'); g(MARIA, 'Maria', 'commit', '-qm', dito); g(MARIA, 'Maria', 'push', '-q', 'origin', 'main'); return g(MARIA, 'Maria', 'rev-parse', 'HEAD'); };
 const VITE = path.join(fs.realpathSync(path.join(AQUI, 'node_modules/vite')), 'bin/vite.js'), hex = (c) => `#${c.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 const AZUL = [29, 78, 216], VERDE = [21, 128, 61], ROXO = [126, 34, 206], VINHO = [159, 18, 57];
@@ -39,7 +41,7 @@ const primeira = envia({
   'src/App.jsx': app([['Inicio', '/'], ['Produtos', '/produtos']]), 'src/telas/Inicio.jsx': tela('Inicio', 'inicio', 'Loja do bairro'), 'src/telas/Produtos.jsx': tela('Produtos', 'produtos', 'Produtos'), 'src/app.css': folha({ inicio: AZUL, produtos: VERDE }),
 }, 'A loja');
 const servidor = await servidorGit(CASA); await new Promise((r, x) => { execFile('git', ['clone', '-q', servidor.url('loja.git'), 'loja'], { cwd: T }, (e) => (e ? x(e) : r())); }); // sem parar este programa: o servidor mora nele
- for (const [k, v] of [['user.name', 'Ana'], ['user.email', 'ana@exemplo.com'], ['core.autocrlf', 'false']]) g(P, 'Ana', 'config', k, v);
+ for (const [k, v] of [['user.name', 'Ana'], ['user.email', 'ana@exemplo.com']]) g(P, 'Ana', 'config', k, v);
 fs.symlinkSync(path.dirname(path.dirname(path.dirname(VITE))), path.join(P, 'node_modules'), 'junction');
 const quemAtende = () => { try { return Number(process.platform === 'win32' ? execFileSync('powershell', ['-NoProfile', '-Command', `(Get-NetTCPConnection -LocalPort ${PORTA} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`], { encoding: 'utf8' }).trim() : execFileSync('lsof', ['-ti', `tcp:${PORTA}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim().split('\n')[0]) || 0; } catch { return 0; } };
 

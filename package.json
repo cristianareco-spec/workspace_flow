@@ -1,7 +1,7 @@
 {
   "name": "trama",
   "private": true,
-  "version": "0.45.0",
+  "version": "0.49.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "app": "vite build && electron .",
-    "dist:win": "vite build && electron-builder --win nsis --publish never"
+    "star": "cd star && cargo build --release --locked -p apk-star",
+    "dist:win": "node scripts/impressao-star.mjs --plataforma win32 && vite build && electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
@@ -75,6 +76,12 @@
       "dist/**",
       "electron/**",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "star/target/pacote",
+        "to": "."
+      }
     ],
     "win": {
       "target": [

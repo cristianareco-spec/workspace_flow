@@ -17,6 +17,8 @@ export type Um = { e?: NovidadesRepo; indo?: Indo; /** Como terminou o último c
 export const useNovidades = create<{ de: Record<string, Um> }>(() => ({ de: {} }));
 const NADA: Um = {}, de = (root: string) => useNovidades.getState().de[igualar(root)] ?? NADA, dorme = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const porNovidades = (root: string, x: Partial<Um>) => useNovidades.setState((s) => { const k = igualar(root); return { de: { ...s.de, [k]: { ...s.de[k], ...x } } }; });
+/** O que não deu certo no último clique, para quem fechou a janelinha antes do fim. */
+export const comoTerminou = (root: string) => de(root).falhou ?? '';
 /** A cópia de um agente ("frota:…") não tem novidades próprias: quem tem é o projeto. */
 const vale = (root: string) => !!root && !root.startsWith('frota:') && (desktop ? !!desktop.proj?.novidades : root === 'exemplo');
 desktop?.proj?.onNovidades?.((x) => porNovidades(x.root, { e: x }));

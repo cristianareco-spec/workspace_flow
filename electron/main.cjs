@@ -14,6 +14,7 @@ const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
 const { verCampos } = require('./tools-novelo.cjs');
 const protegida = require('./pergunta-segura.cjs');
+const porta = require('./porta-principal.cjs');
 
 /* ---------- Blindagem ----------
  * No app instalado, o trama não abre em modo de inspeção: sem depurador no processo principal e sem porta de
@@ -33,6 +34,10 @@ if (app.isPackaged) {
 }
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+let mainWin = null;
+const DEV = porta.deCasa(app);
+// Antes de qualquer porta: cada uma só atende a página do trama, na janela principal.
+porta.fecharPortas(ipcMain, { getMain: () => mainWin, dev: DEV });
 // O navegador do trama se apresenta como um navegador comum (logins do Google, bancos etc.).
 require('./identity.cjs').setup('persist:trama-navegador');
 
@@ -72,8 +77,9 @@ ipcMain.on('state:zerado', (e) => { e.returnValue = contaZerada; contaZerada = f
 function writeAtomic(file, data) {
   const tmp = file + '.tmp';
   // grava, força a ida ao disco e só então troca: queda de energia não deixa dados.json vazio
-  const fd = fs.openSync(tmp, 'w');
-  try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  // só a pessoa lê: aqui passam os dados dela, as chaves e o código do canal das IAs (o fchmod vale para um .tmp que sobrou aberto a todos)
+  const fd = fs.openSync(tmp, 'w', 0o600);
+  try { fs.fchmodSync(fd, 0o600); fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, file);
 }
 
@@ -111,6 +117,12 @@ ipcMain.handle('backup:list', () => fs.readdirSync(BACKUPS).filter((f) => f.ends
   return v >= 2 ? [{ file: f, at: st.mtimeMs, size: st.size, spaces }] : [];
 }).sort((a, b) => b.at - a.at));
 ipcMain.handle('backup:now', () => { flush(); snapshot('manual', 20); return true; });
+/** Uma cópia guarda o quadro no instante em que foi feita: um terminal que ia começar naquela hora não começa sozinho agora. */
+function semComecarSozinho(json) {
+  const j = JSON.parse(json);
+  for (const q of Object.values(j?.state?.boards ?? {})) for (const n of Array.isArray(q?.nodes) ? q.nodes : []) if (n?.data && typeof n.data === 'object') delete n.data.auto;
+  return JSON.stringify(j);
+}
 ipcMain.handle('backup:restore', (e, file) => {
   const src = path.join(BACKUPS, path.basename(file));
   const json = fs.readFileSync(src, 'utf8');
@@ -120,7 +132,7 @@ ipcMain.handle('backup:restore', (e, file) => {
   restoring = true;
   clearTimeout(timer);
   pending = null;
-  writeAtomic(STATE, json);
+  writeAtomic(STATE, semComecarSozinho(json));
   const wc = e.sender;
   wc.once('did-finish-load', () => { restoring = false; });
   wc.reload();
@@ -352,7 +364,9 @@ function startMcpBridge() {
         const { tool, args, novelo, quem } = JSON.parse(body);
         // Token de novelo presente mas fora do formato é erro: nunca cai no modo sem trava.
         if (novelo != null && novelo !== '' && !(typeof novelo === 'string' && /^[a-f0-9]{32}$/.test(novelo))) throw new Error('Token de novelo inválido.');
-        const result = await askRenderer(tool, args, novelo || '', quem);
+        // Toda ligação manda um código desde a 0.47.1. Sem ele é um programa que ficou aberto com o servidor de antes da atualização.
+        if (!novelo) throw new Error('Esta ligação é de uma versão antiga do trama e não funciona mais. Peça para a pessoa fechar e abrir de novo este programa (o Claude Desktop, por exemplo): ele volta a se ligar ao trama sozinho.');
+        const result = await askRenderer(tool, args, novelo, quem);
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, result }));
       } catch (err) {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: false, error: String(err.message ?? err) }));
@@ -400,20 +414,21 @@ ipcMain.on('win:theme', (e, theme, puro) => {
   try { win.setTitleBarOverlay(OVERLAY[theme === 'dark' ? 'dark' : 'light']); } catch { /* janela sem overlay */ }
   win.setBackgroundColor(theme === 'dark' ? (puro ? '#000000' : '#0A0A0A') : (puro ? '#FFFFFF' : '#FAFAFA'));
 });
-ipcMain.on('win:theme', (e, theme) => { if (e.sender === mainWin?.webContents) browser.tema(theme === 'dark'); });
+ipcMain.on('win:theme', (_e, theme) => browser.tema(theme === 'dark'));
 /* ---------- Navegador interno e gravação de tela ---------- */
-let mainWin = null;
 const browser = require('./browser.cjs').setup({ FILES, explain: explainForBrowser, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
 require('./agente.cjs').setup({ getMain: () => mainWin, sistema: async (id) => (await debugar.sistemas()).find((s) => s.id === id) ?? null });
 require('./accounts.cjs').setup({ getMain: () => mainWin, openBrowser: (url) => browser.open(url) });
-require('./devmap.cjs').setup({ getMain: () => mainWin });
 let nuvem = null;
 const projeto = require('./projeto.cjs');
 const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto, copias: () => frota });
+require('./devmap.cjs').setup({ getMain: () => mainWin, ensure: pastas.ensure, allow: pastas.allow });
 const trocando = (agente) => !!preparo?.trocando(agente);
 // Debug: visita as telas de um sistema em que a pessoa entrou e diz o que está quebrado (0.44).
 const debugar = require('./debug.cjs').setup({ getMain: () => mainWin, DATA });
-const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando });
+// APK Star: lê APKs e, com um aparelho já ligado, instala e abre. O programa em Rust só abre no primeiro uso.
+require('./apk-star.cjs').setup({ getMain: () => mainWin, DATA });
+const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando, liberada: pastas.liberada });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
 const perguntar = require('./pergunta.cjs').setup({ getMain: () => mainWin });
 // Conexões da IA: Vercel, Supabase, Notion e as outras, ligadas uma vez, para o chat e a Frota (0.47).
@@ -460,6 +475,7 @@ function createWindow() {
     // devTools: só fora do app instalado (no instalado, ninguém abre o console da tela principal).
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, devTools: !app.isPackaged, preload: path.join(__dirname, 'preload.cjs') },
   });
+  mainWin = win; // antes de a página abrir: ela já fala com o programa ao carregar
   win.once('ready-to-show', () => win.show());
   // Testes: anota o que a política de conteúdo bloqueou (só fora do app instalado).
   if (!app.isPackaged && process.env.TRAMA_LOG_CSP) {
@@ -476,18 +492,11 @@ function createWindow() {
   browser.guardWebviews(win);
 
   // Links externos abrem no navegador, não dentro do app.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file:') && !url.startsWith(process.env.ELECTRON_DEV_URL || '\u0000')) { e.preventDefault(); shell.openExternal(url); }
-  });
+  porta.trancarPagina(win.webContents, { shell, dev: DEV });
 
-  if (process.env.ELECTRON_DEV_URL) win.loadURL(process.env.ELECTRON_DEV_URL);
-  else win.loadFile(path.join(__dirname, '..', 'dist', 'app.html')); // a porta do disco: index.html é a da web
+  if (DEV) win.loadURL(DEV);
+  else win.loadFile(porta.PAGINA); // a porta do disco: index.html é a da web
   setupUpdater(win);
-  mainWin = win;
   // página recarregada (restaurar cópia, por exemplo) volta a saber se a memória está alta
   win.webContents.on('did-finish-load', () => { if (memoriaAltaAntes) win.webContents.send('memoria:alta', true); });
   saindo = false;
@@ -528,12 +537,13 @@ app.whenReady().then(() => {
   protocol.handle('trama', async (req) => {
     const u = new URL(req.url);
     const file = path.join(FILES, path.basename(decodeURIComponent(u.pathname)));
-    if (u.host !== 'arquivos' || !fs.existsSync(file)) return new Response('Arquivo não encontrado', { status: 404 });
+    if (u.host !== 'arquivos' || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return new Response('Arquivo não encontrado', { status: 404 });
     const r = await net.fetch(pathToFileURL(file).toString(), { headers: req.headers });
     const headers = new Headers(r.headers);
     headers.set('Access-Control-Allow-Origin', '*');
     return new Response(r.body, { status: r.status, headers });
   });
+  porta.trancarArquivos(session.defaultSession, { FILES });
   // Gravação: a tela/janela escolhida no seletor do app responde ao getDisplayMedia.
   session.defaultSession.setDisplayMediaRequestHandler(async (_req, cb) => {
     const list = await desktopCapturer.getSources({ types: ['screen', 'window'] });

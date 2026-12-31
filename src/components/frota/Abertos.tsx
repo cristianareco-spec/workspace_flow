@@ -147,7 +147,7 @@ export function Janelas({ lista, agora, area }: { lista: TarefaFrota[]; agora: n
 function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[]; agora: number; frente: boolean }) {
   const st = useAbertos.getState(), ir = useContext(IrCtx), quieto = useQuieto(), caixa = useRef<HTMLElement>(null), antes = useRef<Partial<Janela> | null>(null);
   const c = j.c, t = lista.find((x) => c.k !== 'card' && x.id === c.id), p = c.k === 'passo' ? t?.passos?.find((x) => x.n === c.n) : undefined;
-  const titulo = c.k === 'card' ? `${NOME_CARD[c.d.kind] ?? c.d.title}` : c.k === 'arquivo' ? c.arquivo : c.k === 'passo' ? (p ? dizPasso(p) : 'Passo') : t?.titulo ?? 'Tarefa';
+  const titulo = c.k === 'card' ? (c.d.remoto ? 'Telas ao vivo' : `${NOME_CARD[c.d.kind] ?? c.d.title}`) : c.k === 'arquivo' ? c.arquivo : c.k === 'passo' ? (p ? dizPasso(p) : 'Passo') : t?.titulo ?? 'Tarefa';
   const de = c.k === 'card' ? c.de : c.k === 'tarefa' ? '' : t?.titulo ?? '';
   const mudar = useMemo(() => (x: Partial<DadoCard>) => useAbertos.getState().mudarCard(j.id, x), [j.id]);
   const donas = c.k === 'arquivo' && t ? donasDe(lista, t, c.arquivo) : [], editores = useRef<string[]>([]);
@@ -176,7 +176,7 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
       initial={quieto ? false : { opacity: 0, scale: 0.94, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: quieto ? 1 : 0.96 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
       onPointerDownCapture={() => st.frente(j.id)} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor,input,textarea')) void fechar(); }}>
       <header className="jn-barra" onPointerDown={pegar('mover')} onDoubleClick={encher}>
-        {t ? <MotorLogo a={t.agente} size={14} /> : c.k === 'card' && <Icon name={ICONE_CARD[c.d.kind] ?? 'doc'} size={14} />}<b className="ell" title={titulo}>{titulo}</b>{de && <span className="ell" title={de}>{de}</span>}
+        {t ? <MotorLogo a={t.agente} size={14} /> : c.k === 'card' && <Icon name={c.d.remoto && 'serial' in c.d.remoto ? 'phone' : ICONE_CARD[c.d.kind] ?? 'doc'} size={14} />}<b className="ell" title={titulo}>{titulo}</b>{de && <span className="ell" title={de}>{de}</span>}
         <span className="grow" />
         {c.k === 'tarefa' && <button onClick={() => ir.dentroTarefa(c.id)} aria-label="Ver por dentro" title="Ver por dentro, passo a passo"><Icon name="route" size={13} /></button>}
         {c.k === 'tarefa' && ir.naTeia && <button onClick={() => st.abrirAqui(j.id)} aria-label="Prender no quadro" title="Prender no quadro"><Icon name="back" size={13} /></button>}

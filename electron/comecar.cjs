@@ -9,6 +9,7 @@ const fs = require('./disco.cjs');
 const fsp = fs.promises;
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
+const { preparar, FIXAS } = require('./git-seguro.cjs');
 
 /* ---------- o endereço ---------- */
 const CONHECIDOS = /^(www\.)?(github|gitlab|bitbucket)\.(com|org)$/i;
@@ -90,7 +91,7 @@ function criarComecar({ casa, lembrado, guardar, env, plat = process.platform, p
     for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete e[k];
     return e;
   };
-  const git = (args, cwd) => new Promise((res) => execFile('git', args, { cwd, env: ambiente(), timeout: 15000, windowsHide: true, maxBuffer: 1 << 20 }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: String(out).trim(), sem: err?.code === 'ENOENT', erro: String(se) })));
+  const git = (args, cwd = process.cwd()) => preparar(cwd, args, ambiente()).then((g) => new Promise((res) => execFile('git', g.args, { cwd, env: g.env, timeout: 15000, windowsHide: true, maxBuffer: 1 << 20 }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: String(out).trim(), sem: err?.code === 'ENOENT', erro: String(se) }))), (e) => ({ cod: -1, out: '', sem: false, erro: String(e.message) }));
   const matar = (p) => {
     if (!p || p.exitCode !== null || p.signalCode) return;
     if (win) { execFile('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }, () => {}); return; }
@@ -102,7 +103,7 @@ function criarComecar({ casa, lembrado, guardar, env, plat = process.platform, p
 
   function umaVez(url, d, extra) {
     return new Promise((res) => {
-      const args = ['-c', 'http.lowSpeedLimit=1', '-c', 'http.lowSpeedTime=90', ...extra, 'clone', '--progress', ...(win ? ['-c', 'core.longpaths=true'] : []), '--', url, d];
+      const args = [...FIXAS.flatMap((x) => ['-c', x]), '-c', 'http.lowSpeedLimit=1', '-c', 'http.lowSpeedTime=90', ...extra, 'clone', '--progress', ...(win ? ['-c', 'core.longpaths=true'] : []), '--', url, d];
       const p = spawn('git', args, { env: ambiente(), stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, detached: !win });
       proc = p;
       let saida = '', resto = '';

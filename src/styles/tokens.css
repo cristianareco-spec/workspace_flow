@@ -60,6 +60,9 @@
   --c-cinza-bg: var(--surface-2); --c-cinza-bd: var(--border-strong); --c-cinza-fg: var(--text);
   --c-branco-bg: var(--surface);  --c-branco-bd: var(--border-strong); --c-branco-fg: var(--text);
   /* Traço de ligações coloridas (fluxos, redes, arquiteturas) */
+  --c-petroleo-bg: #DFF5FA; --c-petroleo-bd: #97CEDA; --c-petroleo-fg: #075566; --c-petroleo-ln: #1A8295;
+  /* Cor cheia, para letra branca: os mesmos tons da Jornada (src/data/jornadaDesenho.ts) */
+  --c-amarelo-forte: #8A6500; --c-laranja-forte: #B45A00; --c-rosa-forte: #B8256E; --c-roxo-forte: #6B3FB5; --c-azul-forte: #1546E8; --c-verde-forte: #1B7F46; --c-cinza-forte: #4B5568; --c-branco-forte: #4B5568; --c-petroleo-forte: #0B7285;
   --c-amarelo-ln: #C99A06; --c-laranja-ln: #E07020; --c-rosa-ln: #D6336C; --c-roxo-ln: #7C5CE0; --c-azul-ln: #3D6FE0; --c-verde-ln: #1F9D57; --c-cinza-ln: #8A8F98; --c-branco-ln: #B5B9C0;
 
   /* Saúde */
@@ -141,6 +144,8 @@
   --c-roxo-bg: #2C2747;    --c-roxo-bd: #4F4585;    --c-roxo-fg: #C9BCF7;
   --c-azul-bg: #1F2A45;    --c-azul-bd: #3A4F85;    --c-azul-fg: #AFC4F5;
   --c-verde-bg: #1D3529;   --c-verde-bd: #36664B;   --c-verde-fg: #A6DDBA;
+  --c-petroleo-bg: #17333A; --c-petroleo-bd: #2B6371; --c-petroleo-fg: #9ADCE9; --c-petroleo-ln: #4DB9CD;
+  --c-amarelo-forte: #806000; --c-laranja-forte: #A85400; --c-rosa-forte: #AD2A6B; --c-roxo-forte: #6B45AD; --c-azul-forte: #2A55DB; --c-verde-forte: #1B7843; --c-cinza-forte: #4E586B; --c-branco-forte: #4E586B; --c-petroleo-forte: #0B6C7E;
   --c-amarelo-ln: #E8C24A; --c-laranja-ln: #F59A55; --c-rosa-ln: #F075A0; --c-roxo-ln: #A58BF5; --c-azul-ln: #7AA2F5; --c-verde-ln: #5BC98A; --c-cinza-ln: #8E939C; --c-branco-ln: #D5D8DD;
   --canvas: #0A0A0A;
   --dot: rgba(250, 250, 250, 0.08);

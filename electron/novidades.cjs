@@ -15,6 +15,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
+const gitSeguro = require('./git-seguro.cjs');
 const J = require('./frota-juntar.cjs');
 
 const NA_TELA = 400, NA_LISTA = 40;
@@ -38,6 +39,18 @@ function lerRemoto(txt, protocolos = ['https', 'ssh']) {
   const partes = caminho.replace(/\.git\/?$/i, '').split('/').filter(Boolean); if (!partes.length) return null;
   const github = /^(?:www\.|ssh\.)?github\.com$/i.test(host) && partes.length >= 2 && partes.slice(0, 2).every((p) => /^[A-Za-z0-9_.-]{1,100}$/.test(p)) ? `${partes[0]}/${partes[1]}` : '';
   return { url: t, lugar: limpo(`${host.toLowerCase()}${porta ? `:${porta}` : ''}/${partes.join('/')}`.replace(/^\//, ''), 120), github };
+}
+
+/**
+ * O endereço como o Git vai receber. O Git repete o endereço para outro programa, e qualquer um no computador lê a lista de programas: a
+ * chave que estiver nele vai à parte, pelo ambiente. Nome de conta sozinho não é chave, e continua escolhendo com qual conta entrar.
+ */
+function semChave(url) {
+  let u; try { u = new URL(url); } catch { return [['remote.trama.url', url]]; }
+  if (!/^https?:$/.test(u.protocol) || !(u.username || u.password)) return [['remote.trama.url', url]];
+  const le = (t) => { try { return decodeURIComponent(t); } catch { return t; } }, nome = le(u.username), senha = le(u.password); u.username = u.password = '';
+  const chave = !!senha || /^(?:gh[a-z]_|github_pat_|glpat-)/.test(nome) || nome.length >= 32;
+  return [['remote.trama.url', u.href], chave ? [`http.${u.origin}/.extraHeader`, `Authorization: Basic ${Buffer.from(`${nome}:${senha}`).toString('base64')}`] : [`credential.${u.origin}.username`, nome]];
 }
 
 /* ---------- o que o Git contou ---------- */
@@ -73,8 +86,8 @@ function motivo(saida, lugar) {
  * tempo no mesmo projeto. `gh` devolve o GitHub CLI quando a pessoa está logada nele.
  */
 function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['https', 'ssh'], gh = async () => null, aoMudar = () => {}, agora = Date.now, folga = 120000, limite = 300000, win = process.platform === 'win32', segredo = () => false, instalar = () => '' }) {
-  const CASA = path.join(DATA, 'novidades'), { git, naVez, autor, ramoDe, noMeio, temCommit, conferirGit } = nucleo;
-  const estados = new Map(), indo = new Map(), vivos = new Set(); let fechado = false, rodando = 0; const espera = [];
+  const CASA = path.join(DATA, 'novidades'), { git, pedacos, naVez, autor, ramoDe, parado, temCommit, conferirGit } = nucleo;
+  const estados = new Map(), indo = new Map(), vivos = new Set(), redes = new Map(), quietas = new Set(); let fechado = false, rodando = 0; const espera = [];
   /** No máximo duas olhadas na internet ao mesmo tempo. */
   const vaga = async (fn) => { if (rodando >= 2) await new Promise((r) => espera.push(r)); rodando++; try { return await fn(); } finally { rodando--; espera.shift()?.(); } };
 
@@ -90,16 +103,22 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
     try { process.kill(-p.pid, 'SIGKILL'); } catch { /* já fechou */ }
   };
   /** O Git no repositório do trama. Devolve sempre: quem chama olha o `cod`. */
-  const meu = (casa, args, { mais, prazo = 60000 } = {}) => new Promise((res) => {
-    if (fechado) return res({ cod: -1, out: '', erro: 'fechado' });
-    const p = spawn('git', [`--git-dir=${casa}`, '-c', `core.hooksPath=${path.join(casa, 'sem-ganchos')}`, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'core.quotepath=false', '-c', 'log.showSignature=false', '-c', 'core.longpaths=true', ...args], { cwd: casa, env: ambiente(mais), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !win });
-    vivos.add(p); const out = [], se = []; let peso = 0, tarde = false;
-    const relogio = setTimeout(() => { tarde = true; matar(p); }, prazo);
-    p.stdout.on('data', (b) => { peso += b.length; if (peso < 32 << 20) out.push(b); }); p.stderr.on('data', (b) => { if (se.length < 400) se.push(b); });
-    const fim = (cod, erro) => { clearTimeout(relogio); vivos.delete(p); res({ cod, out: Buffer.concat(out).toString('utf8'), erro }); };
-    p.on('error', (e) => fim(-1, e.code === 'ENOENT' && fs.existsSync(casa) ? 'SEM_GIT' : String(e.message)));
-    p.on('close', (cod) => fim(cod ?? -1, tarde ? 'SEM_TEMPO' : Buffer.concat(se).toString('utf8')));
-  });
+  const meu = async (casa, args, { mais, prazo = 60000, rede = '' } = {}) => {
+    const g = await gitSeguro.preparar(casa, [`--git-dir=${casa}`, '-c', 'core.quotepath=false', '-c', 'core.longpaths=true', ...args], ambiente(mais)).catch((e) => ({ erro: String(e.message) }));
+    return g.erro ? { cod: -1, out: '', erro: g.erro } : new Promise((res) => {
+      if (fechado) return res({ cod: -1, out: '', erro: 'fechado' });
+      const p = spawn('git', g.args, { cwd: casa, env: g.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !win });
+      vivos.add(p); if (rede) redes.set(rede, p); const out = [], se = []; let peso = 0, tarde = false;
+      const relogio = setTimeout(() => { tarde = true; matar(p); }, prazo);
+      p.stdout.on('data', (b) => { peso += b.length; if (peso < 32 << 20) out.push(b); }); p.stderr.on('data', (b) => { if (se.length < 400) se.push(b); });
+      let foi = false; const fim = (cod, erro) => { if (foi) return; foi = true; clearTimeout(relogio); vivos.delete(p); if (redes.get(rede) === p) redes.delete(rede); res({ cod, out: Buffer.concat(out).toString('utf8'), erro }); };
+      p.on('error', (e) => fim(-1, e.code === 'ENOENT' && fs.existsSync(casa) ? 'SEM_GIT' : String(e.message)));
+      const acabou = (cod) => fim(cod ?? -1, tarde || p.killed ? 'SEM_TEMPO' : Buffer.concat(se).toString('utf8'));
+      p.on('close', acabou);
+      // o Git saiu, mas um programa que ele abriu (o SSH que fica ligado) ainda segura a saída: o que chegou em 1 s é tudo
+      p.on('exit', (cod) => { setTimeout(() => { if (foi) return; p.stdout.destroy(); p.stderr.destroy(); acabou(cod); }, 1000).unref?.(); });
+    });
+  };
   const certo = async (casa, args, o) => { const r = await meu(casa, args, o); if (r.cod !== 0) throw new Error(r.erro || `git ${args[0]} saiu com ${r.cod}`); return r.out.trim(); };
   const casaDe = (topo) => path.join(CASA, resumo(topo).slice(0, 20));
   const jogar = (casa) => fsp.rm(casa, { recursive: true, force: true, maxRetries: 3, retryDelay: 120 }).catch(() => {});
@@ -140,7 +159,7 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
     const ramo = await ramoDe(topo), aqui = await temCommit(topo); if (!ramo || !aqui) return null;
     const dito = await config(topo, `branch.${ramo}.remote`), nome = dito && dito !== '.' ? dito : 'origin', mescla = dito && dito !== '.' ? await config(topo, `branch.${ramo}.merge`) : '';
     const la = /^refs\/heads\/[^\s~^:?*[\\\p{Cc}]+$/u.test(mescla) ? mescla.slice(11) : ramo; if (/^-|[\s~^:?*[\\\p{Cc}]|\.\./u.test(la)) return null;
-    const remoto = lerRemoto((await config(topo, `remote.${nome}.url`)) || (/[:/]/.test(nome) ? nome : ''), protocolos); if (!remoto) return null;
+    const remoto = lerRemoto(/[:/]/.test(nome) ? nome : await config(topo, `remote.${nome}.url`), protocolos); if (!remoto) return null;
     const [objetos, raso, formato] = (await git(topo, ['rev-parse', '--path-format=absolute', '--git-path', 'objects', '--git-path', 'shallow', '--show-object-format'])).out.trim().split('\n');
     const segue = /^[\w][\w.-]*$/.test(nome) ? `refs/remotes/${nome}/${la}` : '', antes = segue ? (await git(topo, ['rev-parse', '-q', '--verify', `${segue}^{commit}`], { aceita: [0, 1, 128] })).out.trim() : '';
     // da configuração do projeto vem só o nome da conta que a pessoa escolheu para ele: programa nenhum
@@ -155,8 +174,8 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
     // sem pergunta escondida também no SSH, a não ser que a pessoa já tenha o próprio jeito de chamar
     const jeito = e.GIT_SSH || e.GIT_SSH_COMMAND || (await meu(casa, ['config', '--get', 'core.sshCommand'])).out.trim(), ssh = jeito ? [] : ['-c', 'core.sshCommand=ssh -oBatchMode=yes'];
     // o endereço vai pelo ambiente: na lista de programas do computador, a chave que ele possa ter apareceria
-    const mais = { ...(sozinho ? {} : { GCM_INTERACTIVE: 'auto' }) }, dito = [['remote.trama.url', remoto.url], ...c.conta]; mais.GIT_CONFIG_COUNT = String(dito.length); dito.forEach(([k, v], i) => { mais[`GIT_CONFIG_KEY_${i}`] = k; mais[`GIT_CONFIG_VALUE_${i}`] = v; });
-    const pega = (extra = []) => meu(casa, ['-c', 'http.lowSpeedLimit=1', '-c', 'http.lowSpeedTime=60', ...(sozinho ? ['-c', 'credential.interactive=false'] : []), ...ssh, ...extra, 'fetch', '-q', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', '--no-auto-maintenance', 'trama', `+refs/heads/${c.la}:${c.ref}`], { mais, prazo: limite });
+    const mais = { ...(sozinho ? {} : { GCM_INTERACTIVE: 'auto' }) }, dito = [...semChave(remoto.url), ...c.conta]; mais.GIT_CONFIG_COUNT = String(dito.length); dito.forEach(([k, v], i) => { mais[`GIT_CONFIG_KEY_${i}`] = k; mais[`GIT_CONFIG_VALUE_${i}`] = v; });
+    const pega = (extra = []) => meu(casa, ['-c', 'http.lowSpeedLimit=1', '-c', 'http.lowSpeedTime=60', ...(sozinho ? ['-c', 'credential.interactive=false'] : []), ...ssh, ...extra, 'fetch', '-q', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', '--no-auto-maintenance', 'trama', `+refs/heads/${c.la}:${c.ref}`], { mais, prazo: limite, rede: c.base });
     let r = await pega(), q = r.cod === 0 ? null : motivo(r.erro, remoto.lugar);
     if (q?.fechado && /^https:\/\/([^/@]*@)?(www\.)?github\.com\//i.test(remoto.url)) {
       const prog = await gh(); // a conta do GitHub CLI, quando a do próprio Git não abriu
@@ -175,20 +194,24 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
     if (!quantas) return { ...vazio, minhas, novo };
     const meio = (await meu(casa, ['merge-base', aqui, novo])).out.trim().split('\n')[0];
     const calados = await semFiltros(c.topo);
+    // o histórico de lá foi refeito: a versão que estava lá da última vez não faz mais parte dele
+    const refeito = !meio || (!!c.antes && c.antes !== novo && (await meu(casa, ['merge-base', '--is-ancestor', c.antes, novo])).cod === 1);
     const [log, dif, st] = await Promise.all([
       certo(casa, ['log', `-n${NA_LISTA}`, '--no-show-signature', '--format=%H%x1f%an%x1f%aI%x1f%s%x1e', novo, `^${aqui}`]),
-      certo(casa, ['diff-tree', '-r', '-z', '--no-renames', '--name-status', '--no-commit-id', meio || aqui, novo]),
+      certo(casa, ['diff-tree', '-r', '-z', '--no-renames', '--name-status', '--no-commit-id', refeito ? aqui : meio, novo]), // na troca muda tudo o que é diferente, e também o que sai
       calados ? git(c.topo, [...calados, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=dirty']) : { out: '' },
     ]);
     const arquivos = lerArquivos(dif), muda = new Set(arquivos.map((x) => x.f)), sujos = [...new Set(lerMexidos(st.out))], mexidos = sujos.filter((f) => muda.has(f));
     const e = { ...vazio, novo, quantas, minhas, commits: lerCommits(log), arquivos: arquivos.slice(0, NA_TELA), total: arquivos.length, bibliotecas: bibliotecas(arquivos).slice(0, 20), mexidos: mexidos.slice(0, 50), soltos: sujos.length - mexidos.length, jeito: minhas ? 'junta' : 'reto' };
-    // o histórico de lá foi refeito: a versão que estava lá da última vez não faz mais parte dele
-    const refeito = !meio || (!!c.antes && c.antes !== novo && (await meu(casa, ['merge-base', '--is-ancestor', c.antes, novo])).cod === 1);
-    if (refeito) { const soDela = !c.antes || (await meu(casa, ['merge-base', '--is-ancestor', aqui, c.antes])).cod !== 0; return { ...e, jeito: 'refeito', troca: !soDela, ...(meio ? {} : { soltas: true }) }; }
+    if (refeito) { const soDela = !c.antes || (await meu(casa, ['merge-base', '--is-ancestor', aqui, c.antes])).cod !== 0; const saem = minhas ? lerCommits(await certo(casa, ['log', '-n5', '--no-show-signature', '--format=%H%x1f%an%x1f%aI%x1f%s%x1e', aqui, `^${novo}`])) : []; return { ...e, jeito: 'refeito', saem, troca: !soDela, ...(meio ? {} : { soltas: true }) }; }
     if (minhas) { const r = await meu(casa, ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', aqui, novo]); if (r.cod === 1) return { ...e, jeito: 'conflito', conflito: [...new Set(r.out.split('\0').filter(Boolean).slice(1))].slice(0, 50) }; if (r.cod !== 0) throw new Error(r.erro); }
     return e;
   }
 
+  /** A pessoa clicou: a olhada que ninguém pediu larga a internet e dá a vez. */
+  const solta = async (base) => { if (quietas.has(base)) { const p = redes.get(base); if (p) { matar(p); p.killed = true; } } await indo.get(base); };
+  /** "Olhar agora" com a olhada sozinha no ar: serve a dela, se acabar logo e tiver entrado. Senão começa outra, que pode pedir a conta da pessoa. */
+  const daVez = async (base, ja) => { const e = await Promise.race([ja, new Promise((r) => { setTimeout(r, 2000); })]); if (e && !e.erro) return e; await solta(base); return olhar(base, { forca: true }); };
   const guardar = (base, e) => { estados.set(base, e); aoMudar({ root: base, ...e }); return e; };
   const NADA = { tem: false, lugar: '', github: '', ramo: '', quantas: 0, minhas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, prefixo: '', jeito: '' };
   /**
@@ -196,7 +219,8 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
    * que ninguém pediu: ela nunca abre janela, e o que deu errado fica quieto.
    */
   function olhar(base, { forca = false } = {}) {
-    const ja = indo.get(base); if (ja) return ja;
+    const ja = indo.get(base); if (ja) return forca && quietas.has(base) ? daVez(base, ja) : ja;
+    if (!forca) quietas.add(base);
     const p = (async () => {
       const antes = estados.get(base), c = await contexto(base); if (!c) return guardar(base, { ...NADA });
       const conta = async (rede) => {
@@ -210,16 +234,16 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
       const { e, q } = await conta(true);
       // sem ligação agora: o que já tinha chegado continua valendo, e a hora é a da última vez que deu certo
       return guardar(base, { ...e, ref: c.ref, quando: q ? antes?.ref === c.ref ? antes?.quando : undefined : agora(), ...(q ?? {}) });
-    })().catch((x) => guardar(base, { ...(estados.get(base) ?? NADA), olhando: false, erro: limpo(x?.message, 300) || 'Não deu para olhar.' })).finally(() => indo.delete(base));
+    })().catch((x) => guardar(base, { ...(estados.get(base) ?? NADA), olhando: false, erro: limpo(x?.message, 300) || 'Não deu para olhar.' })).finally(() => { indo.delete(base); quietas.delete(base); });
     indo.set(base, p); return p;
   }
 
   /* ---------- atualizar ---------- */
   /** O que chegou passa para o projeto (só os objetos e a marca de onde a internet está). Nenhum arquivo muda. */
-  async function passar(c) {
+  async function passar(c, marcar = true) {
     await git(c.topo, ['-c', 'protocol.file.allow=always', '-c', 'gc.auto=0', 'fetch', '-q', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', '--no-auto-maintenance', '--upload-pack=git-upload-pack', c.casa, c.ref]);
     const novo = (await git(c.topo, ['rev-parse', '-q', '--verify', `${c.novo}^{commit}`], { aceita: [0, 1, 128] })).out.trim(); if (!novo) throw new Error('A versão nova não chegou inteira. Olhe de novo e tente outra vez.');
-    if (c.segue) await git(c.topo, ['update-ref', '-m', 'trama: novidades', c.segue, novo]);
+    if (marcar && c.segue) await git(c.topo, ['update-ref', '-m', 'trama: novidades', c.segue, novo]);
   }
   /** O que está na pasta agora, gravado como estaria se a pessoa gravasse tudo. Não mexe no projeto. */
   async function fotografar(c) {
@@ -228,6 +252,13 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
       await git(c.topo, ['read-tree', 'HEAD'], { indice }); await git(c.topo, ['add', '-A', '--', '.'], { indice }); const arvore = (await git(c.topo, ['write-tree'], { indice })).out.trim();
       return (await git(c.topo, [...await autor(c.topo), 'commit-tree', arvore, '-p', c.aqui, '-m', 'foto'])).out.trim();
     } finally { await fsp.rm(indice, { force: true }); }
+  }
+  /** Guarda num ramo o que o projeto tem e a versão nova não. Devolve o nome dele, ou '' se nada sai. */
+  async function guardarRamo(c, novo) {
+    if (!Number((await git(c.topo, ['rev-list', '--count', c.aqui, `^${novo}`])).out.trim())) return '';
+    const ja = (await git(c.topo, ['for-each-ref', '--points-at', c.aqui, '--format=%(refname:short)', 'refs/heads/trama/'])).out.split('\n').find((x) => /^trama\/guardado-/.test(x)); if (ja) return ja;
+    const d = new Date(agora()), z = (n) => String(n).padStart(2, '0'), nome = `trama/guardado-${c.ramo.replace(/\//g, '-')}-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+    await git(c.topo, ['update-ref', '-m', 'trama: guardar antes de trocar', `refs/heads/${nome}`, c.aqui]); return nome;
   }
   const semSegredo = (sujos) => { const s = lerMexidos(sujos).find(segredo); if (s) throw new Error(`Parei: ${s} parece guardar chaves ou senhas e entraria no histórico. Coloque no .gitignore antes.`); };
   /** O que a pessoa mexeu vira uma versão dela, com o nome dela, neste computador. */
@@ -239,13 +270,13 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
    * muda os mesmos arquivos. Devolve { ok, arquivos, bibliotecas, presos } ou { conflito }: aí nada mudou.
    */
   async function trazer(base, novo, { gravar = false } = {}) {
-    await indo.get(base); const e = estados.get(base);
+    await solta(base); const e = estados.get(base);
     if (!e?.quantas || !e.novo || e.novo !== novo) throw new Error('A lista de novidades mudou. Veja de novo e atualize.');
     const p = (async () => {
       const c = { ...(await contexto(base)), novo }; if (!c.topo || c.ref !== e.ref) throw new Error('O projeto trocou de ramo ou de endereço. Olhe de novo e atualize.');
       await conferirGit(c.topo);
       const r = await naVez(c.topo, async () => {
-        if (await noMeio(c.topo)) throw new Error('O projeto está no meio de outra junção. Termine essa antes.');
+        if (await parado(c.topo)) throw new Error('O projeto está no meio de outra junção, ou tem arquivo em conflito. Termine isso antes.');
         if (await ramoDe(c.topo) !== c.ramo) throw new Error('O projeto trocou de ramo. Olhe de novo e atualize.');
         c.aqui = await temCommit(c.topo); await passar(c);
         const deUmLado = async (a, b) => (await git(c.topo, ['merge-base', '--is-ancestor', a, b], { aceita: [0, 1] })).cod === 0;
@@ -257,13 +288,19 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
           semSegredo(sujos); const x = await J.encontro(git, c.topo, await fotografar(c), novo); if (x.conflito) return x; // ainda não mudou nada
           await gravarDela(c);
         }
-        const a = await J.avancar({ git, root: c.topo, versao: novo, mensagem: `Juntar as novidades de ${c.remoto.lugar}`, autor: await autor(c.topo), reto: true, troca, verbo: 'atualizar' });
-        return a.conflito ? a : { ...a, de: c.aqui };
+        // as versões que saem na troca continuam ao alcance da pessoa, num ramo só delas
+        const guardado = troca ? await guardarRamo(c, novo) : '';
+        const a = await J.avancar({ git, pedacos, root: c.topo, versao: novo, mensagem: `Juntar as novidades de ${c.remoto.lugar}`, autor: await autor(c.topo), reto: true, troca, verbo: 'atualizar' });
+        return a.conflito ? a : { ...a, de: c.aqui, guardado };
+      }).catch(async (erro) => {
+        // recusou a troca de histórico: a marca da versão antiga volta, senão a próxima tentativa acharia que há versões só daqui
+        if (e.jeito === 'refeito' && c.segue && c.antes) await git(c.topo, ['update-ref', '-m', 'trama: novidades', c.segue, c.antes, novo], { aceita: [0, 1, 128] }).catch(() => {});
+        throw erro;
       });
       if (r.conflito) { guardar(base, { ...e, jeito: e.minhas ? 'conflito' : e.jeito, conflito: r.conflito.slice(0, 50) }); return { ok: false, conflito: r.conflito.slice(0, 50) }; }
       await jogar(c.casa); // o que tinha chegado agora é do projeto
-      const depois = { ...e, quantas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, conflito: undefined, troca: undefined, erro: undefined, jeito: 'em-dia', aqui: r.commit, minhas: r.commit === novo ? 0 : e.minhas + 1 };
-      guardar(base, depois); return { ok: true, arquivos: e.total, bibliotecas: e.bibliotecas, mudou: e.arquivos, presos: r.presos ?? [], instalar: e.bibliotecas.length ? instalar(c.base) : '', submodulos: fs.existsSync(path.join(c.topo, '.gitmodules')) };
+      const depois = { ...e, quantas: 0, commits: [], arquivos: [], total: 0, bibliotecas: [], mexidos: [], soltos: 0, conflito: undefined, troca: undefined, saem: undefined, erro: undefined, jeito: 'em-dia', aqui: r.commit, minhas: r.commit === novo ? 0 : e.minhas + 1 };
+      guardar(base, depois); return { ok: true, arquivos: e.total, bibliotecas: e.bibliotecas, mudou: e.arquivos, presos: r.presos ?? [], ...(r.guardado ? { guardado: r.guardado } : {}), instalar: e.bibliotecas.length ? instalar(c.base) : '', submodulos: fs.existsSync(path.join(c.topo, '.gitmodules')) };
     })();
     indo.set(base, p.then(() => estados.get(base), () => estados.get(base))); try { return await p; } finally { indo.delete(base); }
   }
@@ -272,13 +309,13 @@ function criarNovidades({ DATA, nucleo, env = () => process.env, protocolos = ['
    * que a pessoa mexeu vira uma versão antes, porque a cópia do agente nasce do que está gravado.
    */
   async function preparar(base, { gravar = false } = {}) {
-    await indo.get(base); const e = estados.get(base), c = { ...(await contexto(base)), novo: e?.novo }; if (!c.topo || !c.novo || c.ref !== e.ref) throw new Error('Olhe de novo antes de pedir.');
+    await solta(base); const e = estados.get(base), c = { ...(await contexto(base)), novo: e?.novo }; if (!c.topo || !c.novo || c.ref !== e.ref) throw new Error('Olhe de novo antes de pedir.');
     if (e.soltas) throw new Error('O repositório de lá não tem nada em comum com este projeto. Clone de novo em outra pasta.');
     await naVez(c.topo, async () => {
-      if (gravar) { if (await noMeio(c.topo)) throw new Error('O projeto está no meio de outra junção. Termine essa antes.'); const sujos = (await git(c.topo, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])).out; if (sujos) { semSegredo(sujos); await gravarDela(c); } }
-      await passar(c);
+      if (gravar) { if (await parado(c.topo)) throw new Error('O projeto está no meio de outra junção, ou tem arquivo em conflito. Termine isso antes.'); const sujos = (await git(c.topo, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])).out; if (sujos) { semSegredo(sujos); await gravarDela(c); } }
+      await passar(c, e.jeito !== 'refeito'); // histórico refeito: se a pessoa desistir do agente, a próxima olhada ainda precisa saber disso
     });
-    return { ramo: c.segue.replace(/^refs\/remotes\//, '') || c.novo };
+    return { ramo: (e.jeito !== 'refeito' && c.segue.replace(/^refs\/remotes\//, '')) || c.novo };
   }
 
   /** O que sobrou de projetos que não existem mais, ou que ninguém abre há dois meses. */
@@ -303,4 +340,4 @@ function setup({ getMain, DATA, pastas, nucleo, gh, segredo }) {
   setTimeout(() => void nov.varrer(), 20_000).unref?.();
 }
 
-module.exports = { criarNovidades, setup, lerRemoto, lerCommits, lerArquivos, lerMexidos, bibliotecas, motivo };
+module.exports = { criarNovidades, setup, semChave, lerRemoto, lerCommits, lerArquivos, lerMexidos, bibliotecas, motivo };

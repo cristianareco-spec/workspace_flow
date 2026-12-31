@@ -3,6 +3,15 @@
 O Trama usa ideias, comportamentos e, em poucos casos, trechos adaptados dos projetos abaixo.
 Cada um traz a própria licença, que permite o uso desde que este aviso acompanhe o projeto.
 
+## Bibliotecas em Rust do APK Star
+
+O programa `apk-star` usa bibliotecas de código aberto (entre elas zip, serde, tungstenite e sha2). A lista completa, com o
+texto de cada licença, é gerada por `scripts/impressao-star.mjs` e vai dentro do app instalado, em `resources/licencas`.
+
+## ApkStart — https://github.com/routinemiku/apkstart
+
+Referência de estudo do APK Star (MIT). Só as ideias foram aproveitadas; nenhum trecho foi copiado.
+
 ## affectUI — https://github.com/flohoeller/affectui
 
 - **Adaptado do código aberto (MIT):** `comment-thread` (em `src/components/agentes/ComentarioThread.tsx`),
@@ -123,6 +132,12 @@ SOFTWARE.
   (`src/data/puxarFio.ts`, `src/screens/canvas/fio/` e o leitor em `src/data/quadroHtml.ts`), e o caminho da tela até o
   dado no "Por dentro" da Frota. O desenho, os textos e todo o código são do Trama; nenhum trecho foi copiado.
 - O Archify é distribuído sob a licença Apache 2.0, com partes sob a licença MIT (Copyright (c) 2026 tt-a1i e (c) 2025 Cocoon AI).
+
+## Logos das Conexões da IA (`src/data/logosConexoes.json`)
+
+- **SVG Logos**, https://github.com/gilbarbara/logos (CC0 1.0), e **Simple Icons**, https://github.com/simple-icons/simple-icons (CC0 1.0, domínio público).
+- **Devicon**, https://github.com/devicons/devicon, licença MIT, Copyright (c) 2015 konpa.
+- As marcas são dos seus donos e aparecem só para identificar cada serviço.
 
 ## Logos das ferramentas (`src/components/FerramentaIcone.tsx`)
 

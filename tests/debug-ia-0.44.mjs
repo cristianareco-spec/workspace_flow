@@ -189,7 +189,7 @@ try {
     console.log('\nQuem está conferindo aparece trabalhando');
     const t = await abre({ debug: { sistemas: [{ ...S, api: { base: 'https://staging.loja.test', ambiente: 'teste', entrada: 'telas' } }], visita: 350, chamada: 120 }, onde: '/debug?s=loja' }), { p } = t, faixa = p.locator('.dg-faixa'), anda = p.locator('.dg-faixa-t'), ate = async (f, ms) => { for (const fim = Date.now() + ms; Date.now() < fim; await espera(60)) if (await f().catch(() => false)) return true; return false; };
     /** Como a chamada de fora entra no app: pelo servidor MCP, com o nome que a IA deu ao se apresentar. */
-    const deFora = (quem, a) => p.evaluate(async ([q, x]) => { const { handleMcp } = await import('/src/ai/mcp.ts'); return handleMcp('conferir_debug', x, '', q); }, [quem, a]);
+    const deFora = (quem, a) => p.evaluate(async ([q, x]) => { const { handleMcp } = await import('/src/ai/mcp.ts'); const c = 'c0de'.repeat(8); return handleMcp('conferir_debug', { ...x, __conexao: c }, c, q); }, [quem, a]);
     await p.evaluate(() => import('/src/ai/mcp.ts'));
     let vem = deFora('claude-code', { tudo: true }); await faixa.locator('[data-vivo="claude"]').waitFor({ timeout: 15_000 }); ok(true, 'o logo do Claude aparece na faixa, vivo');
     ok(await ate(async () => /^O Claude abriu \d+ de \d+ telas?$/.test((await anda.innerText()).trim()), 6000), 'com o nome dele e quantas telas já foram', await anda.innerText()); eq(await faixa.locator('.dg-bicho').count(), 0, 'no lugar do bicho do Debug');

@@ -4,6 +4,7 @@
  * Dentro de um espaço ele só aparece quando há abas, e dali dá para trazer uma aba para o quadro.
  */
 import { useEffect, useRef, useState } from 'react';
+import { canEdit, useMyRole } from '../data/account';
 import { useAbasNavegador } from '../data/navegador';
 import { perguntar } from '../data/pergunta';
 import { desktop, type AbaNavegador } from '../platform';
@@ -33,6 +34,7 @@ function IconeDoSite({ aba }: { aba: AbaNavegador }) {
 }
 
 export function BotaoNavegador({ noEspaco }: { noEspaco?: boolean }) {
+  const leva = canEdit(useMyRole()) && noEspaco; // quem só lê não põe página no quadro
   const abas = useAbasNavegador((s) => s.abas), [aberto, setAberto] = useState(false), ref = useRef<HTMLSpanElement>(null), lista = aberto && abas.length > 0;
   if (aberto && !abas.length) setAberto(false);
   useEffect(() => {
@@ -45,7 +47,8 @@ export function BotaoNavegador({ noEspaco }: { noEspaco?: boolean }) {
     return () => { window.removeEventListener('pointerdown', fora, true); window.removeEventListener('keydown', tecla, true); window.removeEventListener('blur', saiu); };
   }, [lista]);
   if (noEspaco && !abas.length) return null;
-  const faz = (oque: Promise<unknown> | undefined, acao: string) => { setAberto(false); oque?.catch((e) => notifyErro(fraseDoErro(e, acao))); };
+  const volta = () => ref.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus();
+  const faz = (oque: Promise<unknown> | undefined, acao: string) => { volta(); setAberto(false); oque?.catch((e) => notifyErro(fraseDoErro(e, acao))); };
   const quantas = abas.length > 99 ? '99+' : abas.length;
   const abre = { 'aria-haspopup': 'dialog' as const, 'aria-expanded': lista, 'aria-label': noEspaco ? `Navegador, ${conta(abas.length)}` : conta(abas.length), title: conta(abas.length), onClick: () => setAberto((v) => !v) };
   return (
@@ -55,15 +58,15 @@ export function BotaoNavegador({ noEspaco }: { noEspaco?: boolean }) {
         {abas.length > 0 && <button type="button" className="btn nvb-n" {...abre}><Icon name="globe" className="nvb-globo" /><b>{quantas}</b><Icon name="chev-d" size={13} className="nvb-seta" /></button>}
       </>}
       {lista && (
-        <div className="nvb-pop float pop" role="dialog" aria-label="Abas do navegador">
-          <Titulo n={3} icone="globe" tom="neutro" lado={noEspaco && abas.length > 1 ? <button type="button" className="btn g sm" onClick={() => faz(desktop?.browser.quadro?.(), 'levar as abas para o quadro')}>Levar todas ao quadro</button> : undefined}>Abas do navegador</Titulo>
+        <div className="nvb-pop float pop" role="dialog" aria-label="Abas do navegador" onBlur={(e) => { if (e.relatedTarget && !ref.current?.contains(e.relatedTarget as Node)) setAberto(false); }}>
+          <Titulo n={3} icone="globe" tom="neutro" lado={leva && abas.length > 1 ? <button type="button" className="btn g sm" onClick={() => faz(desktop?.browser.quadro?.(), 'levar as abas para o quadro')}>Levar todas ao quadro</button> : undefined}>Abas do navegador</Titulo>
           <ul>
             {abas.map((a) => (
               <li key={a.id} className={a.atual ? 'atual' : ''}>
                 <button type="button" className="nvb-aba" title={`Ir para ${a.titulo}`} aria-current={a.atual || undefined} onClick={() => faz(desktop?.browser.ir?.(a.id), 'abrir a aba')}>
-                  <IconeDoSite aba={a} /><span className="nvb-t"><b>{a.titulo}</b>{a.site !== a.titulo && <small>{a.site}</small>}</span>{a.som && <Icon name="som" size={13} />}
+                  <IconeDoSite aba={a} /><span className="nvb-t"><b>{a.titulo}</b>{a.site !== a.titulo && <small>{a.site}</small>}</span>{a.som && <span role="img" aria-label="Tocando som" title="Tocando som" style={{ display: 'contents' }}><Icon name="som" size={13} /></span>}
                 </button>
-                {noEspaco && <button type="button" className="btn g i sm" aria-label={`Levar ${a.titulo} ao quadro`} title="Levar ao quadro: a página fica num card, funcionando" onClick={() => faz(desktop?.browser.quadro?.([a.id]), 'levar a aba para o quadro')}><Icon name="monitor" size={15} /></button>}
+                {leva && <button type="button" className="btn g i sm" aria-label={`Levar ${a.titulo} ao quadro`} title="Levar ao quadro: a página fica num card, funcionando" onClick={() => faz(desktop?.browser.quadro?.([a.id]), 'levar a aba para o quadro')}><Icon name="monitor" size={15} /></button>}
               </li>
             ))}
           </ul>

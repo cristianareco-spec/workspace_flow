@@ -16,6 +16,7 @@ const { noTamanho } = require('./janela-escondida.cjs');
 const { readerScript } = require('./page-reader.cjs');
 const { olharScript, MAIOR } = require('./debug-olhar.cjs');
 const R = require('./debug-regras.cjs');
+const { assina } = require('./escuta.cjs');
 
 const LARG = 1280, ALT = 800, ALT_MAX = 3600, MUNDO = 1717;
 // ESPERA: até a tela montar. SOBRA: montada, quanto ainda se espera um arquivo que não termina. PEDIDO: quanto se espera uma
@@ -42,26 +43,27 @@ const comPrazo = (p, ms, frase) => { let t; return Promise.race([p, new Promise(
 const num = (v, max = 1e7) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(-max, Math.min(max, n)) : 0; };
 
 /* ---------- a escuta dos pedidos, uma por sessão ---------- */
-// O Electron aceita um ouvinte por sessão. Ele entra quando a primeira janela do Debug abre e sai com a última: fora da
-// visita, a sessão volta a ser só da pessoa (a janela em que ela entra no sistema usa a mesma, e nela tudo passa).
+// Ela entra quando a primeira janela do Debug abre e sai com a última: fora da visita, a sessão volta a ser só da pessoa (a janela
+// em que ela entra no sistema usa a mesma, e nela tudo passa). Passa pelo repartidor: a trava de outra parte do trama continua de pé.
 const postos = new WeakMap();
 function posto(ses) {
   let p = postos.get(ses); if (p) return p;
   const janelas = new Map();
+  let solta = [];
   const liga = () => {
-    ses.webRequest.onBeforeRequest((d, cb) => {
-      const j = janelas.get(d.webContentsId); if (j) return cb(j.antes(d) ? { cancel: true } : {});
+    solta = [assina(ses, 'onBeforeRequest', (d) => {
+      const j = janelas.get(d.webContentsId); if (j) return { cancel: !!j.antes(d) };
       // sem janela é um trabalho de fundo do sistema (service worker): vale a mesma trava enquanto a visita dura. Com duas
       // telas abertas não dá para saber de qual ele é: fica segurado do mesmo jeito, e nenhuma das duas leva a culpa
       const uma = d.webContentsId === undefined || d.webContentsId < 0 ? janelas.values().next().value : null;
-      cb(uma && uma.fundo(d, janelas.size === 1) ? { cancel: true } : {});
-    });
-    ses.webRequest.onSendHeaders((d) => { janelas.get(d.webContentsId)?.saiu(d); });
-    ses.webRequest.onResponseStarted((d) => { janelas.get(d.webContentsId)?.veio(d); });
-    ses.webRequest.onCompleted((d) => { janelas.get(d.webContentsId)?.depois(d); });
-    ses.webRequest.onErrorOccurred((d) => { janelas.get(d.webContentsId)?.depois(d); });
+      return { cancel: !!(uma && uma.fundo(d, janelas.size === 1)) };
+    }),
+    assina(ses, 'onSendHeaders', (d) => { janelas.get(d.webContentsId)?.saiu(d); }),
+    assina(ses, 'onResponseStarted', (d) => { janelas.get(d.webContentsId)?.veio(d); }),
+    assina(ses, 'onCompleted', (d) => { janelas.get(d.webContentsId)?.depois(d); }),
+    assina(ses, 'onErrorOccurred', (d) => { janelas.get(d.webContentsId)?.depois(d); })];
   };
-  const desliga = () => { try { ses.webRequest.onBeforeRequest(null); ses.webRequest.onSendHeaders(null); ses.webRequest.onResponseStarted(null); ses.webRequest.onCompleted(null); ses.webRequest.onErrorOccurred(null); } catch { /* a sessão já foi embora */ } };
+  const desliga = () => { for (const f of solta) try { f(); } catch { /* a sessão já foi embora */ } solta = []; };
   p = { entra(id, j) { if (!janelas.size) liga(); janelas.set(id, j); }, sai(id) { if (janelas.delete(id) && !janelas.size) desliga(); } };
   postos.set(ses, p); return p;
 }

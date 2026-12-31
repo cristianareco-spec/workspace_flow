@@ -13,6 +13,7 @@ const MARCA_PROPRIA = {
   'src/components/Jeitos.tsx': [2, 'o ícone grande da página, ao lado, e o nó numerado de cada passo, logo acima'],
   'src/screens/Ajuda.tsx': [1, 'o ícone grande do tópico, ao lado'],
   'src/components/LigarFerramenta.tsx': [1, 'os dois logos ligados pelo fio, logo acima'],
+  'src/components/LigarConexao.tsx': [2, 'os dois logos ligados pelo fio, logo acima, e o ícone da tomada dentro do próprio título'],
   'src/components/Markdown.tsx': [2, 'o traço da cor da marca ao lado (.md h3 e h4): o texto é da IA ou da pessoa, não dá para escolher ícone'],
   'src/components/tear/Ficha.tsx': [1, 'o novelo que faz a tarefa, ao lado'],
   'src/components/tear/Rituais.tsx': [1, 'o Plantonista dormindo, logo acima'],

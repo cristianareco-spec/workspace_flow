@@ -18,6 +18,7 @@ import { useVez } from '../components/useVez';
 import { FERRAMENTAS, GRUPOS, buscarFerramentas, ferramenta, gaiola, porGrupo, type Ferramenta, type FerramentaId } from '../data/ferramentas';
 import { temAcesso, useAssinatura } from '../data/planos';
 import { ligacaoReal, useConferirFerramentas, useFerramentas, useIntegrar, type Ligadas } from '../data/ferramentasStore';
+import { ConexoesIA } from './ConexoesIA';
 import '../styles/integrar.css';
 
 const ICONE: Record<(typeof GRUPOS)[number], IconName> = { 'Vendas e CRM': 'coin', Marketing: 'target', Trabalho: 'folder', Conversas: 'chat', 'IA e automação': 'spark', Desenvolvimento: 'terminal' };
@@ -64,14 +65,14 @@ export function Integrar() {
 }
 
 function Dialogo() {
-  const hide = useIntegrar((s) => s.hide), quieto = useQuieto();
+  const hide = useIntegrar((s) => s.hide), aba = useIntegrar((s) => s.aba), quieto = useQuieto(), ia = aba === 'ia';
   const { ligadas, lidas } = useFerramentas();
   useConferirFerramentas(true);
   const [qual, setQual] = useState<FerramentaId | null>(null), [q, setQ] = useState(''), [apontada, setApontada] = useState({ id: '', n: 0 });
   const n = FERRAMENTAS.filter((f) => ligadas[f.id]).length, lista = buscarFerramentas(q);
   const apontar = useCallback((id: string) => setApontada((a) => ({ id, n: a.n + 1 })), []);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (qual) setQual(null); else hide(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.cx-jan')) { e.stopPropagation(); if (qual) setQual(null); else hide(); } };
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, [qual, hide]);
@@ -79,24 +80,25 @@ function Dialogo() {
     <motion.div className="itg-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onMouseDown={(e) => { if (e.target === e.currentTarget) hide(); }}>
       <motion.div className="itg" role="dialog" aria-modal="true" aria-label="Conecte suas ferramentas"
         initial={quieto ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.98, transition: { duration: quieto ? 0 : 0.18 } }} transition={quieto ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 30 }}>
-        <aside className="itg-wall">
+        {!ia && <aside className="itg-wall">
           <Parede ligadas={ligadas} lidas={lidas} apontada={apontada} abrir={setQual} />
           <div className="itg-conta" aria-live="polite">
             {!ligacaoReal && <span className="tag">Exemplo</span>}
             <b>{lidas ? `${n} de ${FERRAMENTAS.length} conectadas` : 'Conferindo o que já está conectado'}</b>
             <span>{n ? 'Fio esticado está conectado. Fio solto, ainda não.' : 'Conecte uma e veja o fio dela esticar.'}</span>
           </div>
-        </aside>
+        </aside>}
         <section className="itg-main">
           <header className="itg-hd">
-            <Titulo n={2} grande tom="ia" icone="plug" dica="Antes de conectar, você vê o que o trama pode e o que nunca faz." lado={<button className="btn g i" onClick={hide} aria-label="Fechar"><Icon name="x" /></button>}>Conecte suas ferramentas</Titulo>
+            <Titulo n={2} grande tom="ia" icone="plug" dica={ia ? 'A IA consulta e trabalha nelas por você, no nível que você escolher.' : 'Antes de conectar, você vê o que o trama pode e o que nunca faz.'} lado={<button className="btn g i" onClick={hide} aria-label="Fechar"><Icon name="x" /></button>}>Conecte suas ferramentas</Titulo>
+            <div className="seg itg-abas" role="tablist" aria-label="O que conectar">{([['ferramentas', 'Ferramentas'], ['ia', 'Conexões da IA']] as const).map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={aba === k} className={aba === k ? 'on' : ''} onClick={() => { setQ(''); useIntegrar.setState({ aba: k }); }}>{t}</button>)}</div>
             <label className="itg-search"><Icon name="search" size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar ferramenta" aria-label="Buscar ferramenta" /></label>
           </header>
-          <div className="itg-list">
+          {ia ? <ConexoesIA q={q} sair={hide} /> : <div className="itg-list">
             {!ligacaoReal && <div className="itg-note"><Icon name="lock" size={15} />Isto é uma demonstração. As conexões funcionam no app para computador.</div>}
             <ListaFerramentas lista={lista} ligadas={ligadas} abrir={setQual} apontar={apontar} />
-            {!lista.length && <div className="itg-note">Nada encontrado. Dá para ligar outras ferramentas por MCP em Ajustes.</div>}
-          </div>
+            {!lista.length && <div className="itg-note">Nada encontrado aqui. Veja na aba Conexões da IA.</div>}
+          </div>}
           <footer className="itg-ft"><span className="t3">Você volta aqui pela barra lateral, em Integrações.</span><button className="btn p" onClick={hide}>Pronto</button></footer>
         </section>
         <AnimatePresence>{qual && <LigarFerramenta key={qual} f={ferramenta(qual)} ligada={!!ligadas[qual]} fechar={() => setQual(null)} sair={hide} />}</AnimatePresence>

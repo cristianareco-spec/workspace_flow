@@ -201,7 +201,7 @@ export const lugarDe = (n: NoCodigo): Lugar => ({ arquivo: n.lido.arquivo, linha
 export function somar(ops: Operacao[]): Operacao[] {
   const out: Operacao[] = [];
   for (const o of ops) {
-    const ja = out.find((x) => x.tipo === o.tipo && chaveDe(x.em) === chaveDe(o.em) && (x.tipo !== 'texto' || o.tipo !== 'texto' || limpo(x.para) === limpo(o.de)));
+    const ja = out.find((x) => x.tipo === o.tipo && chaveDe(x.em) === chaveDe(o.em) && (x.tipo !== 'texto' || o.tipo !== 'texto' || limpo(x.para) === limpo(o.de) || limpo(x.de) === limpo(o.de))); // a página conta o texto que está no código: trocar duas vezes antes de salvar é a mesma troca
     if (!ja) out.push(o.tipo === 'estilo' ? { ...o, valores: { ...o.valores } } : { ...o }); else if (ja.tipo === 'estilo' && o.tipo === 'estilo') Object.assign(ja.valores, o.valores); else if (ja.tipo === 'texto' && o.tipo === 'texto') ja.para = o.para;
   }
   return out.filter((o) => o.tipo !== 'texto' || limpo(o.de) !== limpo(o.para));

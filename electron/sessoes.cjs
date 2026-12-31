@@ -586,12 +586,14 @@ async function ler({ home = os.homedir(), agente, id, root = '', env = process.e
 // expressão estrita. Devolve a saída crua do log; o parse e a classificação ficam em src/data/commits.ts.
 const REF_OK = /^(?!-)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._/-]{1,200}$/;
 const FORMATO_LOG = '%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%s%x1f%b%x1e';
-function gitLer(base, args) {
-  const { execFile } = require('node:child_process');
-  return new Promise((res) => execFile('git', args, { cwd: base, timeout: 8000, windowsHide: true, maxBuffer: 8 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } }, (err, out) => res(err ? null : String(out))));
+async function gitLer(base, args) {
+  const { execFile } = require('node:child_process'), { preparar } = require('./git-seguro.cjs');
+  const g = await preparar(base, args, { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' }).catch(() => null); if (!g) return null;
+  return new Promise((res) => execFile('git', g.args, { cwd: base, timeout: 8000, windowsHide: true, maxBuffer: 8 << 20, env: g.env }, (err, out) => res(err ? null : String(out))));
 }
 async function commits({ root, ramo, max = 60 } = {}) {
   if (!root || !String(root).trim() || String(root).startsWith('github:')) return null;
+  if (require('./projeto.cjs').deRede(root)) return null; // só olhar um caminho de rede já entrega a senha do Windows ao servidor
   const base = path.resolve(String(root));
   try { if (!(await fsp.stat(base)).isDirectory()) return null; } catch { return null; }
   if ((await gitLer(base, ['rev-parse', '--is-inside-work-tree']))?.trim() !== 'true') return null;

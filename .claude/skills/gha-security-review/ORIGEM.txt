@@ -1,0 +1,5 @@
+Skill de terceiros (Apache-2.0), copiada do Agentic Awesome Skills (https://github.com/sickn33/agentic-awesome-skills),
+versão v23.7.0 (commit 3a7ab962799c), caminho skills/gha-security-review.
+Origem e autoria: Apache-2.0; adapted from getsentry/skills @360070a (plugins/sentry-skills/skills/gha-security-review).
+Lida e auditada antes de entrar (segurança e licença). Não entra no instalador do trama.
+Para atualizar: node scripts/skills-aas.mjs conferir, ler a diferença e só então instalar.

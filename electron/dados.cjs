@@ -297,9 +297,14 @@ function setup({ getMain, readSecrets, writeSecrets }) {
   }
 
   /* ---------------- Planilha publicada (CSV) ---------------- */
+  /**
+   * O gráfico busca a planilha sozinho, a cada cinco minutos. Por isso só vai a um endereço que a pessoa colou ou liberou
+   * (0.47.1): um card feito pela IA, ou que veio num arquivo, nasce parado. A lista mora no cofre, porque o link é meio segredo.
+   */
+  const planilha = (v) => { let u; try { u = new URL(String(v || '').trim()); } catch { u = null; } if (!u || u.protocol !== 'https:' || u.username || u.password) throw new Error('Cole o link https da planilha publicada como CSV.'); return u.href; };
   async function csvSerie(src) {
-    const url = String(src.conta || '');
-    if (!/^https:\/\//i.test(url)) throw new Error('Cole o link https da planilha publicada como CSV.');
+    const url = planilha(src.conta);
+    if (!(readSecrets().planilhas || []).includes(url)) throw new Error('PLANILHA_PARADA');
     const r = await req(url);
     if (!r.ok || typeof r.body !== 'string') throw new Error(`A planilha respondeu ${r.status}. No Google Planilhas: Arquivo → Compartilhar → Publicar na Web → CSV.`);
     const rows = parseCsv(r.body);
@@ -418,6 +423,11 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     const out = p === 'meta' ? await metaSerie(src) : p === 'gads' ? await gadsSerie(src) : p === 'clickup' ? await clickupSerie(src) : p === 'csv' ? await csvSerie(src) : null;
     if (!out) throw new Error('Fonte desconhecida.');
     return { ...out, at: Date.now() };
+  });
+  ipcMain.handle('dados:liberarPlanilha', (e, v) => {
+    trusted(e);
+    const url = planilha(v), all = readSecrets(), l = (all.planilhas || []).filter((x) => x !== url);
+    all.planilhas = [...l, url].slice(-500); writeSecrets(all); return url;
   });
   ipcMain.handle('dados:crmTabela', (e, provider) => { trusted(e); if (provider === 'hubspot') return hubspotTabela(); if (provider === 'pipedrive') return pipedriveTabela(); throw new Error('CRM desconhecido.'); });
   ipcMain.handle('dados:clickupTabela', (e, listId) => { trusted(e); return clickupTabela(String(listId)); });

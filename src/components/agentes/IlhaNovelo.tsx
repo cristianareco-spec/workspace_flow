@@ -17,7 +17,7 @@ import { NoveloAvatar, type HumorNovelo } from '../NoveloAvatar';
 import { useTrama } from '../../data/store';
 import { aprovar, avisoDesfazer, desfazerTrabalho, pararTrabalho, responder } from '../../ai/novelos';
 import { comoTerminou, familia, perguntasAbertas, resumoDoFecho, tipoDoPasso, type PerguntaAberta } from '../../data/painelNovelos';
-import { botoesDaPergunta, idsPrevia, liberaAteOFim, resumir, type Novelo, type Trabalho } from '../../data/novelos';
+import { botoesDaPergunta, idsPrevia, botaoAteOFim, resumir, type Novelo, type Trabalho } from '../../data/novelos';
 import { faixaDaEntrega, faixaDaPergunta, type Mais } from '../../data/faixa';
 import { juntar } from '../../data/tearMutirao';
 import { notify } from '../Notice';
@@ -174,14 +174,14 @@ const BICHO = 82;
 
 function Chama({ p: { t, raiz, em }, n, lugar, de, ver, paraDepois }: { p: PerguntaAberta; n?: Novelo; lugar: number; de: number; ver: () => void; paraDepois: () => void }) {
   const q = t.pergunta!, quem = n?.nome ?? 'O novelo', b = botoesDaPergunta(q.ferramenta), plano = q.ferramenta === 'aprovar_plano', f = faixaDaPergunta({ t, raiz });
-  const ateOFim = liberaAteOFim(q.ferramenta);
+  const ateOFim = botaoAteOFim(q);
   const sim = <button className={`btn${plano ? '' : ' p'}`} onClick={() => responder(t.id, true, false, em)}>{b.sim}</button>, nao = b.nao && <button className="btn" onClick={() => responder(t.id, false, false, em)}>{b.nao}</button>;
   const olhar = <button className={`btn${plano ? ' p' : ''}`} onClick={ver}>{b.ver}</button>;
   return (
     <Faixa jeito="ag-chama" de={raiz.id} n={n} humor="esperando" diz={`${quem} precisa da sua decisão`} titulo={f.titulo} sub={f.sub} fila={[lugar, de]} fechar={paraDepois} mais={f.mais} pedido={raiz.pedido}
       // Aprovar um plano sem ler é escolha da pessoa, não o caminho pronto: por isso fica aqui dentro.
       acoes={plano ? <>{nao}{sim}</> : (ateOFim || nao) && <>
-        {ateOFim && <button className="btn" onClick={() => responder(t.id, true, true, em)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
+        {ateOFim && <button className="btn" onClick={() => responder(t.id, true, true, em)} title={ateOFim.dica}>{ateOFim.nome}</button>}
         {nao && olhar}
       </>}>
       {plano ? olhar : <>{nao || olhar}{sim}</>}

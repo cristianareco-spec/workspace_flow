@@ -12,32 +12,48 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# Montar roda o código do projeto e das bibliotecas: aqui só se lê. Quem publica é outra máquina, no fim, que não roda nada disso.
+# As ações vão pelo número do commit (a versão está ao lado): uma marca como "v4" pode ser trocada por quem invadir o projeto delas.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # A tela antiga tinha letras no lugar dos logos. Se ela voltar numa junção de ramos, para aqui: nada é montado nem publicado.
       - run: node --experimental-strip-types --no-warnings tests/ferramentas-dados-0.41.mjs
+      # APK Star: o programa em Rust (star/) vai dentro do instalador. O Rust já vem na máquina do GitHub; aqui só se escolhe a versão.
+      # Ele é testado e montado antes, sem o certificado por perto. Se falhar, nada é montado nem publicado.
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+      - working-directory: star
+        run: cargo test --workspace --locked
+      - run: node scripts/impressao-star.mjs --plataforma win32 --exigir
       # Assinatura digital: liga sozinha quando os segredos WIN_CSC_LINK (certificado .pfx em base64) e
       # WIN_CSC_KEY_PASSWORD existirem no repositório. Sem eles, o instalador sai sem assinatura, como hoje.
       # O certificado só é entregue em main e nas tags v*: código enviado a outros ramos nunca o recebe.
       - run: npm run dist:win
         env:
+          # Aqui o APK Star não pode faltar. No computador de quem não tem Rust, o dist:win monta o trama sem ele.
+          TRAMA_STAR_EXIGIR: '1'
           CSC_LINK: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WIN_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WIN_CSC_KEY_PASSWORD || '' }}
       # Blindagem: o app limpo precisa abrir, recusar modo de inspeção e não abrir com código alterado.
       # Se falhar, nada é publicado.
       - run: node tests/blindagem-app.mjs release/win-unpacked
-      - uses: actions/upload-artifact@v4
+      # O APK Star dentro do app montado (já assinado, quando houver certificado): é o mesmo que foi construído aqui, e abre.
+      - run: node tests/star-ponte-dados.mjs release/win-unpacked
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Trama-instalador-windows
           path: release/*.exe
@@ -56,14 +72,44 @@ jobs:
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
-        uses: softprops/action-gh-release@v2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
+          name: para-publicar
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  # A única parte que pode escrever em Releases. Recebe os arquivos prontos: não baixa bibliotecas nem roda o código do projeto.
+  publicar:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: para-publicar
+          path: release
+      # O app instalado só aceita o instalador que bate com o latest.yml: se algo se perdeu no caminho, para antes de publicar.
+      - env:
+          VERSAO: ${{ needs.build.outputs.version }}
+        run: |
+          cd release && ls -l
+          test -s "Trama-Setup-$VERSAO.exe.blockmap"
+          grep -qF "$(openssl dgst -sha512 -binary "Trama-Setup-$VERSAO.exe" | base64 -w0)" latest.yml
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: v${{ needs.build.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: ${{ github.event.repository.name == 'workspace_flow' && 'Trama' || github.event.repository.name }} ${{ steps.ver.outputs.version }}
+          name: ${{ github.event.repository.name == 'workspace_flow' && 'Trama' || github.event.repository.name }} ${{ needs.build.outputs.version }}
           make_latest: true
           body: |
-            App de desktop para Windows. Baixe **Trama-Setup-${{ steps.ver.outputs.version }}.exe** abaixo e execute.
+            App de desktop para Windows. Baixe **Trama-Setup-${{ needs.build.outputs.version }}.exe** abaixo e execute.
             O instalador ainda não tem assinatura digital: no aviso do Windows, clique em "Mais informações" e depois em "Executar assim mesmo".
             A partir da versão 0.2.0 o app se atualiza sozinho: ele baixa as versões novas publicadas aqui e instala ao reiniciar.
           # latest.yml e .blockmap são lidos pela atualização automática do app instalado.

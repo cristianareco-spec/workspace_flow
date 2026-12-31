@@ -1,0 +1,18 @@
+[package]
+name = "apk-star"
+description = "APK Star: o programa que o trama abre para ler APKs, falar com aparelhos Android e editar telas ao vivo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+star-apk.workspace = true
+star-adb.workspace = true
+star-cdp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+star-apk = { workspace = true, features = ["fixtures"] }
+tungstenite.workspace = true

@@ -26,7 +26,7 @@ type Cat = (typeof TEMPLATE_CATS)[number];
 /** A marca de cada categoria (ícone e cor) e uma linha do que tem dentro. */
 const CATS: Record<Cat, { icone: IconName; cor: ColorName | 'acento'; diz: string }> = {
   'Elementos': { icone: 'shape', cor: 'cinza', diz: 'peças soltas, já no tamanho certo' },
-  'Processos': { icone: 'route', cor: 'acento', diz: 'passo a passo, com raias, decisões e pipes' },
+  'Processos': { icone: 'route', cor: 'acento', diz: 'jornadas, raias, decisões e pipes' },
   'Arquitetura': { icone: 'stack', cor: 'azul', diz: 'como os sistemas se ligam' },
   'Painéis e IA': { icone: 'chart', cor: 'roxo', diz: 'painéis, mapa de projeto e agentes' },
   'Técnicos': { icone: 'hash', cor: 'cinza', diz: 'banco de dados, estados e sequência' },
@@ -48,7 +48,7 @@ const simples = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 const IDEIAS: [string, string][] = [
   ['Loja virtual com pagamentos', 'Arquitetura de um e-commerce com pagamentos e filas'],
   ['Apartamento de 2 quartos', 'Planta de apartamento 2 quartos com 60 m²'],
-  ['Contratação com raias', 'Processo de contratação com raias para RH, gestor e candidato'],
+  ['Jornada de contratação', 'Jornada de contratação com as fases da vaga e os papéis RH, gestor e candidato'],
   ['Banco de dados de clínica', 'Modelo de banco de dados de uma clínica'],
 ];
 

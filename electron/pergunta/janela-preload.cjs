@@ -3,5 +3,5 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('pergunta', {
   dados: () => ipcRenderer.invoke('pergunta-segura:dados'),
   pronta: () => ipcRenderer.send('pergunta-segura:pronta'),
-  responder: (sim) => ipcRenderer.send('pergunta-segura:resposta', sim === true),
+  responder: (sim, qual) => ipcRenderer.send('pergunta-segura:resposta', sim === true, Number.isInteger(qual) ? qual : undefined),
 });

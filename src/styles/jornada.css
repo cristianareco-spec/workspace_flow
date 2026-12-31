@@ -1,0 +1,51 @@
+/* Jornada no quadro (0.48). O desenho traz as próprias cores (variáveis --jn-* de jornadaEstado.ts); aqui fica só o que é de mexer. */
+.jn-el { position: relative; border-radius: 6px; }
+.jn-desenho { border-radius: 6px; }
+/* o contorno é do desenho, que na prévia já tem o tamanho novo */
+.jn-el.on .jn-desenho { outline: 1.5px solid var(--accent-line); outline-offset: 5px; }
+.jn-el.on.dentro .jn-desenho { outline-style: dashed; outline-width: 1px; }
+.dim-others .react-flow__node:not(:hover) .el.jn-el.dentro { opacity: 1; } /* com a mão na barra da parte, o próprio card não apaga */
+.jn-desenho { pointer-events: none; }
+.jn-desenho > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.jn-mao { position: absolute; left: 0; top: 0; overflow: visible; touch-action: none; }
+.jn-alvo { fill: transparent; stroke: none; pointer-events: all; cursor: pointer; }
+.jn-alvo.de-liga { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.jn-alvo.nodrag.de-passo, .jn-el.dentro .jn-alvo.de-fase, .jn-el.dentro .jn-alvo.de-papel { cursor: grab; }
+.jn-el.na-mao, .jn-el.na-mao .jn-mao { cursor: grabbing; }
+.jn-el.on rect.jn-alvo:hover { stroke: var(--accent-line); stroke-width: 1.5; stroke-opacity: .6; }
+.jn-el.on polyline.jn-alvo:hover { stroke: var(--accent-line); stroke-opacity: .22; }
+.jn-on { fill: none; stroke: var(--accent); pointer-events: none; }
+.jn-on.cai { fill: var(--accent-bg); }
+.jn-fio-on { fill: none; stroke: var(--accent); pointer-events: none; stroke-linejoin: round; }
+.jn-puxa { stroke: var(--accent); pointer-events: none; }
+.jn-fantasma { opacity: .72; pointer-events: none; }
+.jn-ponta { cursor: crosshair; } .jn-ponta circle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; pointer-events: none; }
+.jn-ponta .jn-ponta-area { fill: transparent; stroke: none; pointer-events: all; } .jn-ponta:hover circle:last-of-type { fill: var(--accent); }
+.jn-mais { cursor: pointer; } .jn-mais circle { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1; pointer-events: all; } .jn-mais path { stroke: var(--text-2); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
+.jn-mais:hover circle, .jn-mais:focus-visible circle { fill: var(--accent); stroke: var(--accent); } .jn-mais:hover path, .jn-mais:focus-visible path { stroke: #fff; } .jn-mais:focus { outline: none; }
+.jn-voz { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* barra e campo de escrever: no tamanho da tela */
+.jn-tela { position: absolute; left: 0; top: 0; z-index: 1100; pointer-events: all; cursor: default; }
+.jn-acoes { white-space: nowrap; }
+.jn-cores { display: inline-flex; flex-wrap: wrap; gap: 5px; padding: 0 4px; align-items: center; }
+.jn-cores button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.jn-cores button.on, .jn-cores button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.jn-escritor { width: 300px; padding: 12px; border-radius: 12px; }
+.jn-escritor form, .jn-escritor label { display: flex; flex-direction: column; gap: 5px; } .jn-escritor form { gap: 10px; }
+.jn-escritor input, .jn-escritor textarea, .jn-painel textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: 13px/1.45 var(--font); padding: 6px 9px; resize: none; }
+.jn-escritor input:focus, .jn-escritor textarea:focus, .jn-painel textarea:focus { outline: none; border-color: var(--accent); }
+.jn-escritor-pe { display: flex; align-items: center; gap: 6px; } .jn-escritor-pe small { flex: 1; font-size: 11px; color: var(--text-3); }
+
+/* painel de texto e de IA */
+.jn-painel { position: absolute; right: 12px; top: 60px; bottom: 76px; width: 360px; z-index: 12; border-radius: 12px; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.jn-painel:focus { outline: none; } .jn-painel:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.chat-open .jn-painel { right: 456px; }
+.jn-painel .seg button { flex: 1; justify-content: center; }
+.jn-painel .jn-texto { flex: 1; min-height: 120px; font: 12px/1.6 var(--mono, ui-monospace, monospace); white-space: pre-wrap; }
+.jn-livre { flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 6px; } .jn-livre textarea { flex: 1; }
+.jn-chave { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); cursor: pointer; padding: 2px 0; }
+.jn-ajuda { font-size: 12px; color: var(--text-2); } .jn-ajuda summary { cursor: pointer; } .jn-ajuda ul, .jn-avisos ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; } .jn-ajuda code { font-size: 11px; background: var(--surface-2); border-radius: 4px; padding: 1px 4px; }
+.jn-avisos { max-height: 130px; overflow: auto; font-size: 12px; color: var(--text-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.jn-dito { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: var(--text-2); }
+.jn-pe { display: flex; align-items: center; gap: 8px; } .jn-pe small { flex: 1; font-size: 11.5px; color: var(--text-3); }

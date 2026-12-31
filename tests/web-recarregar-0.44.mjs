@@ -56,7 +56,7 @@ for (const caminho of ['/', '/espacos', '/frota', '/debug', '/ajuda', '/espacos/
     ok(await desenhou(p), 'do disco, a tela aparece'); await p.reload(); ok(await desenhou(p), 'e volta ao recarregar'); ok(!perdidos.length, `do disco, nenhum arquivo se perde ${JSON.stringify(perdidos.slice(0, 2))}`);
     await disco.close();
   }
-  const principal = readFileSync(path.join(dist, '..', 'electron', 'main.cjs'), 'utf8'); ok(/loadFile\([^)]*'app\.html'/.test(principal) && !/loadFile\([^)]*'index\.html'/.test(principal), 'o app do computador abre a porta dele');
+  const principal = readFileSync(path.join(dist, '..', 'electron', 'main.cjs'), 'utf8'); const trava = readFileSync(path.join(dist, '..', 'electron', 'porta-principal.cjs'), 'utf8'); ok(/loadFile\(porta\.PAGINA\)/.test(principal) && /PAGINA = path\.join\(__dirname, '\.\.', 'dist', 'app\.html'\)/.test(trava) && !/loadFile\([^)]*'index\.html'/.test(principal), 'o app do computador abre a porta dele');
 }
 await b.close();
 console.log(falhas ? `web-recarregar: ${falhas} de ${n} falharam` : `web-recarregar: ${n} conferências, tudo certo`); process.exit(falhas ? 1 : 0);

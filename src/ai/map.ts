@@ -144,13 +144,13 @@ export function describeBoard(spaceName: string, nodes: TramaNode[]) {
     lines.push(`Fase "${d.title}" (${d.label})`);
     nodes.filter((n) => n.parentId === p.id).forEach((n) => {
       const nd = n.data as Record<string, unknown>;
-      lines.push(`  - ${n.type}: ${String(nd.title ?? nd.text ?? '').slice(0, 120)}`);
+      lines.push(`  - ${n.type}: ${String(nd.title ?? nd.titulo ?? nd.text ?? '').slice(0, 120)}`);
     });
   }
   const loose = nodes.filter((n) => !n.parentId && n.type !== 'phase');
   if (loose.length) {
     lines.push('Itens soltos:');
-    loose.forEach((n) => { const nd = n.data as Record<string, unknown>; lines.push(`  - ${n.type}: ${String(nd.title ?? nd.text ?? '').slice(0, 120)}`); });
+    loose.forEach((n) => { const nd = n.data as Record<string, unknown>; lines.push(`  - ${n.type}: ${String(nd.title ?? nd.titulo ?? nd.text ?? '').slice(0, 120)}`); });
   }
   return phases.length || loose.length ? lines.join('\n') : `Espaço: ${spaceName} (vazio)`;
 }

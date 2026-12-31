@@ -64,7 +64,7 @@ const PAGINAS = {
 };
 /** `LENTO` (ms): os sites demoram para responder, como num computador mais fraco. */
 const LENTO = Number(process.env.LENTO) || 0;
-const srv = http.createServer((q, r) => { const f = PAGINAS[(/^localhost:/.test(q.headers.host) ? 'loja.exemplo.test' : q.headers.host) + q.url.split('?')[0]]; let corpo = ''; q.on('data', (c) => { corpo += c; }); q.on('end', () => setTimeout(() => { r.writeHead(f ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); r.end(f ? f(corpo) : folha('Não existe', '')); }, LENTO + (/devagar/.test(q.url) ? 1500 : 0))); });
+const srv = http.createServer((q, r) => { q.url = q.url.replace(/^http:\/\/[^/]+/, ''); const f = PAGINAS[(/^localhost:/.test(q.headers.host) ? 'loja.exemplo.test' : q.headers.host) + q.url.split('?')[0]]; let corpo = ''; q.on('data', (c) => { corpo += c; }); q.on('end', () => setTimeout(() => { r.writeHead(f ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); r.end(f ? f(corpo) : folha('Não existe', '')); }, LENTO + (/devagar/.test(q.url) ? 1500 : 0))); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 /** O cartão só mostra site com cadeado ou deste computador: a loja, no cartão, atende neste endereço. */
 const AQUI = `http://localhost:${srv.address().port}`;
@@ -83,10 +83,12 @@ async function abre() {
   const app = await _electron.launch({ executablePath: req('electron'), args: [process.env.APP_ASAR || raiz, '--no-sandbox', '--no-proxy-server', `--host-resolver-rules=MAP *.exemplo.test 127.0.0.1:${srv.address().port}, MAP *.outrosite.test 127.0.0.1:${srv.address().port}`, `--user-data-dir=${dados}`], env: { ...process.env, HOME: T, ...(process.platform === 'win32' ? { USERPROFILE: T } : {}) }, timeout: 40000 });
   const p = await app.firstWindow(); p.setDefaultTimeout(process.platform === 'win32' ? 25_000 : 12_000); p.on('pageerror', (e) => erros.push('erro na página: ' + e));
   // todo https é respondido aqui, e o que iria para o navegador do computador fica anotado
-  await app.evaluate(({ BrowserWindow, session, shell }) => {
+  await app.evaluate(({ BrowserWindow, session, shell }, porta) => {
+    // a leitura da IA sai por uma porta que confere o IP de cada nome (0.47.1), e a regra de cima também troca a porta: aqui ela sai por este servidor
+    void session.fromPartition('trama-saida').setProxy({ mode: 'fixed_servers', proxyRules: `127.0.0.1:${porta}` });
     BrowserWindow.getAllWindows()[0].setContentSize(1440, 900); globalThis.__fora = []; shell.openExternal = (u) => { globalThis.__fora.push(u); return Promise.resolve(); };
     for (const s of ['persist:trama-navegador', 'persist:trama-conversas']) session.fromPartition(s).protocol.handle('https', (q) => new Response(`<!doctype html><meta charset="utf-8"><title>Fazer login</title><h1>Não foi possível fazer o login</h1><p>${new URL(q.url).host}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-  });
+  }, srv.address().port);
   await p.evaluate(() => { localStorage.setItem('trama-preparo', '{"v":1,"visto":true}'); location.hash = '#/espacos/e1'; }); await p.reload(); await p.locator('.react-flow__node').first().waitFor({ timeout: 30000 });
   await p.addStyleTag({ content: '.primeiros, .pp-bolha, .pp, .bv-lista { display: none !important }' }); await p.locator('.abertura').waitFor({ state: 'detached', timeout: 20000 });
   const fecha = async () => { await app.close().catch(() => {}); fs.rmSync(T, { recursive: true, force: true }); };
@@ -383,8 +385,8 @@ const CASOS = {
     const t = await abre(), { p, app } = t;
     try {
       await app.evaluate(({ app }) => { globalThis.__janelas = []; app.on('browser-window-created', (_e, w) => { w.webContents.once('did-start-navigation', () => { if (!w.isDestroyed()) globalThis.__janelas.push(w.webContents.getURL()); }); }); });
-      const r = await p.evaluate((u) => window.trama.browser.read({ url: u }).then((x) => JSON.stringify(x), (e) => 'erro: ' + e), LOJA + '/propaganda'); ok(/Loja com propaganda/.test(r), 'a página é lida: ' + r.slice(0, 160)); await espera(500);
-      const c = await p.evaluate((u) => window.trama.browser.capture({ url: u }).then(() => 'ok', (e) => 'erro: ' + e), LOJA + '/propaganda'); ok(c === 'ok', 'a página é fotografada: ' + c); await espera(500);
+      const r = await p.evaluate((u) => window.trama.browser.read({ url: u }, { comLogin: false, origem: new URL(u).origin }).then((x) => JSON.stringify(x), (e) => 'erro: ' + e), LOJA + '/propaganda'); ok(/Loja com propaganda/.test(r), 'a página é lida: ' + r.slice(0, 160)); await espera(500);
+      const c = await p.evaluate((u) => window.trama.browser.capture({ url: u }, { comLogin: false, origem: new URL(u).origin }).then(() => 'ok', (e) => 'erro: ' + e), LOJA + '/propaganda'); ok(c === 'ok', 'a página é fotografada: ' + c); await espera(500);
       const viu = await app.evaluate(() => globalThis.__janelas); ok(!viu.some((u) => /escolher/.test(u)) && viu.length === 2, 'nenhuma das duas leituras deixou a página abrir janela: ' + JSON.stringify(viu));
     } finally { await t.fecha(); }
   },

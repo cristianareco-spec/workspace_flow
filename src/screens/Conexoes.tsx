@@ -2,10 +2,12 @@
  * Ajustes → Integrações: contas da web conectadas (Google, Microsoft…), IAs pela conta da pessoa
  * (Claude Code, Codex, Gemini CLI) e servidores MCP extras (Stitch, GitHub…).
  */
+import { chaveNoEndereco, pareceChave } from '../data/pareceChave';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { IconName } from '../components/icons';
 import { Titulo, type TomTitulo } from '../components/Titulo';
 import { Icon } from '../components/ui';
+import { useIntegrar } from '../data/ferramentasStore';
 import { desktop, type AgentId, type AgentInfo, type McpServer } from '../platform';
 import { ACCOUNTS, SERVICES } from '../data/services';
 import { ServiceGlyph, useAccounts } from './canvas/EmbedNode';
@@ -325,6 +327,7 @@ export function McpExtras() {
   return (
     <section className="cfg-sec">
       <Head icone="plug" title="Servidores MCP extras" sub="Dê mais ferramentas à IA: Meta Ads, Google Ads, ClickUp, Google Stitch, GitHub, Notion ou qualquer servidor MCP. Valem quando o chat usa a sua conta de IA." />
+      <div className="card cfg-card row" style={{ gap: 12 }}><span style={{ flex: 1, minWidth: 200 }}><b>Vercel, Supabase, Notion e outras 50 ficam em Conexões da IA.</b> Lá você entra com a sua conta, escolhe o que a IA pode mudar, e a Frota usa também.</span><button className="btn p" onClick={() => useIntegrar.getState().show('ia')}>Abrir Conexões da IA</button></div>
       {!desktop ? <OnlyDesktop /> : (
         <>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -351,13 +354,16 @@ export function McpExtras() {
                     onChange={(e) => patch(i, { headers: { ...s.headers, [k]: e.target.value } })} aria-label={k} />
                 </div>
               ))}
+              {(s.url !== undefined ? chaveNoEndereco(s.url) : pareceChave([s.command ?? '', ...(s.args ?? [])])) && (
+                <div className="nota-aviso" role="status"><Icon name="alert" /><span>{s.url !== undefined ? 'Parece ter uma chave dentro deste endereço. O serviço guarda o endereço no registro dele. Se ele aceitar, mande a chave num cabeçalho.' : 'Parece ter uma chave escrita neste comando. Outros programas deste computador conseguem ver. Guarde a chave numa variável de ambiente do sistema e tire ela daqui.'}</span></div>
+              )}
             </div>
           ))}
           <div className="row" style={{ gap: 8 }}>
             <button className="btn p" onClick={() => save(list)}>Salvar servidores</button>
             {msg && <span className="t2" style={{ fontSize: 13 }}>{msg}</span>}
           </div>
-          <div className="t3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>As chaves ficam no cofre criptografado do trama e só são entregues à IA durante a resposta. Ligue apenas servidores em que você confia: a IA pode usar todas as ferramentas deles.</div>
+          <div className="t3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>As chaves dos cabeçalhos ficam no cofre do trama e não são entregues à IA. A primeira vez que ela usa cada servidor numa conversa, você responde se deixa. Mesmo assim, ligue só servidores em que você confia.</div>
         </>
       )}
     </section>

@@ -18,6 +18,68 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'jornada', title: 'Jornada: quem faz o quê em cada fase', icon: 'route', version: '0.48',
+    what: 'Um desenho do processo com os papéis nas raias e as fases nas colunas. Você cuida do conteúdo, e o trama arruma cartões e setas.',
+    steps: [
+      'No quadro, aperte / e escolha "Jornada", no grupo Fluxo. Em Modelos prontos → Processos há quatro já montadas.',
+      'Clique duas vezes num texto para mudar. Com um passo escolhido, Tab cria o próximo, já ligado.',
+      'Arraste um passo para outra raia ou outra fase. As setas se refazem sozinhas.',
+      'Prefere escrever? Com a jornada escolhida, clique em "Texto", mude as linhas e veja como fica no quadro antes de aplicar.',
+      'Já tem o processo num e-mail ou numa ata? Clique em "Montar com IA" e cole o texto.',
+      'Para apresentar ou enviar, vá ao painel de estilo e use "Exportar só esta jornada". No PowerPoint, as formas e os textos continuam editáveis.',
+    ],
+    keys: [['Tab', 'Passo seguinte'], ['Enter', 'Escrever'], ['Setas', 'Ir para a parte ao lado'], ['Ctrl D', 'Repetir o passo'], ['Delete', 'Tirar a parte'], ['Esc', 'Sair da jornada']],
+    tips: [
+      'Seta cheia é o caminho principal. Tracejada é outro caminho, e vermelha é recusa ou erro.',
+      'Um passo que você arrastou fica onde foi posto. "Tudo no lugar automático" solta todos.',
+      'A linha "Está certo quando" diz como saber que a fase acabou bem. Apague o nome dela no painel de estilo para esconder.',
+      'Na conversa com a IA, peça a mudança pelo nome: "na jornada do pedido, passe a conferência para o Estoque". Ela muda só essa parte.',
+    ],
+    ideas: ['Atendimento de um pedido, com o que fazer quando falta item', 'Admissão de uma pessoa, do sim ao fim da primeira semana', 'Manutenção de um equipamento, do aviso à volta ao trabalho'],
+    img: '/guia/jornada.png', imgAlt: 'Uma jornada de pedido no quadro: Cliente, Atendimento, Estoque e Entrega nas raias, as fases Pedir, Separar e Entregar no alto, e um passo escolhido com a barra de ações dele.',
+  },
+  {
+    id: 'navegador-permissoes', title: 'Navegador: microfone, câmera e o que cada site pode', icon: 'lock', version: '0.47.1',
+    what: 'Fale e apareça em chamadas pelo navegador do trama, e veja num lugar só o que você permitiu a cada site.',
+    steps: [
+      'Abra o site da chamada no navegador do trama. Quando ele pedir o microfone ou a câmera, responda na pergunta do trama.',
+      'Enquanto um site usa o microfone ou a câmera, a aba dele mostra isso.',
+      'Para mudar uma resposta, clique no cadeado ao lado do endereço.',
+      'Para ver todos os sites de uma vez, abra o menu do navegador e escolha "Permissões dos sites".',
+    ],
+    tips: [
+      'Permitir o microfone não libera a câmera. São duas perguntas.',
+      'Se o Windows estiver bloqueando o microfone, o trama avisa e abre a configuração certa.',
+      'Um arquivo .html do seu computador abre sem internet. Se ele precisar, a barra oferece "Permitir internet neste arquivo".',
+      'O trama nunca abre sozinho o que foi baixado, e avisa quando um programa tem nome de documento.',
+    ],
+    ideas: [
+      'Entre na reunião com o quadro do projeto aberto ao lado.',
+      'Recebeu um quadro de outra pessoa? Ele chega parado: nada roda e nenhuma página abre sem o seu clique.',
+    ],
+  },
+  {
+    id: 'apk-star', title: 'APK Star: veja o que tem num APK antes de instalar', icon: 'phone', version: '0.47',
+    what: 'Solte um APK e o trama conta quem é o app, em quais celulares ele roda e o que ele pede para acessar. Não precisa de celular nem de outro programa.',
+    img: '/guia/apk-star.png', imgAlt: 'Tela APK Star com um app de exemplo: o nome, a versão e o ícone no alto, o quadro Antes de confiar com os acessos delicados e a assinatura, e embaixo o Android de que ele precisa, o tamanho e tudo o que ele pede',
+    steps: [
+      'No menu, embaixo de tramapify. dev, clique em "APK Star".',
+      'Solte o arquivo na janela ou clique em "Escolher um APK". Sem um por perto, clique em "Ver um exemplo".',
+      'Leia "Antes de confiar": os acessos delicados que o app pede e se ele tem assinatura.',
+      'Mais abaixo, em "O que ele pede", cada acesso aparece explicado. Os delicados vêm primeiro.',
+    ],
+    tips: [
+      'Ler não instala nem abre o app, e o arquivo não sai do seu computador.',
+      'O trama mostra o que está escrito no arquivo. Ele não diz se o app é seguro nem confere de quem é a assinatura.',
+      'Os APKs lidos ficam em "Lidos há pouco" até você fechar o trama.',
+      'Usar o app precisa de um Android. Essa parte ainda está em construção.',
+    ],
+    ideas: [
+      'Recebeu um APK por mensagem? Veja o que ele pede antes de mandar para o celular.',
+      'Fez um app? Confira o nome, a versão e os acessos antes de entregar.',
+    ],
+  },
+  {
     id: 'navegador-inicio', title: 'Navegador: página inicial e abas à vista', icon: 'globe', version: '0.46',
     what: 'O navegador do trama ganhou porta própria. O botão Navegador fica na tela dos espaços, ao lado da busca, e abre na página inicial, com os seus favoritos, os sites dos seus espaços, as abas abertas e o que você visitou há pouco.',
     img: '/guia/navegador-inicio.png', imgAlt: 'Página inicial do navegador do trama: o campo de busca no meio, os favoritos com o ícone de cada site, os sites de cada espaço ligados por um fio, as abas abertas e os sites visitados há pouco',
@@ -1606,7 +1668,25 @@ export const GUIA: Topic[] = [
       'As chaves ficam só no cofre deste computador. Senhas nunca passam pelo trama.',
       'O GitHub fica no grupo Desenvolvimento e faz parte do plano tramapify. dev.',
       'Desconectar apaga a chave do cofre na hora.',
-      'Não achou a ferramenta? Dá para ligar por MCP em Ajustes → Servidores MCP extras.',
+      'Para a IA usar Vercel, Supabase, Notion e outras por MCP, abra a aba Conexões da IA. Lá também dá para trazer uma ferramenta que não está na lista.',
+    ],
+  },
+  {
+    id: 'conexoes-ia', title: 'Conexões da IA', icon: 'plug', version: '0.49',
+    what: 'Ligue Vercel, Supabase, GitHub, Notion, Sentry e outras uma vez só. Depois disso, o Claude Code, o Codex e os outros agentes consultam e trabalham nelas, no chat e na Frota. A entrada fica no cofre deste computador, e nenhum agente vê a sua chave.',
+    img: '/guia/conexoes-ia.png', imgAlt: 'Aba Conexões da IA com a janela da Vercel aberta: os três níveis de permissão e quem usa a conexão',
+    steps: [
+      'Clique em Integrações na barra lateral e abra a aba Conexões da IA.',
+      'Escolha a ferramenta e o que a IA pode fazer: só ler, perguntar antes de mudar ou mudar sem perguntar.',
+      'Clique em Entrar com a minha conta. A página oficial abre no seu navegador. Algumas pedem uma chave, e a janela mostra onde pegar.',
+      'Peça no chat ou numa tarefa da Frota: "por que o último deploy falhou?".',
+    ],
+    tips: [
+      'O que apaga, paga ou não tem volta pergunta sempre, em qualquer nível.',
+      'O sim vale até o fim daquela conversa ou tarefa. Se a mudança for sem volta, ele vale uma vez só.',
+      'Em Últimos usos você vê qual agente usou, o que ele chamou e se foi permitido.',
+      'As que rodam por npm neste computador mostram o comando exato antes do seu sim.',
+      'Trazer outra liga qualquer servidor MCP que tenha endereço https.',
     ],
   },
   {

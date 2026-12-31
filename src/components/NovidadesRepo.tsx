@@ -6,8 +6,8 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { haQuanto } from '../data/central';
-import { casoDe, contagem, dizAtualizou, enderecoWeb, pedidoDeJuncao, quemJunta, repoDe, seloDe, telasQueMudam, type Acao } from '../data/novidades';
-import { atualizarProjeto, olharNovidades, porNovidades, useNovidadesDe, versaoParaOAgente, type Um } from '../data/novidadesStore';
+import { casoDe, contagem, dizAtualizou, enderecoWeb, nomes, pedidoDeJuncao, quemJunta, ramoNoEndereco, repoDe, seloDe, telasQueMudam, type Acao } from '../data/novidades';
+import { atualizarProjeto, comoTerminou, olharNovidades, porNovidades, useNovidadesDe, versaoParaOAgente, type Um } from '../data/novidadesStore';
 import { porSalvarEm } from '../data/porSalvar';
 import { desktop, type PullRequest, type TarefaFrota } from '../platform';
 import '../styles/novidades.css';
@@ -46,17 +46,17 @@ function useLugar(ancora: RefObject<HTMLElement | null>) {
 }
 
 /** Os pull requests abertos, quando o GitHub está conectado. Só procura com a janelinha aberta. */
-function usePedidos(github: string) {
+function usePedidos(github: string, quando?: number) {
   const [l, setL] = useState<PullRequest[]>([]);
-  useEffect(() => { let vale = true; const [dono, repo] = github.split('/'); if (!repo || !desktop) return; void desktop.github.status().then((s) => (s.token || s.cli ? desktop!.github.prs(dono, repo) : null)).then((r) => { if (vale && r) setL(r.prs.filter((p) => p.state === 'open')); }).catch(() => undefined); return () => { vale = false; }; }, [github]);
+  useEffect(() => { let vale = true; const [dono, repo] = github.split('/'); if (!repo || !desktop) return; void desktop.github.status().then((s) => (s.token || s.cli ? desktop!.github.prs(dono, repo) : null)).then((r) => { if (vale && r) setL(r.prs.filter((p) => p.state === 'open')); }).catch(() => undefined); return () => { vale = false; }; }, [github, quando]);
   return l;
 }
 const conferencia = (p: PullRequest): [string, string] => (!p.checks?.total ? ['', 'Sem conferência'] : p.checks.fail ? ['erro', 'A conferência falhou'] : p.checks.pend ? ['anda', 'Conferindo'] : ['ok', 'Conferido']);
 
 function Janelinha({ root, nome, u, junta, ancora, fechar }: { root: string; nome: string; u: Um; junta?: TarefaFrota; ancora: RefObject<HTMLButtonElement | null>; fechar: (foco?: boolean) => void }) {
-  const e = u.e!, { nova, agora } = useContext(CenaCtx), ir = useContext(IrCtx), lugar = useLugar(ancora), caixa = useRef<HTMLDivElement>(null), viva = useRef(true), lido = useLidoUmaVez(root, u.e!.quantas > 0), ix = lido?.ix, lendo = !!lido?.lendo && !ix, pedidos = usePedidos(e.github), ocupado = !!u.indo || !!e.olhando;
+  const e = u.e!, { nova, agora } = useContext(CenaCtx), ir = useContext(IrCtx), lugar = useLugar(ancora), caixa = useRef<HTMLDivElement>(null), viva = useRef(true), lido = useLidoUmaVez(root, u.e!.quantas > 0), ix = lido?.ix, lendo = !!lido?.lendo && !ix, pedidos = usePedidos(e.github, e.quando), ocupado = !!u.indo;
   const telas = useMemo(() => telasQueMudam(ix, e), [ix, e]), caso = casoDe(e, junta), instalar = u.feito?.instalar;
-  useEffect(() => { viva.current = true; return () => { viva.current = false; porNovidades(root, { feito: undefined, falhou: undefined }); }; }, [root]);
+  useEffect(() => { viva.current = true; if (!u.indo) porNovidades(root, { feito: undefined, falhou: undefined }); return () => { viva.current = false; porNovidades(root, { feito: undefined, falhou: undefined }); }; }, [root]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lugar) caixa.current?.focus({ preventScroll: true }); }, [!lugar]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const fora = (x: PointerEvent) => { const t = x.target as Node; if (!caixa.current?.contains(t) && !ancora.current?.contains(t)) fechar(); }, tecla = (x: KeyboardEvent) => { if (x.key === 'Escape') { x.stopPropagation(); fechar(true); } }, saiu = () => { if (document.activeElement?.tagName === 'WEBVIEW') fechar(); };
@@ -69,8 +69,11 @@ function Janelinha({ root, nome, u, junta, ancora, fechar }: { root: string; nom
     if (a === 'tarefa') { fechar(); if (junta) ir.dentroTarefa(junta.id); return; }
     // o que está só no editor não entra na conta: ele gravaria por cima do que chegou
     const falta = porSalvarEm(root); if (falta.length) { notify(`Você tem texto por salvar em ${falta.length > 1 ? `${falta.length} arquivos` : falta[0]}. Salve antes de atualizar.`, 'info'); return; }
-    if (a === 'atualizar' || a === 'gravar') { const r = await atualizarProjeto(root, a === 'gravar'); if (!r?.ok) return; if (leituras.st.getState()[root]) void leituras.ler(root); if (!viva.current) notify(`${nome}: ${dizAtualizou(r)}`, 'info'); return; }
-    const ramo = await versaoParaOAgente(root, a === 'agente-gravar'); if (ramo) { if (viva.current) fechar(); nova({ root, pedido: pedidoDeJuncao(e), chave: `novidades:${e.novo}`, juntar: ramo }); }
+    if (a === 'atualizar' || a === 'gravar') { const r = await atualizarProjeto(root, a === 'gravar'); if (r?.ok && leituras.st.getState()[root]) void leituras.ler(root); if (viva.current) { if (r?.ok) caixa.current?.focus({ preventScroll: true }); return; }
+      // a janelinha fechou no meio: o desfecho vai para o aviso, qualquer que seja ele
+      if (r?.ok) notify(`${nome}: ${dizAtualizou(r)}`, 'info'); else notify(`${nome}: ${r?.conflito ? `você e o repositório mexeram no mesmo lugar em ${nomes(r.conflito)}. Nada mudou.` : comoTerminou(root) || 'não deu para atualizar.'}`, 'erro');
+      porNovidades(root, { feito: undefined, falhou: undefined }); return; }
+    const ramo = await versaoParaOAgente(root, a === 'agente-gravar'); if (ramo) { if (viva.current) fechar(); nova({ root, pedido: pedidoDeJuncao(e), chave: `novidades:${e.novo}`, juntar: ramo }); } else if (!viva.current && comoTerminou(root)) notify(`${nome}: ${comoTerminou(root)}`, 'erro');
   };
   const sai = (url: string) => { fechar(); abrirLink(url); };
   if (!lugar) return null;
@@ -87,9 +90,10 @@ function Janelinha({ root, nome, u, junta, ancora, fechar }: { root: string; nom
           <ol className="nvd-lista">{e.commits.slice(0, VERSOES).map((c) => <li key={c.sha}><b>{c.titulo}</b><small>{c.autor}, {haQuanto(c.quando, agora)}</small></li>)}{e.quantas > VERSOES && <li className="mais"><small>e mais {(e.quantas - VERSOES).toLocaleString('pt-BR')}</small></li>}</ol></section>
       </>}
       {caso.texto && !(u.feito && !e.quantas) && <p className={`nvd-diz ${caso.tom ?? ''}`}>{caso.tom && <Icon name="alert" size={15} />}<span>{caso.texto}</span></p>}
+      {e.quantas > 0 && e.erro && <p className="nvd-diz atencao"><Icon name="alert" size={15} /><span>{e.erro} O que aparece aqui é de {e.quando ? haQuanto(e.quando, agora) : 'antes'}.</span></p>}
       {(caso.acao || e.github) && <div className="nvd-acoes">
         {caso.acao && <button type="button" className={`btn${caso.acao === 'olhar' || caso.acao === 'terminal' ? '' : ' p'} nvd-faz`} aria-disabled={ocupado} onClick={() => void faz(caso.acao!)}>{u.indo === 'atualizar' ? 'Atualizando…' : u.indo === 'agente' ? 'Preparando…' : caso.botao}</button>}
-        {e.github && desktop && <button type="button" className="btn" onClick={() => sai(enderecoWeb(e, `/commits/${e.la || e.ramo}`))}>Ver no GitHub</button>}
+        {e.github && desktop && <button type="button" className="btn" onClick={() => sai(enderecoWeb(e, `/commits/${ramoNoEndereco(e.la || e.ramo)}`))}>Ver no GitHub</button>}
       </div>}
       {pedidos.length > 0 && <section className="nvd-prs"><Titulo n={4} tom="neutro" icone="git-merge" lado={pedidos.length > PEDIDOS ? <button type="button" className="btn g sm" onClick={() => sai(enderecoWeb(e, '/pulls'))}>Ver os {pedidos.length}</button> : undefined}>Pull requests abertos</Titulo>
         <ul>{pedidos.slice(0, PEDIDOS).map((p) => { const [cor, diz] = conferencia(p); return <li key={p.number}><button type="button" title={`${p.title}. ${diz}.`} onClick={() => sai(p.url)}><i className={cor} /><span><b>{p.title}</b><small>#{p.number}, {p.author}, {haQuanto(Date.parse(p.updated), agora)}. {diz}.</small></span></button></li>; })}</ul></section>}

@@ -10,6 +10,7 @@ import { TEMPLATES_GESTAO } from './templatesGestao';
 import { TEMPLATES_AUTO } from './templatesAuto';
 import { TEMPLATES_VENDAS } from './templatesVendas';
 import { TEMPLATES_PIPES } from './templatesPipes';
+import { TEMPLATES_JORNADA } from './templatesJornada';
 import { config } from '../../config';
 import { desktop } from '../../platform';
 import { elementosDo } from './semExemplos';
@@ -64,6 +65,7 @@ export const TEMPLATES: Template[] = [
   /* ---------- Elementos soltos ---------- */
   { id: 'e-table', cat: 'Elementos', name: 'Tabela (entidade)', desc: 'Campos com chave primária e estrangeira.', els: [{ tipo: 'tabela', titulo: 'clientes', campos: ['id: uuid pk', 'nome: texto', 'email: texto uk', 'criado_em: data'] }] },
   { id: 'e-lanes', cat: 'Elementos', name: 'Raias', desc: 'Faixas por área ou papel para processos.', els: [{ tipo: 'raias', titulo: 'Processo', raias: ['Cliente', 'Atendimento', 'Financeiro'] }] },
+  { id: 'e-jornada', cat: 'Elementos', name: 'Jornada', desc: 'Papéis nas raias, fases nas colunas e setas que se arrumam.', els: [{ tipo: 'jornada', titulo: 'Nova jornada', jornada: { papeis: ['Quem pede', 'Quem faz', 'Quem confere'], fases: ['Começo', 'Meio', 'Fim'], passos: [{ id: 'p1', fase: 'Começo', papel: 'Quem pede', texto: 'Primeiro passo' }, { id: 'p2', fase: 'Meio', papel: 'Quem faz', texto: 'O que acontece no meio' }, { id: 'p3', fase: 'Fim', papel: 'Quem confere', texto: 'Como termina', tipo: 'fim' }] } }] },
   { id: 'e-comp', cat: 'Elementos', name: 'Componente com ícone', desc: 'Serviço, banco, fila… com tecnologia.', els: [ic('a', 'Serviço', 'servidor', 'Node.js')] },
   { id: 'e-room', cat: 'Elementos', name: 'Cômodo', desc: 'Paredes, piso, medidas e área em m².', els: [room('Sala', 0, 0, 4, 3)] },
   { id: 'e-door', cat: 'Elementos', name: 'Porta', desc: 'Porta de giro de 80 cm.', els: [door(0, 0, 0.8, 0)] },
@@ -79,6 +81,7 @@ export const TEMPLATES: Template[] = [
   { id: 'e-metric', cat: 'Elementos', name: 'Widget métrica', desc: 'Número grande com tendência.', els: [{ tipo: 'widget', widget: 'metrica' }] },
 
   /* ---------- Processos ---------- */
+  ...TEMPLATES_JORNADA,
   {
     id: 'p-atend', cat: 'Processos', name: 'Processo com raias', desc: 'Pedido do cliente passando por atendimento e financeiro (BPMN simples).',
     els: [
@@ -611,6 +614,6 @@ export const TEMPLATES: Template[] = [
 /** Só a demonstração web traz os modelos com dados de exemplo. */
 const COM_DADOS_DE_EXEMPLO = config.demo && !desktop;
 export function buildTemplate(tp: Template): { nodes: TramaNode[]; edges: TramaEdge[] } {
-  const r = buildElements([], elementosDo(tp, COM_DADOS_DE_EXEMPLO), tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 } });
+  const r = buildElements([], elementosDo(tp, COM_DADOS_DE_EXEMPLO), tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 }, doProjeto: () => true }); // o modelo é do trama, e quem o escolheu foi a pessoa: a interface do projeto dela já abre
   return { nodes: r.created, edges: r.edges };
 }

@@ -225,6 +225,69 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.45.0 — Conserto automático: quebrou, o próprio agente arruma (publicada)
+
+Pedido do dono em 25/12/2026: o Debug acha, o agente conserta e o trama confere sozinho. É a fase 2 da Frota.
+
+- [x] O agente termina e o trama roda os testes do projeto numa cópia à parte. A falha volta para ele, até 3 vezes.
+- [x] Só vai para o agente o que ele quebrou: o trama testa também a versão sem o trabalho.
+- [x] A pessoa liga por projeto e vê os comandos antes. O que publica, instala ou mexe em banco não roda sozinho.
+- [x] Cartão, detalhe, conversa e Workspace mostram o andamento. A pergunta de juntar conta o resultado.
+- [x] No Debug, juntou o conserto: o trama abre as mesmas telas sozinho e diz se o problema sumiu. Continua, um clique manda de novo.
+
+Ficou para depois:
+
+- [ ] Conserto pelo GitHub: a falha da verificação e os comentários do pull request voltam para o agente daquele trabalho.
+- [ ] Contar o resultado da conferência no resumo que a IA do trama lê da Frota.
+
+Entraram junto, pedidos pelo dono enquanto usava o trama (25/12/2026):
+
+- [x] Debug: nome comprido de tela não cai mais por cima do vizinho.
+- [x] Navegador: nenhum botão embaixo dos botões da janela no monitor grande.
+- [x] Navegador: a janelinha de "Entrar com…" abre, e link de outra aba funciona nas conversas, nos cards e na gaveta.
+- [x] Navegador: quando o Google recusa a entrada, o trama explica e oferece o navegador do computador.
+- [x] Navegador: o endereço digitado não some enquanto a página carrega.
+
+Próximos pedidos do dono, na ordem combinada (25 e 26/12/2026):
+
+1. Na 0.46.0 (publicada):
+   - [x] Botão "Navegador" na tela dos espaços, ao lado da busca, com as abas abertas à vista também dentro do espaço, e uma página inicial própria.
+   - [x] O trama vê quando o repositório clonado tem novidade no GitHub e atualiza sem clonar de novo. Mostra os pull requests e leva as telas novas para o workspace.
+2. Na 0.47.0, passou na frente a pedido do dono (28/12/2026):
+   - [x] APK Star: ler um APK e mostrar a ficha dele, com o núcleo em Rust, no plano tramapify. dev (`docs/PLANO-APK-STAR.md`).
+   - [x] Editar ao vivo uma tela aberta num Chrome deste computador.
+   - [ ] Usar, instalar e editar num Android de verdade, sem programa de outra empresa.
+   Na 0.47.1, antes das funções novas do navegador: segurança e microfone (`docs/ENTREGA-0.47.1.md`).
+   - [x] Revisão de segurança do app e consertos.
+   - [ ] Atualização assinada com uma chave só do dono (a decidir).
+   - [ ] Trocar `file://` por um endereço próprio do app, levando os dados guardados.
+   Na 0.48.0, passou na frente do navegador a pedido do dono (29/12/2026): o elemento Jornada (`docs/ENTREGA-0.48.0.md`).
+   Na 0.49.0, as Conexões da IA por MCP, pedidas em 26/12/2026 (`docs/ENTREGA-0.49.0.md`).
+   - [x] Papéis nas raias, fases nas colunas, passos e setas que se arrumam; texto simples de ida e volta; modelos prontos.
+   - [x] A IA cria, lê e muda uma parte só da jornada.
+   - [x] Conferir no app do Windows e tirar a foto do tópico do guia.
+   Na próxima:
+   - [x] Os consertos da revisão que ficaram fora da 0.46.0, na 0.48.0 (`docs/ENTREGA-0.48.0.md`, parte 2).
+   - [ ] Conexões MCP para as ferramentas que o trama conecta, e para as de desenvolvimento, como Vercel e Supabase. Só leitura no começo, e a pessoa libera o resto.
+3. Sessão ao vivo: acompanhar no workspace um agente que está trabalhando fora do trama, com arquivos, código, terminal e fios em movimento.
+   - [ ] Neste computador, ao vivo. Na nuvem, pelo que o GitHub mostra: não há API pública para ler os passos de uma sessão do Claude Code na nuvem.
+4. O navegador para a pessoa e para a IA:
+   Pedido em 29/12/2026, adiado para depois da Jornada:
+   - [x] Microfone funcionando nas páginas (0.47.1).
+   - [ ] Perfis, cada um com a sua conta do Google.
+   - [ ] Cores do navegador separadas das cores do trama.
+   - [ ] Aba anônima e pesquisa anônima.
+   - [ ] Grupos de abas, e um grupo trancado com senha para guardar pesquisas e páginas.
+   - [ ] O que os navegadores de IA têm, com Rust onde fizer diferença.
+   - [ ] A IA lê a página como lista de elementos e acerta de primeira, com as ideias do Freefall (código aberto, MIT).
+   - [ ] Trabalhar no Chrome da própria pessoa, com a permissão dela a cada conexão. É o caminho para o Google aceitar a entrada.
+   - [ ] Detector de arquivos: um número no navegador diz quantos vídeos, imagens e arquivos a página tem.
+   - [ ] Baixador rápido em Rust: partes ao mesmo tempo, pausar e continuar, fila, vídeo em pedaços e torrent. Vídeo protegido e YouTube ficam de fora.
+   - [ ] Bloqueador de anúncios e favoritos em pasta com senha.
+   - [ ] Auditoria de segurança em cada etapa do navegador, antes de publicar.
+5. [ ] Google Workspace dentro do trama: Drive, Docs, Planilhas, Apresentações, Gmail e Agenda.
+6. [ ] Trama Bots: programa próprio, com identidade própria, começando pela ilha de avisos no Windows.
+
 ## 0.44.1 — As quatro pendências da lista (publicada)
 
 Pedido do dono em 25/12/2026: fazer o que estava anotado como limite, e publicar.
@@ -363,10 +426,10 @@ Pequenos acertos vistos na revisão (já eram assim antes da 0.41):
 - [ ] Criar novelo: os botões de modelo pronto estão sem estilo.
 - [ ] Menu lateral: a marca de seleção desliza mesmo com "menos movimento".
 - [ ] Espaços e Tela ao vivo em 1024 px: os filtros e a barra de endereço ficam apertados.
-- [ ] Versão do navegador: recarregar a página dentro de um espaço mostra a tela em branco (no app instalado não acontece).
+- [x] Versão do navegador: recarregar a página dentro de um espaço mostrava a tela em branco. Consertado na 0.44.1.
 
 Próximas fases da Frota:
-- [ ] Fase 2, conserto automático: quando o teste ou a conferência no GitHub falha, o agente recebe o erro e tenta de novo, com limite.
+- [x] Fase 2, conserto automático: quando o teste falha, o agente recebe o erro e tenta de novo, com limite (0.45.0). Falta a parte do GitHub.
 - [ ] Fase 3, chefe: o Mestre de obras divide o pedido e o Fiscal revisa antes de chegar em você.
 - [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
 - [ ] Depois: acompanhar pelo celular e rodar na nuvem.

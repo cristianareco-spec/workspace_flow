@@ -48,7 +48,7 @@ export function faixaDaPergunta({ t, raiz }: Pick<PerguntaAberta, 't' | 'raiz'>)
   }
   const risco = Object.hasOwn(RISCO, q.ferramenta) ? RISCO[q.ferramenta] : undefined;
   // O que ele quer gravar, apagar ou passar adiante vale mais do que a explicação.
-  if (q.detalhe && (risco === 'escrita' || risco === 'apagar' || risco === 'codigo' || risco === 'equipe')) {
+  if (q.detalhe && (risco === 'externo' || risco === 'escrita' || risco === 'apagar' || risco === 'codigo' || risco === 'equipe')) {
     const [sub, coube] = numaLinha(q.ferramenta, q.detalhe, SUB);
     return { titulo, sub, mais: [...inteira, ...(coube ? [] : [{ jeito: risco === 'codigo' ? 'codigo' : 'lista', texto: q.detalhe } as Mais]), ...texto(resto)] };
   }

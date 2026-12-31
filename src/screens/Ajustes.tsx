@@ -1,4 +1,6 @@
 import { FundoOpcoes } from '../components/Fundo';
+import { TIPOS_DAQUI } from '../components/TrocaEspaco';
+import { limparBackup } from '../data/backup';
 import { gravarPendentes } from '../data/gravacao';
 import { SEED_SPACES } from '../demo/seed';
 import { useEffect, useState } from 'react';
@@ -300,13 +302,12 @@ function Dados() {
             const text = await importText(['json']);
             if (!text) return;
             try {
-              const parsed = JSON.parse(text);
-              const st = parsed.state ?? parsed;
-              if (!Array.isArray(st.spaces) || typeof st.boards !== 'object') throw new Error('Arquivo não é um backup do trama.');
+              const st = limparBackup(JSON.parse(text), TIPOS_DAQUI);
               if (!(await perguntar({ titulo: 'Trocar tudo pelo backup?', detalhe: 'Os espaços, as pessoas e os ajustes deste computador dão lugar aos do arquivo.', botao: 'Restaurar backup', perigo: true, icone: 'history' }))) return;
-              useTrama.setState({ people: st.people, me: st.me, spaces: st.spaces, boards: st.boards, activity: st.activity ?? [], ...(st.settings ? { settings: st.settings } : {}), aiLog: st.aiLog ?? [], chats: st.chats ?? {}, chatHistory: st.chatHistory ?? {} });
-              setMsg('Backup restaurado.');
-            } catch (e) { setMsg(errText(e)); }
+              useTrama.setState(st);
+              const semPasta = Object.values(st.boards).some((q) => q.nodes.some((n) => n.type === 'dev'));
+              setMsg(semPasta ? 'Backup restaurado. Os cards de código vieram sem pasta: escolha a pasta do projeto neste computador.' : 'Backup restaurado.');
+            } catch (e) { setMsg(e instanceof SyntaxError ? 'Arquivo não é um backup do trama.' : errText(e)); }
           }}>Restaurar backup</button>
         </div>
         {msg && <div className="t2" style={{ fontSize: 13 }}>{msg}</div>}

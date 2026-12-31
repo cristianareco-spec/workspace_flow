@@ -8,7 +8,7 @@ const Inicio = (() => {
     volta: S('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'), tela: S('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'), foto: S('<path d="M4 8a2 2 0 0 1 2-2h2l2-2h4l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>'),
     copiloto: S('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'),
   };
-  const $ = (id) => document.getElementById(id), ICONES = Object.create(null); let versao = 0;
+  const $ = (id) => document.getElementById(id), ICONES = Object.create(null);
   /** Monta um pedaço da tela. `html` só recebe os desenhos daqui de cima. */
   const h = (tag, p = {}, ...f) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null || v === false) continue; if (k === 'html') e.innerHTML = v; else if (typeof v === 'function') e.addEventListener(k, v); else e.setAttribute(k, v === true ? '' : v); } e.append(...f.filter((x) => x != null && x !== false)); return e; };
   // as cores livres do trama, para o site que não tem ícone
@@ -22,7 +22,8 @@ const Inicio = (() => {
 
   /* ---------- as partes: cada uma só se refaz quando o que ela mostra muda, e o teclado não perde o lugar ---------- */
   const parte = (nome, faz) => { const e = h('section', { id: `ini-${nome}`, hidden: true }); let k = ''; return { e, pinta: (dado) => {
-    const n = JSON.stringify([versao, dado]); if (n === k) return; k = n;
+    // o ícone conta só para quem o mostra: o de outro site que chega não refaz a lista embaixo do clique
+    const n = JSON.stringify(dado, (c, v) => (c === 'site' ? [v, ICONES[v]?.length, ICONES[v]?.slice(-24)] : v)); if (n === k) return; k = n;
     const b = () => [...e.querySelectorAll('button')], onde = b().indexOf(document.activeElement); e.replaceChildren(...faz(dado).filter(Boolean)); e.hidden = !e.childNodes.length; if (onde >= 0) (b()[Math.min(onde, b().length - 1)] ?? campo).focus();
   } }; };
   const favoritos = parte('favs', (l) => [titulo(IC.star, 'Favoritos', 'voce'), !l.length ? h('button', { type: 'button', class: 'ini-primeiro', id: 'ini-novo', click: () => abreForm(true) }, h('span', { html: IC.mais, style: 'display:contents' }), 'Guardar o primeiro favorito') : h('div', { class: 'ini-favs' },
@@ -31,7 +32,7 @@ const Inicio = (() => {
   const espacos = parte('esps', (l) => (l.length ? [titulo(IC.grade, 'Dos seus espaços'), h('div', { class: 'ini-esps' }, ...l.map((e) => h('div', { class: 'ini-esp' }, h('b', { title: e.nome }, h('span', {}, e.nome)), h('ul', {}, ...e.sites.map((s) => h('li', {}, leva(s.url, { class: 'ini-chip' }, icone(s.site, 18), h('span', {}, s.titulo))))))))] : []));
   const linha = (item, ic, nome, site, fim, ...mais) => h('li', { class: 'ini-l' }, item(ic, h('b', {}, nome), site && site !== nome && h('small', {}, site), fim), ...mais);
   const abertas = parte('abertas', (l) => (l.length ? [titulo(IC.abas, 'Abertas agora'), h('ul', {}, ...l.map((a) => linha((...f) => h('button', { type: 'button', click: () => nav.troca(a.id) }, ...f), icone(a.site, 20), a.titulo, a.site)))] : []));
-  const recentes = parte('recentes', (l) => (l.length ? [titulo(IC.hora, 'Visitados há pouco', '', h('button', { type: 'button', click: () => { nav.esquece(''); avisa('O histórico foi limpo.', true); } }, 'Limpar')), h('ul', {}, ...l.map((r) => linha((...f) => leva(r.url, {}, ...f), icone(r.site, 20), r.titulo, r.site, h('time', {}, quando(r.em)),
+  const recentes = parte('recentes', (l) => (l.length ? [titulo(IC.hora, 'Visitados há pouco', '', h('button', { type: 'button', click: () => { nav.esquece(''); avisa('O histórico foi limpo.', true); } }, 'Limpar')), h('ul', {}, ...l.map((r) => linha((...f) => leva(r.url, {}, ...f), icone(r.site, 20), r.titulo, r.site, h('time', { 'data-em': r.em }, quando(r.em)),
     h('button', { type: 'button', class: 'fora', html: IC.x, title: 'Tirar da lista', 'aria-label': `Tirar ${r.titulo} da lista`, click: () => { nav.esquece(r.url); avisa('Saiu dos visitados.', true); } }))))] : []));
   const dicas = parte('dicas', (sim) => (sim ? [titulo(IC.seta, 'O que dá para fazer com uma página aberta'), h('ul', { class: 'ini-dicas' }, ...[[IC.tela, 'Tela ao vivo', 'Leva a página para o quadro, funcionando.'], [IC.foto, 'Capturar', 'Guarda a imagem da página no quadro.'], [IC.copiloto, 'Copiloto', 'Explica a tela e cada botão dela.']].map(([ic, b, t]) => h('li', { html: ic }, h('div', {}, h('b', {}, b), t))))] : []));
   const volta = parte('volta', (n) => (n ? [h('div', { class: 'ini-volta' }, h('button', { type: 'button', click: () => nav.reabre(true) }, h('span', { html: IC.volta, style: 'display:contents' }), n === 1 ? 'Reabrir a aba da última vez' : `Reabrir as ${n} abas da última vez`), h('button', { type: 'button', html: IC.x, title: 'Não reabrir', 'aria-label': 'Não reabrir', click: () => { nav.reabre(false); campo.focus(); } }))] : []));
@@ -56,19 +57,33 @@ const Inicio = (() => {
   const nao = h('div', { class: 'nao' }); let motivo = null, naoK = '';
   const pintaNao = (f) => { const k = JSON.stringify(f); if (k === naoK) return; naoK = k; nao.replaceChildren(
     h('span', { html: '<svg viewBox="0 0 220 92" aria-hidden="true"><path d="M4 40C34 40 44 22 66 30s18 26 30 20M216 40c-30 0-38-18-60-12s-14 24-24 24"/><circle cx="114" cy="80" r="8"/></svg>', style: 'display:contents' }),
-    h('h2', { role: 'alert' }, f.titulo), h('p', {}, f.texto), h('code', { title: f.url }, f.url), h('div', {}, h('button', { type: 'button', class: 'p', click: () => nav.reload() }, 'Tentar de novo'), h('button', { type: 'button', click: () => nav.inicio() }, 'Página inicial'))); };
+    h('h2', { role: 'alert' }, f.titulo), h('p', {}, f.texto), h('code', { title: f.url }, f.url), h('div', {}, h('button', { type: 'button', class: 'p', click: () => nav.reload() }, f.botao || 'Tentar de novo'), h('button', { type: 'button', click: () => nav.inicio() }, 'Página inicial'))); };
   // a internet voltou: a página que esperava por ela abre sozinha
-  addEventListener('online', () => { if (motivo?.volta) nav.reload(); });
+  addEventListener('online', () => nav.online());
+  setInterval(() => { for (const t of capa.querySelectorAll('time[data-em]')) t.textContent = quando(Number(t.dataset.em)); }, 60000);
+
+  /* ---------- o que a pessoa escreveu e ainda não mandou fica com a aba ---------- */
+  const rascunhos = new Map(); let mexeu = false, sobrou = null;
+  campo.addEventListener('input', () => { mexeu = !!campo.value; });
+  const guarda = () => { if (tipo !== 'inicio' || aba == null) return; const r = { campo: mexeu ? campo.value : '', aberto: !add.hidden, url: url.value, nome: nome.value }; if (r.campo || r.aberto) rascunhos.set(aba, r); else rascunhos.delete(aba); };
+  const devolve = (id) => { const r = rascunhos.get(id); campo.value = r?.campo ?? ''; mexeu = !!campo.value; add.hidden = !r?.aberto; url.value = r?.url ?? ''; nome.value = r?.nome ?? ''; falta.textContent = ''; };
 
   let vai = () => {}, avisa = () => {}, aba = null, tipo = '', quer = false, ultimo = null;
   const foca = () => { if (tipo === 'inicio') { quer = false; campo.focus(); } };
   return {
     /** `sugestoes(campo, lista, aoEscolher)` é a mesma busca da barra de endereço. `toast(texto, desfazer)` é o aviso da janela. */
-    monta: ({ sugestoes, toast, ir }) => { avisa = toast; $('chrome').after(capa); const lista = sugestoes(campo, sugs, ir); vai = (v) => { lista.esconde(); ir(v); }; nav.onFocusInicio(() => { quer = true; foca(); }); nav.onIcones((m) => { Object.assign(ICONES, m); versao++; if (ultimo) Inicio.mostra(ultimo); }); },
+    monta: ({ sugestoes, toast, ir }) => { avisa = toast; $('chrome').after(capa); const lista = sugestoes(campo, sugs, ir); vai = (v) => { lista.esconde(); mexeu = false; ir(v); }; nav.onFocusInicio(() => { quer = true; foca(); }); nav.onIcones((m, todos) => { if (todos) for (const k of Object.keys(ICONES)) delete ICONES[k]; Object.assign(ICONES, m); if (ultimo) Inicio.mostra(ultimo); }); },
     icone, tem: (site) => !!ICONES[site],
+    foca: () => { quer = true; foca(); },
+    /** O texto que estava pela metade no campo do meio quando o site chegou nesta aba. Vai para a barra, uma vez só. */
+    sobra: () => { const t = tipo === 'inicio' ? (mexeu ? campo.value : '') : sobrou?.aba === aba ? sobrou.texto : ''; sobrou = null; return t; },
     mostra: (s) => {
       ultimo = s; const c = s.cobre, mudou = (c?.tipo ?? '') !== tipo || (c && s.current !== aba);
-      if (c && mudou) { capa.replaceChildren(c.tipo === 'falha' ? nao : casa); capa.scrollTop = 0; campo.value = ''; add.hidden = true; capa.classList.remove('entra'); void capa.offsetWidth; capa.classList.add('entra'); }
+      if (mudou || s.current !== aba) {
+        guarda(); if (tipo === 'inicio' && s.current === aba) { sobrou = mexeu ? { aba, texto: campo.value } : null; rascunhos.delete(aba); mexeu = false; }
+        for (const k of rascunhos.keys()) if (!s.tabs.some((t) => t.id === k)) rascunhos.delete(k);
+      }
+      if (c && mudou) { capa.replaceChildren(c.tipo === 'falha' ? nao : casa); capa.scrollTop = 0; devolve(c.tipo === 'inicio' ? s.current : null); capa.classList.remove('entra'); void capa.offsetWidth; capa.classList.add('entra'); }
       tipo = c?.tipo ?? ''; aba = s.current; motivo = tipo === 'falha' ? c : null; capa.classList.toggle('on', !!c); capa.classList.toggle('abrindo', !!c && s.loading && s.url !== 'about:blank');
       if (tipo === 'falha') pintaNao(c);
       if (tipo === 'inicio') { volta.pinta(c.ultimas.length); favoritos.pinta(c.favoritos); espacos.pinta(c.espacos); abertas.pinta(c.abertas.map(({ id, titulo: t, site }) => ({ id, titulo: t, site }))); recentes.pinta(c.recentes); dicas.pinta(!c.favoritos.length && !c.espacos.length && !c.abertas.length && !c.recentes.length && !c.ultimas.length); if (quer) foca(); }

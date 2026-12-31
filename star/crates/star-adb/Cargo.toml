@@ -1,0 +1,15 @@
+[package]
+name = "star-adb"
+description = "Conversa com o servidor do adb pelo protocolo dele, sem abrir o adb a cada comando"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true

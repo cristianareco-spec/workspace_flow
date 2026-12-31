@@ -4,11 +4,12 @@ import { getNodesBounds, getViewportForBounds } from '@xyflow/react';
 import { toBlob, toSvg } from 'html-to-image';
 import { Icon } from '../../components/ui';
 import { useTrama, type LibItem } from '../../data/store';
-import { desktop } from '../../platform';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { sizeOf, absOf } from './arrange';
 import { useDesenharTudo } from './context';
-import { mermaidFile, toDrawio, toPdf } from './exporters';
+import { mermaidFile, toDrawio, toPdf, toPdfVetor, toPptx } from './exporters';
+import { coresDaTela, imagemDasJornadas, retratar, saveBytes, soJornadas } from './jornadaSaidas';
+import { CORES_VAR, desenhoDe, lerCard } from './jornadaEstado';
 import { useFio } from './fio/estado';
 
 /* ---------- Exportar imagem (PNG, SVG, copiar) ---------- */
@@ -30,6 +31,8 @@ export function render(nodes: TramaNode[], edges: TramaEdge[], opts: RenderOpts,
 }
 
 async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderOpts, kind: 'png' | 'svg') {
+  // 0.48: só jornadas não precisam de foto da tela. Saem direto do desenho, com a letra dentro do arquivo. Quem pede a medida quer o quadro copiado.
+  if (!opts.medida) { const j = soJornadas(nodes, edges, opts.scope); if (j) return imagemDasJornadas(j, nodes, { fundo: opts.bg, escuro: opts.dark, escala: opts.scale }, kind); }
   const pick = opts.scope === 'sel' ? nodes.filter((n) => n.selected) : nodes;
   const list = pick.length ? pick : nodes;
   const ids = new Set(list.map((n) => n.id));
@@ -41,7 +44,7 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
     : { x: 0, y: 0, width: 100, height: 100 };
   const pad = 32;
   const w = Math.ceil(b.width + pad * 2), h = Math.ceil(b.height + pad * 2);
-  const vp = getViewportForBounds(b, w, h, 0.05, 4, 0);
+  const vp = getViewportForBounds(b, w, h, 0.05, 1, 0);
   opts.medida?.({ w, h, x: vp.x, y: vp.y, zoom: vp.zoom });
   const el = document.querySelector('.react-flow__viewport') as HTMLElement;
   const keepEdge = (id: string) => { const e = edges.find((x) => x.id === id); return !e || (ids.has(e.source) && ids.has(e.target)); };
@@ -94,19 +97,6 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
   }
 }
 
-async function saveBytes(name: string, data: Blob | string) {
-  if (desktop) {
-    const bytes = typeof data === 'string' ? decodeURIComponent(data.slice(data.indexOf(',') + 1)) : new Uint8Array(await data.arrayBuffer());
-    return desktop.app.exportFile(name, bytes);
-  }
-  const a = document.createElement('a');
-  a.download = name;
-  a.href = typeof data === 'string' ? data : URL.createObjectURL(data);
-  a.click();
-  if (typeof data !== 'string') window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  return name;
-}
-
 /** Imagem do quadro inteiro que está na tela (para a capa do manual em HTML). */
 export async function mapaPng(nodes: TramaNode[], edges: TramaEdge[]): Promise<Blob | null> {
   try { const b = await render(nodes, edges, { scope: 'all', bg: true, scale: 1, dark: false }, 'png'); return b instanceof Blob ? b : null; } catch { return null; }
@@ -143,7 +133,7 @@ export function ExportDialog({ nodes: liveNodes, edges, name, onClose, say, unse
     nodes.forEach((n) => { if (n.parentId && ids.has(n.parentId)) ids.add(n.id); });
     return nodes.filter((n) => ids.has(n.id));
   };
-  const run = async (what: 'png' | 'svg' | 'copy' | 'pdf' | 'mmd' | 'drawio' | 'copymmd') => {
+  const run = async (what: 'png' | 'svg' | 'copy' | 'pdf' | 'pptx' | 'mmd' | 'drawio' | 'copymmd') => {
     setBusy(what);
     try {
       if (what === 'copy') { await copyPng(nodes, edges, scope, unselect); say('Imagem copiada. Cole onde quiser'); }
@@ -153,7 +143,13 @@ export function ExportDialog({ nodes: liveNodes, edges, name, onClose, say, unse
         const text = mm ? mm.text : toDrawio(picked(), edges, name);
         const r = await saveBytes(`${slug}.${mm ? mm.ext : 'drawio'}`, new Blob([text], { type: 'text/plain;charset=utf-8' }));
         if (r) say(`Arquivo salvo: ${r}`);
+      } else if (what === 'pptx') {
+        const { blob, fora } = await toPptx(picked(), edges, name, coresDaTela());
+        const r = await saveBytes(`${slug}.pptx`, blob);
+        if (r) say(`PowerPoint salvo: ${r}${fora ? `. ${fora === 1 ? 'Um elemento sem texto ficou' : `${fora} elementos sem texto ficaram`} de fora` : ''}`);
       } else if (what === 'pdf') {
+        const letra = await toPdfVetor(picked(), edges, name, { retrato: retratar, cores: coresDaTela() });
+        if (letra) { const r = await saveBytes(`${slug}.pdf`, letra); if (r) say(`PDF salvo, com texto que dá para copiar: ${r}`); onClose(); return; }
         const png = await render(nodes, edges, { scope, bg, scale: 2, dark, unselect }, 'png');
         if (!(png instanceof Blob)) throw new Error('vazio');
         const r = await saveBytes(`${slug}.pdf`, await toPdf(png, 2, name));
@@ -199,8 +195,11 @@ export function ExportDialog({ nodes: liveNodes, edges, name, onClose, say, unse
             </div>
             <div style={{ flex: 1 }} />
             <button className="btn p" disabled={!!busy} onClick={() => run('png')}><Icon name="download" />{busy === 'png' ? 'Gerando…' : 'Salvar PNG'}</button>
-            <button className="btn" disabled={!!busy} onClick={() => run('svg')}><Icon name="download" />{busy === 'svg' ? 'Gerando…' : 'Salvar SVG'}</button>
-            <button className="btn" disabled={!!busy} onClick={() => run('pdf')}><Icon name="download" />{busy === 'pdf' ? 'Gerando…' : 'Salvar PDF'}</button>
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn grow" disabled={!!busy} onClick={() => run('svg')}><Icon name="download" />{busy === 'svg' ? 'Gerando…' : 'Salvar SVG'}</button>
+              <button className="btn grow" disabled={!!busy} onClick={() => run('pdf')} title="Com letra de verdade quando dá; senão, a imagem do quadro"><Icon name="download" />{busy === 'pdf' ? 'Gerando…' : 'Salvar PDF'}</button>
+            </div>
+            <button className="btn" disabled={!!busy} onClick={() => run('pptx')} title="Um slide com formas e textos que você edita. Sai no tema claro."><Icon name="download" />{busy === 'pptx' ? 'Gerando…' : 'PowerPoint (.pptx)'}</button>
             <button className="btn" disabled={!!busy} onClick={() => run('copy')}><Icon name="copy" />{busy === 'copy' ? 'Copiando…' : 'Copiar como PNG'}</button>
             <div className="mono t3" style={{ marginTop: 4 }}>PARA OUTRAS FERRAMENTAS</div>
             <button className="btn" disabled={!!busy} onClick={() => run('drawio')} title="Abre no draw.io / diagrams.net, editável"><Icon name="download" />draw.io (.drawio)</button>
@@ -268,6 +267,13 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
         const fill = d.color ? `var(--c-${d.color}-bg)` : 'none';
         const st = { stroke: 'var(--text-2)', strokeWidth: sw, fill };
         if (n.type === 'line' && d.points) return <polyline key={n.id} points={d.points.map(([px, py]) => `${px + x},${py + y}`).join(' ')} {...st} fill="none" />;
+        if (n.type === 'jornada') { // o desenho do próprio card, sem as letras
+          const z = desenhoDe(lerCard(n.data as Record<string, unknown>)), k = Math.min(w / z.w, h / z.h);
+          return <g key={n.id} transform={`translate(${x} ${y}) scale(${k})`}>
+            {z.caixas.filter((c) => c.tipo !== 'rotulo').map((c) => (c.pontos ? <polygon key={c.id} points={c.pontos.map((p) => p.join(',')).join(' ')} fill={CORES_VAR[c.fundo]} />
+              : <rect key={c.id} x={c.x} y={c.y} width={c.w} height={c.h} rx={Math.min(c.r, c.h / 2)} fill={CORES_VAR[c.fundo]} stroke={c.borda ? CORES_VAR[c.borda] : 'none'} strokeWidth={sw / k / 2} />))}
+            {z.fios.map((f) => <polyline key={f.id} points={f.pontos.map((p) => p.join(',')).join(' ')} fill="none" stroke={CORES_VAR[f.cor]} strokeWidth={sw / k * 0.7} />)}</g>;
+        }
         if (n.type === 'text') return <rect key={n.id} x={x} y={y + h / 3} width={w * 0.8} height={h / 4} rx={2} fill="var(--text-3)" />;
         if (n.type === 'phase') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={12} {...st} fill="none" strokeDasharray={`${sw * 3} ${sw * 2}`} />;
         if (n.type === 'lanes') {
@@ -386,7 +392,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ]],
   ['Visualizar', [
     ['Buscar', 'Ctrl+K'], ['Puxar o fio do elemento, ou contar o quadro', 'Shift+F'], ['Zoom 100%', 'Ctrl+0'], ['Aproximar / afastar', 'Ctrl+ / Ctrl−'], ['Encaixar na grade', "Ctrl+'"], ['Guias de alinhamento', 'Alt+S'],
-    ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar (PNG, SVG, PDF, draw.io, Mermaid)', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Vista 3D da planta', 'Shift+3'], ['Atalhos', '?'],
+    ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar (PNG, SVG, PDF, PowerPoint, draw.io, Mermaid)', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Vista 3D da planta', 'Shift+3'], ['Atalhos', '?'],
   ]],
 ];
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {

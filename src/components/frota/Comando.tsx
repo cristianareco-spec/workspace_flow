@@ -55,7 +55,7 @@ export function Comando({ projeto, onAjustar, onCriada }: { projeto: string; onA
   const dividir = () => {
     if (!x || !frotaReal) return;
     const nome = projetos.find(([r]) => r === certo)?.[1];
-    useChatUI.getState().ask(`Divida este pedido em tarefas para a Frota${nome ? `, no projeto “${nome}”` : ''}, uma por agente, sem duas mexerem nos mesmos arquivos. Proponha as tarefas; eu começo as que aprovar.\n\nPedido: ${x}`, true, () => enviado('barra', texto)); // só sai daqui quando a conversa mandou mesmo
+    useChatUI.getState().ask(`Divida este pedido em tarefas para a Frota${nome ? `, no projeto “${nome}”` : ''}, uma por agente, sem duas mexerem nos mesmos arquivos. Proponha as tarefas; eu começo as que aprovar.\n\nPedido: ${x}`, true, () => enviado('barra', texto), x); // só sai daqui quando a conversa mandou mesmo
   };
   return (
     <form ref={medeBarra} className="float cv-float fr-comando" data-caixa-foco onSubmit={(e) => { e.preventDefault(); void criar(); }}>

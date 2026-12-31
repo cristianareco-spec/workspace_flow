@@ -148,7 +148,7 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
                     <button key={k.id} className="trow" onClick={() => onPick(k.id)}
                       style={{ paddingLeft: 24, background: sel ? 'var(--accent-bg)' : undefined, color: sel ? 'var(--accent)' : undefined }}>
                       <Icon name={kind.icon} style={{ color: kind.color }} />
-                      <span className="ell">{String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '')}</span>
+                      <span className="ell">{String(kd.title ?? kd.titulo ?? kd.text ?? kd.name ?? kd.label ?? '')}</span>
                       <span className="mono t3">{String(kd.n ?? kd.date ?? '')}</span>
                     </button>
                   );
@@ -168,7 +168,7 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
                   const kind = KIND[k.type as keyof typeof KIND];
                   const sel = selectedId === k.id;
                   // fase do pipe: o nome da fase (e do pipe), não o tipo do elemento
-                  const nome = (k.type === 'pipe' && kd.fase ? `${kd.fase}${kd.pipe ? ` · ${kd.pipe}` : ''}` : String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '').trim()) || kind.label;
+                  const nome = (k.type === 'pipe' && kd.fase ? `${kd.fase}${kd.pipe ? ` · ${kd.pipe}` : ''}` : String(kd.title ?? kd.titulo ?? kd.text ?? kd.name ?? kd.label ?? '').trim()) || kind.label;
                   return (
                     <button key={k.id} className="trow" onClick={() => onPick(k.id)} title={nome}
                       style={{ background: sel ? 'var(--accent-bg)' : undefined, color: sel ? 'var(--accent)' : undefined }}>
@@ -554,6 +554,8 @@ export function ShapeGlyph({ shape, size = 18 }: { shape: ShapeKind; size?: numb
     hexagon: <path d="M7 5h10l4 7-4 7H7l-4-7z" {...common} />,
     parallelogram: <path d="M7 6h14l-4 12H3z" {...common} />,
     cylinder: <><path d="M4 7c0-3 16-3 16 0v10c0 3-16 3-16 0z" {...common} /><path d="M4 7c0 3 16 3 16 0" {...common} /></>,
+    seta: <path d="M3 7h14l4 5-4 5H3z" {...common} />,
+    divisa: <path d="M3 7h14l4 5-4 5H3l4-5z" {...common} />,
     document: <path d="M4 4h16v13c-4-2-6 3-10 1.5S6 17 4 18z" {...common} />,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{el[shape]}</svg>;

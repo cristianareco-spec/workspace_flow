@@ -1,0 +1,341 @@
+{
+  "fonte": "https://github.com/sickn33/agentic-awesome-skills",
+  "catalogo": "https://aaskills.tech/",
+  "tag": "v23.7.0",
+  "commit": "3a7ab962799c95e5c2cb0c36e4f9272d902f9e8c",
+  "auditada_em": "2026-12-28",
+  "regra": "Só entra skill lida e auditada (segurança e licença). Versão nova: conferir, ler a diferença, instalar.",
+  "fora": {
+    "android-cli": "manda baixar e rodar o instalador do Google; o próprio AAS a deixa fora de pacotes prontos",
+    "rust-pro": "pouco conteúdo",
+    "makepad-deployment": "gatilho largo demais e instalação de ferramentas",
+    "android-ui-journey-testing": "adb shell input text com texto sem escape",
+    "mobile-security-coder": "pouco conteúdo",
+    "swift-concurrency-expert": "licença de origem sem cópia do aviso",
+    "swift": "pouco conteúdo",
+    "semantic-versioning": "licença de origem sem cópia do aviso",
+    "threat-modeling-expert": "pouco conteúdo; gatilho largo demais",
+    "ai-agent-security": "voltada a servidor; comandos com sudo; repete a prompt-injection-defense",
+    "zeroize-audit": "depende de ferramentas que não vêm junto",
+    "constant-time-analysis": "depende de um programa que não vem junto",
+    "differential-review": "os arquivos com o método não vêm junto; repete a security-audit-static",
+    "supply-chain-risk-auditor": "boa, mas a licença CC-BY-SA obriga a repassar a mesma licença; lida em 29/12/2026 e usada fora do repositório",
+    "sharp-edges": "boa, mas a licença CC-BY-SA obriga a repassar a mesma licença; lida em 29/12/2026 e usada fora do repositório",
+    "variant-analysis": "boa, mas a licença CC-BY-SA obriga a repassar a mesma licença; lida em 29/12/2026 e usada fora do repositório"
+  },
+  "skills": [
+    {
+      "id": "rust",
+      "grupo": "rust",
+      "caminho": "skills/super-code/rust",
+      "pasta": "rust",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; community, Prince-1652 PR #701 (super-code set)",
+      "por_que": "Short idiomatic-Rust reference (borrowing vs cloning, ? and thiserror/anyhow split, iterators, matching, invariant-enforcing newtypes, rayon vs threads, a JoinHandle-detach warning, anti-pattern table). Pairs with rust-pro as a review checklist.",
+      "digital": "24691390145f76ebffab442e6754b77c2855c42d58e5bd466b02f128c711d363"
+    },
+    {
+      "id": "rust-async-patterns",
+      "grupo": "rust",
+      "caminho": "skills/rust-async-patterns",
+      "pasta": "rust-async-patterns",
+      "licenca": "MIT",
+      "origem": "MIT; adapted from rmyndharis/antigravity-skills @a5dc5cf",
+      "por_que": "Tokio production patterns: JoinSet, buffer_unordered concurrency limits, select!, channels, streams, async error handling, plus a detailed playbook. The core async reference for the Star daemon and ADB I/O.",
+      "digital": "3fdf27e5cfbb526489082b970c0653318cb726f9d13eecf0e422f29242008091"
+    },
+    {
+      "id": "systems-programming-rust-project",
+      "grupo": "rust",
+      "caminho": "skills/systems-programming-rust-project",
+      "pasta": "systems-programming-rust-project",
+      "licenca": "MIT",
+      "origem": "MIT; adapted from rmyndharis/antigravity-skills @a5dc5cf",
+      "por_que": "Scaffolds binary, library, workspace and Axum layouts: Cargo.toml with rust-version/MSRV, clap CLI skeleton, error module, workspace.dependencies, rustfmt/clippy/Makefile. It requires fmt/check/clippy/test before claiming completion. Good for laying out a star/ cargo workspace (core lib + CLI).",
+      "digital": "0c96ec5770402a7ad23c810e449a6fdfc5801088ed067c5cda4462e38f393b00"
+    },
+    {
+      "id": "rust-migration",
+      "grupo": "rust",
+      "caminho": "skills/rust-migration",
+      "pasta": "rust-migration",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author ShianMike, PR #2640",
+      "por_que": "Disciplined workflow for porting existing code (for example Trama JS/Electron modules) to Rust: capture the compatibility contract, port one boundary at a time (library binding, subprocess or service), differential fixtures against the original, FFI ownership rules, shipped-artifact checks, cutover and rollback. Fits 'testing a bit of Rust in Trama'.",
+      "digital": "dbfaa99efca231e620e36f02f6c5823386f13309bb6d2b08bda42c24d23936a2"
+    },
+    {
+      "id": "rust-c-ffi-struct-layout-testing",
+      "grupo": "rust",
+      "caminho": "skills/rust-c-ffi-struct-layout-testing",
+      "pasta": "rust-c-ffi-struct-layout-testing",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author Koushik-Katkam, PR #2873",
+      "por_que": "The only focused unsafe/FFI skill. Compares C vs repr(C) Rust size, alignment and offset_of! per target, and is explicit about what layout equality does not prove (ownership, calling convention, value domains). Useful for any JNI or C-ABI bridge from the Rust core to Android/iOS.",
+      "digital": "cfaa59d6545ced491d6f26930b0e737502c008e463fe497e9301806fcf4f0da5"
+    },
+    {
+      "id": "rust-tokio-cancellation-safe-io",
+      "grupo": "rust",
+      "caminho": "skills/rust-tokio-cancellation-safe-io",
+      "pasta": "rust-tokio-cancellation-safe-io",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author ShianMike, PR #2699",
+      "por_que": "Fixes framed read/write corruption when select!/timeout cancels read_exact/write_all. Keeps frame state outside the droppable future and tests with tokio::io::duplex without sleeps. Directly relevant to a JSON-framed bridge between the Rust core and Trama, and to ADB socket streams.",
+      "digital": "b00d8ce0333bd826d8c19adb0db3a7bb6c59265989b2671c099a5b221d9df684"
+    },
+    {
+      "id": "rust-tokio-child-timeout-cleanup",
+      "grupo": "rust",
+      "caminho": "skills/rust-tokio-child-timeout-cleanup",
+      "pasta": "rust-tokio-child-timeout-cleanup",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author ShianMike, PR #2772",
+      "por_que": "Owning, killing and waiting on tokio::process::Child after a timeout, covering pipe draining and kill_on_drop. Its fixture is Windows-based. Directly applicable to spawning adb/aapt/apksigner subprocesses from a Rust core on Windows.",
+      "digital": "524e3bb36bd31bb676c9ee90bdfbeb5231584a6ef93d62895ee76013918229b2"
+    },
+    {
+      "id": "rust-cargo-feature-unification",
+      "grupo": "rust",
+      "caminho": "skills/rust-cargo-feature-unification",
+      "pasta": "rust-cargo-feature-unification",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author ShianMike, PR #2698",
+      "por_que": "Cargo workspace feature-unification pitfalls (workspace builds but a single package fails, default-features surprises). Covers cargo tree -e features -i and per-package --locked checks in CI. Important once star/ has several crates with platform-specific features.",
+      "digital": "63163ea4a0f8fd5873de1fa05f2d953e252f1e166a554256dac556656c3b65e4"
+    },
+    {
+      "id": "ai-native-cli",
+      "grupo": "rust",
+      "caminho": "skills/ai-native-cli",
+      "pasta": "ai-native-cli",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/ChaosRealmsAI/agent-cli-spec, ChaosRealmsAI PR #317",
+      "por_que": "Design spec for agent-callable CLIs: JSON on stdout by default, structured errors on stderr, stable exit codes, no interactive prompts, --dry-run/--yes, path-traversal guards. A good contract for the Star core CLI/JSON bridge that Trama and the AI tools will invoke. Language-agnostic, so it applies to a Rust clap binary.",
+      "digital": "9569edf6f3b12c558d584ab6655a80e2304b92a282b20e4afd898a1bfcfdc47e"
+    },
+    {
+      "id": "android-dev",
+      "grupo": "android",
+      "caminho": "skills/android-dev",
+      "pasta": "android-dev",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; community, Prince-1652 PR #664",
+      "por_que": "Comprehensive Android delivery guide (stack choice, architecture, UI, error handling, testing, build/CI/release, performance, debugging), with deep references for native Kotlin/Java, KMM, Flutter, RN and hybrid. The umbrella Android skill; its references/ hold the bulk of the content.",
+      "digital": "27d391f0e0e6de5c6a44e724c7182393dc0269b0601a6923dab0c0f034811a74"
+    },
+    {
+      "id": "android-jetpack-compose-expert",
+      "grupo": "android",
+      "caminho": "skills/android-jetpack-compose-expert",
+      "pasta": "android-jetpack-compose-expert",
+      "licenca": "MIT",
+      "origem": "MIT; community, nikolasdehor PR #119",
+      "por_que": "Jetpack Compose with ViewModel/StateFlow, collectAsStateWithLifecycle, type-safe Navigation, stability and recomposition guidance, and correct rethrowing of CancellationException. Notes that the pinned BOM versions are historical. The Kotlin UI layer if any APK Star UI is native.",
+      "digital": "c9a826e0c362fe562987249a0bf1627405a4211ba41e8059f8c33db655057163"
+    },
+    {
+      "id": "kotlin-coroutines-expert",
+      "grupo": "android",
+      "caminho": "skills/kotlin-coroutines-expert",
+      "pasta": "kotlin-coroutines-expert",
+      "licenca": "MIT",
+      "origem": "MIT; community, nikolasdehor PR #119",
+      "por_que": "Structured concurrency, supervisorScope, Flow/StateFlow/SharedFlow semantics, runTest/TestDispatcher, cancellation rules. A compact companion to the Compose skill.",
+      "digital": "30bd0c51eaeba4f9e9ab83b506ca511461e9d8290e61cc945145de9ba551c73e"
+    },
+    {
+      "id": "android-apk-split-signing-consistency-audit",
+      "grupo": "android",
+      "caminho": "skills/android-apk-split-signing-consistency-audit",
+      "pasta": "android-apk-split-signing-consistency-audit",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author Koushik-Katkam, PR #2873",
+      "por_que": "Defensive APK structure and signing check: compares package name, versionCode and apksigner-verified signer SHA-256 sets across base and config splits for one API level. Reads saved metadata only (no keys, no device). Useful for APK Star's APK-analysis features and release QA.",
+      "digital": "272189544b8ab9ac1233143f2715d8fb88d33390c77a48934986fa3a7e41387b"
+    },
+    {
+      "id": "swiftui-expert-skill",
+      "grupo": "ios",
+      "caminho": "skills/swiftui-expert-skill",
+      "pasta": "swiftui-expert-skill",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/AvdLee/SwiftUI-Agent-Skill/tree/main/swiftui-expert-skill",
+      "por_que": "The strongest iOS/SwiftUI skill: data flow with @Observable, view identity, performance, navigation, accessibility, localization, a deprecated-API lookup up to iOS 26, and Liquid Glass gated by #available. Has 26 topic references and Instruments trace record/analyze tooling. Large (~388 KB); the scripts need macOS with Xcode/xctrace.",
+      "digital": "7e8562440dd2be6477d7518793e36c7540fb119258d00fa264ecfac0565e1e1d"
+    },
+    {
+      "id": "ios-build-and-test",
+      "grupo": "ios",
+      "caminho": "skills/ios-build-and-test",
+      "pasta": "ios-build-and-test",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/MacSwarm/ios-agent-kit @a68b1b3 (skills/ios-build-and-test), author Macswarm",
+      "por_que": "Xcode basics without MCP: xcodebuild build/test by Simulator UDID, xcresulttool summaries, simctl install/launch/screenshot, crash logs, and an evidence report for PRs. Explicit that it does not install Xcode or prove signing. The build/test loop for the future iOS Star (macOS only).",
+      "digital": "15976a533ba4d3323ced70596b6eab3066ea9f9fc775acb281eb118b0289bce2"
+    },
+    {
+      "id": "tauri-development",
+      "grupo": "desktop",
+      "caminho": "skills/tauri-development",
+      "pasta": "tauri-development",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author ShianMike, PR #2641",
+      "por_que": "Tauri v2: tracing invoke to #[tauri::command], camelCase argument keys, capability/permission scoping per window, managed state, packaged-vs-dev failures (frontendDist, sidecars), updater signatures. The natural Rust desktop host if Trama/Star moves off Electron; includes a mock-runtime command test.",
+      "digital": "197ffbc91d99640912916fae9e0cba9d5a93da2ddcadb5444da6959308d1bbf5"
+    },
+    {
+      "id": "electron-development",
+      "grupo": "desktop",
+      "caminho": "skills/electron-development",
+      "pasta": "electron-development",
+      "licenca": "MIT",
+      "origem": "MIT; community, MatheusCampagnolo PR #282",
+      "por_que": "Secure Electron (contextIsolation, sandbox, preload IPC, CSP), electron-builder/forge packaging, code signing, electron-updater. Trama is Electron today, so this governs the integration and the Windows installers. SKILL.md is short; the substance is in references/detailed-guide.md.",
+      "digital": "df20d7b4fe19f1727c41dc4666b92d67bc1efba19611aa93c48667dcd59765f3"
+    },
+    {
+      "id": "powershell-windows",
+      "grupo": "desktop",
+      "caminho": "skills/powershell-windows",
+      "pasta": "powershell-windows",
+      "licenca": "MIT",
+      "origem": "MIT; adapted from vudovn/ag-kit @d64d2fc",
+      "por_que": "Windows PowerShell 5.1/7 pitfalls: operator parentheses, encoding/BOM, null checks, ErrorActionPreference vs native $LASTEXITCODE, Join-Path, ConvertTo-Json -Depth, strict-mode template. Needed for Windows build and packaging scripts. Chosen over windows-shell-reliability, whose license is NOASSERTION.",
+      "digital": "33e93a139825232219f6815486f7c15f712194d20e3557996028a9fd1b4f3c9d"
+    },
+    {
+      "id": "systematic-debugging",
+      "grupo": "quality",
+      "caminho": "skills/systematic-debugging",
+      "pasta": "systematic-debugging",
+      "licenca": "MIT",
+      "origem": "MIT; adapted from obra/superpowers @a08f088 (skills/systematic-debugging)",
+      "por_que": "The obra/superpowers four-phase root-cause debugging method (no fixes before investigation; boundary instrumentation; one hypothesis at a time; stop after 3 failed fixes and question the architecture), with supporting technique docs. Bundles find-polluter.sh, which runs the project's test command, and a TS example.",
+      "tirar": [
+        "test-academic.md",
+        "test-pressure-1.md",
+        "test-pressure-2.md",
+        "test-pressure-3.md",
+        "find-polluter.sh",
+        "CREATION-LOG.md"
+      ],
+      "digital": "90451d091a464a20ac42d78ef237a30ea20ff025c22674c60a0c61cfd9087811"
+    },
+    {
+      "id": "test-driven-development",
+      "grupo": "quality",
+      "caminho": "skills/test-driven-development",
+      "pasta": "test-driven-development",
+      "licenca": "MIT",
+      "origem": "MIT; adapted from obra/superpowers @a08f088 (skills/test-driven-development)",
+      "por_que": "Red-green-refactor with mandatory 'watch it fail', honest reporting when the test came after the fix, minimal mocks, and an anti-patterns doc. Chosen over the near-duplicate tdd / tdd-workflow* skills.",
+      "digital": "f4de53486c8da65bbd2ddcb4142fd558d1870e8fafd1e2b1e20c41a28dffbb42"
+    },
+    {
+      "id": "property-based-testing",
+      "grupo": "quality",
+      "caminho": "skills/property-based-testing",
+      "pasta": "property-based-testing",
+      "licenca": "CC-BY-4.0",
+      "origem": "CC-BY-4.0; AAS original (source: self), author ShianMike, PR #2655",
+      "por_que": "proptest/Hypothesis/fast-check: non-tautological invariants (round-trip, oracle, idempotence, metamorphic, stateful), healthy generators, shrinking into pinned regressions, deterministic CI seeds. Very effective for Rust APK/ZIP/manifest parsers and the JSON bridge.",
+      "digital": "2c4c1d1bcff79aa3abdebdc3678de9d675a6e618f68ca78e68b421c43037b387"
+    },
+    {
+      "id": "verification-before-completion",
+      "grupo": "process",
+      "caminho": "skills/verification-before-completion",
+      "pasta": "verification-before-completion",
+      "licenca": "MIT",
+      "origem": "MIT; adapted from obra/superpowers @a08f088",
+      "por_que": "Evidence-before-claims gate: name the command that proves a claim, run it, read the output, then report. Covers agent-delegation checks and the red-green proof for regression tests. Cheap and high leverage in a multi-agent workflow.",
+      "digital": "40e99a12920af4d062612c01b0e7502efd48d57bb6558c631ea135399ad0deac"
+    },
+    {
+      "id": "code-review-and-quality",
+      "grupo": "quality",
+      "caminho": "skills/code-review-and-quality",
+      "pasta": "code-review-and-quality",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/addyosmani/agent-skills/tree/main/skills/code-review-and-quality",
+      "por_que": "Five-axis review (correctness, readability, architecture, security, performance), severity prefixes, change sizing, structural remedies, dependency discipline, honesty rules, explicit untrusted-input handling. Caveat: its security and performance checklists are not bundled; it says so and tells you to skip dependent steps. (Alternative/companion: receiving-code-review from obra.)",
+      "extras": {
+        "LICENSE": "MIT License\n\nCopyright (c) 2025 Addy Osmani\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+        "UPSTREAM.txt": "Licença copiada de addyosmani/agent-skills, commit 702dac3bb2282d8c88c003acb15070e21331cd08.\n"
+      },
+      "digital": "6798c7dea08166a5baaf936aa6c9d2b16c8831f669f54d8547b3b4b2e47d1a09"
+    },
+    {
+      "id": "security-audit-static",
+      "grupo": "security",
+      "caminho": "skills/security-audit-static",
+      "pasta": "security-audit-static",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/phuryn/product-engineering @8ebb50b, author Pawel Huryn",
+      "por_que": "Stack-agnostic, defensive static audit: maps entry points to sinks (including shell exec, filesystem paths, deserializers/archive extraction, LLM prompts/tool calls), self-refutes candidates, cites verbatim evidence, OWASP Top-10 coverage record, never edits code. A better fit for Rust/Electron/ADB code than the web-centric cc-skill-security-review. Caveat: it mentions sibling phuryn skills (intended-vs-implemented, document-app, shipping-artifacts) that are not bundled.",
+      "digital": "17d529fa114e03f5ebb2cc17e598e2e07bb76ae1a98d0fd1af42274810cb95bc"
+    },
+    {
+      "id": "gha-security-review",
+      "grupo": "security",
+      "caminho": "skills/gha-security-review",
+      "pasta": "gha-security-review",
+      "licenca": "Apache-2.0",
+      "origem": "Apache-2.0; adapted from getsentry/skills @360070a (plugins/sentry-skills/skills/gha-security-review)",
+      "por_que": "Defensive review of GitHub Actions workflows: pwn-request, expression injection, comment-triggered commands, credential escalation, AI prompt injection via CLAUDE.md/AGENTS.md in CI, unpinned actions, permissions, runners. Only reports traced attack paths and forbids active exploitation without authorization. Important because the project uses Claude in CI and will hold signing keys.",
+      "digital": "d277e851e042b0aae3d057e0255a7d78e712e5136652cd5b9043f0ac51336150"
+    },
+    {
+      "id": "github-actions",
+      "grupo": "process",
+      "caminho": "skills/github-actions",
+      "pasta": "github-actions",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/BagelHole/DevOps-Security-Agent-Skills",
+      "por_que": "Practical GitHub Actions authoring: triggers, matrix builds including windows-latest, job dependencies, environments, secrets/vars, caching, artifacts, reusable workflows, safe debugging, full-SHA pinning. A base for cargo test/clippy matrices and APK/installer artifact jobs. Chosen over the web-centric ci-cd-and-automation and the github-actions-* variants.",
+      "extras": {
+        "LICENSE": "MIT License\n\nCopyright (c) 2026 Toby Miller\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+        "UPSTREAM.txt": "Licença copiada de BagelHole/DevOps-Security-Agent-Skills, commit 0365f57a079b1332f95cf26e31dd2d5332a8399f.\n"
+      },
+      "digital": "567e8454c70472c4538709683de9019bf62ba107bbe3ab28bb415bccd67f5e48"
+    },
+    {
+      "id": "architecture-decision-records",
+      "grupo": "process",
+      "caminho": "skills/architecture-decision-records",
+      "pasta": "architecture-decision-records",
+      "licenca": "MIT",
+      "origem": "MIT; adapted from rmyndharis/antigravity-skills @a5dc5cf",
+      "por_que": "ADR practice with five templates (MADR, lightweight, Y-statement, deprecation, RFC), lifecycle, index/README, adr-tools, review checklist. Good for recording decisions like Rust core vs Electron, Makepad vs native Kotlin/Swift UI, and JSON-bridge vs FFI. (Alternative: documentation-and-adrs from addyosmani, which is broader docs plus ADRs.)",
+      "digital": "7df844110aef8bb66a41e5896e0cf73adfe0f8c428a7e6cd81aa55fa344d0c68"
+    },
+    {
+      "id": "prompt-injection-defense",
+      "grupo": "seguranca",
+      "caminho": "skills/prompt-injection-defense",
+      "pasta": "prompt-injection-defense",
+      "licenca": "MIT",
+      "origem": "MIT; source https://github.com/BagelHole/DevOps-Security-Agent-Skills",
+      "por_que": "Defesa contra página que tenta mandar na IA: conteúdo de fora é dado, a licença é conferida no código e nada sai pelo endereço.",
+      "extras": {
+        "LICENSE": "MIT License\n\nCopyright (c) 2026 Toby Miller\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+        "UPSTREAM.txt": "Licença copiada de BagelHole/DevOps-Security-Agent-Skills, commit 0365f57a079b1332f95cf26e31dd2d5332a8399f.\n"
+      },
+      "digital": "f578f70f725538d01eb560ef06484fbcda62d516b2171d4d3d07b404ab5c74cc"
+    },
+    {
+      "id": "privacy-by-design",
+      "grupo": "seguranca",
+      "caminho": "skills/privacy-by-design",
+      "pasta": "privacy-by-design",
+      "licenca": "MIT",
+      "origem": "MIT; AAS original, guia de Abdeltoto, PR #283; acréscimos do AAS em CC-BY-4.0",
+      "por_que": "Guardar só o necessário, privado de fábrica, apagar de verdade. Para aba anônima, perfis e grupo trancado.",
+      "tirar": [
+        "README.md"
+      ],
+      "digital": "948a1f2d503d88a8e7ba32ac197233bbc24ebd4b1f6d6fba7cb6f42a16fbafbc"
+    }
+  ]
+}

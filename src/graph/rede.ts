@@ -29,7 +29,7 @@ const txt = (v: unknown) => (v == null ? '' : String(v));
 export function rotuloDe(tipo: string | undefined, d: D): string {
   const bruto = tipo === 'note' || tipo === 'text' || tipo === 'shape'
     ? txt(d.text).split('\n').map((l) => l.replace(/^[-*#>\s]+|\*\*/g, '')).filter(Boolean)[0] ?? txt(d.label)
-    : txt(d.title ?? d.name ?? d.text ?? d.label);
+    : txt(d.title ?? d.titulo ?? d.name ?? d.text ?? d.label);
   const limpo = bruto.replace(/\s+/g, ' ').trim();
   return limpo.length > 60 ? limpo.slice(0, 59) + '…' : limpo;
 }

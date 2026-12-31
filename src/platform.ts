@@ -11,7 +11,7 @@ export type UpdateStatus = { status: 'checking' | 'downloading' | 'latest' | 're
 /** Conversa num formato comum aos três provedores (o processo principal converte). */
 export type ToolCall = { id: string; name: string; input: Record<string, unknown> };
 export type ChatMsg =
-  | { role: 'user'; text: string; shown?: string; at: number }
+  | { role: 'user'; text: string; shown?: string; /** Endereços que vieram no texto montado pelo app (código, diff, comentário), e não dos dedos da pessoa. */ alheios?: string[]; at: number }
   | { role: 'assistant'; text: string; calls?: ToolCall[]; raw?: unknown; model?: string; note?: string; at: number }
   | { role: 'tool'; results: { id: string; name: string; ok: boolean; output: string; summary?: string }[]; at: number };
 export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { /** Entrada nova (sem o que veio do cache). */ input?: number; output?: number; /** Lido do cache e gravado nele. */ cached?: number; written?: number; /** Letras de instruções e ferramentas, que vão em toda volta. */ fixo?: number } };
@@ -71,10 +71,12 @@ type Bridge = {
     /** Os sites que moram nos quadros, para a página inicial. O navegador pede por `onPedeSites`. */
     sites?: (lista: SitesDoEspaco[]) => void;
     onPedeSites?: (cb: () => void) => () => void;
-    capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
-    onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
-    read: (req: { url: string; width?: number; height?: number; texto?: number }) => Promise<PageRead & { file: string; width: number; height: number }>;
-    onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number; notes?: { title: string; text: string; target?: string; x?: number; y?: number }[] }[]) => void) => () => void;
+    /** `o`: sem ela, a página abre sem os logins da pessoa. `origem` é o único site em que ela liberou o login. */
+    capture: (req: { url: string; width?: number }, o?: ComLogin) => Promise<{ file: string; title: string; width: number; height: number; urlFinal?: string; semLogin?: boolean }>;
+    /** O que volta é por que não entrou no quadro, para a janela do navegador contar à pessoa. Vazio: entrou. */
+    onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => string) => () => void;
+    read: (req: { url: string; width?: number; height?: number; texto?: number }, o?: ComLogin) => Promise<PageRead & { file: string; width: number; height: number; urlFinal?: string; semLogin?: boolean }>;
+    onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number; notes?: { title: string; text: string; target?: string; x?: number; y?: number }[] }[]) => string) => () => void;
   };
   live: {
     read: (webContentsId: number, opts?: { texto?: number; limite?: number }) => Promise<PageRead>;
@@ -114,6 +116,8 @@ type Bridge = {
   };
   /** Debug (0.44): visita as telas de um sistema em que a pessoa entrou. Ele só olha, e a senha nunca chega até a tela do trama. */
   debug?: MotorDebug;
+  /** APK Star: ler um APK não precisa de Android. O aparelho só entra se um adb já estiver rodando neste computador. */
+  star?: PonteStar;
   /** Retratos das telas do projeto (0.43): a foto de cada tela. Só de endereços deste computador, e só do projeto (nunca da cópia de um agente). */
   retratos?: {
     /** As fotos que já existem deste projeto. */ ver: (root: string) => Promise<Record<string, Retrato>>;
@@ -124,7 +128,11 @@ type Bridge = {
   };
   /** Portão dos agentes: a pessoa libera, numa pergunta protegida, que uma IA leia, edite ou rode um projeto. */
   agente?: {
-    permitir: (root: string, acao: 'ler' | 'editar' | 'rodar', quem: 'app' | 'mcp') => Promise<boolean>;
+    permitir: {
+      (root: string, acao: 'ler' | 'editar' | 'rodar', quem: 'app' | 'mcp' | PedeLicenca): Promise<boolean>;
+      /** Uma pergunta da conversa, sem pasta. Com `tambem` há uma segunda escolha, e a resposta dela é 'tambem'. */
+      (root: '', acao: 'pergunta', pergunta: PerguntaDaConversa): Promise<boolean | 'tambem'>;
+    };
     lista: () => Promise<{ root: string; acoes: string[] }[]>;
     revogar: (root?: string) => Promise<{ root: string; acoes: string[] }[]>;
   };
@@ -267,6 +275,20 @@ type Bridge = {
     onFechar: (cb: (id: number) => void) => () => void;
     responder: (id: number, sim: boolean) => void;
   };
+  /** Conexões da IA (0.49): Vercel, Supabase e as outras ferramentas que o chat e a Frota usam (electron/conexoes.cjs). */
+  conexoes?: {
+    estado: () => Promise<import('./data/conexoes').EstadoCx>;
+    ligar: (id: string, o: { jeito: import('./data/conexoes').JeitoCx; nivel?: import('./data/conexoes').NivelCx; chave?: string; endereco?: string; opcao?: number }) => Promise<import('./data/conexoes').RespostaCx & { provou?: string; ferramentas?: import('./data/conexoes').ContaCx }>;
+    cancelar: (id: string) => Promise<void>;
+    /** Um servidor que a pessoa traz de fora do catálogo. */ propria: (o: { nome: string; endereco: string }) => Promise<import('./data/conexoes').RespostaCx & { id?: string }>;
+    /** entrar: a entrada de agora só dá para ler, e este nível pede outra. */ nivel: (id: string, n: import('./data/conexoes').NivelCx) => Promise<import('./data/conexoes').RespostaCx & { nivel?: import('./data/conexoes').NivelCx; entrar?: boolean }>;
+    usa: (id: string, onde: 'chat' | 'frota', sim: boolean) => Promise<void>;
+    tirar: (id: string) => Promise<void>;
+    testar: (id: string) => Promise<import('./data/conexoes').RespostaCx & { provou?: string; ferramentas?: import('./data/conexoes').ContaCx }>;
+    usos: (id: string) => Promise<import('./data/conexoes').UsoCx[]>;
+    /** [nome, título, tipo] de cada ferramenta. */ ferramentas: (id: string) => Promise<[string, string, string][]>;
+    onMudou: (cb: (e: import('./data/conexoes').EstadoCx) => void) => () => void;
+  };
   /** Frota (0.41): vários agentes ao mesmo tempo, cada um na sua cópia do projeto (electron/frota.cjs). */
   frota?: {
     lista: () => Promise<TarefaFrota[]>;
@@ -313,6 +335,8 @@ type Bridge = {
     setKey: (provider: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive', value: Record<string, string> | null, conferir?: boolean) => Promise<boolean | string>;
     contas: (provider: DataProvider) => Promise<{ id: string; nome: string }[]>;
     serie: (src: DataSrc) => Promise<DataResult>;
+    /** A pessoa colou ou liberou esta planilha: só depois disso o gráfico busca. Devolve o endereço arrumado. */
+    liberarPlanilha: (url: string) => Promise<string>;
     clickupTabela: (listId: string) => Promise<NotionTable>;
     crmTabela: (provider: 'hubspot' | 'pipedrive') => Promise<NotionTable>;
     clickupStatus: (taskId: string, status: string) => Promise<boolean>;
@@ -370,7 +394,7 @@ type Bridge = {
     escolher: (id: AgentId) => Promise<string | null>;
     install: (id: AgentId) => Promise<void>;
     login: (id: AgentId) => Promise<void>;
-    run: (req: { id: string; agent: AgentId; prompt: string; /** Número da conversa: o "sim" dado a uma conexão da IA vale até o fim dela (0.47). */ conversa?: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; /** Só em trabalho de novelo: falhou, mas gastou. */ erro?: string; limite?: LimiteIa }>;
+    run: (req: { id: string; agent: AgentId; prompt: string; /** Código da conversa do chat (abrirPrograma, em src/ai/trava.ts): por ele a trava sabe o que ela já leu. */ conversa?: string; /** A conversa de sempre, para lembrar o que a pessoa liberou nela. */ chat?: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** Um serviço conectado devolveu conteúdo de fora neste turno. */ leuDeFora?: boolean; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; /** Só em trabalho de novelo: falhou, mas gastou. */ erro?: string; limite?: LimiteIa }>;
     /** Quanto do plano de cada IA já foi usado (última leitura). */
     limites?: () => Promise<Partial<Record<AgentId, LimiteIa>>>;
     abort: (id: string) => void;
@@ -383,6 +407,9 @@ type Bridge = {
   mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>, novelo: string, /** Como a IA de fora se apresentou. */ quem?: string) => Promise<unknown>) => () => void };
 };
 
+/** Quem pede a licença. `deFora`: a conversa leu algo de fora, então a pergunta volta a cada `mudanca`, que aparece inteira. */
+export type PedeLicenca = { via: 'app' | 'mcp'; id?: string; nome?: string; deFora?: boolean; mudanca?: string; /** Várias mudanças da mesma resposta, inteiras, para uma pergunta só. */ lote?: string[] };
+export type PerguntaDaConversa = { titulo: string; detalhe?: string; codigo?: string; nota?: string; sim?: string; icone?: string; tambem?: string; /** A escolha de `tambem` vem marcada. */ primeiro?: boolean };
 export type AgentId = 'claude' | 'codex' | 'gemini';
 export type SsoProvedor = 'google' | 'microsoft' | 'keycloak';
 export type SsoConfig = {
@@ -390,6 +417,8 @@ export type SsoConfig = {
   papelPadrao: 'admin' | 'editor' | 'leitor'; gruposAdmin: string[]; gruposEditor: string[]; obrigatorio: boolean; porta?: number;
   nomeProvedor?: string; temSegredo?: boolean; quebrado?: boolean;
 };
+/** Abrir com o login da pessoa, e só neste site. */
+export type ComLogin = { comLogin: boolean; origem: string };
 export type RedeAcesso = { host: string; id: string };
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'opencode' | 'copilot' | 'aider' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
@@ -529,11 +558,11 @@ export type NovidadesRepo = {
   commits: { sha: string; autor: string; quando: number; titulo: string }[]; arquivos: { f: string; st: 'A' | 'M' | 'D' }[]; total: number; bibliotecas: string[];
   /** Arquivos que a pessoa mexeu e que mudam também lá. */ mexidos: string[]; /** Quantos ela mexeu e a novidade não toca. */ soltos?: number; /** Os dois lados mexeram no mesmo lugar destes. */ conflito?: string[];
   /** A pasta aberta, quando ela é só um pedaço do repositório ("apps/web/"). Os nomes em `arquivos` são do repositório inteiro. */ prefixo?: string;
-  jeito: '' | 'em-dia' | 'reto' | 'junta' | 'conflito' | 'refeito'; /** Histórico refeito, e nada daqui se perde ao trocar. */ troca?: boolean; /** As duas histórias não têm nem o começo em comum. */ soltas?: boolean;
+  jeito: '' | 'em-dia' | 'reto' | 'junta' | 'conflito' | 'refeito'; /** Histórico refeito, e o que há aqui já tinha sido enviado. */ troca?: boolean; /** As versões daqui que não existem mais lá: numa troca, elas saem. */ saem?: { sha: string; autor: string; quando: number; titulo: string }[]; /** As duas histórias não têm nem o começo em comum. */ soltas?: boolean;
   /** Última olhada que deu certo. */ quando?: number; olhando?: boolean; erro?: string;
   /** Não deu para entrar. `propria`: o projeto usa uma chave só dele. */ fechado?: boolean; propria?: boolean; semRede?: boolean; /** Este ramo não existe lá. */ sumiu?: boolean;
 };
-export type Atualizou = { ok: boolean; /** Nada mudou: os dois lados mexeram no mesmo lugar. */ conflito?: string[]; arquivos?: number; mudou?: { f: string; st: 'A' | 'M' | 'D' }[]; bibliotecas?: string[]; /** O comando que instala as bibliotecas de novo. */ instalar?: string; /** Um programa aberto não deixou apagar. */ presos?: string[]; submodulos?: boolean };
+export type Atualizou = { ok: boolean; /** Nada mudou: os dois lados mexeram no mesmo lugar. */ conflito?: string[]; arquivos?: number; mudou?: { f: string; st: 'A' | 'M' | 'D' }[]; bibliotecas?: string[]; /** O comando que instala as bibliotecas de novo. */ instalar?: string; /** Um programa aberto não deixou apagar. */ presos?: string[]; /** O ramo com as versões que saíram numa troca de histórico. */ guardado?: string; submodulos?: boolean };
 export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number; patch?: string }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
 export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string; failed?: boolean; server?: boolean; /** Rodar sem o gerenciador do projeto (0.29.1) */ aviso?: string };
 export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };
@@ -577,7 +606,7 @@ export type PageMapa = { titulo: string; nomeDoc?: string; url: string; largura:
   links: { nome: string; href: string; regiao: string }[]; foto: { file: string; width: number; height: number; inteira: boolean; cortada?: boolean } };
 /** Uma aba do navegador do trama, do jeito que o resto do app vê: sem o endereço inteiro. */
 export type AbaNavegador = { id: number; titulo: string; site: string; icone: string; atual: boolean; som: boolean; abrindo: boolean };
-export type PageRead = { titulo: string; url: string; largura: number; altura: number; itens: PageItem[]; texto?: string };
+export type PageRead = { titulo: string; url: string; largura: number; altura: number; itens: PageItem[]; texto?: string; /** Links do próprio site que estão na página, quando se pede o texto. */ links?: { nome: string; href: string }[] };
 
 export const desktop: Bridge | undefined = (window as unknown as { trama?: Bridge }).trama;
 
@@ -618,6 +647,45 @@ export function importText(ext: string[]): Promise<string | null> {
     i.click();
   });
 }
+
+/* ---------- APK Star ---------- */
+/** Um pedaço de um ícone que muda de forma: uma imagem do APK, ou uma cor (#AARRGGBB). */
+export type CamadaIcone = { caminho: string | null; cor: string | null; bytes_base64: string | null };
+export type IconeApk = {
+  caminho: string; tipo: 'png' | 'webp' | 'adaptativo' | 'vetor' | 'outro';
+  /** Só em png e webp. */ bytes_base64: string | null;
+  /** Só no adaptativo. */ camadas: { fundo: CamadaIcone | null; frente: CamadaIcone | null } | null;
+};
+/** A ficha de um APK, como star/crates/star-apk escreve. Tudo aqui vem do arquivo: é o que o app diz de si. */
+export type ApkInfo = {
+  pacote: string; versao_nome: string | null; versao_codigo: number; sdk_min: number | null; sdk_alvo: number | null;
+  rotulo: string | null; atividade_inicial: string | null; atividades: string[]; permissoes: string[];
+  /** O que os serviços do app exigem de quem os chama. Controlar a tela, ler notificações e VPN só aparecem aqui. */ vinculos: string[]; /** Pede tanta coisa que as duas listas não trazem tudo. */ acessos_cortados: boolean;
+  orientacao: 'retrato' | 'paisagem' | null; /** Pastas de código nativo (arm64-v8a, x86_64…). Vazia: roda em qualquer processador. */ abis: string[];
+  depuravel: boolean; assinaturas: { v1: boolean; v2: boolean; v3: boolean }; icone: IconeApk | null; tamanho_bytes: number; sha256: string;
+};
+/** `token`: o tíquete para instalar. `arquivo`: só o nome; o caminho não sai do trama. */
+export type StarApk = { token: string; arquivo: string; info: ApkInfo };
+export type Aparelho = {
+  serial: string; /** Como o adb escreve. Pronto para usar é só `device`. */ estado: string; detalhe: string | null;
+  modelo: string | null; produto: string | null; aparelho: string | null; usb: string | null; transporte: number | null;
+};
+export type AvisoStar = { tipo: 'cdp'; sessao: string; metodo: string; params: any } | { /** Acabou sem a tela pedir. Depois de `desligarTela` não vem aviso. */ tipo: 'fechou'; sessao: string };
+export type PonteStar = {
+  estado: () => Promise<{ pronto: boolean; versao?: string; erro?: string }>;
+  /** Abre a janela de escolher arquivo. null: a pessoa desistiu. */ escolherApk: () => Promise<StarApk | null>;
+  /** O caminho de um arquivo solto na tela, para `lerApk`. Vazio: não veio do disco. */ arquivoSolto: (file: File) => string;
+  lerApk: (caminho: string) => Promise<StarApk>;
+  /** `semAdb`: não há adb rodando neste computador. */ aparelhos: () => Promise<{ lista: Aparelho[]; semAdb: boolean }>;
+  /** Pergunta antes. false: a pessoa disse não. */ instalar: (token: string, serial: string) => Promise<boolean>;
+  abrir: (serial: string, pacote: string) => Promise<void>;
+  /** As telas de apps que aceitam depuração neste aparelho. */ telas: (serial: string) => Promise<{ soquete: string; pacote?: string }[]>;
+  /** As páginas abertas ali, sem ligar em nenhuma. */ paginas: (onde: { serial: string; soquete: string } | { porta: number }) => Promise<{ id: string; url: string; titulo: string }[]>;
+  /** `porta`: a porta de depuração de um Chrome deste computador. `pagina`: em qual ligar; sem ela, só liga quando há uma só. */ ligarTela: (onde: ({ serial: string; soquete: string } | { porta: number }) & { pagina?: string }) => Promise<{ sessao: string; url: string; titulo: string }>;
+  enviarTela: (sessao: string, metodo: string, params?: object) => Promise<any>;
+  desligarTela: (sessao: string) => Promise<void>;
+  aoAviso: (cb: (a: AvisoStar) => void) => () => void;
+};
 
 /** Base de dados do Notion já convertida em texto: colunas e linhas (só leitura). */
 export type NotionProp = { name: string; type: string; options?: { name: string; color: string }[] };

@@ -1,11 +1,14 @@
 // Ponte segura entre a interface e o processo principal (window.trama).
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 // Conta nova (beta 0.39): o que a página guardou no navegador interno também começa do zero.
 try {
   if (ipcRenderer.sendSync('state:zerado')) {
     for (const k of Object.keys(window.localStorage)) if (/^trama[.:-]/.test(k) && k !== 'trama-tema') window.localStorage.removeItem(k);
   }
 } catch { /* página sem armazenamento */ }
+
+/** Ler e fotografar um site sai sem os logins da pessoa. Só a opção à parte os libera, e nunca o pedido, que pode vir da IA. */
+const comOpcao = (req, o) => ({ ...req, comLogin: o?.comLogin === true, origem: String(o?.origem ?? '') });
 
 contextBridge.exposeInMainWorld('trama', {
   desktop: true,
@@ -89,15 +92,15 @@ contextBridge.exposeInMainWorld('trama', {
       ipcRenderer.on('browser:pagina', h);
       return () => ipcRenderer.removeListener('browser:pagina', h);
     },
-    read: (req) => ipcRenderer.invoke('browser:read', req),
+    read: (req, o) => ipcRenderer.invoke('browser:read', comOpcao(req, o)),
     onLive: (cb) => {
-      const h = (_e, tabs) => cb(tabs);
+      const h = (_e, tabs, n) => ipcRenderer.send('browser:recibo', n, cb(tabs) || '');
       ipcRenderer.on('browser:live', h);
       return () => ipcRenderer.removeListener('browser:live', h);
     },
-    capture: (req) => ipcRenderer.invoke('browser:capture', req),
+    capture: (req, o) => ipcRenderer.invoke('browser:capture', comOpcao(req, o)),
     onCaptured: (cb) => {
-      const h = (_e, shot) => cb(shot);
+      const h = (_e, shot, n) => ipcRenderer.send('browser:recibo', n, cb(shot) || '');
       ipcRenderer.on('browser:captured', h);
       return () => ipcRenderer.removeListener('browser:captured', h);
     },
@@ -176,6 +179,22 @@ contextBridge.exposeInMainWorld('trama', {
     apiParar: (id) => ipcRenderer.invoke('debug:api-parar', id),
     apiChave: (id, c) => ipcRenderer.invoke('debug:api-chave', id, c),
     apiChamar: (vez, o) => ipcRenderer.invoke('debug:api-chamar', vez, o),
+  },
+  /** APK Star: lê a ficha de um APK, instala no aparelho com o sim da pessoa e liga na tela de um app. */
+  star: {
+    estado: () => ipcRenderer.invoke('star:estado'),
+    escolherApk: () => ipcRenderer.invoke('star:escolher'),
+    arquivoSolto: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } },
+    lerApk: (caminho) => ipcRenderer.invoke('star:ler', caminho),
+    aparelhos: () => ipcRenderer.invoke('star:aparelhos'),
+    instalar: (token, serial) => ipcRenderer.invoke('star:instalar', token, serial),
+    abrir: (serial, pacote) => ipcRenderer.invoke('star:abrir', serial, pacote),
+    telas: (serial) => ipcRenderer.invoke('star:telas', serial),
+    paginas: (onde) => ipcRenderer.invoke('star:paginas', onde),
+    ligarTela: (onde) => ipcRenderer.invoke('star:ligar', onde),
+    enviarTela: (sessao, metodo, params) => ipcRenderer.invoke('star:enviar', sessao, metodo, params),
+    desligarTela: (sessao) => ipcRenderer.invoke('star:desligar', sessao),
+    aoAviso: (cb) => { const h = (_e, a) => cb(a); ipcRenderer.on('star:aviso', h); return () => ipcRenderer.removeListener('star:aviso', h); },
   },
   retratos: {
     ver: (root) => ipcRenderer.invoke('telas:retratos', root),
@@ -277,6 +296,20 @@ contextBridge.exposeInMainWorld('trama', {
     pasta: (id) => ipcRenderer.invoke('frota:pasta', id),
     onMudou: (cb) => { const h = (_e, l) => cb(l); ipcRenderer.on('frota:mudou', h); return () => ipcRenderer.removeListener('frota:mudou', h); },
   },
+  /** Conexões da IA (0.49): as ferramentas de fora que o chat e a Frota usam. Nenhuma chave e nenhum acesso voltam para a tela. */
+  conexoes: {
+    estado: () => ipcRenderer.invoke('conexoes:estado'),
+    ligar: (id, o) => ipcRenderer.invoke('conexoes:ligar', id, o),
+    cancelar: (id) => ipcRenderer.invoke('conexoes:cancelar', id),
+    propria: (o) => ipcRenderer.invoke('conexoes:propria', o),
+    nivel: (id, n) => ipcRenderer.invoke('conexoes:nivel', id, n),
+    usa: (id, onde, sim) => ipcRenderer.invoke('conexoes:usa', id, onde, sim === true),
+    tirar: (id) => ipcRenderer.invoke('conexoes:tirar', id),
+    testar: (id) => ipcRenderer.invoke('conexoes:testar', id),
+    usos: (id) => ipcRenderer.invoke('conexoes:usos', id),
+    ferramentas: (id) => ipcRenderer.invoke('conexoes:ferramentas', id),
+    onMudou: (cb) => { const h = (_e, x) => cb(x); ipcRenderer.on('conexoes:mudou', h); return () => ipcRenderer.removeListener('conexoes:mudou', h); },
+  },
   /** Primeira abertura (0.41): os programas dos agentes neste computador. Vai só o nome do programa, nunca um comando. */
   preparo: {
     lista: (forcar) => ipcRenderer.invoke('preparo:lista', forcar),
@@ -311,6 +344,7 @@ contextBridge.exposeInMainWorld('trama', {
     setKey: (p, v, conferir) => ipcRenderer.invoke('dados:setKey', p, v, conferir),
     contas: (p) => ipcRenderer.invoke('dados:contas', p),
     serie: (src) => ipcRenderer.invoke('dados:serie', src),
+    liberarPlanilha: (url) => ipcRenderer.invoke('dados:liberarPlanilha', url),
     clickupTabela: (id) => ipcRenderer.invoke('dados:clickupTabela', id),
     crmTabela: (p) => ipcRenderer.invoke('dados:crmTabela', p),
     clickupStatus: (task, status) => ipcRenderer.invoke('dados:clickupStatus', task, status),

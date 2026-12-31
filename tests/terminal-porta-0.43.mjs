@@ -12,7 +12,7 @@ import path from 'node:path';
 const req = createRequire(import.meta.url), Module = req('node:module');
 const feitos = {}, avisos = [];
 const janela = { isDestroyed: () => false, webContents: { send: (...a) => avisos.push([Date.now(), ...a]) } };
-const carrega = Module._load; Module._load = function (nome, ...r) { return nome === 'electron' ? { ipcMain: { handle: (n, f) => { feitos[n] = f; }, on: (n, f) => { feitos[n] = f; } }, app: { on: () => undefined, getPath: () => os.tmpdir() } } : carrega.call(this, nome, ...r); };
+const carrega = Module._load; Module._load = function (nome, ...r) { return nome === 'electron' ? { ipcMain: { handle: (n, f) => { feitos[n] = f; }, on: (n, f) => { feitos[n] = f; } }, app: { on: () => undefined, getPath: () => os.tmpdir() }, dialog: { showMessageBox: async () => ({ response: 0 }) } } : carrega.call(this, nome, ...r); };
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-porta-'));
 req('../electron/terminal.cjs').setup({ getMain: () => janela, DATA: path.join(T, 'dados'), copia: () => T });
 const chama = (n, ...a) => feitos[n]({ sender: janela.webContents }, ...a);

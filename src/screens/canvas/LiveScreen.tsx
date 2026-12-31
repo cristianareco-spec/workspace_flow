@@ -6,6 +6,7 @@ import { desktop, type PageBox, type PageItem } from '../../platform';
 import { WEB_SIZES, type Hotspot, type TramaNode, type WebData, type WebTab } from '../../data/types';
 import { newNote, newTab, sameScreen, shortUrl, wid } from './web';
 import { levar } from '../../data/paginaDentro';
+import { pessoaAbriu } from '../../data/abertos';
 import { useTrama } from '../../data/store';
 import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, novidades, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
 import type { Treino } from '../../data/types';
@@ -142,7 +143,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     if (bound.current.has(el)) return;
     bound.current.add(el);
     const sync = () => {
-      try { st.url = w.getURL(); st.back = w.canGoBack(); st.fwd = w.canGoForward(); } catch { /* ainda carregando */ }
+      try { st.url = w.getURL(); pessoaAbriu(st.url); st.back = w.canGoBack(); st.fwd = w.canGoForward(); } catch { /* ainda carregando */ }
       force((x) => x + 1);
     };
     w.addEventListener('dom-ready', () => { try { st.wc = w.getWebContentsId(); soltar.current.get(t.id)?.(); soltar.current.set(t.id, linksNaPagina(st.wc, (u) => abrirLink.current(w, u))); } catch { /* */ } sync(); });
@@ -159,6 +160,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const go = (raw: string) => {
     const u = normUrl(raw);
     if (!u || !tab) return '';
+    pessoaAbriu(u);
     const st = lives.current.get(tab.id);
     if (!tab.url) patchTab(tab.id, { url: u, title: tab.title === 'Nova aba' ? '' : tab.title });
     if (st?.el) levar(st.el, u);

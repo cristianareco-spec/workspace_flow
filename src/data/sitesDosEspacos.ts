@@ -3,19 +3,19 @@
  * Entra o que abre com a conta do navegador do trama: telas ao vivo, sites conectados e links. As conversas ficam de fora, porque a conta
  * delas mora em outra sessão e o navegador pediria a entrada de novo.
  */
-import { partitionOf, safeWebUrl, serviceFromUrl, serviceOf } from './services.ts';
+import { partitionOf, safeWebUrl, serviceFromUrl } from './services.ts';
 import type { EmbedData, LinkData, Space, TramaNode, WebData } from './types';
 
 export type SitesDoEspaco = { id: string; nome: string; sites: { url: string; titulo: string }[] };
 const NAVEGADOR = 'persist:trama-navegador', MAX_ESPACOS = 6, MAX_SITES = 8;
-/** A mesma página com outra consulta é o mesmo site na lista. */
-const chave = (u: string) => { const x = new URL(u); return x.host.replace(/^www\./, '') + x.pathname.replace(/\/$/, ''); };
+/** Outra consulta é outra página: é ela que separa um vídeo do outro. */
+const chave = (u: string) => { const x = new URL(u); return x.host.replace(/^www\./, '') + x.pathname.replace(/\/$/, '') + x.search; };
 
 function doCard(n: TramaNode): { url: string; titulo: string }[] {
   if (n.type === 'web') return ((n.data as WebData).tabs ?? []).map((t) => ({ url: t.url, titulo: t.title }));
   if (n.type === 'link') { const d = n.data as LinkData; return [{ url: d.url, titulo: d.title }]; }
   if (n.type !== 'embed') return [];
-  const d = n.data as EmbedData, s = d.service ? serviceOf(d.service) : serviceFromUrl(d.url ?? '');
+  const d = n.data as EmbedData, s = serviceFromUrl(d.url ?? '');
   return d.url && partitionOf(s) === NAVEGADOR ? [{ url: d.url, titulo: d.title || (s.id === 'site' ? '' : s.name) }] : [];
 }
 

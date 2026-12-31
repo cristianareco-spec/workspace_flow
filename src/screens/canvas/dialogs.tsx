@@ -10,6 +10,7 @@ import { importarEspaco, montarPacote } from '../../components/TrocaEspaco';
 import { mapaPng, type Unselect } from './extras';
 import { montarQuadroHtml } from './quadroExport';
 import type { Historia } from '../../data/puxarFio';
+import { textosDaJornada } from '../../data/jornadaIA';
 import { acompanhar, tamanho } from '../../components/Transferencias';
 import { KIND, type ChecklistData, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { orderedPhases } from './views';
@@ -20,7 +21,7 @@ export function SearchPalette({ nodes, onPick, onClose }: { nodes: TramaNode[]; 
   const [i, setI] = useState(0);
   const list = useMemo(() => nodes.filter((n) => {
     const d = n.data as Record<string, unknown>;
-    const t = `${d.title ?? ''} ${d.text ?? ''} ${d.body ?? ''}`.toLowerCase();
+    const t = (n.type === 'jornada' ? `${d.titulo ?? ''} ${textosDaJornada(d).join(' ')}` : `${d.title ?? ''} ${d.text ?? ''} ${d.body ?? ''}`).toLowerCase();
     return !q || t.includes(q.toLowerCase());
   }).slice(0, 40), [nodes, q]);
   const go = (n?: TramaNode) => { if (n) { onPick(n.id); onClose(); } };
@@ -49,7 +50,7 @@ export function SearchPalette({ nodes, onPick, onClose }: { nodes: TramaNode[]; 
             return (
               <button key={n.id} className={`palette-row ${k === i ? 'on' : ''}`} onMouseEnter={() => setI(k)} onClick={() => go(n)}>
                 <Icon name={kind.icon} style={{ color: kind.color }} />
-                <span className="ell" style={{ flex: 1 }}>{String(d.title ?? d.text ?? kind.label)}</span>
+                <span className="ell" style={{ flex: 1 }}>{String(d.title ?? d.titulo ?? d.text ?? kind.label)}</span>
                 <span className="mono t3">{kind.label.toUpperCase()}{parent ? ` · ${parent.toUpperCase()}` : ''}</span>
               </button>
             );
@@ -126,7 +127,8 @@ export function ShareDialog({ space, nodes, vivos, unselect, edges, historias, r
             lines.push('');
           } else if (n.type === 'checklist') {
             lines.push(`**${(d as ChecklistData).title}**`, ...(d as ChecklistData).items.map((i) => `- [${i.done ? 'x' : ' '}] ${i.t}`), '');
-          } else lines.push(`- ${KIND[n.type as keyof typeof KIND]?.label ?? n.type}: ${String(d.title ?? d.text ?? '')}`, '');
+          } else if (n.type === 'jornada') lines.push(`**${String(d.titulo ?? 'Jornada')}**`, ...textosDaJornada(d).map((t) => `- ${t}`), '');
+          else lines.push(`- ${KIND[n.type as keyof typeof KIND]?.label ?? n.type}: ${String(d.title ?? d.text ?? '')}`, '');
         });
     }
     return lines.join('\n');

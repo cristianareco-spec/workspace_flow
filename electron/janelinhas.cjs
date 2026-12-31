@@ -10,6 +10,8 @@
 //  - página com texto por salvar: antes de sair, a faixa pergunta. A palavra é da pessoa, nunca do site nem da IA
 // O Google às vezes recusa a entrada por este navegador ("pode não ser seguro"). O trama não tenta contornar: fecha a janelinha e conta.
 const { BrowserWindow, screen, webContents } = require('electron');
+const { casa, semBlob } = require('./endereco.cjs');
+const caixas = require('./caixas.cjs');
 
 /** Por quanto tempo um toque na página ainda vale: há site que pergunta algo ao servidor antes de abrir a janelinha. */
 const VALE = 10_000;
@@ -23,17 +25,11 @@ const SAIDA = 10_000;
 const ORDEM = 3_000;
 const web = (u) => /^https?:/i.test(u), daMaquina = (h) => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(h);
 const qualquer = (u) => web(u) || u === 'about:blank';
-/** O arquivo que a página montou (`blob:`: um boleto, uma nota) é de quem o montou. */
-const semBlob = (u) => String(u ?? '').replace(/^blob:/i, '');
 const ler = (f, nada = '') => { try { return f() ?? nada; } catch { return nada; } };
 const recusouEntrada = (u) => { try { const { hostname: h, pathname: c } = new URL(u); return h === 'accounts.google.com' && /\/(signin\/)?(rejected|deniedsigninrejected)\b/.test(c); } catch { return false; } };
 /** Um pedido de entrada em outro serviço (OAuth) traz sempre quem pede e para onde voltar. Ele precisa da ligação com a página, mesmo quando o site não diz o tamanho da janela. */
 const pedeEntrada = (u) => { try { const q = new URL(u).searchParams; return q.has('client_id') && (q.has('redirect_uri') || q.has('response_type')); } catch { return false; } };
 
-/** Finais em que o nome da empresa vem um pedaço antes: loja.com.br, loja.vercel.app. */
-const FINAL = /^(?:(?:com|net|org|gov|edu|co|ac|ne|or|go|mil)\.[a-z]{2}|(?:adv|agr|app|arq|art|bio|blog|coop|def|dev|eco|emp|eng|esp|far|fm|ind|inf|jor|jus|leg|log|med|mp|mus|nom|not|odo|ong|pro|psi|rec|seg|srv|tec|tmp|tur|tv|vet|wiki)\.br|(?:vercel|netlify|web|lovable|replit|railway)\.app|(?:pages|workers|fly)\.dev|(?:onrender|herokuapp|firebaseapp|myshopify|blogspot)\.com|(?:github|gitlab)\.io|(?:azurewebsites|cloudfront)\.net)$/;
-/** A casa de um endereço: loja.com.br, www.loja.com.br e app.loja.com.br são a mesma. */
-const casa = (u) => { try { const h = new URL(semBlob(u)).hostname.replace(/\.$/, ''), p = h.split('.'); return /^[\d.]+$|^\[/.test(h) ? h : p.slice(FINAL.test(p.slice(-2).join('.')) ? -3 : -2).join('.'); } catch { return ''; } };
 /** De quem é um quadro. O que nasceu vazio é de quem o encheu. */
 const donoDe = (q) => { const u = ler(() => q.url); return web(semBlob(u)) ? u : ler(() => q.origin); };
 
@@ -155,6 +151,7 @@ function ligar(wc, { mae, barra, pode = qualquer, link, fora = link, guardou, ab
     // a página não segura a janela aberta ("quer mesmo sair?"), não muda o tamanho nem o lugar dela
     f.on('will-prevent-unload', (e) => e.preventDefault()); f.on('content-bounds-updated', (e) => e.preventDefault());
     f.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && (k.control || k.meta) && String(k.key).toLowerCase() === 'w') { e.preventDefault(); fecha(); } });
+    caixas.ligar(f, { janela: () => w });
     ligar(f, { mae: () => w, pode, link: fora && ((x) => fora(x, 'foreground-tab')), recusou: () => { fecha(); recusou?.(); } });
     return f;
   };

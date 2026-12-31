@@ -20,11 +20,13 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { execFile, execFileSync } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const R = require('./frota-regras.cjs');
 const J = require('./frota-juntar.cjs');
 const A = require('./frota-arquivo.cjs');
 const { AGENTES, trazOrdens, relDentro, semNossos } = require('./frota-agentes.cjs');
+const CIA = require('./conexoes-agentes.cjs');
+const gitSeguro = require('./git-seguro.cjs');
 const { criarConversas } = require('./frota-conversa.cjs');
 const { criarSalas } = require('./conserto-sala.cjs');
 const { criarConserto, aoAbrir } = require('./conserto.cjs');
@@ -36,7 +38,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Sem programas de fora, e sem abrir repositórios que estejam dentro da cópia (o .gitmodules dela pode mandar abrir). */
 const DIFF = ['--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty'];
 /** Mudam o disco: cortar no meio deixaria o projeto pela metade (e travado, no Windows). Não têm prazo. */
-const ESCREVE = new Set(['worktree', 'add', 'commit', 'commit-tree', 'merge', 'checkout', 'init', 'branch', 'read-tree', 'reset', 'fetch']);
+const ESCREVE = new Set(['worktree', 'add', 'commit', 'commit-tree', 'merge', 'checkout', 'checkout-index', 'init', 'branch', 'read-tree', 'reset', 'fetch', 'cherry-pick']);
 /** Dizem o que uma conferência roda: o package.json, os de dentro também, o Makefile e os parecidos. A lista é a mesma de `manda`, em conserto-regras.cjs. */
 const MANDAM = ['package.json', '.npmrc', '.yarnrc', '.yarnrc.yml', 'bunfig.toml', 'pnpm-workspace.yaml', '.pnpmfile.js', '.pnpmfile.cjs', '.pnpmfile.mjs', 'turbo.json', 'turbo.jsonc', 'nx.json', 'lerna.json', 'project.json', '[Mm]akefile', 'GNUmakefile', '*.mk', 'build.gradle*', 'settings.gradle*', 'gradlew*', 'gradle-wrapper.properties', 'pom.xml', '.mvn/*', 'Cargo.toml', '.cargo/config', '.cargo/config.toml', 'rust-toolchain', 'rust-toolchain.toml', '*.csproj', '*.fsproj', '*.sln', '*.slnx', 'Directory.*.props', 'Directory.*.targets', 'global.json', '.yarn/releases/*', '.yarn/plugins/*', 'pyproject.toml', 'tox.ini', 'setup.cfg', 'pytest.ini', 'tsconfig*.json'].map((f) => `:(glob,icase)**/${f}`);
 /** Os de nome certo: o Git pode ignorar um deles, e ele manda do mesmo jeito. */
@@ -61,7 +63,7 @@ const real = (p) => { for (const f of [fs.realpathSync.native, fs.realpathSync])
  * - licenciar(p): a pergunta que só a pessoa responde, para rodar comandos sozinho (electron/conserto.cjs)
  * - acharPrograma(nome): o caminho de um programa comum (npm, pytest, cargo) ou null
  */
-function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar = () => {}, aoEsquecer = () => {}, avisar = () => {}, trocando = () => false, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now, prazo = 120_000, licenciar = confirmar, acharPrograma = (nome) => require('./caminhos.cjs').acharPrograma(nome), prazoPasso, folgaSala, fecharTerminais }) {
+function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar = () => {}, aoEsquecer = () => {}, avisar = () => {}, trocando = () => false, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now, prazo = 120_000, licenciar = confirmar, acharPrograma = (nome) => require('./caminhos.cjs').acharPrograma(nome), prazoPasso, folgaSala, fecharTerminais, conexoes }) {
   const PASTA = path.join(DATA, 'frota'), ARQ = path.join(DATA, 'frota.json'), CONFIG = path.join(PASTA, 'config'), VAZIO = path.join(PASTA, 'sem-ganchos'), LIBERADOS = path.join(DATA, 'frota-liberados.json');
   const conversas = criarConversas(path.join(DATA, 'frota-conversas'));
   const tarefas = new Map(); // id -> fatos (o que vai para o disco)
@@ -73,6 +75,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
 
   /* ---------- fatos ---------- */
   const lido = A.ler(ARQ);
+  // projeto num computador da rede: a cópia fica aqui, e a pasta do Git dela aponta para lá
+  for (const t of lido.tarefas) gitSeguro.conhecer(t.root);
   // o app fechou: nenhum agente sobrevive a ele. Quem estava no meio ganha a última fala da vez na conversa
   for (const t of lido.tarefas) tarefas.set(t.id, t.juntada ? { ...t, viva: false } : aoAbrir(R.fechou(t, null, t.ultimoSinal || t.desde)));
   if (lido.estragado) {
@@ -123,13 +127,15 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     try { return await p; } finally { travas.delete(id); doTrama.delete(id); }
   };
   const vez = new Map(); // projeto -> a última ação na fila
+  /** A mesma pasta escrita de dois jeitos (barra, maiúscula, atalho) é uma fila só: o Git diz `C:/loja`, e o Windows, `C:\\loja`. */
+  const umaPasta = (root) => { let p = path.resolve(String(root)); try { p = fs.realpathSync.native(p); } catch { /* ainda não existe */ } return process.platform === 'win32' ? p.toLowerCase() : p; };
   /**
    * Uma por vez em cada projeto. Junções: a segunda se encontra com o que a primeira deixou. Cópias: o Git lê a lista
    * delas para criar mais uma, e falha se outra ainda está sendo escrita.
    */
   const naVez = async (root, fn) => {
-    const p = (vez.get(root) ?? Promise.resolve()).catch(() => {}).then(fn); vez.set(root, p);
-    try { return await p; } finally { if (vez.get(root) === p) vez.delete(root); }
+    const k = umaPasta(root), p = (vez.get(k) ?? Promise.resolve()).catch(() => {}).then(fn); vez.set(k, p);
+    try { return await p; } finally { if (vez.get(k) === p) vez.delete(k); }
   };
 
   /* ---------- Git ---------- */
@@ -139,20 +145,30 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_EXTERNAL_DIFF']) delete e[k];
     return e;
   };
+  const FIXO = ['-c', `core.hooksPath=${VAZIO}`, '-c', 'core.fsmonitor=false', '-c', 'diff.ignoreSubmodules=dirty', '-c', 'core.longpaths=true', '-c', 'core.quotepath=false', '-c', 'sparse.expectFilesOutsideOfPatterns=true'];
   /** `indice`: outro arquivo de índice, para fotografar uma cópia sem mexer no dela. */
-  const git = (base, args, { aceita = [0], entrada, indice } = {}) => new Promise((res, rej) => {
+  const git = async (base, args, o = {}) => {
     fs.mkdirSync(VAZIO, { recursive: true });
+    // nenhum programa que a configuração do projeto mande rodar roda daqui (electron/git-seguro.cjs)
+    return rodaGit(base, args, await gitSeguro.preparar(base, [...FIXO, ...args], { ...envGit(), ...(o.indice ? { GIT_INDEX_FILE: o.indice } : {}) }), o);
+  };
+  const rodaGit = (base, args, g, { aceita = [0], entrada }) => new Promise((res, rej) => {
     const cmd = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-c');
-    const p = execFile('git', ['-c', `core.hooksPath=${VAZIO}`, '-c', 'core.fsmonitor=false', '-c', 'diff.ignoreSubmodules=dirty', '-c', 'core.longpaths=true', '-c', 'core.quotepath=false', '-c', 'sparse.expectFilesOutsideOfPatterns=true', ...args], { cwd: base, maxBuffer: 256 * 1024 * 1024, timeout: ESCREVE.has(cmd) ? 0 : prazo, windowsHide: true, env: { ...envGit(), ...(indice ? { GIT_INDEX_FILE: indice } : {}) } }, (err, out, se) => {
+    const p = execFile('git', g.args, { cwd: base, maxBuffer: 256 * 1024 * 1024, timeout: ESCREVE.has(cmd) ? 0 : prazo, windowsHide: true, env: g.env }, (err, out, se) => {
       const cod = err ? (typeof err.code === 'number' ? err.code : -1) : 0, saida = String(se) + String(out);
       const estranha = /dubious ownership/.test(saida) && `O Git não abre ${base} porque a pasta é de outra conta do computador (acontece com HD externo). Se ela é sua, rode isto no terminal e tente de novo: git config --global --add safe.directory "${base.replace(/\\/g, '/')}"`;
       if (aceita.includes(cod) && !(cod && estranha)) return res({ cod, out: String(out), erro: String(se) });
       const sumiu = err?.code === 'ENOENT' && !fs.existsSync(base) && `A pasta do projeto não está mais em ${base}. Se ela mudou de nome ou de lugar, volte como era e tente de novo.`;
       const x = new Error(estranha || sumiu || (err?.code === 'ENOENT' ? 'O Git não está instalado neste computador. Instale em git-scm.com e tente de novo.' : R.curto(String(se || err?.message).trim().split('\n').slice(-3).join(' '), 300)));
-      x.saida = saida; rej(x);
+      x.saida = saida; x.morreu = !!err?.signal; rej(x);
     });
     if (entrada != null) { p.stdin?.on('error', () => {}); p.stdin?.end(entrada); }
   });
+  /** O mesmo Git, com o que ele escreve entregue aos pedaços: um vídeo não cabe na memória. `pedaco` devolve false quando já viu o que queria. */
+  const pedacos = async (base, args, pedaco) => { const g = await gitSeguro.preparar(base, [...FIXO, ...args], envGit()); return new Promise((res, rej) => {
+    const p = spawn('git', g.args, { cwd: base, env: g.env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); let chega = false;
+    p.stdout.on('data', (b) => { if (!chega && pedaco(b) === false) { chega = true; p.kill(); } }); p.on('error', rej); p.on('close', (cod) => res(chega || cod === 0));
+  }); };
   let gitServe = false;
   /** Conferido antes de criar a tarefa: descobrir no fim que o Git não junta seria pior. */
   const conferirGit = async (base) => {
@@ -164,6 +180,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const ramoDe = async (base) => (await git(base, ['symbolic-ref', '--short', '-q', 'HEAD'], { aceita: [0, 1] })).out.trim();
   const temCommit = async (base) => (await git(base, ['rev-parse', '-q', '--verify', 'HEAD^{commit}'], { aceita: [0, 1, 128] })).out.trim();
   const noMeio = async (base) => (await git(base, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { aceita: [0, 1, 128] })).out.trim();
+  /** O projeto parou no meio de uma junção, de um cherry-pick ou de um revert, ou ainda tem arquivo em conflito? Gravar tudo agora gravaria as marcas do conflito. */
+  const parado = async (base) => { for (const h of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) if ((await git(base, ['rev-parse', '-q', '--verify', h], { aceita: [0, 1, 128] })).out.trim()) return true; return !!(await git(base, ['ls-files', '-u', '-z'])).out; };
   /** Autor dos commits: o do Git da pessoa; sem nome configurado, assina como trama. */
   const autor = async (base) => ((await git(base, ['config', 'user.email'], { aceita: [0, 1] })).out.trim() ? [] : ['-c', 'user.name=trama', '-c', 'user.email=trama@localhost']);
 
@@ -368,7 +386,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   /** O que as regras de cada agente precisam saber desta tarefa. */
   const ficha = (t, mais) => {
     const e = mais?.env ?? vivos.get(t.id)?.env ?? env();
-    return { agente: t.agente, pasta: naCopia(t), raiz: t.copia, elo: t.elo, fora: path.join(CONFIG, t.id), comum: path.join(CONFIG, 'copilot'), arquivo: path.join(CONFIG, `${t.id}.json`), casa: (win ? e.USERPROFILE : e.HOME) || os.homedir(), env: e, win, sessaoId: t.sessaoId, modelo: t.modelo, esforco: t.esforco, lerFim, ...mais };
+    return { agente: t.agente, pasta: naCopia(t), raiz: t.copia, elo: t.elo, fora: path.join(CONFIG, t.id), comum: path.join(CONFIG, 'copilot'), arquivo: path.join(CONFIG, `${t.id}.json`), casa: (win ? e.USERPROFILE : e.HOME) || os.homedir(), env: e, win, sessaoId: t.sessaoId, modelo: t.modelo, esforco: t.esforco, lerFim, nossas: vivos.get(t.id)?.nossas, ...mais };
   };
   const conversaDe = (t, v) => (v.conversa ??= AGENTES[t.agente].conversa?.(ficha(t)));
   const mexeu = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
@@ -695,16 +713,20 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     if (a.idNosso && !retomar) t = { ...t, sessaoId: crypto.randomUUID() }; // o número da conversa é escolhido aqui
     const e = { ...env(), TRAMA_FROTA_URL: url, TRAMA_FROTA_PASSE: passe, TRAMA_FROTA_AGENTE: t.agente, ...sinalEnv() };
     for (const k of Object.keys(e)) if (/^(CLAUDECODE|CLAUDE_CODE_(ENTRYPOINT|SESSION_ID|SSE_PORT)|ELECTRON_RUN_AS_NODE)$/.test(k) || a.semEnv?.includes(k)) delete e[k];
-    const x0 = ficha(t, { env: e, url, passe, prompt, retomar, confia });
-    Object.assign(e, a.preparar(x0));
-    const args = a.argumentos(x0);
+    // As conexões da IA que a pessoa ligou para a Frota: um passe só desta tarefa, que morre quando o agente fecha.
+    const passeIA = await conexoes?.abrirPasse({ dono: `frota-${id}`, quem: `${a.nome}, na tarefa "${t.titulo}"`, para: 'frota' }).catch(() => null), ligadas = CIA.comNomes(passeIA, passeIA ? CIA.nomesDoProjeto(naCopia(t)) : []), nossas = new Set(ligadas.map((c) => c.apelido)), semIA = () => conexoes?.fecharPasse(`frota-${id}`);
+    let args;
+    try {
+      const x0 = ficha(t, { env: e, url, passe, prompt, retomar, confia, ligadas, passeIA, nossas });
+      Object.assign(e, a.preparar(x0), CIA.ambiente(passeIA)); args = a.argumentos(x0);
+    } catch (err) { semIA(); throw err; }
     // os avisos do agente vêm para este computador: não podem sair pelo proxy da empresa
     if (Object.keys(e).some((k) => /^(?:https?|all)_proxy$/i.test(k) && e[k])) {
       const ks = Object.keys(e).filter((k) => /^no_proxy$/i.test(k));
       for (const k of ks.length ? ks : ['NO_PROXY']) e[k] = [...new Set([...String(e[k] ?? '').split(',').map((x) => x.trim()), '127.0.0.1', 'localhost'])].filter(Boolean).join(',');
     }
     const { permissao: _p, antes: _a, falha: _f, fazendo: _z, pergunta: _q, confianca: _c, naTela: _n, codigo: _k, interrompida: _i, ...limpo } = t;
-    const v = { passe, env: e, confia, tela: '', osc: '', estado: '', fala: '', sins: [], recados: [], ajudantes: new Map() };
+    const v = { passe, env: e, confia, nossas, tela: '', osc: '', estado: '', fala: '', sins: [], recados: [], ajudantes: new Map() };
     v.fim = new Promise((r) => { v.acabou = r; });
     vivos.set(id, v);
     if (!ronda) { ronda = setInterval(rondar, 1200); ronda.unref?.(); }
@@ -715,8 +737,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
         teclas: { limpa: !!a.ctrlCLimpa, pedido: () => { const x = tarefas.get(id); return String(x?.permissao?.id ?? x?.atividade ?? ''); }, onde: () => { const x = tarefas.get(id)?.atividade; return /^(?:abrindo|permissao|pergunta)$/.test(x) ? 'fora' : NO_MEIO.test(x) ? 'trabalha' : 'campo'; } },
         aoTexto: (d) => olharTela(id, v, d),
         aoSair: (codigo) => {
-          clearTimeout(v.relogio);
-          if (vivos.get(id) === v) vivos.delete(id);
+          clearTimeout(v.relogio); if (vivos.get(id) === v) { vivos.delete(id); semIA(); }
           if (fechando) { v.acabou(); return; } // a próxima abertura conta que ele parou no meio, uma vez só
           if (!vivos.size) { clearInterval(ronda); ronda = null; }
           esvaziar(id);
@@ -726,7 +747,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
           v.acabou();
         },
       });
-    } catch (err) { vivos.delete(id); por(id, R.fechou(pegar(id), null, agora())); throw err; }
+    } catch (err) { vivos.delete(id); semIA(); por(id, R.fechou(pegar(id), null, agora())); throw err; }
     return publica(pegar(id));
   }
   /** Mensageiro (Codex, Cursor e Antigravity): um comando que nunca muda, para a pessoa confirmar os ganchos uma vez só. */
@@ -774,7 +795,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const slug = R.nomeRamo(p.nome, '').slice(6).replace(/-$/, '').slice(0, 24) || 'projeto';
     const copia = path.join(PASTA, slug, id);
     fs.mkdirSync(path.dirname(copia), { recursive: true });
-    await naVez(topo, () => git(topo, ['worktree', 'add', '-b', ramo, copia, baseCommit]));
+    // A cópia nasce vazia, e os arquivos só vêm depois: a configuração do projeto pode valer diferente dentro dela, e quem a confere
+    // (electron/git-seguro.cjs) precisa olhar já de lá. Se não passar, nada da cópia fica.
+    await naVez(topo, () => git(topo, ['worktree', 'add', '--no-checkout', '-b', ramo, copia, baseCommit]));
+    try { await git(copia, ['reset', '--hard', '-q']); } catch (err) { await apagarCopia({ root: topo, copia, ramo }, true); throw err; }
     const dentro = path.join(copia, prefixo);
     if (!fs.existsSync(dentro)) { await apagarCopia({ root: topo, copia, ramo }, true); throw new Error('Esta pasta ainda não entrou no histórico do projeto. Grave uma versão dela antes.'); }
     const pasta = fs.existsSync(path.join(dentro, '.trama')) ? `.trama-${id}` : '.trama';
@@ -967,13 +991,14 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const conteudo = async (t, versao, f) => (await git(t.root, ['rev-parse', '-q', '--verify', `${versao}:${f}`], { aceita: [0, 1, 128] })).out.trim();
   /**
    * Depois de um encontro, os arquivos em que ficou um lado só. `agente`: a versão dele, e o que o projeto tinha de novo ali sai.
-   * `aqui`: a que o projeto já tinha, e o que chegou do repositório sai.
+   * `aqui`: a que o projeto já tinha, e o que chegou do repositório sai. `la`: a que chegou, e o que a pessoa fez ali sai.
    */
   async function umLadoSo(t, versao) {
-    const r = { agente: [], aqui: [] };
+    const r = { agente: [], aqui: [], la: [] };
     for (const { arquivo, meu, outra } of t.misturados ?? []) {
       const [fim, dele, dela] = await Promise.all([versao, meu, outra || 'HEAD'].map((v) => conteudo(t, v, arquivo)));
       if (fim === dele && fim !== dela) r[outra ? 'aqui' : 'agente'].push(arquivo);
+      else if (outra && fim === dela && fim !== dele) r.la.push(arquivo);
     }
     return r;
   }
@@ -1036,7 +1061,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const conferirProjeto = async () => {
       const ramo = await ramoDe(t.root);
       if (ramo !== t.base) throw new Error(`O projeto está no ramo ${ramo || 'sem nome'} e esta tarefa saiu do ${t.base}. Volte para o ${t.base} para juntar.`);
-      if (await noMeio(t.root)) throw new Error('O projeto está no meio de outra junção. Termine essa antes.');
+      if (await parado(t.root)) throw new Error('O projeto está no meio de outra junção, ou tem arquivo em conflito. Termine isso antes.');
     };
     await conferirProjeto(); await conferirGit(t.root);
     const l = await gravarCopia(t);
@@ -1044,11 +1069,11 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     // daqui em diante vale só a versão conferida, mesmo que o ramo ande
     const versao = await temCommit(t.copia), antes = await J.encontro(git, t.root, 'HEAD', versao);
     if (antes.conflito) return conflito(id, antes.conflito);
-    const n = l.length, { agente: so, aqui } = await umLadoSo(t, versao), pastas = (await git(t.copia, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'])).out.split('\0').map(R.podeSerResultado).filter((x, i, a) => x && a.indexOf(x) === i);
+    const n = l.length, { agente: so, aqui, la } = await umLadoSo(t, versao), pastas = (await git(t.copia, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'])).out.split('\0').map(R.podeSerResultado).filter((x, i, a) => x && a.indexOf(x) === i);
     const arvore = (await git(t.copia, ['rev-parse', `${versao}^{tree}`])).out.trim(), cf = conserto.aoJuntar(pegar(id), arvore, antes.arvore);
-    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${cf.texto ? `${cf.texto}\n\n` : ''}${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}${aqui.length ? `\n\nAtenção: a novidade do repositório não se misturou em ${nomes(aqui)}. Fica o que o projeto já tinha, e o que chegou ali sai.` : ''}`, botao: 'Juntar', perigo: so.length + aqui.length > 0 || cf.ruim, icone: 'git-merge' }))) return { ok: false };
+    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${cf.texto ? `${cf.texto}\n\n` : ''}${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}${aqui.length ? `\n\nAtenção: a novidade do repositório não se misturou em ${nomes(aqui)}. Fica o que o projeto já tinha, e o que chegou ali sai.` : ''}${la.length ? `\n\nAtenção: o agente ficou só com a versão que chegou em ${nomes(la)}. O que o projeto já tinha ali sai.` : ''}`, botao: 'Juntar', perigo: so.length + aqui.length + la.length > 0 || cf.ruim, icone: 'git-merge' }))) return { ok: false };
     // o projeto pode ter mudado com a pergunta aberta: o encontro é refeito agora, uma junção por vez
-    const r = await naVez(t.root, async () => { await conferirProjeto(); return J.avancar({ git, root: t.root, versao, titulo: t.titulo, autor: await autor(t.root) }); });
+    const r = await naVez(t.root, async () => { await conferirProjeto(); return J.avancar({ git, pedacos, root: t.root, versao, titulo: t.titulo, autor: await autor(t.root) }); });
     if (r.conflito) return conflito(id, r.conflito);
     // o que entrou de verdade: o projeto e a conferência podem ter andado com a pergunta aberta
     const entrou = await git(t.root, ['rev-parse', `${r.commit}^{tree}`]).then((x) => x.out.trim(), () => antes.arvore), fim = conserto.aoJuntar(pegar(id), arvore, entrou);
@@ -1141,12 +1166,12 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
   const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
   /** O Git da Frota e a fila dela, para quem também mexe no projeto (electron/novidades.cjs). */
-  const nucleo = { git, naVez, autor, ramoDe, noMeio, temCommit, conferirGit };
+  const nucleo = { git, pedacos, naVez, autor, ramoDe, parado, temCommit, conferirGit };
   return { nucleo, conferencia: conserto.situacao, ligarConserto: conserto.ligar, conferir: conserto.conferir, consertar: conserto.consertar, conversa, liberados, tirarLiberado, tocou, copiaAberta, referenciaDe: (id) => referencia(pegar(id)), retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar: async (id) => { if (!vivos.has(id)) await travas.get(id)?.catch(() => {}); return parar(id); }, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
 }
 
 /** Liga a frota à janela do trama. */
-function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando, perguntar }) {
+function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando, perguntar, conexoes }) {
   const { ipcMain, dialog, shell, app } = require('electron');
   // no app a pergunta aparece no visual do trama (electron/pergunta.cjs); sem ela, a caixa do sistema
   const pergunta = perguntar ?? (async (p) => (await dialog.showMessageBox(getMain(), { type: p.perigo ? 'warning' : 'question', buttons: p.aviso ? [p.botao] : [p.botao, 'Cancelar'], defaultId: p.perigo && !p.aviso ? 1 : 0, cancelId: p.aviso ? 0 : 1, title: p.janela, message: p.titulo, detail: p.detalhe, ...(p.aviso ? { noLink: true } : {}) })).response === 0);
@@ -1154,7 +1179,7 @@ function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando, p
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const HOME = require('node:os').homedir(), avisos = [];
   const frota = criarFrota({
-    DATA, env: envComPath, trocando,
+    DATA, env: envComPath, trocando, conexoes,
     achar: (a) => acharPrograma(AGENTES[a]?.bin ?? a, a === 'claude' ? [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')] : []),
     abrir: terminal.abrir, fecharTerminais: terminal.fecharTodos, aoEsquecer: terminal.esquecer, largar: (pasta) => { soltar(pasta); terminal.fecharEm(pasta); },
     confirmar: ({ titulo, detalhe, botao, perigo, icone }) => pergunta({ janela: 'Frota do trama', titulo, detalhe, botao, perigo, icone }),

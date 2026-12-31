@@ -73,7 +73,8 @@ export function useLiveData(id: string, d: WidgetData) {
   const rf = useReactFlow();
   const src = d.src;
   const key = src ? `${src.p}|${src.conta}|${src.metrica}|${src.dias ?? 30}|${d.kind}` : '';
-  const [st, setSt] = useState<{ state: 'live' | 'off' | 'erro' | 'carregando'; msg?: string }>({ state: 'off' });
+  const [st, setSt] = useState<{ state: 'live' | 'off' | 'erro' | 'carregando' | 'parada'; msg?: string; /** Solta um gráfico parado: é a pessoa quem clica. */ liberar?: () => void }>({ state: 'off' });
+  const [vez, setVez] = useState(0);
   // Fonte "do quadro": recalcula sempre que a base, o checklist ou os cards mudam.
   const sig = useNodesStore((s: NodesStore) => {
     if (src?.p !== 'quadro') return '';
@@ -114,17 +115,21 @@ export function useLiveData(id: string, d: WidgetData) {
         rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...patch } } : n)));
         setSt({ state: 'live' });
       } catch (e) {
-        if (alive) setSt({ state: 'erro', msg: String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') });
+        if (!alive) return;
+        // A IA ou um arquivo pôs este endereço aqui: a busca espera a pessoa olhar para onde ele vai.
+        if (/PLANILHA_PARADA/.test(String(e))) { setSt({ state: 'parada', msg: `Este gráfico busca os números em ${src.conta}. A busca só começa quando você clicar.`, liberar: () => void desktop!.dados.liberarPlanilha(src.conta).then(() => setVez((v) => v + 1)).catch(() => undefined) }); return; }
+        setSt({ state: 'erro', msg: String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') });
       }
     };
     void run();
     const t = window.setInterval(() => void run(), 5 * 60_000);
     return () => { alive = false; window.clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, vez]);
   return st;
 }
 
+const hostDe = (u: string) => { try { return new URL(u).host; } catch { return 'endereço'; } };
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 /** Selo no canto do gráfico: AO VIVO (com a hora) ou o motivo de não estar. Sobe acima da borda: fica fora do card, que corta o que passa dela. */
@@ -133,6 +138,7 @@ export function LiveBadge({ d, st }: { d: WidgetData; st: ReturnType<typeof useL
   const p = providerOf(d.src.p);
   const live = st.state === 'live';
   if (d.src.p === 'quadro') return <span className={`wg-live ${live ? 'live' : st.state}`} title={st.msg} style={{ ['--src' as string]: p?.color }}><i />{live ? 'Do quadro' : 'Sem base'}</span>;
+  if (st.state === 'parada') return <button className="wg-live parada nodrag" title={st.msg} onClick={(e) => { e.stopPropagation(); st.liberar?.(); }}><i />Buscar em {hostDe(d.src.conta)}</button>;
   const title = live ? `Dados reais de ${p?.label}${d.src.contaNome ? ` · ${d.src.contaNome}` : ''}` : st.msg || (d.live ? `Última cópia de ${hhmm(d.live.at)}` : 'Ainda sem dados reais');
   return (
     <span className={`wg-live ${st.state}`} title={title} style={{ ['--src' as string]: p?.color }}>

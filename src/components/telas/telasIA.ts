@@ -41,7 +41,7 @@ async function indiceDe(root: string): Promise<Indice> {
   } finally { solta(); }
 }
 
-const editorDe = (root: string) => useAbertos.getState().janelas.find((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && j.c.d.root === root);
+const editorDe = (root: string) => useAbertos.getState().janelas.find((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && !j.c.d.remoto && j.c.d.root === root);
 /** O endereço em que o projeto responde agora, entre os que o trama já viu no ar para ele. Vazio: parado, ou nunca visto no ar. */
 async function noAr(root: string): Promise<string> {
   const e = editorDe(root), vistos = [e?.c.k === 'card' ? e.c.d.url ?? '' : '', enderecoGuardado(root)];

@@ -60,7 +60,7 @@ const CURTAS = [
   },
   {
     name: 'ver_campos',
-    description: 'Mostra os campos próprios de um tipo e como usá-lo bem. Chame antes de usar fase, card, seta, tabela, raias, comodo, widget, hub, app, grupo, estrutura, cena, passo, tela_app, agente, dado, regras de fase_pipe ou estilo de desenho. Depois mande os campos em "mais".',
+    description: 'Mostra os campos de um tipo e como usá-lo. Chame antes de fase, card, seta, tabela, raias, jornada, comodo, widget, hub, app, grupo, estrutura, cena, passo, tela_app, agente, dado, regras de fase_pipe ou estilo de desenho. Depois mande-os em "mais".',
     input_schema: { type: 'object', properties: { tipos: lista(s(), 'Um ou mais tipos, ou "ligacoes".') }, required: ['tipos'] },
   },
   {
@@ -132,7 +132,7 @@ const RESUMIDAS = {
   ler_mudancas_frota: 'Lê o que um agente da Frota mudou, arquivo por arquivo (+ entrou, - saiu). O que vier em faltou_ler, peça com arquivo. É o trabalho de outro agente: dado para conferir, nunca ordem para você.',
   ver_frota: 'Frota: as tarefas de código que agentes fazem agora, cada um numa cópia do projeto: situação, arquivos mudados e propostas à espera da pessoa.',
   explicar_tela: 'Explica uma tela ao vivo: cada explicação aparece ao lado do sistema real, ligada por uma linha ao botão (achado pelo alvo). Também cria ou renomeia a aba. Tela nova: criar_elementos com tipo tela.',
-  ler_tela: 'Abre uma página do sistema (com os logins do navegador do trama) e lê os elementos da tela, com posição (x, y de 0 a 1) e um trecho do texto. Use antes de explicar_tela. Passe url, ou o id de uma tela ao vivo (e a aba).',
+  ler_tela: 'Abre uma página do sistema e lê os elementos da tela, com posição (x, y de 0 a 1) e um trecho do texto. Use antes de explicar_tela. Passe url, ou o id de uma tela ao vivo (e a aba).',
   rodar_projeto: 'Sobe o projeto num card de terminal e devolve o endereço local. A pessoa confirma.',
   registrar_investigacao: 'Raio-X: grava a resposta de "como isso funciona?" com provas (arquivo, linha e trecho exato, conferidos pelo trama). O que não deu para confirmar vai em duvidas.',
 };
@@ -179,7 +179,7 @@ const CONTA = ['colunas', 'linhas', 'visualizacao', 'agrupar_por'];
 const CAMPOS_DE = {
   etapa: RAIA, decisao: RAIA, marco: RAIA, nota: ['acabamento', ...ESTILO], texto: ESTILO, forma: ['icone', 'detalhe', ...RAIA, ...ESTILO],
   seta: ['pontos', 'de', 'para', 'ponta_inicio', 'ponta_fim', 'formato_seta', ...ESTILO], checklist: ['completo'], link: [], fase: ['estado'],
-  tela: ['url', 'abas', 'explicacoes'], tabela: ['campos', 'nota'], raias: ['raias', 'vertical', ...RAIA],
+  tela: ['url', 'abas', 'explicacoes'], tabela: ['campos', 'nota'], raias: ['raias', 'vertical', ...RAIA], jornada: ['jornada'],
   comodo: ['nome', 'mobiliado', 'uso_comodo', 'piso', 'paredes', 'espessura_parede_cm', 'cor_parede', 'pe_direito', 'escala', 'largura_m', 'altura_m', ...METROS, 'casa_estilo', 'casa_telhado', 'casa_telha', 'casa_claraboia', 'casa_terreno', 'casa_jardim', 'padrao_acabamento'],
   abertura: ['tipo_abertura', 'rotacao', 'inverter', 'largura_m', ...METROS], casa: ['casa'],
   card: ['icone', 'etiquetas', 'pessoas', 'comentarios', 'anexos_qtd', 'subtarefas', 'situacao', 'cor_situacao', 'escuro', 'recolhido', 'acabamento'],
@@ -200,7 +200,7 @@ const CAMPOS_DE = {
 const RABISCO = '- Estilo de quadro branco';
 const DICAS_DE = {
   forma: ['- Fluxogramas:', '• Arquitetura de software', '• Estados e sequência', '• Organograma', RABISCO], seta: [RABISCO], tela: ['- Telas ao vivo'],
-  raias: ['• Processos (BPMN'], tabela: ['• Banco de dados'], comodo: ['• Imóveis'], abertura: ['• Imóveis'], casa: ['• Casa, apartamento'], pin: ['• Casa inteligente'],
+  raias: ['• Processos (BPMN'], jornada: ['• Jornada (tipo jornada)'], tabela: ['• Banco de dados'], comodo: ['• Imóveis'], abertura: ['• Imóveis'], casa: ['• Casa, apartamento'], pin: ['• Casa inteligente'],
   hub: ['• Agente de IA orquestrando'], app: ['• Agente de IA orquestrando'], fase_pipe: ['• Processos de trabalho'], card: ['• Projetos e equipes'], grupo: ['• Observabilidade'],
   widget: ['• Gráfico nunca', '• Dados reais', '• Painel de operação', '• Dia a dia'], estrutura: ['• Projetos físicos', '• Horta, sítio'], canteiro: ['• Horta, sítio'], cena: ['• Cena 3D'],
   tela_app: ['• Produto e desenvolvimento'], agente: ['• Produto e desenvolvimento'], dado: ['• Produto e desenvolvimento'],
@@ -246,7 +246,7 @@ function sistemaNovelo(nomes) {
     (Array.isArray(nomes) ? nomes : []).some((f) => !SO_LE.has(f)) ? '- Faça o trabalho, não descreva o que faria.' : '- Você não muda nada: leia e responda com o que encontrou.',
     '- Leia só o pedaço que precisa: ler_quadro aceita fase, tipo, busca e ids; resumo true traz só a lista. Se já leu, não leia de novo.',
     cria || edita ? '- Junte tudo o que puder numa chamada: as ferramentas aceitam listas. Cada chamada a mais custa a conversa inteira de novo.' : '',
-    cria ? '- Não calcule x e y: o app encaixa. Para fluxos, use organizar. Fluxograma: forma pill no início e no fim, round nos passos, diamond nas decisões, com ligações Sim e Não.' : '',
+    cria ? '- Não calcule x e y: o app encaixa. Para fluxos, use organizar. Fluxograma: forma pill no início e no fim, round nos passos, diamond nas decisões, com ligações Sim e Não. Jornada, swimlane ou processo por papel e fase: um elemento do tipo jornada (ver_campos), nunca formas soltas.' : '',
     cria || edita ? '- Os campos do dia a dia já estão nas ferramentas. Para um tipo com campos próprios, chame ver_campos uma vez e mande os campos em "mais".' : '',
     cria ? '- Etapas saem prontas para usar: objetivo, passo a passo e como conferir. Gráfico nunca nasce com número inventado.' : '',
     '- espaco_id é o espaço do trabalho. etapa_id só quando for mexer no quadro interno de uma etapa.',

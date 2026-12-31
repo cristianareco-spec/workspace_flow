@@ -2,10 +2,11 @@
 import { create } from 'zustand';
 import type { DevData, DevKind } from './dev';
 import type { Coberto } from './frotaEspaco';
+import { chaveRemota, type OndeRemoto } from './telas/espelho.ts';
 import { caberAberto, CHAVE_TAMANHOS, lerTamanhos, semTamanhosDe, type Tam } from './frotaTeia.ts'; // com a extensão: os testes de regra abrem este arquivo direto no node
 
 /** Um card de código do trama numa janela, a interface do projeto rodando, ou o Editor de telas e o código dele solto. */
-export type DadoCard = Omit<DevData, 'kind'> & { kind: DevKind | 'interface' | 'telas' | 'telas-codigo'; url?: string; /** Na janela Telas: muda a cada pedido para abrir uma tela (`url`), mesmo que seja a mesma de antes. */ vai?: number; /** Na janela Telas, o código que ela soltou; no código solto, a janela Telas dele. */ par?: string };
+export type DadoCard = Omit<DevData, 'kind'> & { kind: DevKind | 'interface' | 'telas' | 'telas-codigo'; url?: string; /** Na janela Telas: muda a cada pedido para abrir uma tela (`url`), mesmo que seja a mesma de antes. */ vai?: number; /** Na janela Telas, o código que ela soltou; no código solto, a janela Telas dele. */ par?: string; /** Na janela Telas, a tela que está em outro lugar: um aparelho, ou um Chrome deste computador. */ remoto?: OndeRemoto; /** Os endereços da rede que a pessoa disse que são deste projeto. */ origens?: string[] };
 
 export type Conteudo =
   | { k: 'tarefa'; id: string; arquivo?: string }
@@ -102,9 +103,16 @@ export const useAbertos = create<Abertos>((set, get) => ({
 /* ---------- o Editor de telas (0.42): a tela e o código dela, juntos ou em duas janelas ---------- */
 /** Abre a tela do projeto, ou traz para a frente a que já está aberta. Com `url`, ela vai para essa tela. */
 export function abrirTelas(root: string, de: string, url?: string): string {
-  const st = useAbertos.getState(), ja = st.janelas.find((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && j.c.d.root === root);
+  const st = useAbertos.getState(), ja = st.janelas.find((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && !j.c.d.remoto && j.c.d.root === root);
   if (ja) { if (url) st.mudarCard(ja.id, { url, vai: Date.now() }); st.frente(ja.id); return ja.id; }
   return st.janela({ k: 'card', de, d: { kind: 'telas', title: 'Telas', root, ...(url ? { url } : {}) } });
+}
+/** A janela que já edita esta tela do aparelho, com a pasta em que o código dela é gravado. */
+export const telaAoVivo = (onde: OndeRemoto) => { const j = useAbertos.getState().janelas.find((x) => x.c.k === 'card' && x.c.d.remoto && chaveRemota(x.c.d.remoto) === chaveRemota(onde)); return j?.c.k === 'card' ? { id: j.id, root: j.c.d.root ?? '' } : null; };
+/** Abre a tela que está no aparelho, com o código em `root`. Uma tela só tem uma janela: dois editores na mesma página brigariam. */
+export function abrirTelaAoVivo(onde: OndeRemoto, root: string, de: string): string {
+  const st = useAbertos.getState(), ja = telaAoVivo(onde); if (ja) { st.frente(ja.id); return ja.id; }
+  return st.janela({ k: 'card', de, d: { kind: 'telas', title: 'Telas ao vivo', root, remoto: onde } });
 }
 /** O código sai da janela da tela e vira uma janela dele, no mesmo lugar em que estava. */
 export function soltarCodigo(id: string, larg: number): string {
