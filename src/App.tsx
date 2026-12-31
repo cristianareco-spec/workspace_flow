@@ -5,7 +5,7 @@ import { useMutiroes } from './ai/mutirao';
 import { useRituaisLigados } from './ai/rituais';
 import { useFrotaEscuta, useFrotaTrabalhando } from './data/frotaStore';
 import { useRondaDeNovidades } from './data/novidadesStore';
-import { useNavegadorDoTrama } from './data/navegador';
+import { semLugar, useNavegadorDoTrama } from './data/navegador';
 import { useTrama } from './data/store';
 import { aoGravar } from './data/gravacao';
 import { desktop } from './platform';
@@ -84,19 +84,21 @@ export default function App() {
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
   useEffect(() => desktop?.browser.onCaptured((shot) => {
+    const nao = semLugar(); if (nao) { notify(nao); return nao; }
     const w = 480;
     const h = Math.round((shot.height / Math.max(1, shot.width)) * (w - 12)) + 44;
     const id = insertNode({ type: 'image', width: w, height: Math.min(h, 1400), data: { title: shot.title, url: shot.file, source: shot.url } });
-    notify(id ? 'Captura colocada no canvas.' : 'Abra um espaço para receber as capturas do navegador.');
+    if (!id) return 'Não deu para colocar no quadro.'; notify('Captura colocada no quadro.'); return '';
   }), []);
   // Abas enviadas do navegador viram uma tela ao vivo (uma mini aba por página) e já abrem.
   useEffect(() => desktop?.browser.onLive?.((list) => {
+    const nao = semLugar(); if (nao) { notify(nao); return nao; }
     const tabs = list.map((t) => newTab(t.url, t.title, { ...(t.file ? { thumb: t.file } : {}), notes: (t.notes ?? []).map((n) => newNote({ title: n.title, text: n.text, ...(n.target ? { target: n.target } : {}), ...(n.x != null && n.y != null ? { x: n.x, y: n.y } : {}) })) }));
     const title = list.length > 1 ? hostOf(list[0].url) || 'Sistema' : list[0]?.title || 'Tela';
     const id = insertNode({ type: 'web', width: 480, data: { title, tabs, active: 0 } });
-    if (!id) { notify('Abra um espaço para receber a tela ao vivo.'); return; }
-    notify(list.length > 1 ? `Tela ao vivo criada com ${list.length} abas.` : 'Tela ao vivo criada no canvas.');
-    window.setTimeout(() => useLiveView.getState().show(id, 0), 400);
+    if (!id) return 'Não deu para colocar no quadro.';
+    notify(list.length > 1 ? `Tela ao vivo criada com ${list.length} abas.` : 'Tela ao vivo criada no quadro.');
+    window.setTimeout(() => useLiveView.getState().show(id, 0), 400); return '';
   }), []);
   const rota = useLocation().pathname;
   const gate = useTrama((s) => !!s.signedOut || (!!desktop && !s.welcomed && !s.owner));

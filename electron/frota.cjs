@@ -126,13 +126,15 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     try { return await p; } finally { travas.delete(id); doTrama.delete(id); }
   };
   const vez = new Map(); // projeto -> a última ação na fila
+  /** A mesma pasta escrita de dois jeitos (barra, maiúscula, atalho) é uma fila só: o Git diz `C:/loja`, e o Windows, `C:\\loja`. */
+  const umaPasta = (root) => { let p = path.resolve(String(root)); try { p = fs.realpathSync.native(p); } catch { /* ainda não existe */ } return process.platform === 'win32' ? p.toLowerCase() : p; };
   /**
    * Uma por vez em cada projeto. Junções: a segunda se encontra com o que a primeira deixou. Cópias: o Git lê a lista
    * delas para criar mais uma, e falha se outra ainda está sendo escrita.
    */
   const naVez = async (root, fn) => {
-    const p = (vez.get(root) ?? Promise.resolve()).catch(() => {}).then(fn); vez.set(root, p);
-    try { return await p; } finally { if (vez.get(root) === p) vez.delete(root); }
+    const k = umaPasta(root), p = (vez.get(k) ?? Promise.resolve()).catch(() => {}).then(fn); vez.set(k, p);
+    try { return await p; } finally { if (vez.get(k) === p) vez.delete(k); }
   };
 
   /* ---------- Git ---------- */
@@ -177,6 +179,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const ramoDe = async (base) => (await git(base, ['symbolic-ref', '--short', '-q', 'HEAD'], { aceita: [0, 1] })).out.trim();
   const temCommit = async (base) => (await git(base, ['rev-parse', '-q', '--verify', 'HEAD^{commit}'], { aceita: [0, 1, 128] })).out.trim();
   const noMeio = async (base) => (await git(base, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { aceita: [0, 1, 128] })).out.trim();
+  /** O projeto parou no meio de uma junção, de um cherry-pick ou de um revert, ou ainda tem arquivo em conflito? Gravar tudo agora gravaria as marcas do conflito. */
+  const parado = async (base) => { for (const h of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) if ((await git(base, ['rev-parse', '-q', '--verify', h], { aceita: [0, 1, 128] })).out.trim()) return true; return !!(await git(base, ['ls-files', '-u', '-z'])).out; };
   /** Autor dos commits: o do Git da pessoa; sem nome configurado, assina como trama. */
   const autor = async (base) => ((await git(base, ['config', 'user.email'], { aceita: [0, 1] })).out.trim() ? [] : ['-c', 'user.name=trama', '-c', 'user.email=trama@localhost']);
 
@@ -983,13 +987,14 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const conteudo = async (t, versao, f) => (await git(t.root, ['rev-parse', '-q', '--verify', `${versao}:${f}`], { aceita: [0, 1, 128] })).out.trim();
   /**
    * Depois de um encontro, os arquivos em que ficou um lado só. `agente`: a versão dele, e o que o projeto tinha de novo ali sai.
-   * `aqui`: a que o projeto já tinha, e o que chegou do repositório sai.
+   * `aqui`: a que o projeto já tinha, e o que chegou do repositório sai. `la`: a que chegou, e o que a pessoa fez ali sai.
    */
   async function umLadoSo(t, versao) {
-    const r = { agente: [], aqui: [] };
+    const r = { agente: [], aqui: [], la: [] };
     for (const { arquivo, meu, outra } of t.misturados ?? []) {
       const [fim, dele, dela] = await Promise.all([versao, meu, outra || 'HEAD'].map((v) => conteudo(t, v, arquivo)));
       if (fim === dele && fim !== dela) r[outra ? 'aqui' : 'agente'].push(arquivo);
+      else if (outra && fim === dela && fim !== dele) r.la.push(arquivo);
     }
     return r;
   }
@@ -1052,7 +1057,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const conferirProjeto = async () => {
       const ramo = await ramoDe(t.root);
       if (ramo !== t.base) throw new Error(`O projeto está no ramo ${ramo || 'sem nome'} e esta tarefa saiu do ${t.base}. Volte para o ${t.base} para juntar.`);
-      if (await noMeio(t.root)) throw new Error('O projeto está no meio de outra junção. Termine essa antes.');
+      if (await parado(t.root)) throw new Error('O projeto está no meio de outra junção, ou tem arquivo em conflito. Termine isso antes.');
     };
     await conferirProjeto(); await conferirGit(t.root);
     const l = await gravarCopia(t);
@@ -1060,9 +1065,9 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     // daqui em diante vale só a versão conferida, mesmo que o ramo ande
     const versao = await temCommit(t.copia), antes = await J.encontro(git, t.root, 'HEAD', versao);
     if (antes.conflito) return conflito(id, antes.conflito);
-    const n = l.length, { agente: so, aqui } = await umLadoSo(t, versao), pastas = (await git(t.copia, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'])).out.split('\0').map(R.podeSerResultado).filter((x, i, a) => x && a.indexOf(x) === i);
+    const n = l.length, { agente: so, aqui, la } = await umLadoSo(t, versao), pastas = (await git(t.copia, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'])).out.split('\0').map(R.podeSerResultado).filter((x, i, a) => x && a.indexOf(x) === i);
     const arvore = (await git(t.copia, ['rev-parse', `${versao}^{tree}`])).out.trim(), cf = conserto.aoJuntar(pegar(id), arvore, antes.arvore);
-    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${cf.texto ? `${cf.texto}\n\n` : ''}${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}${aqui.length ? `\n\nAtenção: a novidade do repositório não se misturou em ${nomes(aqui)}. Fica o que o projeto já tinha, e o que chegou ali sai.` : ''}`, botao: 'Juntar', perigo: so.length + aqui.length > 0 || cf.ruim, icone: 'git-merge' }))) return { ok: false };
+    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${cf.texto ? `${cf.texto}\n\n` : ''}${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}${aqui.length ? `\n\nAtenção: a novidade do repositório não se misturou em ${nomes(aqui)}. Fica o que o projeto já tinha, e o que chegou ali sai.` : ''}${la.length ? `\n\nAtenção: o agente ficou só com a versão que chegou em ${nomes(la)}. O que o projeto já tinha ali sai.` : ''}`, botao: 'Juntar', perigo: so.length + aqui.length + la.length > 0 || cf.ruim, icone: 'git-merge' }))) return { ok: false };
     // o projeto pode ter mudado com a pergunta aberta: o encontro é refeito agora, uma junção por vez
     const r = await naVez(t.root, async () => { await conferirProjeto(); return J.avancar({ git, pedacos, root: t.root, versao, titulo: t.titulo, autor: await autor(t.root) }); });
     if (r.conflito) return conflito(id, r.conflito);
@@ -1157,7 +1162,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
   const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
   /** O Git da Frota e a fila dela, para quem também mexe no projeto (electron/novidades.cjs). */
-  const nucleo = { git, pedacos, naVez, autor, ramoDe, noMeio, temCommit, conferirGit };
+  const nucleo = { git, pedacos, naVez, autor, ramoDe, parado, temCommit, conferirGit };
   return { nucleo, conferencia: conserto.situacao, ligarConserto: conserto.ligar, conferir: conserto.conferir, consertar: conserto.consertar, conversa, liberados, tirarLiberado, tocou, copiaAberta, referenciaDe: (id) => referencia(pegar(id)), retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar: async (id) => { if (!vivos.has(id)) await travas.get(id)?.catch(() => {}); return parar(id); }, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
 }
 

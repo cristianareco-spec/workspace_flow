@@ -148,7 +148,7 @@ const CASOS = {
     const t = await abre(), { app } = t;
     try {
       await t.clicaNavegador(); const n = await t.nav(), campo = n.locator('#inicio-campo'), nao = n.locator('.nao'); await campo.fill('http://nao-existe.exemplo.test/loja'); await campo.press('Enter'); await nao.waitFor();
-      igual(await nao.locator('h2, p, code').allInnerTexts(), ['Este endereço não existe', 'Confira se nao-existe.exemplo.test está escrito certo.', 'http://nao-existe.exemplo.test/loja'], 'endereço que não existe'); igual(await n.locator('#url').inputValue(), 'http://nao-existe.exemplo.test/loja', 'o endereço fica na barra, para corrigir'); await espera(700); await t.foto(n, 'nao-abriu');
+      igual(await nao.locator('h2, p, code').allInnerTexts(), ['Não achei este site', 'Pode ser a internet ou o endereço. Confira os dois e tente de novo.', 'http://nao-existe.exemplo.test/loja'], 'endereço que não existe'); igual(await n.locator('#url').inputValue(), 'http://nao-existe.exemplo.test/loja', 'o endereço fica na barra, para corrigir'); await espera(700); await t.foto(n, 'nao-abriu');
       await nao.getByRole('button', { name: 'Página inicial' }).click(); await campo.waitFor(); ok(await n.locator('#capa.on').count() && await nao.isHidden(), 'volta à página inicial');
       // o site não responde, e depois volta
       noAr = false; await campo.fill(REDE + '/'); await campo.press('Enter'); await nao.waitFor(); ok(/não respondeu|Não deu/.test(await nao.innerText()), 'site fora do ar: ' + await nao.innerText()); await nao.getByRole('button', { name: 'Tentar de novo' }).click(); await espera(500); ok(await nao.isVisible(), 'continua fora: a página continua explicando');

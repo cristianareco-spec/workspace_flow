@@ -8,8 +8,8 @@ import type { EmbedData, LinkData, Space, TramaNode, WebData } from './types';
 
 export type SitesDoEspaco = { id: string; nome: string; sites: { url: string; titulo: string }[] };
 const NAVEGADOR = 'persist:trama-navegador', MAX_ESPACOS = 6, MAX_SITES = 8;
-/** A mesma página com outra consulta é o mesmo site na lista. */
-const chave = (u: string) => { const x = new URL(u); return x.host.replace(/^www\./, '') + x.pathname.replace(/\/$/, ''); };
+/** Outra consulta é outra página: é ela que separa um vídeo do outro. */
+const chave = (u: string) => { const x = new URL(u); return x.host.replace(/^www\./, '') + x.pathname.replace(/\/$/, '') + x.search; };
 
 function doCard(n: TramaNode): { url: string; titulo: string }[] {
   if (n.type === 'web') return ((n.data as WebData).tabs ?? []).map((t) => ({ url: t.url, titulo: t.title }));

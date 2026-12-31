@@ -94,13 +94,13 @@ contextBridge.exposeInMainWorld('trama', {
     },
     read: (req, o) => ipcRenderer.invoke('browser:read', comOpcao(req, o)),
     onLive: (cb) => {
-      const h = (_e, tabs) => cb(tabs);
+      const h = (_e, tabs, n) => ipcRenderer.send('browser:recibo', n, cb(tabs) || '');
       ipcRenderer.on('browser:live', h);
       return () => ipcRenderer.removeListener('browser:live', h);
     },
     capture: (req, o) => ipcRenderer.invoke('browser:capture', comOpcao(req, o)),
     onCaptured: (cb) => {
-      const h = (_e, shot) => cb(shot);
+      const h = (_e, shot, n) => ipcRenderer.send('browser:recibo', n, cb(shot) || '');
       ipcRenderer.on('browser:captured', h);
       return () => ipcRenderer.removeListener('browser:captured', h);
     },

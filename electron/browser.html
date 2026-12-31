@@ -295,7 +295,7 @@
     $('back').disabled = !s.back;
     $('fwd').disabled = !s.forward;
     // na página inicial não há site para explicar, capturar ou mandar para o quadro
-    const semSite = !!s.cobre; $('home').disabled = $('reload').disabled = s.cobre?.tipo === 'inicio' && !s.loading;
+    const semSite = !s.pagina; $('home').disabled = $('reload').disabled = s.cobre?.tipo === 'inicio' && !s.loading;
     for (const id of ['live', 'cap', 'star']) $(id).disabled = semSite; $('copbtn').disabled = semSite && !copOn;
     Inicio.mostra(s);
     $('reloadIc').innerHTML = s.loading ? ic.stop : ic.reload;
@@ -317,7 +317,9 @@
     $('star').classList.toggle('on', !!s.starred);
     $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
     const favs = $('favs');
-    favs.classList.toggle('on', s.favoritos.length > 0 && !semSite);
+    favs.classList.toggle('on', s.favoritos.length > 0 && !s.cobre);
+    // a faixa só se refaz quando muda: refeita no meio de um clique, ela engolia o clique
+    const comoEsta = JSON.stringify(s.favoritos.map((f) => [f.url, f.title, Inicio.tem(siteDe(f.url))])); if (favs.dataset.k === comoEsta) return; favs.dataset.k = comoEsta;
     favs.innerHTML = '';
     s.favoritos.forEach((f) => {
       const b = document.createElement('button');
@@ -368,6 +370,11 @@
   $('form').addEventListener('submit', (e) => { e.preventDefault(); if (input.value.trim()) go(input.value); });
   nav.onFocusUrl(() => { input.focus(); input.select(); });
   let timer;
+  // O site chegou. Se a pessoa já escreve outra coisa, o teclado continua com ela; o que estava pela metade no campo do meio passa para a barra.
+  nav.onChegou((oque) => {
+    const texto = oque === 'site' ? Inicio.sobra() : ''; if (texto) { input.focus(); input.value = texto; input.setSelectionRange(texto.length, texto.length); return; }
+    const a = document.activeElement, escreve = a && !a.closest('#capa') && a.matches('input, textarea, select'); if (escreve || permOn) return; if (oque === 'site') nav.focaSite(); else if (oque === 'inicio') Inicio.foca();
+  });
 
   $('newtab').onclick = () => nav.newTab();
   $('home').onclick = () => nav.inicio();
@@ -380,11 +387,11 @@
 
   const toast = (t, desfaz) => { $('toastt').textContent = t; $('toastb').hidden = !desfaz; $('toast').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('on'), desfaz ? 6000 : 2200); };
   $('toastb').onclick = () => { nav.desfaz(); $('toast').classList.remove('on'); };
-  nav.onTirou((t) => toast(t, true));
+  nav.onTirou((t) => toast(t, true)); nav.onDiz((t) => toast(t));
   nav.onTema((t) => { document.documentElement.dataset.theme = t; });
   Inicio.monta({ sugestoes, toast, ir: (v) => nav.go(v) });
-  $('cap').onclick = async () => { $('cap').disabled = true; try { await nav.capture('visible'); toast('Captura enviada ao canvas'); } finally { $('cap').disabled = false; } };
-  $('live').onclick = async () => { $('live').disabled = true; try { const n = await nav.live(false); toast(n ? 'Tela ao vivo criada no canvas' : 'Abra uma página primeiro'); } finally { $('live').disabled = false; } };
+  $('cap').onclick = async () => { $('cap').disabled = true; try { if (await nav.capture('visible')) toast('Captura colocada no quadro'); } finally { $('cap').disabled = !state?.pagina; } };
+  $('live').onclick = async () => { $('live').disabled = true; try { const n = await nav.live(false); if (n !== null) toast(n ? 'Tela ao vivo criada no quadro' : 'Abra uma página primeiro'); } finally { $('live').disabled = !state?.pagina; } };
 
   /* ---------- Localizar na página (Ctrl+F) ---------- */
   const fq = $('findq');
@@ -452,7 +459,7 @@
   placeCop();
   $('copbtn').onclick = () => setCop(!copOn);
   $('copx').onclick = () => setCop(false);
-  nav.cop.onToggle(() => setCop(!copOn));
+  nav.cop.onToggle(() => { if (copOn || state?.pagina) setCop(!copOn); });
   nav.cop.onOpen(() => { if (!copOn) setCop(true); });
   $('copai').onclick = () => nav.cop.explain({});
   $('copmap').onclick = () => nav.cop.explain({ semIa: true });
@@ -463,8 +470,8 @@
   $('copnext').onclick = () => cs && nav.cop.select(Math.min(cs.itens.length - 1, cs.sel + 1));
   $('recbtn').onclick = () => cs && nav.cop.record(!cs.gravando);
   $('recclear').onclick = () => nav.cop.stepsClear();
-  $('recsend').onclick = async () => { const n = await nav.cop.send(); toast(n ? `Treinamento enviado ao canvas (${n} ${n === 1 ? 'tela' : 'telas'})` : 'Nenhum passo gravado'); };
-  addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); setCop(!copOn); } });
+  $('recsend').onclick = async () => { const n = await nav.cop.send(); if (n !== null) toast(n ? `Treinamento enviado ao canvas (${n} ${n === 1 ? 'tela' : 'telas'})` : 'Nenhum passo gravado'); };
+  addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); if (copOn || state?.pagina) setCop(!copOn); } });
   addEventListener('keydown', (e) => {
     if (!copOn || !cs || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); nav.cop.select(Math.min(cs.itens.length - 1, cs.sel + 1)); }

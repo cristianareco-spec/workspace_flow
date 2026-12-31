@@ -24,6 +24,8 @@ export function casaDe(e: Pick<NovidadesRepo, 'lugar' | 'github'>): string {
 }
 /** O nome curto: "ana/loja". */
 export const repoDe = (e: Pick<NovidadesRepo, 'lugar' | 'github'>) => e.github || e.lugar.split('/').slice(1).join('/') || e.lugar;
+/** O nome do ramo dentro de um endereço: um "#" nele não corta o caminho. */
+export const ramoNoEndereco = (ramo: string) => ramo.split('/').map(encodeURIComponent).join('/');
 export const enderecoWeb = (e: Pick<NovidadesRepo, 'github'>, resto = '') => (e.github ? `https://github.com/${e.github}${resto}` : '');
 
 /** A tarefa em que um agente junta as novidades deste projeto, se houver uma por terminar. */
@@ -35,13 +37,15 @@ export function seloDe(e: NovidadesRepo | undefined, indo?: Indo, junta?: Tarefa
   if (!e?.tem) return null;
   const onde = `${repoDe(e)}, ramo ${e.ramo}`;
   if (indo === 'atualizar') return { tom: 'anda', texto: 'Atualizando…', dica: onde };
-  if (e.quantas && junta) return { tom: junta.atividade === 'parado' ? 'novo' : 'anda', texto: junta.atividade === 'parado' ? 'Pronto para juntar' : 'Juntando…', dica: `Um agente junta as novidades de ${onde}` };
+  if (e.quantas && junta) return { tom: junta.atividade === 'parado' ? 'novo' : 'anda', texto: junta.atividade === 'parado' ? 'Pronto para juntar' : 'Juntando…', dica: junta.atividade === 'parado' ? `O agente terminou de juntar as novidades de ${onde}. Confira e aprove.` : `Um agente junta as novidades de ${onde}` };
   if (e.quantas) return { tom: 'novo', texto: vezes(e.quantas, 'novidade', 'novidades'), dica: `${vezes(e.quantas, 'versão nova', 'versões novas')} em ${onde}` };
   if (e.olhando && !e.quando) return { tom: 'anda', texto: 'Olhando…', dica: `Olhando ${onde}` };
   if (e.fechado) return { tom: 'atencao', texto: 'Sem acesso', dica: e.erro ?? onde };
   if (e.sumiu) return { tom: 'quieto', texto: 'Só aqui', dica: `O ramo ${e.ramo} ainda não existe em ${repoDe(e)}` };
   if (e.erro && !e.quando) return { tom: e.semRede ? 'quieto' : 'atencao', texto: 'Não olhou', dica: e.erro };
   if (!e.quando) return { tom: 'quieto', texto: 'Novidades', dica: onde };
+  // uma queda de internet não muda o que já se sabia; um dia inteiro sem conseguir olhar, muda
+  if (e.erro && (!e.semRede || Date.now() - e.quando > 24 * 3600_000)) return { tom: 'quieto', texto: 'Não olhou', dica: e.erro };
   return { tom: 'quieto', texto: 'Em dia', dica: `Nada novo em ${onde}` };
 }
 
@@ -66,7 +70,8 @@ export function casoDe(e: NovidadesRepo, junta?: TarefaFrota): Caso {
   if (gravar && e.jeito === 'refeito') return { texto: `O histórico deste ramo foi refeito lá, e você mexeu em ${nomes(e.mexidos)}. Grave ou guarde essas mudanças antes de atualizar.`, tom: 'atencao', acao: 'terminal', botao: 'Abrir o terminal' };
   if (gravar) return { texto: `Você também mexeu em ${nomes(e.mexidos)}. O trama grava o que é seu e junta os dois.`, acao: 'gravar', botao: 'Gravar o meu e atualizar' };
   const fica = e.soltos ? `${vezes(e.soltos, 'arquivo que você mexeu continua como está', 'arquivos que você mexeu continuam como estão')}.` : '';
-  if (e.jeito === 'refeito') return { texto: ['O histórico deste ramo foi refeito lá. Você não tem nada só seu nele, então dá para trocar sem perder nada.', fica].filter(Boolean).join(' '), acao: 'atualizar', botao: 'Atualizar o projeto' };
+  if (e.jeito === 'refeito') return e.minhas ? { texto: [`O histórico deste ramo foi refeito lá, sem ${e.minhas === 1 ? 'uma versão que está aqui' : `${e.minhas} versões que estão aqui`}${e.saem?.length ? ` (${e.saem.slice(0, 2).map((c) => `“${c.titulo}”`).join(', ')}${e.minhas > 2 ? ' e outras' : ''})` : ''}. O trama guarda ${e.minhas === 1 ? 'essa versão' : 'essas versões'} num ramo separado e depois troca.`, fica].filter(Boolean).join(' '), tom: 'atencao', acao: 'atualizar', botao: 'Guardar e atualizar' }
+    : { texto: ['O histórico deste ramo foi refeito lá. Nada do que está aqui se perde na troca.', fica].filter(Boolean).join(' '), acao: 'atualizar', botao: 'Atualizar o projeto' };
   return { texto: [e.jeito === 'junta' && `Você tem ${vezes(e.minhas, 'versão sua que não foi enviada', 'versões suas que não foram enviadas')}. O trama junta com as de lá.`, fica].filter(Boolean).join(' '), acao: 'atualizar', botao: 'Atualizar o projeto' };
 }
 
@@ -77,7 +82,7 @@ export const pedidoDeJuncao = (e: NovidadesRepo) => `Junte as novidades de ${rep
 /** O que aconteceu depois do clique. */
 export function dizAtualizou(r: Atualizou): string {
   const presos = r.presos ?? [];
-  return [`Atualizado. ${r.arquivos ? `${vezes(r.arquivos, 'arquivo mudou', 'arquivos mudaram')}.` : 'O projeto já tinha tudo.'}`, presos.length && `Um programa aberto não deixou apagar ${nomes(presos)}. Feche o programa e apague no projeto.`, r.submodulos && 'Este projeto usa outros repositórios dentro dele. Atualize esses com git submodule update no terminal.'].filter(Boolean).join(' ');
+  return [`Atualizado. ${r.arquivos ? `${vezes(r.arquivos, 'arquivo mudou', 'arquivos mudaram')}.` : 'O projeto já tinha tudo.'}`, presos.length && `Um programa aberto não deixou apagar ${nomes(presos)}. Feche o programa e apague no projeto.`, r.guardado && `O que saiu ficou no ramo ${r.guardado}.`, r.submodulos && 'Este projeto usa outros repositórios dentro dele, e eles continuam na versão de antes. Um agente pode atualizar esses para você.'].filter(Boolean).join(' ');
 }
 
 /* ---------- as telas ---------- */

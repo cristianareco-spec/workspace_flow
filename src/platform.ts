@@ -73,9 +73,10 @@ type Bridge = {
     onPedeSites?: (cb: () => void) => () => void;
     /** `o`: sem ela, a página abre sem os logins da pessoa. `origem` é o único site em que ela liberou o login. */
     capture: (req: { url: string; width?: number }, o?: ComLogin) => Promise<{ file: string; title: string; width: number; height: number; urlFinal?: string; semLogin?: boolean }>;
-    onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
+    /** O que volta é por que não entrou no quadro, para a janela do navegador contar à pessoa. Vazio: entrou. */
+    onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => string) => () => void;
     read: (req: { url: string; width?: number; height?: number; texto?: number }, o?: ComLogin) => Promise<PageRead & { file: string; width: number; height: number; urlFinal?: string; semLogin?: boolean }>;
-    onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number; notes?: { title: string; text: string; target?: string; x?: number; y?: number }[] }[]) => void) => () => void;
+    onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number; notes?: { title: string; text: string; target?: string; x?: number; y?: number }[] }[]) => string) => () => void;
   };
   live: {
     read: (webContentsId: number, opts?: { texto?: number; limite?: number }) => Promise<PageRead>;
@@ -543,11 +544,11 @@ export type NovidadesRepo = {
   commits: { sha: string; autor: string; quando: number; titulo: string }[]; arquivos: { f: string; st: 'A' | 'M' | 'D' }[]; total: number; bibliotecas: string[];
   /** Arquivos que a pessoa mexeu e que mudam também lá. */ mexidos: string[]; /** Quantos ela mexeu e a novidade não toca. */ soltos?: number; /** Os dois lados mexeram no mesmo lugar destes. */ conflito?: string[];
   /** A pasta aberta, quando ela é só um pedaço do repositório ("apps/web/"). Os nomes em `arquivos` são do repositório inteiro. */ prefixo?: string;
-  jeito: '' | 'em-dia' | 'reto' | 'junta' | 'conflito' | 'refeito'; /** Histórico refeito, e nada daqui se perde ao trocar. */ troca?: boolean; /** As duas histórias não têm nem o começo em comum. */ soltas?: boolean;
+  jeito: '' | 'em-dia' | 'reto' | 'junta' | 'conflito' | 'refeito'; /** Histórico refeito, e o que há aqui já tinha sido enviado. */ troca?: boolean; /** As versões daqui que não existem mais lá: numa troca, elas saem. */ saem?: { sha: string; autor: string; quando: number; titulo: string }[]; /** As duas histórias não têm nem o começo em comum. */ soltas?: boolean;
   /** Última olhada que deu certo. */ quando?: number; olhando?: boolean; erro?: string;
   /** Não deu para entrar. `propria`: o projeto usa uma chave só dele. */ fechado?: boolean; propria?: boolean; semRede?: boolean; /** Este ramo não existe lá. */ sumiu?: boolean;
 };
-export type Atualizou = { ok: boolean; /** Nada mudou: os dois lados mexeram no mesmo lugar. */ conflito?: string[]; arquivos?: number; mudou?: { f: string; st: 'A' | 'M' | 'D' }[]; bibliotecas?: string[]; /** O comando que instala as bibliotecas de novo. */ instalar?: string; /** Um programa aberto não deixou apagar. */ presos?: string[]; submodulos?: boolean };
+export type Atualizou = { ok: boolean; /** Nada mudou: os dois lados mexeram no mesmo lugar. */ conflito?: string[]; arquivos?: number; mudou?: { f: string; st: 'A' | 'M' | 'D' }[]; bibliotecas?: string[]; /** O comando que instala as bibliotecas de novo. */ instalar?: string; /** Um programa aberto não deixou apagar. */ presos?: string[]; /** O ramo com as versões que saíram numa troca de histórico. */ guardado?: string; submodulos?: boolean };
 export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number; patch?: string }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
 export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string; failed?: boolean; server?: boolean; /** Rodar sem o gerenciador do projeto (0.29.1) */ aviso?: string };
 export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };

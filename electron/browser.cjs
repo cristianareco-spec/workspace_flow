@@ -46,30 +46,47 @@ function setup({ FILES, getMain, overlay, explain }) {
   const STORE = path.join(path.dirname(FILES), 'navegador.json');
   let store = { favoritos: [], historico: [], telas: {}, complementos: [], ultimas: [], icones: {} };
   try { store = { ...store, ...JSON.parse(fs.readFileSync(STORE, 'utf8')) }; } catch { /* primeira vez */ }
-  for (const k of ['favoritos', 'historico', 'complementos', 'ultimas']) if (!Array.isArray(store[k])) store[k] = [];
+  for (const k of ['favoritos', 'historico', 'complementos']) if (!Array.isArray(store[k])) store[k] = [];
+  if (!Array.isArray(store.ultimas) && typeof store.ultimas !== 'string') store.ultimas = [];
   for (const k of ['telas', 'icones']) if (!store[k] || typeof store[k] !== 'object') store[k] = {};
   // o que uma versão antiga guardou fica como estava: o corte dos segredos vale para o que entra agora
   const comEndereco = (l) => (Array.isArray(l) ? l.filter((x) => typeof x?.url === 'string') : []);
-  for (const k of ['favoritos', 'historico', 'ultimas']) store[k] = comEndereco(store[k]);
-  // As abas da última vez voltam inteiras, e por isso ficam cifradas. No Linux sem chaveiro a cifra tem senha fixa e não protege: aí elas perdem os segredos.
-  let cifradas = store.ultimasCifradas; delete store.ultimasCifradas;
-  const cifra = (l) => { try { return safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text') ? safeStorage.encryptString(JSON.stringify(l)).toString('base64') : ''; } catch { return ''; } };
-  let saveT = null;
-  const grava = () => {
-    clearTimeout(saveT); const { ultimas, ...resto } = store, c = cifradas || cifra(ultimas);
-    try { fs.writeFileSync(STORE, JSON.stringify(c ? { ...resto, ultimasCifradas: c } : { ...resto, ultimas: ultimas.map((x) => ({ ...x, url: semSegredos(x.url) })) })); } catch { /* */ }
+  for (const k of ['favoritos', 'historico']) store[k] = comEndereco(store[k]);
+  // as abas da última vez moram no disco em `ultimasCifradas`; em `ultimas` só ficam as de um computador que não sabe cifrar
+  if (typeof store.ultimasCifradas === 'string' && !store.ultimas.length) store.ultimas = store.ultimasCifradas; delete store.ultimasCifradas;
+  let saveT = null, gravou = 0;
+  /** O que a pessoa manda fazer (favoritar, limpar, dispensar) vai para o disco na hora. */
+  const grava = () => { clearTimeout(saveT); saveT = null; gravou = Date.now(); const { ultimas, ...resto } = store; try { fs.writeFileSync(STORE, JSON.stringify(typeof ultimas === 'string' ? { ...resto, ultimasCifradas: ultimas } : { ...resto, ultimas })); } catch { /* */ } };
+  /** O que muda sozinho (visita, ícone, aba) vai logo, e depois no máximo uma vez a cada 4 s: um site que pisca o ícone não faz o arquivo ser gravado sem parar. Vale o que houver na hora de gravar. */
+  const persist = () => { saveT ??= setTimeout(grava, Math.max(600, gravou + 4000 - Date.now())); };
+  app.on('will-quit', () => { if (saveT) grava(); });
+
+  /* ---------- As abas da última vez ---------- */
+  /** No Linux sem um chaveiro o Electron "cifra" com uma senha fixa: isso não protege, e conta como não ter (a mesma regra de debug.cjs). */
+  const cifra = () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
+  /** O endereço inteiro de uma aba pode levar uma chave: no disco ele fica cifrado, como os outros segredos do trama. Computador que não sabe cifrar guarda sem o que abre uma conta, como no histórico. */
+  const lacra = (l) => { if (l.length) try { if (cifra()) return safeStorage.encryptString(JSON.stringify(l)).toString('base64'); } catch { /* o cofre do sistema não respondeu */ } return l.map((x) => ({ ...x, url: semSegredos(x.url) })); };
+  const deslacra = (u) => { if (typeof u !== 'string') return comEndereco(u); try { const l = JSON.parse(safeStorage.decryptString(Buffer.from(u, 'base64'))); return comEndereco(l); } catch { return []; } };
+  /** `antigas`: a oferta da página inicial, que espera até a pessoa aceitar ou dispensar. `proximas`: o que a próxima abertura vai oferecer, a mesma lista que está no disco. */
+  let antigas = null, proximas = [];
+  /** Lê a lista na primeira janela, porque o cofre do sistema só abre com o app pronto. A que estava escrita sem cifra passa a ficar do jeito certo. */
+  const leAntigas = () => {
+    if (antigas) return; antigas = proximas = deslacra(store.ultimas); if (!Array.isArray(store.ultimas)) return;
+    const l = lacra(antigas); if (JSON.stringify(l) !== JSON.stringify(store.ultimas)) { store.ultimas = l; persist(); }
   };
-  const persist = () => { clearTimeout(saveT); saveT = setTimeout(grava, 600); };
-  /** As abas da última vez, que a página inicial oferece. `store.ultimas` já guarda as de agora, até para o caso de a luz cair. */
-  let antigas = store.ultimas;
-  // o cofre do sistema só abre com o programa pronto. Aba em texto aberto veio de versão antiga: vale ela, e passa a ficar cifrada
-  app.whenReady().then(() => {
-    const c = cifradas; cifradas = null; if (store.ultimas.length) { persist(); return; }
-    if (c) try { antigas = store.ultimas = comEndereco(JSON.parse(safeStorage.decryptString(Buffer.from(c, 'base64')))); } catch { /* de outro computador, ou de outra pessoa */ }
-  });
+  app.whenReady().then(leAntigas);
+  /** A oferta que ainda espera resposta e as abas de agora vão para o disco, até para o caso de a luz cair. Devolve `true` quando mudou. */
+  const poeEmDia = () => {
+    const abas = tabs.map(tabInfo), l = R.paraGuardar([...R.fechadas(antigas, abas), ...abas]); if (JSON.stringify(l) === JSON.stringify(proximas)) return false;
+    proximas = l; store.ultimas = lacra(l); return true;
+  };
+
+  /** Os endereços que ainda aparecem em algum lugar do navegador. O ícone de um site que não está aqui não fica guardado. */
+  const emUso = () => [...store.favoritos, ...store.historico, ...tabs.map(tabInfo)].map((x) => x.url);
+  const mandaIcones = () => { if (viva()) win.webContents.send('nav:icones', store.icones, true); };
   /** O que a pessoa tirou dos favoritos ou dos visitados volta com "Desfazer". */
   let antes = null;
-  const tira = (faz) => { antes = { favoritos: store.favoritos, historico: store.historico }; faz(); persist(); sendState(); };
+  const tira = (faz) => { antes = { favoritos: store.favoritos, historico: store.historico, icones: store.icones }; faz(); store.icones = R.iconesDe(store.icones, emUso()); grava(); mandaIcones(); sendState(); };
   /** Os sites que já moram nos quadros, por espaço. Quem conta é o quadro, quando a página inicial aparece. Ficam só na memória. */
   let espacos = [];
   const remember = (inteiro, title) => {
@@ -98,16 +115,20 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   let top = BAR;
   let right = 0; // painel do Copiloto
   let seq = 0;
+  const tabOf = () => tabs.find((x) => x.id === current);
+  /** O primeiro site desta aba ainda não chegou: até lá, quem dá nome a ela é o endereço que a pessoa pediu. */
+  const vindo = (t, wc) => !!t?.pedido && R.ehInicio(wc.getURL());
   /** Aba esperando o servidor local: a barra mostra o endereço pedido, não a página de aviso (0.29). */
-  const urlDe = (t, wc) => { const u = t?.dorme ? t.dorme.url : wc.getURL(); return semUsuario(t?.espera && /^data:/i.test(u) ? t.espera : u); };
-  const paraGuardar = () => R.paraGuardar(tabs.map(tabInfo));
+  const urlDe = (t, wc) => { if (t?.dorme) return semUsuario(t.dorme.url); if (vindo(t, wc)) return semUsuario(t.pedido.url); const u = wc.getURL(); return semUsuario(t?.espera && /^data:/i.test(u) ? t.espera : u); };
   /** Por cima da aba aparece uma página do próprio trama: a inicial, ou a que diz por que o site não abriu. Quem desenha é browser.html. */
   const coberta = (t) => !!t && !!(t.inicio || t.falha);
+  /** Há uma página para capturar, explicar, aumentar ou procurar? Na inicial, na que diz por que não abriu e enquanto o primeiro site vem, não há. */
+  const temPagina = (t) => !!t && !t.dorme && !coberta(t) && !R.ehInicio(t.view.webContents.getURL());
   const tabInfo = (t) => {
     const wc = t.view.webContents;
-    const url = urlDe(t, wc), nada = R.ehInicio(url);
+    const url = urlDe(t, wc), nada = R.ehInicio(url), vem = vindo(t, wc);
     if (t.dorme) return { id: t.id, url, title: t.dorme.title || R.siteDe(url), inicio: false, dorme: true, icone: '', loading: false, audible: false };
-    return { id: t.id, url, title: (coberta(t) ? '' : wc.getTitle()) || (nada ? 'Página inicial' : t.falha ? R.siteDe(url) || url : url), inicio: nada, icone: t.inicio ? '' : t.icone, loading: wc.isLoading(), audible: wc.isCurrentlyAudible?.() || false, uso: permissoes.uso(wc) };
+    return { id: t.id, url, title: (coberta(t) ? '' : wc.getTitle()) || (nada ? 'Página inicial' : (vem && t.pedido.nome) || (vem || t.falha ? R.siteDe(url) || url : url)), inicio: nada, casa: t.inicio, icone: t.inicio ? '' : t.icone, loading: wc.isLoading(), audible: wc.isCurrentlyAudible?.() || false, uso: permissoes.uso(wc) };
   };
   /* ---------- O que o resto do app vê: as abas abertas (0.46) ---------- */
   let abasT = null, abasAntes = '[]';
@@ -115,7 +136,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   const resumo = () => (viva() ? R.resumo(tabs.map(tabInfo), current, store.icones) : []);
   const mandaAbas = () => {
     clearTimeout(abasT); abasT = null; const l = resumo(), k = JSON.stringify(l), main = getMain();
-    if (viva() && tabs.length) { const u = paraGuardar(); if (JSON.stringify(u) !== JSON.stringify(store.ultimas)) { store.ultimas = u; persist(); } }
+    if (viva() && tabs.length && poeEmDia()) persist();
     if (k === abasAntes) return; abasAntes = k; if (main && !main.isDestroyed()) main.webContents.send('browser:abas', l);
   };
   const avisaAbas = () => { abasT ??= setTimeout(mandaAbas, 150); };
@@ -126,20 +147,21 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   const guardaIcone = async (t, url, lista) => {
     const site = R.siteDe(url); if (!R.ehSite(url) || !site || !lista.length) return; const vez = t.pediuIcone = {}, dado = await icones.baixar(lista, url);
     if (t.pediuIcone === vez && t.icone !== dado) { t.icone = dado; sendState(); } // o desta aba: no mesmo site, um texto e uma planilha têm ícones diferentes
-    if (R.guardaIcone(store.icones, site, dado)) { persist(); avisaAbas(); if (viva()) win.webContents.send('nav:icones', { [site]: dado }); }
+    // a aba pode ter fechado, e a pessoa limpado os visitados, enquanto o ícone vinha
+    if (emUso().some((x) => R.siteDe(x) === site) && R.guardaIcone(store.icones, site, dado)) { persist(); avisaAbas(); if (viva()) win.webContents.send('nav:icones', { [site]: dado }); }
   };
   const sendState = () => {
     if (!win || win.isDestroyed()) return;
-    const t = tabs.find((x) => x.id === current);
-    const wc = t?.view.webContents;
+    const t = tabOf();
+    const wc = t?.view.webContents, url = wc ? urlDe(t, wc) : '';
     win.webContents.send('nav:state', {
-      tabs: tabs.map(tabInfo), current,
-      url: wc ? urlDe(t, wc) : '', partes: wc ? partes(urlDe(t, wc)) : null, arquivo: !!t?.arquivo, internet: !!t?.arquivo?.internet, title: wc && !coberta(t) ? wc.getTitle() : '',
+      tabs: tabs.map(tabInfo), current, pagina: temPagina(t),
+      url, partes: wc ? partes(url) : null, arquivo: !!t?.arquivo, internet: !!t?.arquivo?.internet, title: wc && !coberta(t) ? wc.getTitle() : '',
       // o que aparece no lugar da página: a inicial, com os favoritos e os sites dos espaços, ou o motivo de o site não ter aberto
       cobre: t?.falha ? { tipo: 'falha', ...t.falha } : t?.inicio ? { tipo: 'inicio', ...R.montarInicio({ ...store, ultimas: antigas }, tabs.map(tabInfo), current), espacos } : null,
       back: !!wc && wc.navigationHistory.canGoBack(), forward: !!wc && wc.navigationHistory.canGoForward(), loading: !!wc && wc.isLoading(),
-      zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
-      starred: !!wc && store.favoritos.some((f) => semUsuario(f.url) === semUsuario(wc.getURL())),
+      zoom: temPagina(t) ? Math.round(wc.getZoomFactor() * 100) : 100,
+      starred: R.ehSite(url) && store.favoritos.some((f) => R.mesma(f.url) === R.mesma(url)),
       aviso: t?.aviso ?? null,
       favoritos: store.favoritos,
     });
@@ -155,29 +177,43 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       t.view.setVisible(t.id === current && !coberta(t));
     }
   };
-  /** Na página inicial, quem recebe o que a pessoa digita é o campo dela. */
-  const focaInicio = () => { win.webContents.focus(); win.webContents.send('nav:focus-inicio'); };
+  /** A pessoa pediu esta aba agora, e o teclado vai junto: para o campo da página inicial, ou para o site. */
+  const daTeclado = () => { const t = tabOf(); if (!t || !viva()) return; if (!coberta(t)) { t.view.webContents.focus(); return; } win.webContents.focus(); if (t.inicio) win.webContents.send('nav:focus-inicio'); };
+  /** Uma página acabou de chegar na aba da frente, e isso a pessoa não escolheu a hora: ela pode estar digitando. Quem sabe é a barra, e é ela que pede o teclado para o site (`nav:foca-site`). */
+  const chegou = (t) => { if (t.id !== current || !viva()) return; if (coberta(t) && win.isFocused()) win.webContents.focus(); win.webContents.send('nav:chegou', t.inicio ? 'inicio' : t.falha ? 'falha' : 'site'); };
   const activate = (id) => {
     if (!tabs.some((t) => t.id === id)) return;
     const saiu = tabs.find((x) => x.id === current && x.id !== id && x.cheia); if (saiu) void saiu.view.webContents.executeJavaScript('document.exitFullscreen()').catch(() => {});
     current = id;
-    const t = tabs.find((x) => x.id === id);
-    if (t.dorme) { const u = t.dorme.url; t.dorme = null; void Promise.resolve(t.arquivo?.pronta).then(() => t.view.webContents.loadURL(u)).catch(() => {}); }
+    const t = tabOf();
+    if (t.dorme) recarrega(t);
     layout();
     if (t.inicio) pedeSites();
-    if (win?.isFocused()) { if (t.inicio) focaInicio(); else t.view.webContents.focus(); }
+    if (win?.isFocused()) daTeclado();
     sendState();
     sendCop();
   };
-  const active = () => tabs.find((x) => x.id === current)?.view.webContents;
+  const active = () => tabOf()?.view.webContents;
+  /** O arquivo deste computador espera a sessão dele ficar pronta. */
+  const carrega = (t, u) => { const abre = () => t.view.webContents.loadURL(u); void (t.arquivo ? t.arquivo.pronta.then(abre) : abre()).catch(() => {}); };
+  /** Abre um endereço nesta aba. O pedido fica guardado até o site chegar: é ele que dá nome à aba, conta na lista e volta na próxima vez. */
+  const vai = (t, url, nome = '') => { const u = normalize(url); t.pedido = R.ehInicio(u) ? null : { url: u, nome }; carrega(t, u); sendState(); };
+  /** Carrega de novo. A aba que dorme e a que ainda não chegou ao primeiro site não têm o que recarregar: abrem o endereço delas. */
+  const recarrega = (t, tudo) => {
+    const wc = t?.view.webContents; if (!wc) return; const d = t.dorme; t.dorme = null;
+    if (d) vai(t, d.url, d.title); else if (vindo(t, wc)) vai(t, t.pedido.url, t.pedido.nome); else if (tudo) wc.reloadIgnoringCache(); else wc.reload();
+  };
+  /** Um recado curto na janela do navegador. */
+  const diz = (texto) => { if (viva()) win.webContents.send('nav:diz', texto); };
+  const semPagina = () => { diz('Abra uma página primeiro'); return true; };
 
   /** Sem endereço, a aba nova é a página inicial. `dorme`: a aba aparece na faixa, e o site só carrega quando a pessoa chega nela. */
   function newTab(url, { background = false, after, dorme, internet = false } = {}) {
     // O arquivo deste computador abre numa sessão só dele, sem internet e sem o resto do disco (electron/arquivo-local.cjs).
     const destino = normalize(url), arquivo = arquivoLocal.ehArquivo(destino) ? arquivoLocal.cria({ getMain: () => win, internet, barrou: () => { if (!t.contou) { t.contou = true; t.aviso ??= { tipo: 'arquivo' }; sendState(); } } }) : null; arquivo?.abre(destino);
     // `nodeIntegrationInSubFrames` só leva as pontes do trama aos quadros: com a página isolada, nada do Node chega a eles.
-    const view = new WebContentsView({ webPreferences: { partition: arquivo ? arquivo.partition : PARTITION, contextIsolation: true, sandbox: true, safeDialogs: true, nodeIntegrationInSubFrames: !arquivo } });
-    const t = { id: ++seq, view, arquivo, icone: '', inicio: !url, falha: null, dorme: dorme ? { url, title: dorme.title } : null };
+    const view = new WebContentsView({ webPreferences: { partition: arquivo ? arquivo.partition : PARTITION, contextIsolation: true, sandbox: true, safeDialogs: true, nodeIntegrationInSubFrames: !arquivo, focusOnNavigation: false } }); // o teclado passa para o site em `chegou`, e só se a pessoa não estiver escrevendo na barra
+    const quer = dorme ? '' : destino, t = { id: ++seq, view, arquivo, icone: '', inicio: !url, falha: null, pedido: R.ehInicio(quer) ? null : { url: quer, nome: '' }, dorme: dorme ? { url, title: dorme.title } : null };
     const i = after != null ? tabs.findIndex((x) => x.id === after) : -1;
     if (i >= 0) tabs.splice(i + 1, 0, t); else tabs.push(t);
     win.contentView.addChildView(view);
@@ -190,7 +226,9 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     // o Google às vezes chega à recusa sem recarregar a página
     wc.on('did-navigate-in-page', (_e, u, principal) => { if (principal && (recusouEntrada(u) || t.aviso?.tipo === 'recusa')) t.aviso = recusa(u); });
     // A página inicial fica até o site chegar, e volta com "Voltar". O motivo de não ter aberto sai quando alguma página abre.
-    wc.on('did-navigate', (_e, u) => { const era = coberta(t), site = R.siteDe(u); if (site !== t.site) { t.site = site; t.icone = ''; t.pediuIcone = null; } t.inicio = R.ehInicio(u); t.falha = null; if (era !== coberta(t)) { layout(); if (t.id === current && win?.isFocused()) { if (t.inicio) focaInicio(); else wc.focus(); } } if (t.inicio && t.id === current) pedeSites(); });
+    wc.on('did-navigate', (_e, u) => { const era = coberta(t), site = R.siteDe(u); if (site !== t.site) { t.site = site; t.icone = ''; t.pediuIcone = null; } t.inicio = R.ehInicio(u); t.falha = t.pedido = null; if (era !== coberta(t)) { layout(); chegou(t); } if (t.inicio && t.id === current) pedeSites(); });
+    // Parou antes de chegar: a pessoa cancelou, ou era um arquivo para baixar. Aba que nunca teve site volta a ser a página inicial, e não uma folha em branco com o nome de um site.
+    wc.on('did-stop-loading', () => { if (!t.pedido || wc.isLoading()) return; const nada = vindo(t, wc) && !coberta(t); t.pedido = null; if (nada) { t.inicio = true; layout(); chegou(t); } });
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading', 'audio-state-changed']) wc.on(ev, sendState);
     wc.on('did-navigate', (_e, u) => remember(u, wc.getTitle()));
     wc.on('page-title-updated', (_e, title) => remember(wc.getURL(), title));
@@ -221,9 +259,9 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     wc.on('did-navigate-in-page', () => afterLoad(t));
     // Servidor do projeto parado (localhost recusou): em vez da página branca, um aviso que tenta de novo sozinho (0.29).
     wc.on('did-fail-load', (_e, code, _desc, url, principal) => {
-      if (!principal || code === -3) return;
+      if (!principal || code === -3) return; t.pedido = null;
       // O site não abriu: em vez da página em branco, o motivo e o que fazer.
-      if (!LOCAL.test(String(url))) { t.inicio = false; t.falha = { url: semUsuario(url), ...R.porQueNaoAbriu(code, String(url)) }; layout(); if (t.id === current && win?.isFocused()) win.webContents.focus(); sendState(); return; }
+      if (!LOCAL.test(String(url))) { t.inicio = false; t.falha = { url: semUsuario(url), ...R.porQueNaoAbriu(code, String(url)) }; layout(); chegou(t); sendState(); return; }
       let porta = 80; try { porta = Number(new URL(url).port) || 80; } catch { /* */ }
       t.espera = url;
       wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(paginaParado(porta))).catch(() => {});
@@ -236,7 +274,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     wc.on('destroyed', () => clearInterval(t.esperaT));
     layout();
     if (!background) activate(t.id); else { view.setVisible(false); sendState(); }
-    if (arquivo) void arquivo.pronta.then(() => (dorme ? null : wc.loadURL(destino))).catch(() => {}); else if (!dorme) wc.loadURL(destino).catch(() => {});
+    if (!dorme) carrega(t, quer);
     return t;
   }
   function closeTab(id) {
@@ -249,21 +287,21 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (current === id) activate(tabs[Math.min(i, tabs.length - 1)].id); else sendState();
   }
 
-  const zoomBy = (d) => { const wc = active(); if (!wc) return; wc.setZoomFactor(d === 0 ? 1 : Math.min(3, Math.max(0.3, Math.round((wc.getZoomFactor() + d) * 10) / 10))); sendState(); };
+  const zoomBy = (d) => { if (!temPagina(tabOf())) { semPagina(); return; } const wc = active(); wc.setZoomFactor(d === 0 ? 1 : Math.min(3, Math.max(0.3, Math.round((wc.getZoomFactor() + d) * 10) / 10))); sendState(); };
   /** Atalhos do Chrome, que funcionam com o foco na página ou na barra. */
   function shortcut(k) {
     const mod = k.control || k.meta;
     const key = String(k.key || '').toLowerCase();
-    const wc = active();
+    const t = tabOf(), wc = t?.view.webContents;
     if (mod && key === 't') { newTab(); return true; }
     if (k.alt && key === 'home') { irParaInicio(); return true; }
     if (mod && key === 'w') { closeTab(current); return true; }
     if (mod && key === 'l') { win.webContents.focus(); win.webContents.send('nav:focus-url'); return true; }
-    if (mod && key === 'f') { win.webContents.focus(); win.webContents.send('nav:find'); return true; }
+    if (mod && key === 'f') { if (!temPagina(t)) return semPagina(); win.webContents.focus(); win.webContents.send('nav:find'); return true; }
     if (mod && key === 'tab') { const i = tabs.findIndex((x) => x.id === current); activate(tabs[(i + (k.shift ? tabs.length - 1 : 1)) % tabs.length].id); return true; }
-    if (mod && /^[1-9]$/.test(key)) { const t = key === '9' ? tabs[tabs.length - 1] : tabs[Number(key) - 1]; if (t) activate(t.id); return true; }
-    if ((mod && key === 'r') || key === 'f5') { if (k.shift) wc?.reloadIgnoringCache(); else wc?.reload(); return true; }
-    if (key === 'f12' || (mod && k.shift && key === 'i')) { wc?.toggleDevTools(); return true; }
+    if (mod && /^[1-9]$/.test(key)) { const x = key === '9' ? tabs[tabs.length - 1] : tabs[Number(key) - 1]; if (x) activate(x.id); return true; }
+    if ((mod && key === 'r') || key === 'f5') { recarrega(t, k.shift); return true; }
+    if (key === 'f12' || (mod && k.shift && key === 'i')) { if (t?.inicio) return semPagina(); wc?.toggleDevTools(); return true; }
     if (k.alt && key === 'arrowleft') { wc?.navigationHistory.goBack(); return true; }
     if (k.alt && key === 'arrowright') { wc?.navigationHistory.goForward(); return true; }
     if (mod && (key === '=' || key === '+')) { zoomBy(0.1); return true; }
@@ -274,16 +312,14 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (key === 'escape' && wc?.isLoading()) { wc.stop(); return false; }
     return false;
   }
-  /** A aba de agora volta à página inicial. "Voltar" devolve o site. */
-  const irParaInicio = () => { const t = tabs.find((x) => x.id === current); if (t && !t.inicio) t.view.webContents.loadURL(R.INICIO).catch(() => {}); };
+  /** A aba de agora volta à página inicial. "Voltar" devolve o site. Se ela já está lá, esperando um site, a espera acaba. */
+  const irParaInicio = () => { const t = tabOf(), wc = t?.view.webContents; if (!wc) return; if (!t.inicio) wc.loadURL(R.INICIO).catch(() => {}); else if (t.pedido) wc.stop(); };
   function toggleStar() {
-    const wc = active();
-    if (!wc) return;
-    const url = semUsuario(wc.getURL());
-    if (!/^https?:/i.test(url)) return;
-    const i = store.favoritos.findIndex((f) => semUsuario(f.url) === url);
+    const wc = active(), url = temPagina(tabOf()) ? semUsuario(wc.getURL()) : '';
+    if (!R.ehSite(url)) { semPagina(); return; }
+    const i = store.favoritos.findIndex((f) => R.mesma(f.url) === R.mesma(url));
     if (i >= 0) store.favoritos.splice(i, 1); else store.favoritos.push({ url, title: wc.getTitle() || url });
-    persist();
+    grava();
     sendState();
   }
   function contextMenu(t, p) {
@@ -299,7 +335,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     items.push(
       { label: 'Voltar', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
       { label: 'Avançar', enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
-      { label: 'Recarregar', click: () => wc.reload() },
+      { label: 'Recarregar', click: () => recarrega(t) },
       { type: 'separator' },
       { label: 'Copiloto: explicar esta tela', click: () => { cop.aberto = true; win.webContents.send('cop:open'); copExplain(t); } },
       { label: 'Capturar para o canvas', click: () => capture('visible') },
@@ -310,10 +346,26 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     Menu.buildFromTemplate(items).popup({ window: win });
   }
 
+  /* ---------- Levar para o quadro ---------- */
+  const doTrama = (e) => { const m = getMain(); return !!m && !m.isDestroyed() && e.sender === m.webContents; };
+  let vez = 0; const recibos = new Map();
+  /**
+   * Entrega ao quadro e espera ele dizer se entrou. Quem só lê o espaço, e quem não tem um espaço aberto, fica sabendo aqui, na janela em que
+   * clicou. O trama que não responde em 3 s está ocupado: o pedido fica na fila dele e conta como entregue.
+   */
+  const entrega = (canal, dado) => new Promise((ok) => {
+    const main = getMain(); if (!main || main.isDestroyed()) { diz('Abra a janela do trama primeiro'); ok(false); return; }
+    const n = ++vez, fim = (nao) => { clearTimeout(espera); recibos.delete(n); if (nao) diz(nao); ok(!nao); }, espera = setTimeout(fim, 3000, '');
+    recibos.set(n, fim); main.webContents.send(canal, dado, n);
+  });
+  ipcMain.on('browser:recibo', (e, n, nao) => { if (doTrama(e)) recibos.get(n)?.(String(nao ?? '').slice(0, 160)); });
+  const mostraTrama = () => { const main = getMain(); if (main && !main.isDestroyed()) { main.show(); main.focus(); } };
+
+  /** Devolve `true` quando a imagem entrou no quadro. */
   async function capture(mode) {
-    const t = tabs.find((x) => x.id === current);
-    if (!t) return null;
-    const wc = t.view.webContents;
+    const t = tabOf();
+    if (!temPagina(t)) { semPagina(); return false; }
+    const wc = t.view.webContents, nome = R.nomeDe(wc.getTitle(), wc.getURL(), 200) || wc.getURL();
     let img;
     if (mode === 'full') {
       // Página inteira: mede a altura e aumenta a área visível por um instante.
@@ -327,30 +379,28 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       }
     }
     if (!img) img = await wc.capturePage();
-    const shot = { ...savePng(img, wc.getTitle()), title: wc.getTitle() || semSegredos(wc.getURL()), url: semSegredos(wc.getURL()) };
-    const main = getMain();
-    if (main && !main.isDestroyed()) main.webContents.send('browser:captured', shot);
-    return shot;
+    return entrega('browser:captured', { ...savePng(img, nome), title: nome, url: semSegredos(wc.getURL()) });
   }
-  /** Manda abas para o canvas como uma tela ao vivo (cada aba vira uma mini aba, com miniatura). */
+  /** Manda abas para o canvas como uma tela ao vivo (cada aba vira uma mini aba, com miniatura). Devolve quantas entraram: 0 se não havia nenhum site, `null` se o quadro não aceitou. */
   async function sendLive(list) {
     const out = [];
     for (const t of list) {
-      const wc = t.view.webContents;
-      if (t.dorme) { out.push({ url: t.dorme.url, title: t.dorme.title || t.dorme.url }); continue; }
-      const url = semUsuario(wc.getURL());
-      if (!/^https?:/i.test(url)) continue;
+      const wc = t.view.webContents, tem = temPagina(t), url = tem ? semUsuario(wc.getURL()) : urlDe(t, wc);
+      if (!R.ehSite(url)) continue;
+      const title = R.nomeDe(tabInfo(t).title, url, 200);
       let shot = {};
-      try {
+      // a aba que dorme, a que ainda vem e a que não abriu vão sem miniatura
+      if (tem) try {
         if (t.id !== current) { t.view.setVisible(true); await new Promise((r) => setTimeout(r, 120)); }
-        shot = savePng((await wc.capturePage()).resize({ width: 1280, quality: 'good' }), wc.getTitle());
+        shot = savePng((await wc.capturePage()).resize({ width: 1280, quality: 'good' }), title);
       } catch { /* sem miniatura */ } finally { if (t.id !== current) t.view.setVisible(false); }
       // O que o Copiloto já explicou nesta aba vai junto, como explicações da tela ao vivo.
       const notes = (t.cop?.itens || []).map((i) => ({ title: i.titulo, text: i.texto, target: i.alvo }));
-      out.push({ url, title: wc.getTitle() || url, ...shot, ...(notes.length ? { notes } : {}) });
+      out.push({ url, title, ...shot, ...(notes.length ? { notes } : {}) });
     }
-    const main = getMain();
-    if (out.length && main && !main.isDestroyed()) { main.webContents.send('browser:live', out); main.show(); main.focus(); }
+    if (!out.length) return 0;
+    if (!await entrega('browser:live', out)) return null;
+    mostraTrama();
     return out.length;
   }
 
@@ -372,7 +422,6 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     } catch { return u; }
   };
   let cop = { aberto: false, clique: true, gravando: false, passos: [], ocupado: false, erro: '' };
-  const tabOf = () => tabs.find((x) => x.id === current);
   const sendCop = () => {
     if (!win || win.isDestroyed()) return;
     const t = tabOf();
@@ -405,6 +454,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     indicador: 'Indicador com um número ou situação importante.', secao: 'Bloco da tela com informações relacionadas.',
   }[it.tipo] || 'Elemento da tela.') + (it.valor ? ` Valor atual: ${it.valor}.` : '');
   async function copExplain(t, { pergunta, semIa } = {}) {
+    if (!temPagina(t)) { cop.erro = 'Abra uma página primeiro.'; sendCop(); return; }
     const wc = t.view.webContents;
     cop.ocupado = true; cop.erro = ''; sendCop();
     try {
@@ -447,8 +497,8 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     win?.webContents.send('cop:clicked', { rotulo: c.rotulo, tipo: c.tipo, explicacao: i >= 0 ? t.cop.itens[i] : null, indice: i });
     sendCop();
   }
-  /** Passos gravados → tela ao vivo no canvas: uma mini aba por tela visitada, um ponto por clique. */
-  function sendSteps() {
+  /** Passos gravados → tela ao vivo no canvas: uma mini aba por tela visitada, um ponto por clique. Devolve como `sendLive`. */
+  async function sendSteps() {
     const groups = [];
     for (const p of cop.passos) {
       const k = screenKey(p.url);
@@ -456,10 +506,9 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       if (!g || g.k !== k) { g = { k, url: p.url, title: p.tela, file: p.file, notes: [] }; groups.push(g); }
       g.notes.push({ title: p.titulo, text: p.texto, target: p.alvo, x: p.x, y: p.y });
     }
-    const main = getMain();
-    if (!groups.length || !main || main.isDestroyed()) return 0;
-    main.webContents.send('browser:live', groups.map(({ url, title, file, notes }) => ({ url, title, file, notes })));
-    main.show(); main.focus();
+    if (!groups.length) return 0;
+    if (!await entrega('browser:live', groups.map(({ url, title, file, notes }) => ({ url, title, file, notes })))) return null;
+    mostraTrama();
     return groups.length;
   }
 
@@ -495,16 +544,18 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     persist();
   }
 
-  /** `R.INICIO` pede uma aba nova na página inicial; se já há uma, é ela que aparece. */
-  const abre = (url) => { if (url !== R.INICIO) { if (url) newTab(url); return; } const ja = tabs.find((t) => t.inicio); if (ja) activate(ja.id); else newTab(); };
+  /** `R.INICIO` pede uma aba nova na página inicial; se já há uma, e ela não está esperando um site, é ela que aparece. */
+  const abre = (url) => { if (url !== R.INICIO) { if (url) newTab(url); return; } const ja = tabs.find((t) => t.inicio && !t.pedido); if (ja) activate(ja.id); else newTab(); };
   const mostra = () => { if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
   function open(url) {
     ensureSession();
     if (win && !win.isDestroyed()) {
       abre(url);
       mostra();
+      if (url) daTeclado(); // só depois de a janela aparecer: antes disso ela ainda não recebe o que a pessoa digita
       return;
     }
+    leAntigas();
     const main = getMain();
     const dark = main ? ['#0A0A0A', '#000000'].includes(String(main.getBackgroundColor?.()).toUpperCase()) : false;
     win = new BrowserWindow({
@@ -521,13 +572,13 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     });
     win.loadFile(path.join(__dirname, 'browser.html'), { query: { theme: dark ? 'dark' : 'light', os: process.platform } });
     win.on('resize', layout);
-    win.webContents.on('did-finish-load', () => { win.webContents.send('nav:icones', store.icones); sendState(); if (tabs.find((x) => x.id === current)?.inicio) focaInicio(); });
+    win.webContents.on('did-finish-load', () => { mandaIcones(); sendState(); daTeclado(); });
     win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && shortcut(input)) e.preventDefault(); });
-    // Fechou a janela, ou o trama inteiro: as abas ficam guardadas para a próxima vez.
-    win.on('close', () => { if (tabs.length) store.ultimas = paraGuardar(); antigas = store.ultimas; grava(); });
+    // Fechou a janela, ou o trama inteiro: as abas ficam guardadas para a próxima vez, junto com as que a pessoa ainda não disse se quer de volta.
+    win.on('close', () => { if (tabs.length) poeEmDia(); antigas = proximas; grava(); });
     win.on('closed', () => {
       for (const t of tabs) { try { t.view.webContents.close(); } catch { /* */ } }
-      tabs = []; current = null; win = null; right = 0; cop.aberto = false; mandaAbas();
+      tabs = []; espacos = []; current = null; win = null; right = 0; cop.aberto = false; mandaAbas();
     });
     top = BAR;
     abre(url || R.INICIO);
@@ -545,11 +596,10 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (!doTrama(e)) throw new Error('Sem permissão.'); if (!url) return open();
     const u = normalize(url); if (!R.ehSite(u) && !R.ehInicio(u)) throw new Error('Só dá para abrir endereço de site.'); return open(u);
   });
-  // O botão Navegador do trama: vê as abas, vai até uma delas e traz para o quadro. Só a janela principal fala por aqui.
-  const doTrama = (e) => { const m = getMain(); return !!m && !m.isDestroyed() && e.sender === m.webContents; };
+  // O botão Navegador do trama: vê as abas, vai até uma delas e traz para o quadro. Só a janela principal fala por aqui (`doTrama`).
   ipcMain.handle('browser:abas', (e) => (doTrama(e) ? resumo() : []));
-  ipcMain.handle('browser:ir', (e, id) => { if (!doTrama(e) || !viva() || !tabs.some((t) => t.id === Number(id))) return false; activate(Number(id)); mostra(); return true; });
-  ipcMain.handle('browser:quadro', (e, ids) => (doTrama(e) && viva() ? sendLive(Array.isArray(ids) ? tabs.filter((t) => ids.includes(t.id)) : tabs) : 0));
+  ipcMain.handle('browser:ir', (e, id) => { if (!doTrama(e) || !viva() || !tabs.some((t) => t.id === Number(id))) return false; activate(Number(id)); mostra(); daTeclado(); return true; });
+  ipcMain.handle('browser:quadro', async (e, ids) => (doTrama(e) && viva() ? await sendLive(Array.isArray(ids) ? tabs.filter((t) => ids.includes(t.id)) : tabs) ?? 0 : 0));
   ipcMain.on('browser:sites', (e, lista) => { if (doTrama(e)) { espacos = R.limpaEspacos(lista); sendState(); } });
   // "Abrir no Chrome": entrega o link ao navegador padrão do computador (só https).
   ipcMain.handle('browser:external', (e, url) => {
@@ -560,8 +610,8 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   });
 
   /** Leva a página para o navegador do computador. Da recusa do Google não se leva o endereço dela: vai o site de antes, ou a entrada de verdade. */
-  const paraFora = (wc) => {
-    const u = wc?.getURL() ?? '', p = arquivoLocal.ehArquivo(u) ? arquivoLocal.caminho(u) : ''; if (/\.(?:html?|xhtml|svg|pdf)$/i.test(p)) { void shell.openPath(p); return; }
+  const paraFora = (wc, u = wc?.getURL() ?? '') => {
+    const p = arquivoLocal.ehArquivo(u) ? arquivoLocal.caminho(u) : ''; if (/\.(?:html?|xhtml|svg|pdf)$/i.test(p)) { void shell.openPath(p); return; }
     const qual = recusouEntrada(u) ? siteAntes(wc)?.url ?? ENTRADA_GOOGLE : u; if (/^https?:/.test(qual)) void shell.openExternal(qual);
   };
   /** O arquivo pediu a internet, e a pessoa quer dar. Ele abre de novo numa aba nova, no lugar desta: nada do que esta leu passa para lá. */
@@ -581,12 +631,12 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   // Barra do navegador (só a janela do navegador fala por estes canais)
   const fromBar = (e) => !!win && e.sender === win.webContents;
   /** Site e arquivo não dividem sessão: quem está num e pede o outro ganha uma aba, e a vazia não fica sobrando. */
-  const vai = (url) => {
-    const t = tabs.find((x) => x.id === current), u = normalize(url); if (!t) return;
-    if ((t.arquivo ? arquivoLocal.ehArquivo(u) && t.arquivo.abre(u) : !arquivoLocal.ehArquivo(u)) || (t.arquivo && R.ehInicio(u))) { void t.view.webContents.loadURL(u).catch(() => {}); return; }
-    newTab(u, { after: t.id }); if (t.inicio) closeTab(t.id);
+  const vaiPara = (url) => {
+    const t = tabOf(), u = normalize(url); if (!t) return;
+    if ((t.arquivo ? arquivoLocal.ehArquivo(u) && t.arquivo.abre(u) : !arquivoLocal.ehArquivo(u)) || (t.arquivo && R.ehInicio(u))) { vai(t, u); return; }
+    newTab(u, { after: t.id }); if (soInicio(t)) closeTab(t.id);
   };
-  ipcMain.on('nav:go', (e, url) => { if (fromBar(e)) vai(url); });
+  ipcMain.on('nav:go', (e, url) => { if (fromBar(e)) vaiPara(url); });
   /* ---------- o cadeado: o que este site pode usar, e o menu com tudo o que a pessoa já respondeu ---------- */
   ipcMain.handle('nav:perm', (e) => { const t = tabs.find((x) => x.id === current), wc = t?.view.webContents; return !fromBar(e) || !t ? null : { arquivo: !!t.arquivo, internet: !!t.arquivo?.internet, cobre: coberta(t), partes: partes(urlDe(t, wc)), uso: permissoes.uso(wc), dele: t.arquivo ? null : permissoes.doSite(wc) }; });
   ipcMain.handle('nav:perm-todas', (e) => (fromBar(e) ? permissoes.todas() : []));
@@ -595,18 +645,25 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.on('nav:perm-sistema', (e, tipo) => { if (fromBar(e)) void permissoes.abrirSistema(tipo === 'video' ? 'video' : 'audio').catch(() => {}); });
   permissoes.aoMudar((wc) => { if (viva() && tabs.some((t) => t.view.webContents === wc)) { sendState(); win.webContents.send('nav:perm-mudou'); } });
   ipcMain.on('nav:inicio', (e) => { if (fromBar(e)) irParaInicio(); });
+  // O site chegou e a pessoa não está digitando na barra: o teclado é dele. Janela que não está na frente não se mete.
+  ipcMain.on('nav:foca-site', (e) => { if (fromBar(e) && win.isFocused() && !coberta(tabOf())) daTeclado(); });
+  // A internet voltou: toda página que esperava por ela abre sozinha, e não só a que está à vista.
+  ipcMain.on('nav:online', (e) => { if (fromBar(e)) for (const t of tabs) if (t.falha?.volta) recarrega(t); });
   ipcMain.on('nav:fundo', (e, url) => { if (fromBar(e) && R.ehSite(url)) newTab(url, { background: true, after: current }); });
   /** Guarda um favorito escrito à mão. Palavra solta não é endereço: viraria uma busca guardada. */
   ipcMain.handle('nav:favorita', (e, url, title) => {
     const u = normalize(url); if (!fromBar(e)) return ''; if (!R.ehSite(u) || u.startsWith(BUSCA)) return 'endereco'; if (store.favoritos.some((f) => R.mesma(f.url) === R.mesma(u))) return 'ja';
-    store.favoritos.push({ url: u, title: String(title || '').trim().slice(0, 80) || store.historico.find((h) => R.mesma(h.url) === R.mesma(u))?.title || R.siteDe(u) }); persist(); sendState(); return 'ok';
+    store.favoritos.push({ url: u, title: String(title || '').trim().slice(0, 80) || store.historico.find((h) => R.mesma(h.url) === R.mesma(u))?.title || R.siteDe(u) }); grava(); sendState(); return 'ok';
   });
   ipcMain.on('nav:esquece', (e, url) => { if (fromBar(e)) tira(() => { store.historico = url ? store.historico.filter((h) => R.mesma(h.url) !== R.mesma(url)) : []; }); });
-  ipcMain.on('nav:desfaz', (e) => { if (!fromBar(e) || !antes) return; Object.assign(store, antes); antes = null; persist(); sendState(); });
+  ipcMain.on('nav:desfaz', (e) => { if (!fromBar(e) || !antes) return; const { icones, ...listas } = antes; antes = null; Object.assign(store, listas, { icones: { ...icones, ...store.icones } }); grava(); mandaIcones(); sendState(); });
+  /** Aba que só mostrou a página inicial: some sem fazer falta. A que já teve um site, ou espera um, fica. */
+  const soInicio = (t) => !!t?.inicio && !t.pedido && t.view.webContents.navigationHistory.getAllEntries().every((x) => R.ehInicio(x.url));
   // As abas da última vez voltam na faixa, e cada site só carrega quando a pessoa chega nele: trinta sites de uma vez travariam o computador.
   ipcMain.on('nav:reabre', (e, sim) => {
-    if (!fromBar(e)) return; const lista = antigas; antigas = []; if (!sim || !lista.length) { sendState(); return; }
-    const vazia = tabs.find((x) => x.id === current && x.inicio), novas = lista.map((u) => newTab(u.url, { background: true, dorme: u })); activate(novas[0].id); if (vazia) closeTab(vazia.id);
+    if (!fromBar(e)) return; const lista = sim ? R.fechadas(antigas, tabs.map(tabInfo)) : [], vazia = tabOf(); antigas = [];
+    const novas = lista.map((u) => newTab(u.url, { background: true, dorme: u })); if (novas.length) { activate(novas[0].id); if (soInicio(vazia)) closeTab(vazia.id); } else sendState();
+    poeEmDia(); grava();
   });
   ipcMain.on('nav:fav-menu', (e, url, x, y) => {
     const f = fromBar(e) && store.favoritos.find((k) => k.url === url); if (!f) return;
@@ -619,7 +676,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   });
   ipcMain.on('nav:back', (e) => { if (fromBar(e)) active()?.navigationHistory.goBack(); });
   ipcMain.on('nav:forward', (e) => { if (fromBar(e)) active()?.navigationHistory.goForward(); });
-  ipcMain.on('nav:reload', (e) => { if (fromBar(e)) { const wc = active(); if (wc?.isLoading()) wc.stop(); else wc?.reload(); } });
+  ipcMain.on('nav:reload', (e) => { if (fromBar(e)) { const wc = active(); if (wc?.isLoading()) wc.stop(); else recarrega(tabOf()); } });
   ipcMain.on('nav:external', (e) => {
     if (fromBar(e)) paraFora(active());
   });
@@ -633,7 +690,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.on('nav:close', (e, id) => { if (fromBar(e)) closeTab(Number(id)); });
   ipcMain.on('nav:activate', (e, id) => { if (fromBar(e)) activate(Number(id)); });
   // Da página inicial para uma aba que já existe: a vazia não fica sobrando na faixa.
-  ipcMain.on('nav:troca', (e, id) => { if (!fromBar(e)) return; const vazia = tabs.find((x) => x.id === current && x.inicio); activate(Number(id)); if (vazia && current !== vazia.id) closeTab(vazia.id); });
+  ipcMain.on('nav:troca', (e, id) => { if (!fromBar(e)) return; const vazia = tabOf(); activate(Number(id)); if (soInicio(vazia) && current !== vazia.id) closeTab(vazia.id); });
   ipcMain.on('nav:move', (e, id, to) => {
     if (!fromBar(e)) return;
     const i = tabs.findIndex((x) => x.id === Number(id));
@@ -659,34 +716,36 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     if (!fromBar(e)) return;
     const t = tabs.find((x) => x.id === Number(id));
     if (!t) return;
+    const site = R.ehSite(urlDe(t, t.view.webContents));
     Menu.buildFromTemplate([
       { label: 'Nova aba à direita', click: () => newTab('', { after: t.id }) },
-      { label: 'Recarregar', click: () => t.view.webContents.reload() },
+      { label: 'Recarregar', enabled: !t.inicio || site, click: () => recarrega(t) },
       { label: 'Duplicar', click: () => { const u = urlDe(t, t.view.webContents); newTab(R.ehInicio(u) ? '' : u, { after: t.id }); } },
       { type: 'separator' },
-      { label: 'Enviar esta aba como tela ao vivo', click: () => sendLive([t]) },
+      { label: 'Enviar esta aba como tela ao vivo', enabled: site, click: () => sendLive([t]) },
       { type: 'separator' },
       { label: 'Fechar aba', click: () => closeTab(t.id) },
       { label: 'Fechar outras abas', enabled: tabs.length > 1, click: () => tabs.filter((x) => x.id !== t.id).forEach((x) => closeTab(x.id)) },
     ]).popup({ window: win });
   });
   ipcMain.on('nav:menu', (e, x, y) => {
-    if (!fromBar(e)) return;
-    const wc = active();
+    const t = fromBar(e) && tabOf(); if (!t) return;
+    // sem página à vista, o que só vale para uma página fica apagado
+    const wc = t.view.webContents, tem = temPagina(t), url = urlDe(t, wc);
     Menu.buildFromTemplate([
       { label: 'Nova aba', accelerator: 'CmdOrCtrl+T', click: () => newTab() },
-      { label: 'Página inicial', accelerator: 'Alt+Home', click: () => irParaInicio() },
-      { label: 'Enviar todas as abas como tela ao vivo', click: () => sendLive(tabs) },
-      { label: 'Capturar a página inteira', click: () => capture('full') },
+      { label: 'Página inicial', accelerator: 'Alt+Home', enabled: !t.inicio || !!t.pedido, click: () => irParaInicio() },
+      { label: 'Enviar todas as abas como tela ao vivo', enabled: tabs.some((x) => R.ehSite(tabInfo(x).url)), click: () => sendLive(tabs) },
+      { label: 'Capturar a página inteira', enabled: tem, click: () => capture('full') },
       { type: 'separator' },
-      { label: 'Diminuir zoom', accelerator: 'CmdOrCtrl+-', click: () => zoomBy(-0.1) },
-      { label: `Zoom: ${wc ? Math.round(wc.getZoomFactor() * 100) : 100}% (restaurar)`, accelerator: 'CmdOrCtrl+0', click: () => zoomBy(0) },
-      { label: 'Aumentar zoom', accelerator: 'CmdOrCtrl+=', click: () => zoomBy(0.1) },
+      { label: 'Diminuir zoom', accelerator: 'CmdOrCtrl+-', enabled: tem, click: () => zoomBy(-0.1) },
+      { label: `Zoom: ${tem ? Math.round(wc.getZoomFactor() * 100) : 100}% (restaurar)`, accelerator: 'CmdOrCtrl+0', enabled: tem, click: () => zoomBy(0) },
+      { label: 'Aumentar zoom', accelerator: 'CmdOrCtrl+=', enabled: tem, click: () => zoomBy(0.1) },
       { type: 'separator' },
-      { label: 'Localizar na página…', accelerator: 'CmdOrCtrl+F', click: () => win.webContents.send('nav:find') },
-      { label: 'Adicionar aos favoritos', accelerator: 'CmdOrCtrl+D', click: () => toggleStar() },
-      { label: 'Ferramentas do desenvolvedor', accelerator: 'F12', click: () => wc?.toggleDevTools() },
-      { label: 'Abrir no navegador do computador', click: () => paraFora(wc) },
+      { label: 'Localizar na página…', accelerator: 'CmdOrCtrl+F', enabled: tem, click: () => win.webContents.send('nav:find') },
+      { label: 'Adicionar aos favoritos', accelerator: 'CmdOrCtrl+D', enabled: tem, click: () => toggleStar() },
+      { label: 'Ferramentas do desenvolvedor', accelerator: 'F12', enabled: !t.inicio, click: () => wc.toggleDevTools() },
+      { label: 'Abrir no navegador do computador', enabled: R.ehSite(url), click: () => paraFora(wc, url) },
       { type: 'separator' },
       { label: 'Complementos', submenu: [
         { label: 'Adicionar complemento (pasta descompactada)…', click: () => addExtension() },
@@ -695,7 +754,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       ] },
       { label: 'Permissões dos sites', click: () => win?.webContents.send('nav:perm-abre') },
       { label: 'Limpar histórico de endereços', click: () => { tira(() => { store.historico = []; }); win?.webContents.send('nav:tirou', 'O histórico foi limpo.'); } },
-      { label: `Esquecer explicações salvas (${Object.keys(store.telas).length} telas)`, enabled: Object.keys(store.telas).length > 0, click: () => { store.telas = {}; persist(); tabs.forEach((t) => { t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' }; paint(t); }); sendCop(); } },
+      { label: `Esquecer explicações salvas (${Object.keys(store.telas).length} telas)`, enabled: Object.keys(store.telas).length > 0, click: () => { store.telas = {}; grava(); tabs.forEach((t) => { t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' }; paint(t); }); sendCop(); } },
     ]).popup({ window: win, x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0) });
   });
   ipcMain.handle('nav:suggest', (e, text) => {
@@ -707,7 +766,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     const hist = store.historico.filter((h) => hit(h) && !fav.some((f) => f.url === h.url)).sort((a, b) => (b.n || 0) - (a.n || 0) || b.at - a.at);
     return [...fav, ...hist].slice(0, 8).map(({ url, title, fav: f }) => ({ url, title, fav: !!f }));
   });
-  ipcMain.handle('nav:capture', (e, mode) => (fromBar(e) ? capture(mode) : null));
+  ipcMain.handle('nav:capture', (e, mode) => (fromBar(e) ? capture(mode) : false));
   ipcMain.on('cop:open', (e, on) => { if (!fromBar(e)) return; cop.aberto = !!on; tabs.forEach((t) => paint(t)); sendCop(); });
   ipcMain.handle('cop:explain', (e, opts) => { const t = tabOf(); if (fromBar(e) && t) return copExplain(t, opts || {}); return null; });
   ipcMain.on('cop:select', (e, i) => { const t = tabOf(); if (!fromBar(e) || !t) return; t.cop.sel = Math.max(-1, Math.min(t.cop.itens.length - 1, Number(i))); paint(t); sendCop(); });
@@ -717,7 +776,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.on('cop:steps-clear', (e) => { if (!fromBar(e)) return; cop.passos = []; sendCop(); });
   ipcMain.on('cop:step-remove', (e, i) => { if (!fromBar(e)) return; cop.passos.splice(Number(i), 1); sendCop(); });
   ipcMain.handle('cop:send', (e) => (fromBar(e) ? sendSteps() : 0));
-  ipcMain.handle('nav:live', (e, all) => (fromBar(e) ? sendLive(all ? tabs : tabs.filter((x) => x.id === current)) : 0));
+  ipcMain.handle('nav:live', async (e, all) => { const n = fromBar(e) ? await sendLive(all ? tabs : tabs.filter((x) => x.id === current)) : null; if (n === 0) semPagina(); return n; });
 
   /* ---------- A IA lê e fotografa sites numa janela que ninguém vê (electron/oculta.cjs) ---------- */
   // Sem os logins da pessoa, a não ser que ela libere um site: `{ comLogin: true, origem }`. Se a página for parar em outro, o erro começa por "Outro site:".
